@@ -114,6 +114,21 @@ stopped card is started with it unless you paused or held it. The card shows **S
 again, and the send-back is in `events`. The gate waits for its next version; **Don't send it back** puts the reason away. A bug's
 rule has the same window and buttons. **Open in editor** opens the file itself; **Close** or **Esc** closes the window.
 
+### Diagrams
+
+A diagram written in Mermaid, in a fenced block marked `mermaid`, is drawn wherever Markdown is shown: the spec, report,
+proposal and records windows, and a Markdown box's **Preview**. Theseus draws it with Microsoft Edge, which comes with
+Windows, and its own copy of Mermaid, with no network. It follows the theme, including a contrast theme, and the screen's
+scale, and is drawn again when either changes; each drawing is kept, so a document opened again shows at once. A screen
+reader reads the sentence before the diagram as its name. **Show code** shows the Mermaid under the picture, and **Copy
+Mermaid** copies it.
+
+A diagram that does not draw shows its code, a line saying where and why in plain words, and Mermaid's own message.
+A session that reports a document with one is told which, and why, when it reports; Theseus does not accept a report
+between an objective's steps while one of its diagrams does not draw; and `gates` names any diagram in a spec that does
+not, though you can still accept the spec. A report's **Accept** waits until every diagram in it is drawn or shown as code,
+and you have scrolled to its end. Without Edge, diagrams are shown as code and say so.
+
 A session in a project creates a new workstream naming the objective it serves, its records folder, its branch and its
 repos; the card is made at once and its row written under that objective, with branch `none` and repos `read-only` when
 it names none. One naming no objective, or one the file does not have, is refused and nothing is made. A session's start
@@ -189,12 +204,26 @@ hidden: the window is too narrow**. Selecting something then opens Properties ov
 **×** or Esc, and what you selected stays selected. Make the window wider and the pane comes back beside the boxes, at
 the width you left it.
 
+## Selecting and copying text
+
+The page's text is selected as in a document. Press on any text, or beside it, and drag: the selection runs from that
+letter to the one under the pointer, across headings, criteria, chips and lines. Shift+click extends it, and a click
+clears it. A drag never presses a button, link or heading it starts on or passes over; a heading is selected or folded
+only by a click.
+
+The page has three parts for this: the summary at the top, the boxes or objectives, and the Properties pane. Click in a
+part, then press **Ctrl+A** to select all of it and **Ctrl+C** to copy it. Right-click text for **Copy** and **Select
+all**. The copy is plain text in reading order: text on one row is joined by two spaces, a gap between blocks is a blank
+line, indented text stays indented, and a criterion's box is `[x]` or `[ ]`. Icons and the words on command buttons are
+left out. Text folded away is not copied. Each tab of **Project properties** is selected and copied the same way.
+
 ## Keys
 
 | Keys | Does |
 |---|---|
 | Alt+Left | Back to the board |
-| Esc | Closes Properties when it is open over the view; otherwise clears the selection |
+| Esc | Clears selected text; otherwise closes Properties when it is open over the view; otherwise clears the selection |
+| Ctrl+A, Ctrl+C | Select all of the part last clicked, and copy it |
 | Tab | Moves through the chevrons, names, headings, stages and buttons in reading order |
 | Enter or Space on a name or heading | Selects that piece of work or heading |
 | Shift+F10, or the Menu key | A stage's or a heading's menu |

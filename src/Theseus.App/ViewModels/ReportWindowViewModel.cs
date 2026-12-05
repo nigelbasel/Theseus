@@ -1,5 +1,6 @@
 using System.IO;
 using Theseus.Model.Markdown;
+using Theseus.Model.Projects;
 
 namespace Theseus.App.ViewModels;
 
@@ -19,6 +20,8 @@ public sealed class ReportWindowViewModel : ObservableObject
     private bool _isSendingBack;
     private string _reason = string.Empty;
     private string _notice = string.Empty;
+    private bool _namesNoCriteria;
+    private int _diagramsWaiting;
 
     /// <summary>Creates the window's model.</summary>
     /// <param name="report">The report.</param>
@@ -60,6 +63,16 @@ public sealed class ReportWindowViewModel : ObservableObject
     /// <summary>Whether there are checks to show.</summary>
     public bool HasChecks => Report.Checks.Count > 0;
 
+    /// <summary>Said before Accept when accepting would tick nothing, since its <c>Delivers:</c> line names no criterion.</summary>
+    public const string NoCriteriaWarning = "This report names no criteria, so accepting it ticks nothing.";
+
+    /// <summary>Whether it is an objective's finished report whose <c>Delivers:</c> line names no criterion.</summary>
+    public bool NamesNoCriteria
+    {
+        get => _namesNoCriteria;
+        private set => Set(ref _namesNoCriteria, value);
+    }
+
     /// <summary>Whether the report has been read from disk.</summary>
     public bool IsLoaded
     {
@@ -80,18 +93,37 @@ public sealed class ReportWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// How many of the report's diagrams are not yet drawn or shown as code. While any are, its end does not count as
+    /// reached, since a drawn diagram moves the end.
+    /// </summary>
+    public int DiagramsWaiting
+    {
+        get => _diagramsWaiting;
+        set
+        {
+            if (Set(ref _diagramsWaiting, Math.Max(0, value)))
+            {
+                Raise(nameof(FootLine));
+                Raise(nameof(CanAccept));
+            }
+        }
+    }
+
     /// <summary>Whether Accept and Send back are offered: the user decides this report, and has not yet.</summary>
     public bool CanDecide => Report.IsDecidedHere && !_isDecided;
 
     /// <summary>Whether Accept can be pressed: offered, read to the end, and not sending it back.</summary>
-    public bool CanAccept => CanDecide && _isLoaded && _hasReadToEnd && !_isSendingBack;
+    public bool CanAccept => CanDecide && _isLoaded && _hasReadToEnd && _diagramsWaiting == 0 && !_isSendingBack;
 
     /// <summary>The line at the foot: why Accept waits, or who decides this report.</summary>
     public string FootLine => !Report.IsDecidedHere
         ? Report.Gate!
-        : _isDecided || _hasReadToEnd
+        : _isDecided || (_hasReadToEnd && _diagramsWaiting == 0)
             ? string.Empty
-            : "Scroll to the end to accept";
+            : _diagramsWaiting > 0
+                ? "Accept waits for the diagrams to draw"
+                : "Scroll to the end to accept";
 
     /// <summary>Whether the reason box shows.</summary>
     public bool IsSendingBack
@@ -136,9 +168,15 @@ public sealed class ReportWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(read);
 
         string path = Report.Document;
-        IReadOnlyList<MarkdownBlock> blocks = await Task.Run(() => MarkdownParser.Blocks(read(path)
-            ?? $"*The report cannot be read: {path}*")).ConfigureAwait(true);
+        (IReadOnlyList<MarkdownBlock> blocks, bool namesNone) = await Task.Run(() =>
+        {
+            string? text = read(path);
+
+            return (MarkdownParser.Blocks(text ?? $"*The report cannot be read: {path}*"),
+                text is not null && new DeliveredCriteria(text).Criteria.Count == 0);
+        }).ConfigureAwait(true);
         _blocks = blocks;
+        NamesNoCriteria = Report.TicksCriteria && namesNone;
         IsLoaded = true;
         Raise(nameof(Blocks));
         Raise(nameof(CanAccept));
