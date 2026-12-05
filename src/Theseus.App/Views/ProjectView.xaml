@@ -5,6 +5,7 @@
              xmlns:vm="clr-namespace:Theseus.App.ViewModels"
              xmlns:converters="clr-namespace:Theseus.App.Converters"
              xmlns:controls="clr-namespace:Theseus.App.Controls"
+             xmlns:selection="clr-namespace:Theseus.App.Controls.Selection"
              xmlns:projects="clr-namespace:Theseus.Model.Projects;assembly=Theseus.Model"
              xmlns:local="clr-namespace:Theseus.App.Views">
     <!--
@@ -695,7 +696,6 @@
                         BorderBrush="{DynamicResource ChangeBrush}" Background="{DynamicResource ChangeSoftBrush}"
                         Visibility="{Binding HasBanner, Converter={StaticResource Visible}}">
                     <DockPanel>
-                        <Button x:Name="CopyBanner" DockPanel.Dock="Right" Style="{StaticResource BannerCopyButton}" Margin="12,0,0,0" VerticalAlignment="Top" />
                         <StackPanel>
                             <TextBox x:Name="BannerText" Text="{Binding Banner, Mode=OneWay}" Style="{StaticResource SelectableText}" FontSize="14" FontWeight="SemiBold"
                                      Foreground="{DynamicResource ChangeBrush}" />
@@ -944,10 +944,21 @@
             <StackPanel Margin="0,0,0,12" Visibility="{Binding IsShown, Converter={StaticResource Visible}}">
                 <Grid>
                     <DockPanel>
+                        <controls:StateBar x:Name="ObjectiveBar" DockPanel.Dock="Left" Mark="{Binding BarMark}" Margin="0,4,4,4" />
                         <Button x:Name="ObjectiveChevron" DockPanel.Dock="Left" Style="{StaticResource HeadingChevron}" Content="{Binding Chevron}"
                                 Command="{Binding ToggleCommand}" ToolTip="{Binding ChevronToolTip}" AutomationProperties.Name="{Binding ChevronToolTip}" />
-                        <Border x:Name="ObjectiveHeader" Background="Transparent" Focusable="True" Padding="0,0,4,0"
+                        <Border x:Name="ObjectiveHeader" Focusable="True" Padding="0,0,4,0" CornerRadius="4"
                                 AutomationProperties.Name="{Binding Title}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsTinted}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource StateWaitingSoftBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
                             <Border.InputBindings>
                                 <MouseBinding MouseAction="LeftClick" Command="{Binding SelectCommand}" />
                                 <KeyBinding Key="Enter" Command="{Binding SelectCommand}" />
@@ -997,7 +1008,6 @@
                                 <Border x:Name="ObjectiveWarningsBlock" controls:Banner.IsBanner="True" Margin="0,4,0,0"
                                         Visibility="{Binding HasWarnings, Converter={StaticResource Visible}}">
                                     <DockPanel>
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource BannerCopyButton}" Margin="8,0,0,0" VerticalAlignment="Top" FontSize="12" />
                                         <ItemsControl x:Name="ObjectiveWarnings" ItemsSource="{Binding Warnings}" ItemContainerStyle="{StaticResource ItemNamedBySelf}" Focusable="False"
                                                       AutomationProperties.Name="Where project.md and the work disagree">
                                             <ItemsControl.ItemTemplate>
@@ -1047,6 +1057,7 @@
             <StackPanel Margin="0,0,0,16" Visibility="{Binding IsShown, Converter={StaticResource Visible}}">
                 <Grid>
                     <DockPanel>
+                        <controls:StateBar x:Name="PhaseBar" DockPanel.Dock="Left" Mark="{Binding BarMark}" Margin="0,4,4,4" />
                         <Button x:Name="PhaseChevron" DockPanel.Dock="Left" Style="{StaticResource HeadingChevron}" Content="{Binding Chevron}"
                                 Command="{Binding ToggleCommand}" ToolTip="{Binding ChevronToolTip}" AutomationProperties.Name="{Binding ChevronToolTip}" />
                         <Border x:Name="PhaseHeader" Background="Transparent" Focusable="True" Padding="0,0,4,0"
@@ -1071,7 +1082,6 @@
                                 <Border x:Name="PhaseWarningsBlock" controls:Banner.IsBanner="True" Margin="0,4,0,0"
                                         Visibility="{Binding HasWarnings, Converter={StaticResource Visible}}">
                                     <DockPanel>
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource BannerCopyButton}" Margin="8,0,0,0" VerticalAlignment="Top" FontSize="12" />
                                         <ItemsControl x:Name="PhaseWarnings" ItemsSource="{Binding Warnings}" ItemContainerStyle="{StaticResource ItemNamedBySelf}" Focusable="False"
                                                       AutomationProperties.Name="Where project.md and the work disagree">
                                             <ItemsControl.ItemTemplate>
@@ -1123,7 +1133,7 @@
         <Border x:Name="Where" DockPanel.Dock="Top" BorderThickness="0,0,0,1"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
             <ScrollViewer x:Name="WhereScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel Margin="24,16">
+            <StackPanel x:Name="WherePane" selection:PaneSelection.IsPane="True" Background="Transparent" Margin="24,16">
                 <WrapPanel>
                     <controls:StackedCardMark x:Name="SummaryMark" Style="{StaticResource ProjectMark}" Margin="0,0,12,0" />
                     <TextBlock x:Name="ProjectTitle" Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
@@ -1145,6 +1155,20 @@
                         </StackPanel>
                     </Button>
                 </WrapPanel>
+                <WrapPanel x:Name="OverviewLine" Margin="0,8,0,0">
+                    <Button x:Name="MakeOverview" Command="{Binding MakeOverviewCommand}" Style="{StaticResource CommandButton}"
+                            ToolTip="Make the project's overview report, for a reader new to it, and open it"
+                            ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Overview report">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:GlyphText Text="&#xE8A5;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16" Margin="0,0,8,0"
+                                                VerticalAlignment="Center" />
+                            <AccessText Text="_Overview report" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="AskOverviewProse" Command="{Binding AskOverviewProseCommand}" Style="{StaticResource CommandButton}"
+                            ToolTip="Ask the lead session to write the report's prose: how the project fits in, and its decisions in short"
+                            ToolTipService.ShowOnDisabled="True" Margin="8,0,0,0" Content="Ask the lead to write its prose" />
+                </WrapPanel>
                 <TextBlock x:Name="Sentence" local:LinkedText.Text="{Binding Sentence}" FontSize="18" TextWrapping="Wrap" Margin="0,12,0,0"
                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                 <!-- A clear-up's notice: it asks nothing of him, so it is not under Waits for you, and lapses with its Undo (Nigel, 2026-11-23). -->
@@ -1160,7 +1184,6 @@
                                 AutomationProperties.AcceleratorKey="Ctrl+Z" ToolTip="Undo the clear-up (Ctrl+Z).">
                             <AccessText Text="_Undo" />
                         </Button>
-                        <Button x:Name="CopyClearUp" Style="{StaticResource BannerCopyButton}" Margin="8,0,0,0" />
                         <Button x:Name="DismissClearUp" Command="{Binding DismissClearUpCommand}" Style="{StaticResource CommandButton}"
                                 Margin="8,0,0,0" AutomationProperties.Name="Dismiss"
                                 AutomationProperties.HelpText="Dismiss the clear-up notice; it can no longer be undone.">
@@ -1339,7 +1362,7 @@
             </Grid.ColumnDefinitions>
 
             <ScrollViewer x:Name="Flow" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
-                <Border x:Name="FlowFrame" Padding="24" VerticalAlignment="Top" MaxWidth="{Binding ViewportWidth, ElementName=Flow}">
+                <Border x:Name="FlowFrame" selection:PaneSelection.IsPane="True" Background="Transparent" Padding="24" VerticalAlignment="Top" MaxWidth="{Binding ViewportWidth, ElementName=Flow}">
                     <StackPanel>
                         <!-- While "waiting on you" filters, the waits on no piece of work show here, so the chip's count is what
                              the filter shows, in either lens (git-22 for Nigel, 2026-11-24). -->
@@ -1415,7 +1438,7 @@
                             Style="{StaticResource ToolIcon}" FontSize="16"
                             Visibility="{Binding IsOverlayOpen, Converter={StaticResource Visible}}" />
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                        <StackPanel x:Name="Properties" Margin="16" DataContext="{Binding Properties}">
+                        <StackPanel x:Name="Properties" selection:PaneSelection.IsPane="True" Background="Transparent" Margin="16" DataContext="{Binding Properties}">
                             <TextBlock x:Name="PropertiesHeading" Text="{Binding Heading}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"
                                        Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                             <TextBox Style="{StaticResource ReadText}" x:Name="PropertiesHint" Text="{Binding Hint, Mode=OneWay}" FontSize="14" TextWrapping="Wrap"

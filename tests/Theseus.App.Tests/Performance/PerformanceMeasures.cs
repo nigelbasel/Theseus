@@ -36,6 +36,8 @@ internal sealed class PerformanceMeasures : IDisposable
     private readonly BoardViewModel _board;
     private int _changes;
     private ProjectsStepMeasure? _projectsStep;
+    private DiagramReportMeasure? _diagramReport;
+    private OverviewReportMeasure? _overviewReport;
 
     public PerformanceMeasures(DataFolderPaths paths)
     {
@@ -85,9 +87,17 @@ internal sealed class PerformanceMeasures : IDisposable
         new("mcp tool", () => Mcp.Handle("session-1", ToolCall("whoami"), null)),
         new($"lock check x{LockChecksPerRun}", CheckTheLock),
         (_projectsStep ??= new ProjectsStepMeasure(_paths)).Measure("projects step"),
+        new("start-up snapshot", () => new DataSnapshots(_paths.Root).Take("start-up")),
+        (_diagramReport ??= new DiagramReportMeasure()).Measure("report with three diagrams"),
+        (_overviewReport ??= new OverviewReportMeasure()).Measure("overview of a Theseus-sized project"),
     ];
 
-    public void Dispose() => _projectsStep?.Dispose();
+    public void Dispose()
+    {
+        _projectsStep?.Dispose();
+        _diagramReport?.Dispose();
+        _overviewReport?.Dispose();
+    }
 
     /// <summary>
     /// A fixed piece of work that budgets are expressed in units of: serialising and parsing runs in memory. It does no

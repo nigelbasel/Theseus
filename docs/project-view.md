@@ -48,6 +48,21 @@ apply says why on hover. **Select all** (Ctrl+A) and **Clear** tick and untick e
 With the "waiting on you" chip on, the view shows as many things as the chip says: the waits that have no piece of
 work yet are listed at the top, and in **Objectives only** every objective a wait concerns is shown.
 
+## The overview report
+
+**Overview report** (Alt+O), above the sentence, writes one document a reader new to the project can follow, made from
+its records and the board as they stand: what it is for, how it fits in, where the code is, the plan at a glance as two
+diagrams, every phase and objective with its criteria and each workstream's report, the design decisions, the diagrams
+the workstreams wrote, what blocks it, what was built and learnt, what is next, the words it uses, and every file it read.
+It is written as `overview\OVERVIEW.md` in the project's home folder and opens in the Report window, with nothing to
+accept. **Save as PDF** there prints it to `overview\OVERVIEW.pdf` beside it, with the diagrams drawn, using the Edge on
+this machine with no network. A project whose home has no remote is marked confidential.
+
+Two parts of the report are a session's prose rather than facts read from the records: how the project fits in, and its
+design decisions in short. **Ask the lead to write its prose** gives the project's lead session a brief to write them in
+`overview\notes.md`. That file keeps a snapshot of the records it was written from, so a later report says what has
+moved since and asks for a refresh.
+
 ## The marks
 
 Every stage says where it is in a mark and a word, so nothing depends on colour alone:
@@ -113,6 +128,21 @@ on screen back with it: the reason is the card's next instruction, a running ses
 stopped card is started with it unless you paused or held it. The card shows **Sent back: <reason>** until it reports
 again, and the send-back is in `events`. The gate waits for its next version; **Don't send it back** puts the reason away. A bug's
 rule has the same window and buttons. **Open in editor** opens the file itself; **Close** or **Esc** closes the window.
+
+### Diagrams
+
+A diagram written in Mermaid, in a fenced block marked `mermaid`, is drawn wherever Markdown is shown: the spec, report,
+proposal and records windows, and a Markdown box's **Preview**. Theseus draws it with Microsoft Edge, which comes with
+Windows, and its own copy of Mermaid, with no network. It follows the theme, including a contrast theme, and the screen's
+scale, and is drawn again when either changes; each drawing is kept, so a document opened again shows at once. A screen
+reader reads the sentence before the diagram as its name. **Show code** shows the Mermaid under the picture, and **Copy
+Mermaid** copies it.
+
+A diagram that does not draw shows its code, a line saying where and why in plain words, and Mermaid's own message.
+A session that reports a document with one is told which, and why, when it reports; Theseus does not accept a report
+between an objective's steps while one of its diagrams does not draw; and `gates` names any diagram in a spec that does
+not, though you can still accept the spec. A report's **Accept** waits until every diagram in it is drawn or shown as code,
+and you have scrolled to its end. Without Edge, diagrams are shown as code and say so.
 
 A session in a project creates a new workstream naming the objective it serves, its records folder, its branch and its
 repos; the card is made at once and its row written under that objective, with branch `none` and repos `read-only` when
@@ -189,12 +219,27 @@ hidden: the window is too narrow**. Selecting something then opens Properties ov
 **×** or Esc, and what you selected stays selected. Make the window wider and the pane comes back beside the boxes, at
 the width you left it.
 
+## Selecting and copying text
+
+The page's text is selected as in a document. Press on any text, or beside it, and drag: the selection runs from that
+letter to the one under the pointer, across headings, criteria, chips and lines. Shift+click extends it, and a click
+clears it. A drag never presses a button, link or heading it starts on or passes over; a heading is selected or folded
+only by a click.
+
+The page has three parts for this: the summary at the top, the boxes or objectives, and the Properties pane. Click in a
+part, then press **Ctrl+A** to select all of it and **Ctrl+C** to copy it. Right-click text for **Copy** and **Select
+all**. The copy is plain text in reading order: text on one row is joined by two spaces, a gap between blocks is a blank
+line, indented text stays indented, and a criterion's box is `[x]` or `[ ]`. Icons and the words on command buttons are
+left out. Text folded away is not copied. Each tab of **Project properties** is selected and copied the same way.
+
 ## Keys
 
 | Keys | Does |
 |---|---|
 | Alt+Left | Back to the board |
-| Esc | Closes Properties when it is open over the view; otherwise clears the selection |
+| Alt+O | Makes the project's overview report and opens it |
+| Esc | Clears selected text; otherwise closes Properties when it is open over the view; otherwise clears the selection |
+| Ctrl+A, Ctrl+C | Select all of the part last clicked, and copy it |
 | Tab | Moves through the chevrons, names, headings, stages and buttons in reading order |
 | Enter or Space on a name or heading | Selects that piece of work or heading |
 | Shift+F10, or the Menu key | A stage's or a heading's menu |
