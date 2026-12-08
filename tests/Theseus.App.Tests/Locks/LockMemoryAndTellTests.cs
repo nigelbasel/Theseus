@@ -4,6 +4,8 @@ using Theseus.Model.Abstractions;
 using Theseus.Model.Locks;
 using Theseus.Model.Sessions;
 using Theseus.Model.Stopping;
+using Theseus.Tests.Windows;
+
 
 namespace Theseus.Tests.Locks;
 
@@ -42,6 +44,13 @@ public class LockMemoryAndTellTests
         book.Request(new LockRequest(LockNames.Tests, "KITE-1190", "Api.Contacts.Tests", HoldMode.Process, @"C:\work\one"));
 
         using LocksViewModel locks = new LocksViewModel(book, () => Nine);
+        DateTime giveUp = DateTime.UtcNow.AddSeconds(10);
+
+        while (locks.MemoryHold.Length == 0 && DateTime.UtcNow < giveUp)
+        {
+            DialogHost.Pump();
+            Thread.Sleep(10);
+        }
 
         Assert.That(locks.MemoryHold, Does.Contain("10.0 GB free"));
         Assert.That(locks.MemoryHold, Does.Contain("vmmemWSL 20.0 GB"));

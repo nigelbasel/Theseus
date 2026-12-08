@@ -27,6 +27,7 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
     private readonly LockFolds _folds = new();
     private IReadOnlyList<TestContainer> _lastContainers = [];
     private int _checking;
+    private int _readingMemory;
     private bool _isOpen;
 
     /// <summary>Creates the view over a lock book, refreshed on every change and twice a minute for the times.</summary>
@@ -171,8 +172,7 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         SyncRulings(table);
         NeedsRuling = string.Join(", ", _book.NeedsRuling());
         Raise(nameof(NeedsRuling));
-        MemoryHold = _book.MemoryHeldBack()?.Text ?? string.Empty;
-        Raise(nameof(MemoryHold));
+        ReadMemoryHold();
 
 
         UpdateUnowned(UnownedContainers.From(_lastContainers, tickets), tickets, now);
@@ -303,8 +303,35 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void ReadMemoryHold()
+    {
+        if (Interlocked.Exchange(ref _readingMemory, 1) == 1)
+        {
+            return;
+        }
+
+        Task.Run(() =>
+        {
+            try
+            {
+                string hold = _book.MemoryHeldBack()?.Text ?? string.Empty;
+                _dispatcher.BeginInvoke(() =>
+                {
+                    MemoryHold = hold;
+                    Raise(nameof(MemoryHold));
+                    Raise(nameof(Summary));
+                });
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _readingMemory, 0);
+            }
+        });
+    }
+
     private void CheckContainers()
     {
+
         if (_containers is null || Interlocked.Exchange(ref _checking, 1) == 1)
         {
             return;
