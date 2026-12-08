@@ -31,6 +31,10 @@ namespace Theseus.Model.Locks;
 /// Held by nobody known, because the lock state could not be read: it never ends by itself, only when the owner releases
 /// it.
 /// </param>
+/// <param name="Told">Queued by a session that is told when it is granted, so no process waits for it.</param>
+/// <param name="ExpectedBytes">For a run granted by memory, the memory it was expected to take.</param>
+/// <param name="FreeAtGrantBytes">Free memory when it was granted.</param>
+/// <param name="LowestFreeBytes">The least free memory seen while it held.</param>
 public sealed record LockTicket(
     string Token,
     string Lock,
@@ -55,13 +59,18 @@ public sealed record LockTicket(
     string? Commit = null,
     int Overtaken = 0,
     bool HeldAlone = false,
-    bool HeldUntilReleased = false)
+    bool HeldUntilReleased = false,
+    bool Told = false,
+    long? ExpectedBytes = null,
+    long? FreeAtGrantBytes = null,
+    long? LowestFreeBytes = null)
 {
     private const string AloneKind = "held-alone:";
 
     /// <summary>This ticket as anyone but its requester may see it: without its token.</summary>
     public LockHolder PublicView() =>
-        new(Who, Purpose, Mode, RequestedUtc, GrantedUtc, ProcessId, WorkingDirectory, Reason, Claims, Card, Commit, Command, Overtaken);
+        new(Who, Purpose, Mode, RequestedUtc, GrantedUtc, ProcessId, WorkingDirectory, Reason, Claims, Card, Commit, Command, Overtaken, Told);
+
 
     /// <summary>Whether this ticket holds its lock.</summary>
     public bool IsHolder => GrantedUtc is not null;
@@ -80,6 +89,14 @@ public sealed record LockTicket(
     /// <summary>Who the ticket waits and holds as: its owner session when known, otherwise the ticket alone.</summary>
     public string OwnerKey => Owner ?? SessionId ?? $"ticket:{Token}";
 
+    /// <summary>How far free memory fell while it held, which is what the run is taken to have used.</summary>
+    public long? PeakBytes => FreeAtGrantBytes is { } atGrant && LowestFreeBytes is { } lowest ? Math.Max(0, atGrant - lowest) : null;
+
+    /// <summary>Whether it is granted only while memory allows: a command that starts containers or compiles.</summary>
+    public bool GrantedByMemory =>
+        Mode == HoldMode.Process && (Needs(ResourceTable.SqlContainers) || Needs(ResourceTable.CpuBuild) || Needs(ResourceTable.DockerBuild));
+
     public bool Needs(string resource) =>
+
         Claims.Any(claim => string.Equals(claim.Resource, resource, StringComparison.Ordinal));
 }

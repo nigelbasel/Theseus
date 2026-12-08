@@ -34,6 +34,11 @@ Three lock names stand for a set of resources. **tests** means `sql-containers`,
   token when granted, and `run --token <token> -- <command>` takes the grant up. It must do so within two minutes, or
   the grant passes to the next in line. `status` lists every lock and queue. `release <token>` lets go of a lock or
   leaves its queue, and `leave "<who>" "<label>"` leaves a queue without the token, but never releases a held lock.
+- A session Theseus launched queues with `ndc-test-lock.sh queue "<who>" "<label>" -- <command>` instead. It returns at
+  once with a token and leaves nothing running, so nothing waiting can be stopped. Theseus keeps the place for as long
+  as the session lives, and when it is granted, tells the session with its next turn, waking it if it is idle. The
+  session then has ten minutes to start `run --token <token> -- <command>` before the grant passes on. `wait` is for
+  sessions Theseus did not launch.
 - `ndc-test-lock.sh steps "<who>" "<label>" -- <build> ::: <unit suite> ::: <container suite>` runs
   each command under its own hold and releases it after; later steps keep the sequence's place.
   Chaining commands with `&&` holds everything they need for the whole chain.
@@ -49,7 +54,31 @@ another session's process.
 that is already waiting or running, it is refused and told to wait for the first. `status` shows
 how recent runs ended. `--again` asks for a second run on purpose, such as for a flaky test.
 
+## Memory
+
+A test run or build is granted only while the machine keeps enough memory free for it. Theseus grants it when free
+memory is at least a **floor** (12 GB) plus the run's expected size, plus what runs it has just granted are still expected
+to take. Claude Code stops sessions' background commands when the machine is critically low on memory, so a run
+granted into too little memory, and every wait beside it, could be stopped part way.
+
+A run's expected size is 4 GB unless its label has a size of its own. Runs are granted memory in queue order, so a
+large run is not passed for ever by small ones. Session holds, such as the dev stack, are not held back for memory.
+
+While a run is held back, its waiters are told why, and the Locks panel shows **Held back for memory**: how much is free,
+how much the run needs, and the programs holding the most, such as the WSL machine Docker's containers run in. It is
+granted within 15 seconds of memory being free.
+
+Each run's peak, how far free memory fell while it held, is recorded in the lock history and shown by `status`. Set the
+floor and the sizes in `lock-memory.json` in Theseus's data folder, then restart Theseus:
+
+```json
+{ "FloorGb": 12, "DefaultSuiteGb": 4, "SuitesGb": { "<suite label>": 6 } }
+```
+
+A label's size also covers the steps of a sequence that starts with that label.
+
 ## Deadlocks
+
 
 A wait cycle can only form across two requests from one session: holding one thing while a command
 asks for another. Theseus checks every request that would wait. If it could never be granted,

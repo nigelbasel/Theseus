@@ -48,6 +48,18 @@ public class LockHttpApiTests
     }
 
     [Test]
+    public void Queue_TakesAToldTicket_ThatTheListingShows()
+    {
+        Post("request", """{"lock":"tests","who":"Legacy job migration","purpose":"PersistenceTests.Jobs","cwd":"C:\\dev\\work"}""");
+
+        JsonNode answer = Post("queue", """{"lock":"tests","who":"KITE-1190","purpose":"Api.Contacts.Tests","cwd":"C:\\dev\\two","owner":"s-1","card":"contacts-card"}""");
+        JsonNode listing = JsonNode.Parse(_api.Handle("GET", string.Empty, string.Empty).Body!)!;
+
+        Assert.That(answer["status"]!.GetValue<string>(), Is.EqualTo("waiting"));
+        Assert.That(listing["tickets"]![1]!["told"]!.GetValue<bool>(), Is.True);
+    }
+
+    [Test]
     public void Request_ForAnUnknownLock_IsA400()
     {
         McpResponse response = _api.Handle("POST", "request", """{"lock":"sql","who":"a","purpose":"b"}""");
