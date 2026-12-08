@@ -1155,6 +1155,16 @@
                         </StackPanel>
                     </Button>
                 </WrapPanel>
+                <!-- A stopped or stopping project says so, with Let it run; a project whose lead is not running offers its Start. -->
+                <WrapPanel x:Name="StandingLine" Margin="0,8,0,0" Visibility="{Binding OffersStart, Converter={StaticResource Visible}}">
+                    <TextBlock x:Name="StandingText" Text="{Binding StandingText}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
+                               TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Visibility="{Binding IsHeld, Converter={StaticResource Visible}}" />
+                    <Button x:Name="LetItRun" Command="{Binding StartProjectCommand}" Style="{StaticResource CommandButton}"
+                            ToolTip="Start the project: the cards that were running when it was stopped, or its lead, and its duties and queue."
+                            ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding StartProjectLabel}"
+                            Content="{Binding StartProjectLabel}" />
+                </WrapPanel>
                 <WrapPanel x:Name="OverviewLine" Margin="0,8,0,0">
                     <Button x:Name="MakeOverview" Command="{Binding MakeOverviewCommand}" Style="{StaticResource CommandButton}"
                             ToolTip="Make the project's overview report, for a reader new to it, and open it"

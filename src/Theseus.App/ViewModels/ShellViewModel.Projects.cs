@@ -1435,13 +1435,11 @@ public sealed partial class ShellViewModel
             WireProjectCard(projectCard, reading, colours);
             string? lead = ProjectLead.KeyOf(file, _settings.Read().ProjectLeads);
             WorkstreamCardViewModel? leadCard = lead is null ? null : Board.Card(lead);
-            projectCard.FocusLeadToolTip = leadCard is null
-                ? "This project has no lead card on the board"
-                : FocusCardCommand.CanExecute(leadCard) ? $"Bring {leadCard.Title}'s terminal forward" : $"{leadCard.Title} has no session: start it first";
-            projectCard.FocusLeadCommand = _commands.Track(new Command(_ => FocusCardCommand.Execute(leadCard), _ => leadCard is not null && FocusCardCommand.CanExecute(leadCard), projectCard));
+            LeadFocus leadFocus = new LeadFocus(projectCard, leadCard, FocusCardCommand, (caption, question, action) => ConfirmProjectClose?.Invoke(caption, question, action) == true, text => Notice = text);
+            (projectCard.FocusLeadToolTip, projectCard.FocusLeadCommand) = (leadFocus.ToolTip, _commands.Track(leadFocus.NewCommand(projectCard)));
 
-            if (ProjectCardFace.Fill(projectCard, pieces, _settings.Read().ProjectRunStates.GetValueOrDefault(name),
-                    _settings.Read().CardsStoppedByOwner, overview, lead, project.Others))
+            if (ProjectCardFace.Fill(projectCard, pieces, _settings.Read().ProjectRunStates.GetValueOrDefault(name), _settings.Read().CardsStoppedByOwner, overview, lead,
+                    project.Others, new ProjectStanding(_settings.Read(), name, file.Title, key => Board.Card(key)?.IsLive == true, _clock.UtcNow)))
             {
                 _commands.RaiseAll();
             }
@@ -1486,8 +1484,7 @@ public sealed partial class ShellViewModel
             name => ProjectColours.Of(colours, name), name => waitsByProject.GetValueOrDefault(name),
             name => new Command(_ => PutProjectAway(name, ProjectClosureKind.Closed)),
             name => new Command(_ => PutProjectAway(name, ProjectClosureKind.Archived)),
-            name => projectCards.FirstOrDefault(card => string.Equals(card.Name, name, StringComparison.OrdinalIgnoreCase))?.StartCommand,
-            name => projectCards.FirstOrDefault(card => string.Equals(card.Name, name, StringComparison.OrdinalIgnoreCase))?.StopCommand);
+            name => projectCards.FirstOrDefault(card => string.Equals(card.Name, name, StringComparison.OrdinalIgnoreCase)));
         SetProjectTabs(tabs);
 
         if (open is { } openOne)
@@ -1762,15 +1759,10 @@ public sealed partial class ShellViewModel
     /// Focus lead session, on the Workstream menu and Ctrl+L: brings the open project's lead terminal forward, as the
     /// header's Focus does. Disabled with no project open or no lead session.
     /// </summary>
-    public System.Windows.Input.ICommand FocusLeadCommand => _focusLead ??= _commands.Track(new Command(
-        _ => ProjectView?.FocusLeadCommand?.Execute(null), _ => ProjectView?.FocusLeadCommand?.CanExecute(null) == true, this));
+    public System.Windows.Input.ICommand FocusLeadCommand => ProjectFocusLeadCommand;
 
     /// <summary>The menu item's tooltip: what it would focus, or why it cannot.</summary>
-    public string FocusLeadToolTip => ProjectView is { } view
-        ? view.FocusLeadToolTip.Length == 0 ? "This project has no lead card" : view.FocusLeadToolTip
-        : "Open a project to focus its lead session";
-
-    private System.Windows.Input.ICommand? _focusLead;
+    public string FocusLeadToolTip => ProjectFocusLeadCommand.WhyNot ?? OpenProjectCard?.FocusLeadToolTip ?? "Open a project to focus its lead session";
 
     /// <summary>Replaces the board with a project's view (AC 14). The drawer, side panels and status bar stay.</summary>
     public void OpenProject(string name)

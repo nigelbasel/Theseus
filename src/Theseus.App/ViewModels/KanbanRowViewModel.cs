@@ -152,10 +152,19 @@ public sealed class KanbanRowViewModel : ObservableObject
     /// <summary>Opens the project's own tab (AC 3).</summary>
     public ICommand OpenCommand { get; }
 
+    /// <summary>"⏸ Stopped since 6 Dec" or "⏸ Stopping: 2 of 3 sessions still to end", beside Let it run; empty while it runs.</summary>
+    public string StandingText => Source.Card?.StandingLine ?? string.Empty;
+
+    /// <summary>Whether its project is stopping or stopped.</summary>
+    public bool IsHeld => Source.Card?.ShowsStanding == true;
+
+    /// <summary>Let it run: Start the project; null when it has no card.</summary>
+    public ICommand? LetItRunCommand => Source.Card?.StartCommand;
+
     /// <summary>What a screen reader says of its header (AC 24).</summary>
     public string AutomationName => string.Join(", ", new[]
     {
-        Title, PutAwayText, HasWaits ? $"{Source.WaitingCount} waiting for you" : string.Empty, ObjectivesText, UnderWayText, CountsText,
+        Title, PutAwayText, Source.Card?.Standing is { IsHeld: true } standing ? standing.Line : string.Empty, HasWaits ? $"{Source.WaitingCount} waiting for you" : string.Empty, ObjectivesText, UnderWayText, CountsText,
         _isFolded ? "folded" : string.Empty,
     }.Where(part => part.Length > 0));
 
@@ -186,6 +195,9 @@ public sealed class KanbanRowViewModel : ObservableObject
         Raise(nameof(ObjectivesToolTip));
         Raise(nameof(UnderWayText));
         Raise(nameof(PutAwayText));
+        Raise(nameof(StandingText));
+        Raise(nameof(IsHeld));
+        Raise(nameof(LetItRunCommand));
         Raise(nameof(IsDimmed));
         Raise(nameof(ChevronToolTip));
         Raise(nameof(AutomationName));

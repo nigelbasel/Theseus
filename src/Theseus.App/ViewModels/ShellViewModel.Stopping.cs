@@ -37,9 +37,9 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void WireStopping(ProjectCardViewModel card, Func<bool> canLaunch)
     {
-        card.StopCommand ??= _commands.Track(new Command(_ => Stopper.Stop(card.OnBoard), _ => _canStop.Contains(card.Name), card));
+        card.StopCommand ??= _commands.Track(new Command(_ => Stopper.Stop(card.OnBoard), _ => _canStop.Contains(card.Name) && !card.IsStopping, card));
         card.StartCommand ??= _commands.Track(new Command(_ => Runner.Start(card.OnBoard),
-            _ => (card.StartPlan is { CanStart: true } && canLaunch()) || _stopped.Contains(card.Name), card));
+            _ => (card.StartPlan is { CanStart: true } && canLaunch()) || _stopped.Contains(card.Name) || card.ShowsStanding, card));
     }
 
     /// <summary>

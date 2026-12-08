@@ -29,6 +29,7 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
     private bool _isLive;
     private ProjectStart? _startPlan;
     private IReadOnlyList<string>? _runState;
+    private ProjectStanding? _standing;
     private ProjectStop? _stopPlan;
     private IReadOnlyList<string> _tags = [];
     private bool _isSearchDimmed;
@@ -410,8 +411,34 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
         }
     }
 
-    /// <summary>Whether it is stopped, which its card shows as ⏸ Project stopped (1.1e AC 8).</summary>
+    /// <summary>Whether it keeps a run state from a Stop.</summary>
     public bool IsStopped => _runState is not null;
+
+    /// <summary>Whether it runs, is stopping or is stopped; null for a dimmed card.</summary>
+    public ProjectStanding? Standing
+    {
+        get => _standing;
+        set
+        {
+            if (_standing?.Line != value?.Line || _standing?.Hold != value?.Hold)
+            {
+                _standing = value;
+                Raise();
+                Raise(nameof(StandingLine));
+                Raise(nameof(ShowsStanding));
+                Raise(nameof(StopToolTip));
+            }
+        }
+    }
+
+    /// <summary>"⏸ Stopped since 6 Dec" or "⏸ Stopping: 2 of 3 sessions still to end", beside Let it run.</summary>
+    public string StandingLine => _standing is { IsHeld: true } standing ? $"⏸ {standing.Line}" : string.Empty;
+
+    /// <summary>Whether the card shows its standing line and Let it run.</summary>
+    public bool ShowsStanding => _standing is { IsHeld: true };
+
+    /// <summary>Whether it is stopping, so Stop the project cannot be pressed again.</summary>
+    public bool IsStopping => _standing is { Kind: ProjectStandingKind.Stopping };
 
     /// <summary>The project as its start, stop and close see it.</summary>
     public ProjectOnBoard OnBoard => new(Name, Title, StartPlan, StopPlan, MemberKeys, IsStopped);
@@ -462,7 +489,8 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
     public string StartToolTip => _startPlan?.ToolTip ?? "A project that does not read cannot be started";
 
     /// <summary>What ■ does, or why it cannot.</summary>
-    public string StopToolTip => _stopPlan?.ToolTip ?? "A project that does not read cannot be stopped";
+    public string StopToolTip => IsStopping ? $"{_standing!.Hold} Stop was pressed already."
+        : _stopPlan?.ToolTip ?? "A project that does not read cannot be stopped";
 
     /// <summary>The full path of its project.md, for Project properties.</summary>
     public string ProjectFile { get; set; } = string.Empty;

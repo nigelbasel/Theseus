@@ -46,6 +46,9 @@ internal sealed class ProjectViewBuilder
         _view.Title = file.Title;
         _view.Summary = ProjectSummary.For(source.Pieces);
         FillLead(file, source);
+        ProjectTabViewModel? own = source.Tabs.FirstOrDefault(tab => string.Equals(tab.Name, source.Reading.Name, StringComparison.OrdinalIgnoreCase));
+        _view.Standing = own?.Standing;
+        _view.StartProjectCommand = own?.StartCommand;
         _view.OverviewRequest = new OverviewRequest(source.Reading, source.Pieces, source.Links.Links, source.Overview.Sentence,
             [.. source.Overview.Waits.Select(wait => wait.Text)])
         {
@@ -320,6 +323,6 @@ internal sealed class ProjectViewBuilder
     }
 
     private static bool SameTabs(IReadOnlyList<ProjectTabViewModel> shown, IReadOnlyList<ProjectTabViewModel> fresh) =>
-        shown.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount))
-            .SequenceEqual(fresh.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount)));
+        shown.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount, tab.Standing?.Hold))
+            .SequenceEqual(fresh.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount, tab.Standing?.Hold)));
 }

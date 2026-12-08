@@ -17,9 +17,10 @@ public static class ProjectCardFace
     /// <param name="pieces">Its project's pieces of work.</param>
     /// <param name="runState">Its run state, when the project is stopped (1.1e AC 8); null when it is not.</param>
     /// <param name="stoppedByOwner">The cards the owner stopped by hand (1.1e AC 10).</param>
+    /// <param name="standing">Whether it runs, is stopping or is stopped; null shows nothing.</param>
     public static bool Fill(ProjectCardViewModel card, IReadOnlyList<PieceOfWork> pieces, IReadOnlyList<string>? runState = null,
         IReadOnlyCollection<string>? stoppedByOwner = null, ProjectOverview? overview = null, string? lead = null,
-        IReadOnlyList<PieceCard>? others = null)
+        IReadOnlyList<PieceCard>? others = null, ProjectStanding? standing = null)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(pieces);
@@ -34,6 +35,7 @@ public static class ProjectCardFace
         card.StateColumn = ProjectBoardStanding.StateColumn(pieces, others);
         card.FirstCardKey = ProjectBoardStanding.FirstCardKey(pieces);
         card.RunState = runState;
+        card.Standing = standing;
         card.MemberKeys = [.. pieces.Select(piece => piece.CardKey).Distinct(StringComparer.OrdinalIgnoreCase)];
         card.StartPlan = ProjectStart.For(card.Title, pieces, runState, stoppedByOwner, lead);
         card.LeadKey = lead;
@@ -51,6 +53,7 @@ public static class ProjectCardFace
         card.Counts = [];
         card.IsLive = false;
         card.RunState = null;
+        card.Standing = null;
         card.MemberKeys = [];
         card.StateColumn = Theseus.Model.Domain.BoardView.NotRunning;
         card.FirstCardKey = null;

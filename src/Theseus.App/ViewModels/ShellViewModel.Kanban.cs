@@ -153,6 +153,7 @@ public sealed partial class ShellViewModel
                 WaitingCount = overview.Waits.Count,
                 Objectives = new Theseus.Model.Kanban.ObjectiveTally(read.Reading.File!, overview.Waits),
                 PutAway = putAway,
+                Card = Board.ProjectCards.FirstOrDefault(card => string.Equals(card.Name, name, StringComparison.OrdinalIgnoreCase)),
             };
         })];
         _kanbanViews = sources.Where(source => source.View is not null)

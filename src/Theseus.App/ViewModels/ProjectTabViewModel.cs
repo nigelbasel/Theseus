@@ -13,8 +13,9 @@ namespace Theseus.App.ViewModels;
 /// <param name="OpenCommand">Opens it.</param>
 public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen, ICommand? OpenCommand)
 {
-    /// <summary>What it does, and how many things wait for the owner in its project.</summary>
-    public string ToolTip => HasWaiting ? $"{Action}{Environment.NewLine}{WaitingText}" : Action;
+    /// <summary>What it does, whether its project is stopped, and how many things wait for the owner in it.</summary>
+    public string ToolTip => string.Join(Environment.NewLine,
+        new[] { Action, IsHeld ? Standing!.Hold : null, HasWaiting ? WaitingText : null }.OfType<string>());
 
     private string Action => IsOpen ? $"{Title} is open" : Key is { } key ? $"Open {Title} ({key})" : $"Open {Title}";
 
@@ -35,8 +36,15 @@ public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen,
     /// <summary>"3 waiting for you": the dot in words, for its tooltip and name, since a state is never colour alone.</summary>
     public string WaitingText => $"{WaitingCount} waiting for you";
 
-    /// <summary>Its name to assistive technology: its title, and its waits when it has any.</summary>
-    public string AutomationName => HasWaiting ? $"{Title}, {WaitingText}" : Title;
+    /// <summary>Its name to assistive technology: its title, whether it is stopped, and its waits when it has any.</summary>
+    public string AutomationName => string.Join(", ",
+        new[] { Title, IsHeld ? Standing!.Line : null, HasWaiting ? WaitingText : null }.OfType<string>());
+
+    /// <summary>Whether its project runs, is stopping or is stopped; null when it is not known.</summary>
+    public ProjectStanding? Standing { get; init; }
+
+    /// <summary>Whether its project is stopping or stopped, so the tab shows ⏸ and its menu offers Let it run.</summary>
+    public bool IsHeld => Standing is { IsHeld: true };
 
     /// <summary>The key that opens it (Ctrl+1 to Ctrl+9), or null when no number key reaches it.</summary>
     public string? Key { get; init; }
@@ -61,12 +69,11 @@ public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen,
     /// <param name="waitsOf">How many lines each project's Waits for you has, by name; none gives no tab a dot.</param>
     /// <param name="closeFor">Close project for a tab's menu, by name; none offers it.</param>
     /// <param name="archiveFor">Archive project for a tab's menu, by name; none offers it.</param>
-    /// <param name="startFor">Start the project for a tab's menu, by name; none offers it.</param>
-    /// <param name="stopFor">Stop the project… for a tab's menu, by name; none offers it.</param>
+    /// <param name="cardFor">The project's card, by name, for its Start, Stop and standing; none offers them.</param>
     public static IReadOnlyList<ProjectTabViewModel> For(IEnumerable<ProjectFileReading> readings, string? open,
         Func<string, ICommand?> commandFor, Func<string, string?>? colourOf = null, Func<string, int>? waitsOf = null,
         Func<string, ICommand?>? closeFor = null, Func<string, ICommand?>? archiveFor = null,
-        Func<string, ICommand?>? startFor = null, Func<string, ICommand?>? stopFor = null)
+        Func<string, ProjectCardViewModel?>? cardFor = null)
     {
         ArgumentNullException.ThrowIfNull(readings);
         ArgumentNullException.ThrowIfNull(commandFor);
@@ -82,8 +89,9 @@ public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen,
                 WaitingCount = waitsOf?.Invoke(reading.Name) ?? 0,
                 CloseCommand = closeFor?.Invoke(reading.Name),
                 ArchiveCommand = archiveFor?.Invoke(reading.Name),
-                StartCommand = startFor?.Invoke(reading.Name),
-                StopCommand = stopFor?.Invoke(reading.Name),
+                StartCommand = cardFor?.Invoke(reading.Name)?.StartCommand,
+                StopCommand = cardFor?.Invoke(reading.Name)?.StopCommand,
+                Standing = cardFor?.Invoke(reading.Name)?.Standing,
                 Key = ProjectTabKeys.KeyFor(index, readable.Count),
             }),
         ];
