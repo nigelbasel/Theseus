@@ -28,6 +28,8 @@ public class McpProjectWorkstreamToolsTests
     private List<string> _created = [];
     private string? _createRefusal;
     private string? _shortfall;
+    private TaskCompletionSource? _boardBusy;
+    private List<string> _told = [];
 
     [SetUp]
     public void SetUp()
@@ -56,23 +58,33 @@ public class McpProjectWorkstreamToolsTests
             board: () => new BoardSnapshot(_cards, Nine),
             paths: new SessionPathRule(Path.Combine(_directory, "plans"), Path.Combine(_directory, "data")),
             proposals: _proposals,
-            approve: (_, _) => ProposalApproval.Made("approved"),
+            approve: (_, _) => Task.FromResult(ProposalApproval.Made("approved")),
             control: _control,
             startRequests: _requests,
-            create: (proposal, startNow) =>
-            {
-                if (_createRefusal is { } refusal)
-                {
-                    return ProposalApproval.Refused(refusal);
-                }
+            create: (proposal, startNow) => _boardBusy is { } busy
+                ? busy.Task.ContinueWith(_ => Create(proposal, startNow), TaskScheduler.Default)
+                : Task.FromResult(Create(proposal, startNow)))
+        {
+            Patience = new BoardPatience(TimeSpan.FromMilliseconds(200)),
+            Told = (key, text) => _told.Add($"{key}: {text}"),
+        };
+        _boardBusy = null;
+        _told = [];
+    }
 
-                string key = proposal.Request.Slug!;
-                _created.Add($"{key} start:{startNow}");
-                _proposals.Create(proposal.Id, key);
-                _cards.Add(Card(key, Project));
+    private ProposalApproval Create(WorkstreamProposal proposal, bool startNow)
+    {
+        if (_createRefusal is { } refusal)
+        {
+            return ProposalApproval.Refused(refusal);
+        }
 
-                return ProposalApproval.Made(key) with { Shortfall = _shortfall };
-            });
+        string key = proposal.Request.Slug!;
+        _created.Add($"{key} start:{startNow}");
+        _proposals.Create(proposal.Id, key);
+        _cards.Add(Card(key, Project));
+
+        return ProposalApproval.Made(key) with { Shortfall = _shortfall };
     }
 
     [TearDown]
@@ -90,6 +102,59 @@ public class McpProjectWorkstreamToolsTests
             Assert.That(Text(result), Does.Contain("It does not start until you call start_workstream."));
             Assert.That(_created, Is.EqualTo(new[] { "new-piece start:False" }));
             Assert.That(_proposals.Pending, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void ProposeInAProject_AnswersWithinItsPatience_WhenTheBoardIsBusy_AndTellsTheCardOnceMade()
+    {
+        _boardBusy = new TaskCompletionSource();
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+
+        JsonNode result = Propose("New piece", objective: "1.6", slug: "new-piece");
+        TimeSpan answered = watch.Elapsed;
+        _boardBusy.SetResult();
+
+        Assert.That(() => _told, Is.Not.Empty.After(5000, 20));
+        Assert.Multiple(() =>
+        {
+            Assert.That(answered, Is.LessThan(TimeSpan.FromSeconds(2)));
+            Assert.That(IsError(result), Is.False, Text(result));
+            Assert.That(Text(result), Does.Contain("the board is busy, so New piece is being made now"));
+            Assert.That(Text(result), Does.Contain("Do not call propose_workstream again"));
+            Assert.That(_created, Is.EqualTo(new[] { "new-piece start:False" }));
+            Assert.That(_told, Is.EqualTo(new[] { "lead: New piece was made as new-piece, linked from this workstream." }));
+        });
+    }
+
+    [Test]
+    public void ACardThatCannotBeMadeOnceTheBoardIsFree_IsWithdrawn_AndTheCardIsTold()
+    {
+        _boardBusy = new TaskCompletionSource();
+        _createRefusal = "It names objective 9.9, which the project file does not have.";
+
+        Propose("New piece", objective: "9.9", slug: "new-piece");
+        _boardBusy.SetResult();
+
+        Assert.That(() => _told, Is.Not.Empty.After(5000, 20));
+        Assert.Multiple(() =>
+        {
+            Assert.That(_proposals.All.Single().Status, Is.EqualTo(ProposalStatus.Withdrawn));
+            Assert.That(_told.Single(), Does.EndWith("was not made: It names objective 9.9, which the project file does not have."));
+        });
+    }
+
+    [Test]
+    public void AStartTheBoardIsTooBusyToAnswer_IsUnderWay_NotRefused()
+    {
+        _control.Busy = true;
+
+        JsonNode result = Call("start_workstream", new JsonObject { ["card"] = "sibling" }, "lead-session");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(IsError(result), Is.False);
+            Assert.That(Text(result), Is.EqualTo("The board is busy, so this is under way."));
         });
     }
 
@@ -522,6 +587,8 @@ public class McpProjectWorkstreamToolsTests
     {
         public List<string> Calls { get; } = [];
 
+        public bool Busy { get; set; }
+
         public string? Start(string key, string? instruction, string caller) => Record($"Start {key} {instruction} by {caller}");
 
         public string? Stop(string key, string caller) => Record($"Stop {key} by {caller}");
@@ -534,7 +601,7 @@ public class McpProjectWorkstreamToolsTests
         {
             Calls.Add(call.Replace("  ", " ", StringComparison.Ordinal));
 
-            return null;
+            return Busy ? throw new BoardBusyException("The board is busy, so this is under way.") : null;
         }
     }
 }

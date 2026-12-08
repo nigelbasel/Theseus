@@ -1083,21 +1083,28 @@ sequenceDiagram
     CC->>Handler: tools/call start_workstream
     Handler->>Control: Start(key, instruction, caller)
     Control->>Disp: InvokeAsync(inner Start)
-    alt the board answers within 30 seconds
+    alt the board answers within its patience (1.5 seconds)
         Disp->>Shell: WorkstreamControl.Start on the UI thread
         Shell-->>Disp: null, or why not
         Disp-->>Control: completed
         Control-->>Handler: the result
-    else a modal dialog holds the board
-        Control->>Disp: Abort()
-        Control-->>Handler: the board did not answer in time
+        Handler-->>CC: the answer
+    else the board is busy
+        Control-->>Handler: BoardBusyException
+        Handler-->>CC: under way, do not ask again
+        Disp->>Shell: WorkstreamControl.Start, when the board is free
+        Control->>Shell: LogFor(caller, the outcome)
+        Note over CC,Shell: the caller's events() say what happened
     end
-    Handler-->>CC: the answer, or call workstreams before asking again
 ```
 
 A change runs on the UI thread, in the same code a click runs, so a session's command and the user's never race. A
-session is never held for longer than half a minute: if the board is blocked, the call is withdrawn and the session
-is told to check whether it went ahead.
+session waits for the board for `BoardPatience` only, so a tool call stays inside its two-second budget however busy
+the window is. Past it the session is told the change is under way, the change is made when the board is free and is
+never withdrawn, and the calling card's events() say what became of it. propose_workstream in a project,
+approve_proposal and the tools that write project.md work the same way, and the work they do after the write (a piece
+event, a log line) runs when the write lands. Every tool call is timed in the log: `Tool call <tool> for <session> took
+<n> ms`.
 
 ### A durable save fails
 
