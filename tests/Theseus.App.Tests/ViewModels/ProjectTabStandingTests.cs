@@ -51,6 +51,17 @@ public class ProjectTabStandingTests
     }
 
     [Test]
+    public void AStoppedProjectsWaits_GiveItsTabNoDot()
+    {
+        ProjectCardViewModel card = new ProjectCardViewModel(TheseusProject, "Theseus bootstrap") { Standing = Standing(_ => false) };
+
+        ProjectTabViewModel tab = ProjectTabViewModel.For(new ProjectFileRepository().ReadAll(_folder.Folder), "elsewhere", _ => null,
+            waitsOf: _ => 2, cardFor: _ => card).Single();
+
+        Assert.That((tab.HasWaiting, tab.AutomationName), Is.EqualTo((false, "Theseus bootstrap, Stopped since 6 Dec")));
+    }
+
+    [Test]
     public void ARunningProjectsTab_IsAsBefore()
     {
         ProjectTabViewModel tab = Tab(null);

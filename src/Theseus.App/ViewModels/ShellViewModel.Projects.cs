@@ -1439,7 +1439,8 @@ public sealed partial class ShellViewModel
             (projectCard.FocusLeadToolTip, projectCard.FocusLeadCommand) = (leadFocus.ToolTip, _commands.Track(leadFocus.NewCommand(projectCard)));
 
             if (ProjectCardFace.Fill(projectCard, pieces, _settings.Read().ProjectRunStates.GetValueOrDefault(name), _settings.Read().CardsStoppedByOwner, overview, lead,
-                    project.Others, new ProjectStanding(_settings.Read(), name, file.Title, key => Board.Card(key)?.IsLive == true, _clock.UtcNow)))
+                    project.Others, new ProjectStanding(_settings.Read(), name, file.Title, key => Board.Card(key)?.IsLive == true, _clock.UtcNow,
+                        [.. pieces.Select(piece => piece.CardKey)], key => Board.Card(key)?.RunState.Kind == CardRunStateKind.Starting)))
             {
                 _commands.RaiseAll();
             }
@@ -1457,7 +1458,7 @@ public sealed partial class ShellViewModel
             }
 
             // The badge counts what the summary sentence counts: one source (walkthrough row 6).
-            IReadOnlyList<string> waiting = [.. overview.Waits.Select(wait => wait.Text)];
+            IReadOnlyList<string> waiting = projectCard.ShowsStanding ? [] : [.. overview.Waits.Select(wait => wait.Text)];
 
             if (!waiting.SequenceEqual(projectCard.Waiting))
             {
@@ -1465,7 +1466,7 @@ public sealed partial class ShellViewModel
             }
 
             projectCards.Add(projectCard);
-            waitsByProject[name] = overview.Waits.Count;
+            waitsByProject[name] = waiting.Count;
 
             if (string.Equals(name, _openProjectName, StringComparison.OrdinalIgnoreCase))
             {
@@ -1708,16 +1709,16 @@ public sealed partial class ShellViewModel
     /// <summary>What the project view knows of a board card (1.1d AC 1): its session, marks, role and whether Start would start it.</summary>
     private PieceCard PieceCardOf(WorkstreamCardViewModel card) =>
         new(card.Key, card.Title, card.ColorHex, card.Lifecycle, card.IsBlocked, card.Workstream.Role,
-            StartSelection.IsEligible(card.Workstream, Sessions.Snapshot))
+            StartSelection.IsEligible(card.Workstream, Sessions.Snapshot) && card.RunState.CanStart)
         {
-            StopLine = card.StopReason?.Line,
+            StopLine = card.StopReason?.Line, CanStop = card.RunState.CanStop,
             Question = card.Question,
             Prompt = card.Prompt,
             PausedBy = card.Workstream.PausedBy is { } by ? Board.Card(by)?.Title ?? by : null,
             BranchRulesSince = BranchRulesSince(card.Workstream),
             IsArchived = card.Workstream.IsArchived,
             HasRun = HasRun(card),
-            StartFailure = _verifierStartFailures.GetValueOrDefault(card.Key),
+            StartFailure = _verifierStartFailures.GetValueOrDefault(card.Key) ?? card.RunState.FailureReason,
             ChecksFor = card.Workstream.ChecksFor,
             IsStarting = _launcher.InFlight.IsInFlight(card.Key),
             IsHeadless = Headless?.Holds(card.Key) == true,

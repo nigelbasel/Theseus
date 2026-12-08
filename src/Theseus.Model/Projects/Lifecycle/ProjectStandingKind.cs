@@ -6,6 +6,9 @@ public enum ProjectStandingKind
     /// <summary>Not stopped.</summary>
     Running,
 
+    /// <summary>Not stopped, with some of its cards' sessions still starting.</summary>
+    Starting,
+
     /// <summary>Stopped, with some of the sessions it stopped still handing over.</summary>
     Stopping,
 

@@ -1157,7 +1157,7 @@
                 </WrapPanel>
                 <!-- A stopped or stopping project says so, with Let it run; a project whose lead is not running offers its Start. -->
                 <WrapPanel x:Name="StandingLine" Margin="0,8,0,0" Visibility="{Binding OffersStart, Converter={StaticResource Visible}}">
-                    <TextBlock x:Name="StandingText" Text="{Binding StandingText}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
+                    <TextBox x:Name="StandingText" Text="{Binding StandingText, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
                                TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Visibility="{Binding IsHeld, Converter={StaticResource Visible}}" />
                     <Button x:Name="LetItRun" Command="{Binding StartProjectCommand}" Style="{StaticResource CommandButton}"

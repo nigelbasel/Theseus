@@ -649,6 +649,7 @@ public sealed class ChainsViewModel : ObservableObject
             .Select(link => (Link: link, State: _status.StateOf(link)))
             .Where(item => item.State is LinkState.Reported or LinkState.ReportLost)
             .Where(item => item.State != LinkState.Reported || IsOwnersToAccept?.Invoke(item.Link) != false)
+            .Where(item => cards.FirstOrDefault(card => Same(card.Key, item.Link.From)) is not { WaitsHeld: true })
             .Select(item => (item.Link, item.State,
                 SetAside: item.Link.LatestReport is { } report && _setAside.TryGetValue(item.Link.Id, out DateTimeOffset at) && at == report.AtUtc))
             .OrderBy(item => item.SetAside)

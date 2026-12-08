@@ -28,6 +28,9 @@ public sealed record PieceCard(
     /// <summary>Why it is stopped, such as "Stopped by you", shown in the view's Properties (1.1e AC 12); null when its own line says enough.</summary>
     public string? StopLine { get; init; }
 
+    /// <summary>Whether its Stop is offered: its session runs and no start or stop is under way.</summary>
+    public bool CanStop { get; init; } = true;
+
     /// <summary>Why its last start failed, when Theseus knows, or null: said beside Start again.</summary>
     public string? StartFailure { get; init; }
 

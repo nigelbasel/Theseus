@@ -86,10 +86,10 @@ public sealed class KanbanRowViewModel : ObservableObject
     public IReadOnlyList<KanbanCellViewModel> Cells { get; }
 
     /// <summary>"◆ 4 waiting", the count its tab's dot stands for; empty with none (AC 5).</summary>
-    public string WaitsText => Source.WaitingCount > 0 ? $"◆ {Source.WaitingCount} waiting" : string.Empty;
+    public string WaitsText => HasWaits ? $"◆ {Source.WaitingCount} waiting" : string.Empty;
 
     /// <summary>Whether its waits show.</summary>
-    public bool HasWaits => Source.WaitingCount > 0;
+    public bool HasWaits => Source.WaitingCount > 0 && !IsHeld;
 
     /// <summary>"Cards 12 open · 31 done", or why its file does not read (AC 7).</summary>
     public string CountsText => Source.Problem ?? $"Cards {Open} open · {Done} done";

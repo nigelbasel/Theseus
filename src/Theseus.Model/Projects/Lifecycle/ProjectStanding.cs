@@ -19,7 +19,10 @@ public sealed class ProjectStanding
     /// <param name="title">Its title, for the sentence.</param>
     /// <param name="hasSession">Whether a card, by key, has a session now.</param>
     /// <param name="now">The time now, so a stop in an earlier year gives its year.</param>
-    public ProjectStanding(TheseusSettings settings, string name, string title, Func<string, bool> hasSession, DateTimeOffset now)
+    /// <param name="members">Its cards' keys, to count those still starting; none counts none.</param>
+    /// <param name="isStarting">Whether a card, by key, is starting; none counts none.</param>
+    public ProjectStanding(TheseusSettings settings, string name, string title, Func<string, bool> hasSession, DateTimeOffset now,
+        IReadOnlyList<string>? members = null, Func<string, bool>? isStarting = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(name);
@@ -33,7 +36,8 @@ public sealed class ProjectStanding
 
         if (!stopped && runState is null)
         {
-            Kind = ProjectStandingKind.Running;
+            StillToStart = isStarting is null ? 0 : (members ?? []).Count(isStarting);
+            Kind = StillToStart > 0 ? ProjectStandingKind.Starting : ProjectStandingKind.Running;
 
             return;
         }
@@ -62,12 +66,19 @@ public sealed class ProjectStanding
     /// <summary>How many of those are still handing over.</summary>
     public int StillToEnd { get; }
 
+    /// <summary>How many of its cards are still starting.</summary>
+    public int StillToStart { get; }
+
     /// <summary>Whether it is stopping or stopped, so it holds what would start its cards.</summary>
-    public bool IsHeld => Kind != ProjectStandingKind.Running;
+    public bool IsHeld => Kind is ProjectStandingKind.Stopping or ProjectStandingKind.Stopped;
+
+    /// <summary>Whether a start or a stop is under way, so neither Start nor Stop is offered until it ends.</summary>
+    public bool IsChanging => Kind is ProjectStandingKind.Starting or ProjectStandingKind.Stopping;
 
     /// <summary>What its card, tab and All projects row say: "Stopped since 6 Dec", "Stopping: 2 of 3 sessions still to end", or nothing.</summary>
     public string Line => Kind switch
     {
+        ProjectStandingKind.Starting => StillToStart == 1 ? "Starting: 1 session still to start" : $"Starting: {StillToStart} sessions still to start",
         ProjectStandingKind.Stopping => $"Stopping: {StillToEnd} of {Sessions} sessions still to end",
         ProjectStandingKind.Stopped => $"Stopped{_sinceText}",
         _ => string.Empty,
@@ -76,6 +87,7 @@ public sealed class ProjectStanding
     /// <summary>What a command it holds says where it was pressed, naming the project and how to release it.</summary>
     public string Hold => Kind switch
     {
+        ProjectStandingKind.Starting => $"{Title} is starting: {Line.Replace("Starting: ", string.Empty, StringComparison.Ordinal)}.",
         ProjectStandingKind.Stopping => $"{Title} is stopping: {StillToEnd} of {Sessions} sessions still to end.",
         ProjectStandingKind.Stopped => $"{Title} is stopped{_sinceText}: {LetItRun} to start it again.",
         _ => string.Empty,

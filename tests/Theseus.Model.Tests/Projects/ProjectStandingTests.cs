@@ -94,6 +94,20 @@ public class ProjectStandingTests
     }
 
     [Test]
+    public void ARunningProjectWithCardsStillStarting_IsStarting_AndSaysHowMany()
+    {
+        ProjectStanding standing = new ProjectStanding(TheseusSettings.Default, "bug-fixing", "Bug fixing", _ => false, EighthDecember,
+            ["a", "b", "c"], key => key is "a" or "b");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((standing.Kind, standing.IsChanging, standing.IsHeld), Is.EqualTo((ProjectStandingKind.Starting, true, false)));
+            Assert.That(standing.Line, Is.EqualTo("Starting: 2 sessions still to start"));
+            Assert.That(standing.Hold, Is.EqualTo("Bug fixing is starting: 2 sessions still to start."));
+        });
+    }
+
+    [Test]
     public void AStopInAnEarlierYear_GivesTheYear()
     {
         TheseusSettings settings = Stopped(runState: null);

@@ -483,7 +483,7 @@
                                     <TextBlock Text="{Binding WaitsText}" FontSize="12" Foreground="{DynamicResource StateWaitingBrush}"
                                                Visibility="{Binding HasWaits, Converter={StaticResource Visible}}" />
                                     <StackPanel x:Name="RowStanding" Visibility="{Binding IsHeld, Converter={StaticResource Visible}}">
-                                        <TextBlock Text="{Binding StandingText}" FontSize="12" TextWrapping="Wrap"
+                                        <TextBox Text="{Binding StandingText, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="12" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                         <Button Style="{StaticResource LinkButton}" Command="{Binding LetItRunCommand}" IsTabStop="False" HorizontalAlignment="Left"
                                                 ToolTip="Start the project: the cards that were running when it was stopped, and its duties and queue."

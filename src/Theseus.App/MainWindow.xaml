@@ -756,15 +756,16 @@
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </DockPanel>
                             <DockPanel x:Name="ProjectStanding" Margin="0,4,0,0" LastChildFill="True"
-                                       Visibility="{Binding ShowsStanding, Converter={StaticResource BoolToVisibility}}">
+                                       Visibility="{Binding ShowsStandingLine, Converter={StaticResource BoolToVisibility}}">
                                 <Button x:Name="ProjectLetItRun" DockPanel.Dock="Right" Style="{StaticResource CommandButton}" Margin="8,0,0,0"
+                                        Visibility="{Binding ShowsStanding, Converter={StaticResource BoolToVisibility}}"
                                         Command="{Binding StartCommand}" AutomationProperties.Name="Let it run"
                                         ToolTip="Start the project: the cards that were running when it was stopped, and its duties and queue."
                                         ToolTipService.ShowOnDisabled="True">
                                     <AccessText Text="_Let it run" />
                                 </Button>
-                                <TextBlock x:Name="ProjectStopped" Text="{Binding StandingLine}" FontSize="12" VerticalAlignment="Center"
-                                           TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBox x:Name="ProjectStopped" Text="{Binding StandingLine, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="12" VerticalAlignment="Center"
+                                         TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </DockPanel>
                             <ItemsControl AutomationProperties.Name="Counts" ItemContainerStyle="{StaticResource ItemNamedByText}" x:Name="ProjectCounts" ItemsSource="{Binding Counts}" Margin="0,8,0,0" Focusable="False"
                                           Visibility="{Binding HasSentence, Converter={StaticResource BoolToVisibility}}">
@@ -1098,7 +1099,7 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="-4,4,0,0">
                             <Button Style="{StaticResource CardIcon}" Content="&#xE768;" Margin="0,0,4,0"
                                     ToolTip="{Binding PlayTooltip}" AutomationProperties.Name="{Binding PrimaryAction}"
-                                    Visibility="{Binding IsLive, Converter={StaticResource NotBoolToVisibility}}"
+                                    Visibility="{Binding ShowStart, Converter={StaticResource BoolToVisibility}}"
                                     Command="{Binding DataContext.StartCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     CommandParameter="{Binding}" />
                             <Button Style="{StaticResource CardIcon}" Content="&#xE71A;" Margin="0,0,4,0"
@@ -1114,7 +1115,12 @@
                             <TextBlock Text="&#xE71A;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16" Foreground="{DynamicResource CautionTextBrush}"
                                        Width="32" Height="32" Margin="0,0,4,0" TextAlignment="Center" Padding="0,8,0,0" Background="Transparent"
                                        ToolTip="{Binding StopTooltip}" AutomationProperties.Name="Stopping"
-                                       Visibility="{Binding IsStopping, Converter={StaticResource BoolToVisibility}}" />
+                                       Visibility="{Binding ShowStopping, Converter={StaticResource BoolToVisibility}}" />
+                            <!-- Starting…, Stopping… or Failed to start, while the card changes: the one run state every Start and Stop reads. -->
+                            <TextBox x:Name="CardRunState" Text="{Binding RunStateLine, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0"
+                                       Foreground="{DynamicResource CautionTextBrush}" TextWrapping="Wrap" MaxWidth="220"
+                                       ToolTip="{Binding RunStateLine}"
+                                       Visibility="{Binding ShowsRunState, Converter={StaticResource BoolToVisibility}}" />
                             <Button Content="Exit session" Style="{StaticResource CommandButton}" Margin="0,0,4,0"
                                     ToolTip="Type /exit into this session once more. Brings its terminal to the front."
                                     Visibility="{Binding CanCloseNow, Converter={StaticResource BoolToVisibility}}"
@@ -4039,7 +4045,7 @@
                                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                             <Button Style="{StaticResource CommandButton}" Content="{Binding Drawer.StartLabel}" Margin="0,0,8,0"
                                                     ToolTip="{Binding Drawer.Card.RestartCost}"
-                                                    Visibility="{Binding Drawer.Card.IsLive, Converter={StaticResource NotBoolToVisibility}}"
+                                                    Visibility="{Binding Drawer.Card.ShowStart, Converter={StaticResource BoolToVisibility}}"
                                                     Command="{Binding StartCardCommand}"
                                                     CommandParameter="{Binding Drawer.Card}" />
                                             <Button Style="{StaticResource CommandButton}" Content="_Stop" Margin="0,0,8,0"
@@ -4047,6 +4053,9 @@
                                                     Visibility="{Binding Drawer.Card.ShowStop, Converter={StaticResource BoolToVisibility}}"
                                                     Command="{Binding StopCardCommand}"
                                                     CommandParameter="{Binding Drawer.Card}" />
+                                            <TextBox x:Name="DrawerRunState" Text="{Binding Drawer.Card.RunStateLine, Mode=OneWay}" Style="{StaticResource ReadText}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                       Foreground="{DynamicResource CautionTextBrush}" TextWrapping="Wrap"
+                                                       Visibility="{Binding Drawer.Card.ShowsRunState, Converter={StaticResource BoolToVisibility}}" />
                                             <Button Style="{StaticResource FocusCardButton}" Content="Focus" Margin="0,0,8,0"
                                                     Command="{Binding FocusCardCommand}"
                                                     CommandParameter="{Binding Drawer.Card}" />

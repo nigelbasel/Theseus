@@ -1,7 +1,6 @@
 using Theseus.Model.Duties.UseCases;
 using Theseus.Model.Locks;
 using Theseus.Model.Projects;
-using Theseus.Model.Settings;
 
 namespace Theseus.App.ViewModels;
 
@@ -11,7 +10,6 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel
 {
-    private HashSet<string> _stopped = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _canStop = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The machine's lock book, so Stop the project can release a stopped card's holds; null releases none.</summary>
@@ -37,32 +35,25 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void WireStopping(ProjectCardViewModel card, Func<bool> canLaunch)
     {
-        card.StopCommand ??= _commands.Track(new Command(_ => Stopper.Stop(card.OnBoard), _ => _canStop.Contains(card.Name) && !card.IsStopping, card));
+        card.StopCommand ??= _commands.Track(new Command(_ => Stopper.Stop(card.OnBoard), _ => _canStop.Contains(card.Name) && !card.IsChanging, card));
         card.StartCommand ??= _commands.Track(new Command(_ => Runner.Start(card.OnBoard),
-            _ => (card.StartPlan is { CanStart: true } && canLaunch()) || _stopped.Contains(card.Name) || card.ShowsStanding, card));
+            _ => !card.IsChanging && ((card.StartPlan is { CanStart: true } && canLaunch()) || card.ShowsStanding), card));
     }
 
     /// <summary>
     /// Once per refresh: releases the locks of each stopped project's cards whose sessions have ended, and works out which
-    /// projects are stopped and which have anything to stop.
+    /// projects have anything to stop.
     /// </summary>
     private void RefreshStopping(IReadOnlyList<ProjectCardViewModel> projects)
     {
         ProjectShutdown stopper = Stopper;
-        TheseusSettings settings = _settings.Read();
 
-        if (settings.StoppedProjects.Count > 0)
+        foreach (ProjectCardViewModel project in _settings.Read().StoppedProjects.Count > 0 ? projects : [])
         {
-            foreach (ProjectCardViewModel project in projects)
-            {
-                stopper.ReleaseDue(project.Name, project.MemberKeys);
-            }
-
-            settings = _settings.Read();
+            stopper.ReleaseDue(project.Name, project.MemberKeys);
         }
 
-        _stopped = [.. projects.Where(project => ProjectStops.IsStopped(settings, project.Name)).Select(project => project.Name)];
-        _canStop = [.. projects.Where(project => stopper.CanStop(project.OnBoard)).Select(project => project.Name)];
+        _canStop = [.. projects.Where(project => !project.IsChanging && stopper.CanStop(project.OnBoard)).Select(project => project.Name)];
         _commands.RaiseAll();
     }
 }

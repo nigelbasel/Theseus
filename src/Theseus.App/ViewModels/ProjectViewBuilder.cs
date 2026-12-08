@@ -64,7 +64,8 @@ internal sealed class ProjectViewBuilder
         _view.Rounds = Kept(_view.Rounds, [.. tree.Rounds.Select((round, index) => RoundFor(round, tree.Rounds.ElementAtOrDefault(index + 1)?.Round,
             index == tree.Rounds.Count - 1, file, byPiece))], round => round.Round.Number, (old, fresh) => old.Refresh(fresh));
 
-        _view.Waits = Lines(_view.Waits, [.. source.Overview.Waits.Select(item => _waitLines.Line(item, source.Reading.Name)).OfType<WaitItemViewModel>()]);
+        _view.Waits = Lines(_view.Waits, source.Tabs.Any(tab => tab.IsHeld && string.Equals(tab.Name, source.Reading.Name, StringComparison.OrdinalIgnoreCase)) ? []
+            : [.. source.Overview.Waits.Select(item => _waitLines.Line(item, source.Reading.Name)).OfType<WaitItemViewModel>()]);
         _view.OtherWaits = Lines(_view.OtherWaits,
             [.. source.Overview.Others.Select(item => _waitLines.Line(item, source.Reading.Name, answerable: false)).OfType<WaitItemViewModel>()]);
         FillCounts();

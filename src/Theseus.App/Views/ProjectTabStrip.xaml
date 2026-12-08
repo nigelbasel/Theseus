@@ -79,7 +79,7 @@
                                         <TextBlock x:Name="TabTitle" Text="{Binding Title}" FontSize="14" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource ProjectTabTextBrush}" />
                                         <!-- A stopping or stopped project: the pause mark, with the words in the tab's tooltip and name. -->
-                                        <TextBlock x:Name="HeldMark" Text="⏸" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        <TextBlock x:Name="HeldMark" Text="⏸" FontSize="12" Margin="4,0,0,0" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource ProjectTabTextBrush}" IsHitTestVisible="False"
                                                    Visibility="{Binding IsHeld, Converter={StaticResource Visible}}" />
                                         <!-- Waits for you has something (board-small-changes item 2): the banner's own brush, and the

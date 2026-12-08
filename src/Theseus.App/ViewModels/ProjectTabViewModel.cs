@@ -31,7 +31,7 @@ public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen,
     public int WaitingCount { get; init; }
 
     /// <summary>Whether its dot shows.</summary>
-    public bool HasWaiting => WaitingCount > 0;
+    public bool HasWaiting => WaitingCount > 0 && !IsHeld;
 
     /// <summary>"3 waiting for you": the dot in words, for its tooltip and name, since a state is never colour alone.</summary>
     public string WaitingText => $"{WaitingCount} waiting for you";
