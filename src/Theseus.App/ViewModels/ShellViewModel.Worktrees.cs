@@ -15,6 +15,10 @@ public sealed partial class ShellViewModel
 {
     private IGit? _git;
     private StartRefusals? _startRefusals;
+    private WorktreeStarts? _worktreeStarts;
+
+    /// <summary>Makes a start's worktrees; the app sets it to make them off the window's thread.</summary>
+    public WorktreeStarts WorktreeStarts => _worktreeStarts ??= new WorktreeStarts(() => Git, WorktreeRequestFor);
 
     /// <summary>The git every worktree is made and removed with; settable so a test can watch it.</summary>
     internal IGit Git
@@ -27,14 +31,14 @@ public sealed partial class ShellViewModel
     /// The card with its repos ready, or null with the refusal added when it must not start (AC 7, 9). A card in no
     /// project, on a trunk or none, or with either folder unset, comes back as it went in (AC 1).
     /// </summary>
-    private Workstream? WithWorktrees(Workstream workstream, List<string> refusals, List<string> notes)
+    private Workstream? WithWorktrees(Workstream workstream, List<string> refusals, List<string> notes, WorktreePreparation? preparation = null)
     {
         if (WorktreeRequestFor(workstream) is not { } request)
         {
             return workstream;
         }
 
-        WorktreePreparation prepared = new WorktreePreparer(Git).Prepare(request);
+        WorktreePreparation prepared = preparation ?? WorktreeStarts.Prepare(request);
 
         if (!prepared.MayStart)
         {
@@ -47,26 +51,12 @@ public sealed partial class ShellViewModel
 
         StartRefusals.Forget(workstream.Key);
 
-        if (prepared.Repos.Count == 0)
-        {
-            return workstream;
-        }
-
-        if (prepared.Notice is { } notice)
+        if (prepared.Repos.Count > 0 && prepared.Notice is { } notice)
         {
             notes.Add($"{workstream.Title} {notice}.");
         }
 
-        List<string> added = prepared.Folders
-            .Where(folder => !workstream.AddDirectories.Any(existing => SameFolder(existing, folder)))
-            .ToList();
-        Workstream ready = workstream with
-        {
-            AddDirectories = [.. workstream.AddDirectories, .. added],
-            StartInstruction = string.IsNullOrWhiteSpace(workstream.StartInstruction)
-                ? prepared.Opening
-                : $"{workstream.StartInstruction}{Environment.NewLine}{Environment.NewLine}{prepared.Opening}",
-        };
+        (Workstream ready, IReadOnlyList<string> added) = WorktreeStarts.Ready(workstream, prepared, SameFolder);
 
         if (added.Count > 0)
         {

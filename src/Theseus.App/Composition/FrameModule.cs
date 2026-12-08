@@ -109,6 +109,7 @@ public sealed class FrameModule(StartupState startup)
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
 
         shell.ReadOffThread = read => Task.Run(read);
+        shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
         startup.App!.Resources[DiagramPictures.ResourceKey] = services.GetRequiredService<DiagramPictures>();
         shell.BusyLine.ShowBusy = () => new Theseus.App.Platform.BusyCursor(System.Windows.Threading.Dispatcher.CurrentDispatcher);
         shell.Refresh();

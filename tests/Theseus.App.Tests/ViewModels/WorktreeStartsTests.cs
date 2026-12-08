@@ -1,0 +1,108 @@
+using Theseus.App.ViewModels;
+using Theseus.Model.Domain;
+using Theseus.Model.Worktrees;
+
+namespace Theseus.Tests.ViewModels;
+
+/// <summary>
+/// A start's worktrees made off the window's thread: the caller returns at once and the cards launch once git is done; a
+/// start counted as soon as it returns makes them in place; a card still being made ready is not started twice; and a
+/// git failure launches nothing and says why.
+/// </summary>
+[TestFixture]
+public class WorktreeStartsTests
+{
+    private readonly List<string> _said = [];
+    private readonly List<string> _failures = [];
+    private readonly List<IReadOnlyList<Workstream>> _launched = [];
+    private TaskCompletionSource _gitDone = null!;
+    private WorktreeStarts _starts = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _said.Clear();
+        _failures.Clear();
+        _launched.Clear();
+        _gitDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _starts = new WorktreeStarts(() => new RefusingGit(), workstream => new WorktreeRequest(workstream.Key, null, null, null,
+            "Project", null, null, null))
+        {
+            OffThread = async prepare =>
+            {
+                await _gitDone.Task;
+
+                return prepare();
+            },
+        };
+    }
+
+    [Test]
+    public void AStartWhoseGitIsSlow_ReturnsAtOnce_AndLaunchesOnceGitIsDone()
+    {
+        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+
+        Assert.That(_launched, Is.Empty);
+        Assert.That(_said, Has.One.StartsWith("Making the worktrees for a"));
+
+        _gitDone.SetResult();
+
+        Assert.That(() => _launched, Has.Count.EqualTo(1).After(5000, 20));
+        Assert.That(_launched[0].Single().Key, Is.EqualTo("a"));
+    }
+
+    [Test]
+    public void AStartCountedAsSoonAsItReturns_MakesItsWorktreesInPlace()
+    {
+        _starts.Start([Card("a")], inPlace: true, _said.Add, _failures.Add, Launch);
+
+        Assert.That(_launched, Has.Count.EqualTo(1));
+        Assert.That(_said, Is.Empty);
+    }
+
+    [Test]
+    public void ACardStillBeingMadeReady_IsNotStartedASecondTime()
+    {
+        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+
+        Assert.That(_said, Has.One.Contains("is already starting"));
+
+        _gitDone.SetResult();
+
+        Assert.That(() => _launched, Has.Count.EqualTo(1).After(5000, 20));
+        Assert.That(_launched, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void AGitFailure_LaunchesNothing_SaysWhy_AndTheCardCanBeStartedAgain()
+    {
+        _gitDone.SetException(new IOException("the disk is full"));
+
+        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+
+        Assert.That(() => _failures, Has.One.Contains("the disk is full").After(5000, 20));
+        Assert.That(_launched, Is.Empty);
+
+        _starts.Start([Card("a")], inPlace: true, _said.Add, _failures.Add, Launch);
+
+        Assert.That(_launched, Has.Count.EqualTo(1));
+    }
+
+    private void Launch(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> prepared)
+    {
+        lock (_launched)
+        {
+            _launched.Add(workstreams);
+        }
+    }
+
+    private static Workstream Card(string key) => new Workstream(key, key, "#C0392B", ColorIsManual: true, Path.GetTempPath(), [],
+        "Carry on.", 1, "Today", IsBlocked: false, ReopenTomorrow: false, IsArchived: false, LastSessionId: null, [], null,
+        DateTimeOffset.UtcNow);
+
+    private sealed class RefusingGit : IGit
+    {
+        public GitResult Run(string workingDirectory, params string[] arguments) => new(1, string.Empty, "not a repository");
+    }
+}
