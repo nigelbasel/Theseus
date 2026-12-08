@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Theseus.Model.Diagnostics;
 
 namespace Theseus.Tests.Performance;
@@ -47,6 +48,23 @@ public class WindowThreadBudgetTests
 
         Assert.That(held.Where(step => step.Took.TotalMilliseconds > _allowed).Select(step => $"{step.Name} {step.Took.TotalMilliseconds:0} ms"),
             Is.Empty, $"each step may hold the window's thread for {_allowed:0} ms");
+    }
+
+    [Test]
+    public void ACommandsRefresh_GivesTheWindowBack_WithinTheBudget()
+    {
+        double fastest = double.MaxValue;
+
+        for (int press = 0; press < 3; press++)
+        {
+            Stopwatch held = Stopwatch.StartNew();
+            _shell.Shell.Refresh();
+            fastest = Math.Min(fastest, held.Elapsed.TotalMilliseconds);
+            _shell.Shell.Reconcile.RunInBackground().GetAwaiter().GetResult();
+            _shell.Settle();
+        }
+
+        Assert.That(fastest, Is.LessThanOrEqualTo(_allowed), "a command's refresh reads in the background, after the command has returned");
     }
 
     // Each step at its fastest of three passes, so a pass a busy machine disturbed does not fail it.

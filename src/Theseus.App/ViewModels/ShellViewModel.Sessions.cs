@@ -1599,8 +1599,7 @@ public sealed partial class ShellViewModel
             $"Continue the {session.Name} work. Read the session's own notes before changing anything.");
 
         _plans.Write(key, plan);
-
-        Refresh();
+        Board.ShowWritten(key);
 
         Notice = $"Created {session.Name} and adopted the running session.";
     }

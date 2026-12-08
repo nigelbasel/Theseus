@@ -524,6 +524,24 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>Reads the plans and sidecars and rebuilds the board from them.</summary>
     public void Refresh() => Apply(ReadPlans());
 
+    /// <summary>Reads the rest of what the board shows again after a change, in the background. Set by the shell.</summary>
+    public Action RefreshRest { get; set; } = () => { };
+
+    /// <summary>
+    /// Puts the plan just written under <paramref name="key"/> on the board at once, for a command that reads its card next,
+    /// with the other plans as last read; the rest is read again in the background.
+    /// </summary>
+    public void ShowWritten(string key)
+    {
+        if (_plans.TryRead(key) is { } plan)
+        {
+            PlanReading last = LastPlans ?? ReadPlans();
+            Apply(new PlanReading(new Dictionary<string, SessionPlan>(last.Plans, StringComparer.OrdinalIgnoreCase) { [key] = plan }, last.Unreadable));
+        }
+
+        RefreshRest();
+    }
+
     /// <summary>The reading of the plans, which runs on any thread and gives their apply, which runs here.</summary>
     public Func<Action> Reading() => () =>
     {

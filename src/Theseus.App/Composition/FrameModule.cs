@@ -111,7 +111,7 @@ public sealed class FrameModule(StartupState startup)
         shell.ReadOffThread = read => Task.Run(read);
         startup.App!.Resources[DiagramPictures.ResourceKey] = services.GetRequiredService<DiagramPictures>();
         shell.BusyLine.ShowBusy = () => new Theseus.App.Platform.BusyCursor(System.Windows.Threading.Dispatcher.CurrentDispatcher);
-        shell.Refresh();
+        shell.Reconcile.Run();
         services.GetRequiredService<ProposalsViewModel>().Update();
         shell.ApplyTheme();
     }
