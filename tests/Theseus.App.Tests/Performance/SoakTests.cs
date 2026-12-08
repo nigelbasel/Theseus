@@ -35,6 +35,7 @@ public class SoakTests
     private static readonly TimeSpan LockBudget = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan WindowBudget = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan StuckBoard = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(15);
 
     private readonly SoakLatencies _latencies = new();
     private long _lastRelease = Stopwatch.GetTimestamp();
@@ -82,18 +83,30 @@ public class SoakTests
         Assert.That(server.Start(), Is.True, "the soak server could not listen");
 
         using HttpClient client = new() { Timeout = TimeSpan.FromMinutes(5) };
-        DateTime until = DateTime.UtcNow + profile.Duration;
+        DateTime until = DateTime.UtcNow + WarmUp + profile.Duration;
         using LoadGenerator? load = profile.MachineLoad ? new LoadGenerator(profile.MemoryFloorBytes) : null;
         using SoakHeadless headless = new(window.Dispatcher, paths.Root, _latencies, profile.SlowStart);
+        using SoakStallWatch stalls = new(_latencies);
         List<Task> work = [.. Enumerable.Range(0, profile.Sessions).Select(session => Session(client, port, session, profile, until))];
         work.AddRange(Enumerable.Range(0, profile.LockPollers).Select(poller => Poller(client, port, poller, profile, until)));
         work.Add(Headless(headless, profile, until));
+        await Task.Delay(WarmUp);
+        IReadOnlyList<(string Name, double Milliseconds)> warming = _latencies.Restart();
+        TimeSpan pausedBefore = GC.GetTotalPauseDuration();
+        int fullBefore = GC.CollectionCount(2);
 
         await Task.WhenAll(work);
         TimeSpan stillHeld = window.Silent;
         _latencies.Add("window still held at the end", stillHeld.TotalMilliseconds);
 
-        string report = Report(profile, load?.HeldBytes ?? 0);
+        string report = Report(profile, load?.HeldBytes ?? 0)
+            + string.Create(CultureInfo.InvariantCulture,
+                $"{Environment.NewLine}Garbage collection: {(GC.GetTotalPauseDuration() - pausedBefore).TotalMilliseconds:0} ms paused in all, "
+                + $"{GC.CollectionCount(2) - fullBefore} full collections.{Environment.NewLine}")
+            + Outliers()
+            + $"{Environment.NewLine}Not counted: the first {WarmUp.TotalSeconds:0} s, as a cold process starts every session at once. Its slowest: "
+            + string.Join(", ", warming.Select(each => string.Create(CultureInfo.InvariantCulture, $"{each.Name} {each.Milliseconds:0} ms")))
+            + $".{Environment.NewLine}";
         TestContext.Out.WriteLine(report);
 
         if (Environment.GetEnvironmentVariable("THESEUS_SOAK_REPORT") is { Length: > 0 } output)
@@ -223,6 +236,23 @@ public class SoakTests
             table.AppendLine(CultureInfo.InvariantCulture,
                 $"| {name} | {sorted.Count} | {At(sorted, 0.5):0} | {At(sorted, 0.95):0} | {sorted[^1]:0} | "
                 + $"{(budget == double.MaxValue ? "" : sorted.Count(each => each > budget).ToString(CultureInfo.InvariantCulture))} |");
+        }
+
+        return table.ToString();
+    }
+
+    private string Outliers()
+    {
+        StringBuilder table = new StringBuilder()
+            .AppendLine()
+            .AppendLine("The slowest, with the time each ended:")
+            .AppendLine()
+            .AppendLine("| Ended | Measure | ms |")
+            .AppendLine("|---|---|---|");
+
+        foreach ((DateTime at, string name, double milliseconds) in _latencies.Outliers().Take(25))
+        {
+            table.AppendLine(CultureInfo.InvariantCulture, $"| {at:HH:mm:ss.fff} | {name} | {milliseconds:0} |");
         }
 
         return table.ToString();
