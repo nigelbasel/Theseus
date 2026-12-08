@@ -9,6 +9,9 @@ internal sealed class FakePanel
     /// <summary>The panel's tab, as the side panel's selector names it.</summary>
     public string TabText => "Locks";
 
+    /// <summary>The lock panel's line for a run held back for memory; empty when none.</summary>
+    public string MemoryHold => string.Empty;
+
     /// <summary>Opens or closes the panel.</summary>
     public RecordingCommand ToggleCommand { get; } = new();
 }

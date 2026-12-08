@@ -29,7 +29,7 @@ function listing(done) {
 }
 
 function announceWaitIfHeldByAnother(command, finish) {
-  const request = /ndc-test-lock\.sh"?\s+(run|wait)\s+"([^"]*)"\s+"([^"]*)"/.exec(command);
+  const request = /ndc-test-lock\.sh"?\s+(run|wait|queue)\s+"([^"]*)"\s+"([^"]*)"/.exec(command);
   if (!request) {
     finish();
     return;
@@ -44,7 +44,8 @@ function announceWaitIfHeldByAnother(command, finish) {
     } else if (state.status === 'refused') {
       process.stdout.write(JSON.stringify({ systemMessage: `Theseus refused the lock listing: ${state.detail}` }));
     } else if (lock && lock.holder && lock.holder.who !== request[2]) {
-      const waits = request[1] === 'wait' || /NDC_TEST_LOCK_WAIT=[1-9]\d*/.test(command);
+      const waits = request[1] !== 'run' || /NDC_TEST_LOCK_WAIT=[1-9]\d*/.test(command);
+
       const queued = (lock.waiting || []).length;
       process.stdout.write(JSON.stringify({
         systemMessage:
@@ -243,9 +244,11 @@ process.stdin.on('end', () => {
     `this machine's Docker and CPU and concurrent runs fail like real defects.\n` +
     `Run it as:\n` +
     `  ${runner} run "<your session name>" "<suite or build>" -- <the same command>\n` +
-    `Check who holds it: ${runner} status. If busy, queue: in the background, ${runner} wait "<your session name>" ` +
-    `"<suite or build>" -- <the same command>, then run the command with ${runner} run --token <token> -- <the same command> in a fresh ` +
-    `background call; tell the user you are waiting. If it is urgent, tell the user. ` +
+    `Check who holds it: ${runner} status. If busy, queue: from a session Theseus launched, ${runner} queue "<your session name>" ` +
+    `"<suite or build>" -- <the same command>, which returns at once and leaves nothing running; Theseus tells you with your next turn when ` +
+    `it is granted, and you then start ${runner} run --token <token> -- <the same command> within 10 minutes, in a background call. ` +
+    `From any other session, in the background, ${runner} wait "<your session name>" "<suite or build>" -- <the same command>, then ` +
+    `run --token in a fresh background call. Tell the user you are waiting. If it is urgent, tell the user. ` +
     `Never ask the holder to stop or give way, and never kill a run to free the lock. Verify locally before pushing; do not offload verification to CI. ` +
     `Unit suites (*.UnitTests, *.Unit.Tests, Api.Mcp.Tests) are not blocked. ` +
     `Run a build, its unit suites and its container suites as separate steps, each held only for what it needs: ` +
