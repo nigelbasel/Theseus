@@ -147,7 +147,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 workItems: provider.GetRequiredService<WorkItemBook>(),
                 control: new DispatchedWorkstreamControl(shell.WorkstreamControl, dispatcher,
                     new Theseus.Model.Mcp.BoardPatience(Theseus.Model.Mcp.BoardPatience.Default), TellOnBoard),
-                gates: new DiagramCheckedSpecGates(new DispatchedSpecGates(shell.SpecGatesOnBoard, dispatcher),
+                gates: new DiagramCheckedSpecGates(new DispatchedSpecGates(shell.SpecGatesOnBoard, dispatcher, new Theseus.Model.Mcp.BoardPatience(Theseus.Model.Mcp.BoardPatience.Default)),
                     key => SpecTextOf(shell, dispatcher, key), provider.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>()),
                 // Read off the UI thread: the log has its own lock, and a board busy with a dialog must not lose what it marks
                 // read (review of PR 6, finding 2).
