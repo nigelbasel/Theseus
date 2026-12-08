@@ -165,8 +165,10 @@ public sealed partial class ShellViewModel
     /// <summary>Applies the remembered theme at startup.</summary>
     public void ApplyTheme() => ThemeApplier.Apply(_theme);
 
-    /// <summary>Re-reads the plans, the board and the live sessions, here and now, for a command that reads the board next.</summary>
-    public void Refresh() => Reconcile.Run();
+    /// <summary>Re-reads the plans, the board and the live sessions in the background, after a command has changed them.</summary>
+    public void Refresh() => Refreshes.Request();
+
+    internal Theseus.App.Services.RefreshBatch Refreshes => _refreshes ??= new Theseus.App.Services.RefreshBatch(async () => await Reconcile.RunInBackground(afterAChange: true));
 
     /// <summary>Re-reads as Refresh does, with the reading off the window's thread, for a trigger that does not read the board next.</summary>
     public async void RefreshInBackground() => await Reconcile.RunInBackground();
@@ -226,6 +228,7 @@ public sealed partial class ShellViewModel
     ], () => Steps, read => ReadOffThread is { } offThread ? offThread(read) : Task.FromResult(read()));
 
     private Reconciliation? _reconcile;
+    private Theseus.App.Services.RefreshBatch? _refreshes;
 
     /// <summary>
     /// <para>Cheap enough to call whenever the window is looked at: two file timestamps unless something changed.</para>

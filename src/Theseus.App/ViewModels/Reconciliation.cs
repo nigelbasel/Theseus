@@ -7,7 +7,8 @@ namespace Theseus.App.ViewModels;
 /// Runs the refresh's steps in order, each timed. <see cref="Run"/> runs a whole pass on the calling thread, for a
 /// command that reads the board straight after. <see cref="RunInBackground"/> does each reading step's reading off the
 /// window's thread, so the window answers while the files are read. A pass asked for while one is running is never
-/// nested inside it: the asks merge into one more pass, run as soon as the current one ends.
+/// nested inside it: the asks merge into one more pass, run as soon as the current one ends, and each ask is answered
+/// when that pass has applied, so a command that awaits it sees what it changed.
 /// </summary>
 public sealed class Reconciliation
 {
@@ -22,6 +23,7 @@ public sealed class Reconciliation
     private bool _inBackground;
     private bool _againInBackground;
     private int _generation;
+    private TaskCompletionSource? _nextPass;
 
     /// <summary>Runs <paramref name="steps"/> in the order given, timed by whichever timer <paramref name="timer"/> gives at the time.</summary>
     /// <param name="steps">The steps.</param>
@@ -56,25 +58,40 @@ public sealed class Reconciliation
 
     /// <summary>
     /// Every step that is due, with each reading done off the window's thread. Asks made while one runs make one more,
-    /// after it. A pass run in place meanwhile makes this one stop, since what it read is older.
+    /// after it, and are answered when it has applied. A pass run in place meanwhile makes this one stop, since what it
+    /// read is older.
     /// </summary>
-    public async Task RunInBackground()
+    /// <param name="afterAChange">
+    /// Whether the asker has just changed what the steps read, as a command has, so a reading under way is older and is
+    /// dropped. A watcher's ask is not, so a stream of them never keeps a pass from finishing.
+    /// </param>
+    public Task RunInBackground(bool afterAChange = false)
     {
         if (_running)
         {
             _againProjectionOnly = false;
             _again = true;
 
-            return;
+            return Task.CompletedTask;
         }
 
         if (_inBackground)
         {
             _againInBackground = true;
 
-            return;
+            if (afterAChange)
+            {
+                _generation++;
+            }
+
+            return (_nextPass ??= new TaskCompletionSource()).Task;
         }
 
+        return BackgroundPassesAsync();
+    }
+
+    private async Task BackgroundPassesAsync()
+    {
         _inBackground = true;
 
         try
@@ -82,13 +99,25 @@ public sealed class Reconciliation
             do
             {
                 _againInBackground = false;
-                await BackgroundPassAsync(_generation);
+                TaskCompletionSource? answered = _nextPass;
+                _nextPass = null;
+
+                try
+                {
+                    await BackgroundPassAsync(_generation);
+                }
+                finally
+                {
+                    answered?.TrySetResult();
+                }
             }
             while (_againInBackground);
         }
         finally
         {
             _inBackground = false;
+            _nextPass?.TrySetResult();
+            _nextPass = null;
         }
     }
 

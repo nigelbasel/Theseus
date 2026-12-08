@@ -31,6 +31,9 @@ public sealed record PieceCard(
     /// <summary>Whether its Stop is offered: its session runs and no start or stop is under way.</summary>
     public bool CanStop { get; init; } = true;
 
+    /// <summary>What the owner holds its review and tests by, such as its project stopped, or null when nothing he chose does.</summary>
+    public string? ChecksHeld { get; init; }
+
     /// <summary>Why its last start failed, when Theseus knows, or null: said beside Start again.</summary>
     public string? StartFailure { get; init; }
 

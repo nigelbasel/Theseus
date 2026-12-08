@@ -348,7 +348,7 @@ public sealed partial class ShellViewModel
             ? plan with { Prompt = updater.Prompt }
             : new SessionPlan(_plans.Keys().Count + 1, updater.Title, ProjectCardViewModel.NoColour, updater.WorkingDirectory, [],
                 null, _clock.UtcNow.ToLocalTime().ToString("s"), updater.Prompt));
-        Refresh();
+        Board.ShowWritten(key);
 
         if (Board.Card(key) is not { } card)
         {
@@ -575,7 +575,7 @@ public sealed partial class ShellViewModel
     private void ApplyHoldouts(HoldoutConventionLookup conventions, HoldoutReading reading)
     {
         _conventions.Remember(conventions);
-        _holdouts.Apply(reading, HoldoutConventionOf);
+        _holdouts.Apply(reading, project => _conventions.Of(conventions, project));
 
         if (HoldoutFolderFile.Write(HoldoutFolderFile.PathIn(), _holdouts.GuardedEntries))
         {
@@ -636,7 +636,7 @@ public sealed partial class ShellViewModel
         _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, writer.Title, card.Workstream.ColorHex,
             writer.WorkingDirectory, writer.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), writer.Prompt));
 
-        Refresh();
+        Board.ShowWritten(key);
         Board.Place(key, card.Column, card.Workstream.Area);
 
         if (Board.Card(key) is not { } created)
@@ -773,7 +773,7 @@ public sealed partial class ShellViewModel
         _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, verifier.Title, card.Workstream.ColorHex,
             verifier.WorkingDirectory, verifier.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), verifier.Prompt));
 
-        Refresh();
+        Board.ShowWritten(key);
         Board.Place(key, card.Column, card.Workstream.Area);
 
         // Without the card there is no role to give it, and a card with no role must not be linked as a verifier
@@ -890,7 +890,7 @@ public sealed partial class ShellViewModel
 
         _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, lead.Title, ProjectCardViewModel.NoColour, lead.WorkingDirectory, [],
             null, _clock.UtcNow.ToLocalTime().ToString("s"), lead.Prompt));
-        Refresh();
+        Board.ShowWritten(key);
 
         if (Board.Card(key) is not { } card)
         {
@@ -1404,7 +1404,7 @@ public sealed partial class ShellViewModel
             ProjectOverview overview = project.Overview(new ProjectOverviewFacts(
                 Chains?.Proposals?.Pending.Select(row => row.Proposal) ?? [], StartRequests.Pending, key => Board.Card(key)?.Title ?? key)
             {
-                WrongVerifiers = WrongVerifiersOf(reading.Name),
+                WrongVerifiers = WrongVerifiersOf(reading.Name, facts.Conventions),
                 ClearUpNotice = ClearUpNoticeOf(reading),
                 Underway = new ChecksUnderway(pieces).Lines,
                 OtherWaits = HeadlessWaitsOf(reading, cards),
@@ -1720,6 +1720,7 @@ public sealed partial class ShellViewModel
             HasRun = HasRun(card),
             StartFailure = _verifierStartFailures.GetValueOrDefault(card.Key) ?? card.RunState.FailureReason,
             ChecksFor = card.Workstream.ChecksFor,
+            ChecksHeld = CheckHolds.OwnerOf(card.Key),
             IsStarting = _launcher.InFlight.IsInFlight(card.Key),
             IsHeadless = Headless?.Holds(card.Key) == true,
             IsObsolete = IsObsolete(card),

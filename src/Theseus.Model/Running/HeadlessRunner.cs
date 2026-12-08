@@ -79,6 +79,9 @@ public sealed class HeadlessRunner
     /// <summary>Reads a card's repositories' HEAD commits, before and after a run, to see whether it committed.</summary>
     public Func<IEnumerable<string>, IReadOnlyDictionary<string, string>> Heads { get; set; } = RunProgress.Heads;
 
+    /// <summary>Runs a write to a run's stdin; in the background, so a child slow to read it holds up nothing else.</summary>
+    public Action<Action> WriteInput { get; init; } = write => Task.Run(write);
+
     /// <summary>How many headless runs are going.</summary>
     public int Running => _queue.Running;
 
@@ -287,9 +290,19 @@ public sealed class HeadlessRunner
         {
             HeadlessRunAction action;
 
-            lock (each)
+            // The tick runs on the window's thread: a run busy with its output is checked on the next tick, not waited for.
+            if (!Monitor.TryEnter(each))
+            {
+                continue;
+            }
+
+            try
             {
                 action = each.Run.Tick(now);
+            }
+            finally
+            {
+                Monitor.Exit(each);
             }
 
             if (action == HeadlessRunAction.EndProcess)
@@ -429,7 +442,7 @@ public sealed class HeadlessRunner
 
         Directory.CreateDirectory(_logFolder);
         List<string> folders = new[] { workstream.WorkingDirectory }.Concat(workstream.AddDirectories).ToList();
-        BufferedInput input = new BufferedInput();
+        BufferedInput input = new BufferedInput(WriteInput);
         Active active = new Active(submission, Path.Combine(_logFolder, $"{start.RunId:N}.jsonl"), Heads(folders), folders,
             new HeadlessRun(start, input, _clock.UtcNow), input, spec.Prompt, spec.Mode);
 
@@ -633,56 +646,75 @@ public sealed class HeadlessRunner
     }
 
     // The run is created before its process, so the first line it writes has a run to read it; what the run writes
-    // before the process exists is held until it does.
-    private sealed class BufferedInput : IHeadlessInput
+    // before the process exists is held until it does. A line is written to the process by WriteInput, never by the
+    // caller: the caller holds the run's lock, and a child slow to read its stdin would hold that lock with it, stalling
+    // the tick and the reading of the child's own output, which the child waits on before it reads.
+    private sealed class BufferedInput(Action<Action> writeInput) : IHeadlessInput
     {
         private readonly Lock _gate = new();
-        private readonly List<string> _held = [];
+        private readonly Queue<Action<IHeadlessInput>> _pending = [];
         private IHeadlessInput? _target;
-        private bool _closed;
+        private bool _writing;
 
         public void Attach(IHeadlessInput target)
         {
             lock (_gate)
             {
                 _target = target;
-
-                foreach (string line in _held)
-                {
-                    target.WriteLine(line);
-                }
-
-                _held.Clear();
-
-                if (_closed)
-                {
-                    target.Close();
-                }
             }
+
+            WriteHeld();
         }
 
-        public void WriteLine(string line)
+        public void WriteLine(string line) => Hold(target => target.WriteLine(line));
+
+        public void Close() => Hold(target => target.Close());
+
+        private void Hold(Action<IHeadlessInput> write)
         {
             lock (_gate)
             {
-                if (_target is null)
-                {
-                    _held.Add(line);
-                }
-                else
-                {
-                    _target.WriteLine(line);
-                }
+                _pending.Enqueue(write);
             }
+
+            WriteHeld();
         }
 
-        public void Close()
+        private void WriteHeld()
         {
             lock (_gate)
             {
-                _closed = true;
-                _target?.Close();
+                if (_target is null || _writing || _pending.Count == 0)
+                {
+                    return;
+                }
+
+                _writing = true;
             }
+
+            writeInput(() =>
+            {
+                while (true)
+                {
+                    Action<IHeadlessInput> next;
+                    IHeadlessInput target;
+
+                    lock (_gate)
+                    {
+                        if (_pending.Count == 0)
+                        {
+                            _writing = false;
+
+                            return;
+                        }
+
+                        next = _pending.Dequeue();
+                        target = _target!;
+                    }
+
+                    next(target);
+                }
+            });
         }
     }
 }

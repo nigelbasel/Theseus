@@ -35,6 +35,7 @@ public sealed class RunEndings
     private readonly DateTimeOffset _watchingSince;
     private readonly HashSet<Guid> _seenLive = [];
     private readonly Dictionary<Guid, DateTimeOffset> _firstMissed = [];
+    private readonly Lock _gate = new();
 
     /// <summary>Creates the sweep, told when this application began watching the registry.</summary>
     public RunEndings(DateTimeOffset watchingSince) => _watchingSince = watchingSince;
@@ -52,6 +53,15 @@ public sealed class RunEndings
         ArgumentNullException.ThrowIfNull(log);
         ArgumentNullException.ThrowIfNull(live);
 
+        // A refresh reconciles off the window's thread while a command may do it on the window's thread.
+        lock (_gate)
+        {
+            return ReconcileNow(log, live, now);
+        }
+    }
+
+    private IReadOnlyList<SessionRun> ReconcileNow(IRunLog log, IReadOnlyList<LiveSession> live, DateTimeOffset now)
+    {
         IReadOnlyList<SessionRun> runs = log.Read();
         HashSet<Guid> running = RunsWithAProcess(runs, live);
         bool wrote = false;

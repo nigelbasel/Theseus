@@ -123,6 +123,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _isToolbarVisible = !settings.Read().ToolbarHidden;
         _isStatusBarVisible = !settings.Read().StatusBarHidden;
         Board.ChainOf = key => Chains?.ChainName(key);
+        Board.RefreshRest = Refresh;
         Board.WaitsOnOwner = key => Chains?.NeedsYou.Any(row => string.Equals(row.Link.From, key, StringComparison.OrdinalIgnoreCase)) == true;
         _transcripts.Changed += (_, _) => ApplyTranscripts();
 
@@ -282,7 +283,7 @@ public sealed partial class ShellViewModel : ObservableObject
             created =>
             {
                 string? into = TakeNewIntoProject();
-                Refresh();
+                Board.ShowWritten(created.Key);
                 Board.Place(created.Key, created.Stage, created.Area);
 
                 if (created.ParentKey is { } parent)
