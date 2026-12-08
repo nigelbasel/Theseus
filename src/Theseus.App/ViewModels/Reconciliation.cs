@@ -36,6 +36,9 @@ public sealed class Reconciliation
         _offThread = offThread ?? (read => Task.FromResult(read()));
     }
 
+    /// <summary>Names a step's reading on screen while it runs in the background, until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? ShowReading { get; set; }
+
     /// <summary>The steps, in the order they run.</summary>
     public IReadOnlyList<IReconcileStep> Steps => _steps;
 
@@ -147,7 +150,13 @@ public sealed class Reconciliation
                 Func<Action> read = InStep(reading.Prepare);
                 window.Stop();
                 Stopwatch off = Stopwatch.StartNew();
-                Action apply = await _offThread(read);
+                Action apply;
+
+                using (ShowReading?.Invoke(step.Name))
+                {
+                    apply = await _offThread(read);
+                }
+
                 times.Add(new StepTime($"{step.Name} (read)", off.Elapsed));
 
                 if (generation != _generation)

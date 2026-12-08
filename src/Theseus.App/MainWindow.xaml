@@ -2341,8 +2341,29 @@
         </Grid>
 
         <!-- What the window is busy with, while something takes long enough to notice. -->
-        <StackPanel x:Name="BusyLine" DockPanel.Dock="Top" Margin="12,0,12,4"
-                    Visibility="{Binding BusyLine.Text, Converter={StaticResource NotEmptyToVisibility}}">
+        <!-- Shown once a job has lasted a moment, so the quick passes of an idle board do not flicker it. -->
+        <StackPanel x:Name="BusyLine" DockPanel.Dock="Top" Margin="12,0,12,4">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding BusyLine.IsBusy}" Value="True">
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard x:Name="ShowBusyLine">
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                            <DiscreteObjectKeyFrame KeyTime="0:0:0.4" Value="{x:Static Visibility.Visible}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                            <DataTrigger.ExitActions>
+                                <RemoveStoryboard BeginStoryboardName="ShowBusyLine" />
+                            </DataTrigger.ExitActions>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
             <ProgressBar IsIndeterminate="True" Height="2" AutomationProperties.Name="{Binding BusyLine.Text}" />
             <TextBlock Text="{Binding BusyLine.Text}" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
