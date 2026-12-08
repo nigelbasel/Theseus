@@ -18,6 +18,14 @@ public sealed class LockBook
     /// <summary>How long a grant waits for its process to take it up before it passes to the next in line.</summary>
     public static readonly TimeSpan Reservation = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// How long a queued request's grant waits to be taken up. Its session is told at the end of its turn, which may be
+    /// some minutes away, so it has longer than a waiting process.
+    /// </summary>
+    public static readonly TimeSpan ToldReservation = TimeSpan.FromMinutes(10);
+
+    private const int BiggestShown = 5;
+
     /// <summary>How long a waiting process may go without asking before it is taken out of the queue.</summary>
     public static readonly TimeSpan WaiterGrace = TimeSpan.FromMinutes(5);
 
@@ -47,6 +55,11 @@ public sealed class LockBook
     private readonly IClock _clock;
     private readonly IProcessTree? _tree;
     private readonly IOrphanCleaner? _cleaner;
+    private readonly IMachineMemory? _memory;
+    private readonly Func<MemoryRule> _memoryRule;
+    private readonly List<LockGrantNotice> _toldGrants = [];
+    private IReadOnlySet<string> _heldForMemory = new HashSet<string>();
+    private MemoryReading? _reading;
     private ResourceTable _table;
     private DateTimeOffset _lastAwakeUtc;
 
@@ -59,6 +72,8 @@ public sealed class LockBook
     /// <param name="table">Each resource's capacity and clashes; the seeded table when not given.</param>
     /// <param name="cardFamily">The card a card's runs count as: a verifier's is the card it verifies.</param>
     /// <param name="tableStore">Where the table and its rulings are kept; read when <paramref name="table"/> is not given.</param>
+    /// <param name="memory">Free memory, which test runs are granted against; without it nothing is held back for memory.</param>
+    /// <param name="memoryRule">The floor and suite sizes runs are granted under.</param>
     public LockBook(
         LockStateStore store,
         LockHistory history,
@@ -68,8 +83,12 @@ public sealed class LockBook
         IOrphanCleaner? cleaner = null,
         ResourceTable? table = null,
         Func<string, string>? cardFamily = null,
-        ResourceTableStore? tableStore = null)
+        ResourceTableStore? tableStore = null,
+        IMachineMemory? memory = null,
+        Func<MemoryRule>? memoryRule = null)
     {
+        _memory = memory;
+        _memoryRule = memoryRule ?? (() => MemoryRule.Default);
         _store = store;
         _history = history;
         _liveness = liveness;
@@ -205,7 +224,7 @@ public sealed class LockBook
             }
 
             LockTicket ticket = _tickets[index];
-            _runs.Add(new RunResult(ticket.Card, ticket.Commit, ticket.Command, exitCode, now, ticket.Who));
+            _runs.Add(new RunResult(ticket.Card, ticket.Commit, ticket.Command, exitCode, now, ticket.Who, ticket.PeakBytes, ticket.Purpose));
 
             if (_runs.Count > RunsRemembered)
             {
@@ -220,6 +239,22 @@ public sealed class LockBook
 
     /// <summary>Raised after any change to a lock or a queue, on whichever thread made it.</summary>
     public event EventHandler? Changed;
+
+    /// <summary>Raised when a queued request is granted after it was asked, so its session can be told.</summary>
+    public event EventHandler<LockGrantNotice>? ToldGranted;
+
+    /// <summary>The first run that could have been granted but for memory, with what holds the most; null when none.</summary>
+    public MemoryHold? MemoryHeldBack()
+    {
+        MemoryHold? hold;
+
+        lock (_gate)
+        {
+            hold = HoldFor(_tickets.FirstOrDefault(ticket => _heldForMemory.Contains(ticket.Token)), []);
+        }
+
+        return hold is null || _memory is null ? hold : hold with { Biggest = _memory.Biggest(BiggestShown) };
+    }
 
     /// <summary>Every ticket, holders and waiters, in queue order.</summary>
     public IReadOnlyList<LockTicket> Snapshot()
@@ -253,6 +288,12 @@ public sealed class LockBook
         if (request.Mode == HoldMode.Session && string.IsNullOrWhiteSpace(request.SessionId))
         {
             return new LockAnswer(LockStatus.Refused, "A session hold needs the session's id.");
+        }
+
+        if (request.Told && (string.IsNullOrWhiteSpace(request.Owner) || string.IsNullOrWhiteSpace(request.Card)))
+        {
+            return new LockAnswer(LockStatus.Refused,
+                "queue needs a session Theseus launched, which it can tell when the lock is granted. Use wait, then run --token, instead.");
         }
 
         return Change(now =>
@@ -295,7 +336,7 @@ public sealed class LockBook
                     Trimmed(request.WorkingDirectory), Trimmed(request.SessionId), Trimmed(request.Reason),
                     Scope: scope, Owner: OwnerOf(request),
                     Card: Trimmed(request.Card), Command: Trimmed(request.Command), Commit: Trimmed(request.Commit),
-                    HeldAlone: scope.Any(claim => !_table.IsKnown(claim.Resource)));
+                    HeldAlone: scope.Any(claim => !_table.IsKnown(claim.Resource)), Told: request.Told && request.Mode == HoldMode.Process);
 
                 int place = _tickets.FindIndex(other => !other.IsHolder && other.RequestedUtc > asked);
                 _tickets.Insert(place < 0 ? _tickets.Count : place, ticket);
@@ -321,6 +362,7 @@ public sealed class LockBook
             }
 
             changed |= Promote(now);
+            _toldGrants.RemoveAll(notice => notice.Token == token);
 
             // Who, purpose and folder are public in the listing, so asking again proves nothing: the place is kept, the
             // token stays with whoever first asked.
@@ -579,10 +621,31 @@ public sealed class LockBook
     /// </summary>
     public void Sweep() => Change(now =>
     {
-        bool recorded = RecordTestHosts();
+        bool recorded = RecordTestHosts() | RecordLowestFree();
 
         return (true, Promote(now) | recorded);
     });
+
+    private bool RecordLowestFree()
+    {
+        if (_reading is not { } reading)
+        {
+            return false;
+        }
+
+        bool changed = false;
+
+        for (int index = 0; index < _tickets.Count; index++)
+        {
+            if (_tickets[index] is { LowestFreeBytes: { } lowest } ticket && reading.FreeBytes < lowest)
+            {
+                _tickets[index] = ticket with { LowestFreeBytes = reading.FreeBytes };
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
 
     private bool RecordTestHosts()
     {
@@ -621,10 +684,12 @@ public sealed class LockBook
     {
         T result;
         bool changed;
+        List<LockGrantNotice> told;
 
         lock (_gate)
         {
             DateTimeOffset now = _clock.UtcNow;
+            _reading = _memory?.Read();
             bool swept = Expire(now);
 
             (result, changed) = work(now);
@@ -634,11 +699,19 @@ public sealed class LockBook
             {
                 _store.Save(_tickets);
             }
+
+            told = [.. _toldGrants];
+            _toldGrants.Clear();
         }
 
         if (changed)
         {
             Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        foreach (LockGrantNotice notice in told)
+        {
+            ToldGranted?.Invoke(this, notice);
         }
 
         return result;
@@ -648,8 +721,8 @@ public sealed class LockBook
     {
         bool changed = Wake(now);
         Dictionary<string, bool> gone = _tickets
-            .Where(ticket => ticket.Mode == HoldMode.Session)
-            .Select(ticket => ticket.SessionId!)
+            .Where(ticket => ticket.Mode == HoldMode.Session || (ticket.Told && !ticket.IsHolder))
+            .Select(ticket => ticket.Mode == HoldMode.Session ? ticket.SessionId! : ticket.Owner!)
             .Distinct(StringComparer.Ordinal)
             .ToDictionary(sessionId => sessionId, SessionGone, StringComparer.Ordinal);
 
@@ -725,6 +798,11 @@ public sealed class LockBook
                 : null;
         }
 
+        if (!ticket.IsHolder && ticket.Told)
+        {
+            return gone[ticket.Owner!] ? (LockEventKind.WaiterDropped, "The session that queued it ended.") : null;
+        }
+
         if (!ticket.IsHolder)
         {
             return now - ticket.LastSeenUtc > WaiterGrace
@@ -763,6 +841,7 @@ public sealed class LockBook
     {
         GrantPlan plan = Plan();
         bool changed = false;
+        _heldForMemory = plan.HeldForMemory;
 
         for (int index = 0; index < _tickets.Count; index++)
         {
@@ -780,11 +859,22 @@ public sealed class LockBook
                 continue;
             }
 
-            _tickets[index] = ticket with
+            bool measured = _reading is not null && ticket.GrantedByMemory;
+            ticket = ticket with
             {
                 GrantedUtc = now,
-                ReservedUntilUtc = ticket.Mode == HoldMode.Process ? now + Reservation : null,
+                ReservedUntilUtc = ticket.Mode == HoldMode.Process ? now + (ticket.Told ? ToldReservation : Reservation) : null,
+                ExpectedBytes = measured ? _memoryRule().SizeOf(ticket.Purpose) : null,
+                FreeAtGrantBytes = measured ? _reading!.FreeBytes : null,
+                LowestFreeBytes = measured ? _reading!.FreeBytes : null,
             };
+            _tickets[index] = ticket;
+
+            if (ticket is { Told: true, Card: { } card, Owner: { } owner })
+            {
+                _toldGrants.Add(new LockGrantNotice(ticket.Token, card, owner, ticket.Lock, ticket.Purpose, ticket.Command, now, ticket.ReservedUntilUtc!.Value));
+            }
+
             _history.Append(new LockEvent(now, LockEventKind.Granted, ticket.Lock, ticket.Who, ticket.Purpose, WaitedSeconds: Seconds(now - ticket.RequestedUtc)) { Card = ticket.Card, Session = ticket.SessionId });
             changed = true;
         }
@@ -793,7 +883,22 @@ public sealed class LockBook
     }
 
     private GrantPlan Plan() =>
-        GrantPlanner.Plan(_tickets, _table, (candidate, reserved) => DeadlockCheck.ReservationIsSafe(_tickets, _table, reserved, candidate));
+        GrantPlanner.Plan(_tickets, _table, (candidate, reserved) => DeadlockCheck.ReservationIsSafe(_tickets, _table, reserved, candidate), Budget());
+
+    private MemoryBudget? Budget() =>
+        _reading is { } reading ? new MemoryBudget(reading, _memoryRule(), _tickets.Where(ticket => ticket.IsHolder)) : null;
+
+    private MemoryHold? HoldFor(LockTicket? ticket, IReadOnlyList<MemoryConsumer> biggest)
+    {
+        if (ticket is null || Budget() is not { } budget)
+        {
+            return null;
+        }
+
+        MemoryRule rule = _memoryRule();
+
+        return new MemoryHold(ticket.Who, ticket.Purpose, budget.Reading, rule.FloorBytes, rule.SizeOf(ticket.Purpose), budget.Starting, biggest);
+    }
 
     private StoppedDeadlock? Deadlock(LockTicket request, DateTimeOffset now)
     {
@@ -819,6 +924,7 @@ public sealed class LockBook
             Command = ticket.Command,
             Commit = ticket.Commit,
             ExitCode = exitCode,
+            PeakBytes = ticket.PeakBytes,
         });
 
         if (ticket.SessionId is { } sessionId && !_tickets.Any(other => other.SessionId == sessionId))
@@ -859,7 +965,9 @@ public sealed class LockBook
 
         int position = Waiters(ticket).TakeWhile(other => !ReferenceEquals(other, ticket)).Count() + 1;
         LockTicket? holder = _tickets.FirstOrDefault(other => other.IsHolder && Clash(other, ticket));
-        string behind = holder is null
+        string behind = _heldForMemory.Contains(token) && HoldFor(ticket, []) is { } hold
+            ? hold.Reason
+            : holder is null
             ? "what it needs is held back for an earlier request"
             : $"held by {holder.Who} for {holder.Purpose}, for {Say(now - holder.GrantedUtc!.Value)}";
 
@@ -950,8 +1058,9 @@ public sealed class LockBook
         }
 
         return ticket is { Mode: HoldMode.Process, ProcessId: null }
-            ? ticket with { ReservedUntilUtc = now + Reservation }
+            ? ticket with { ReservedUntilUtc = now + (ticket.Told ? ToldReservation : Reservation) }
             : ticket;
+
     }
 
     private static string KeyFor(string name, LockRequest request) =>

@@ -89,6 +89,9 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
     /// <summary>Resources asked for that nobody has ruled on yet; until then each is held alone.</summary>
     public string NeedsRuling { get; private set; } = string.Empty;
 
+    /// <summary>The run held back because free memory is short, with the free figure and what holds the most; empty when none.</summary>
+    public string MemoryHold { get; private set; } = string.Empty;
+
     /// <summary>Where the panel's folds are kept between runs; without one, they last as long as the panel.</summary>
     public Theseus.Model.Settings.ISettingsStore? Settings
     {
@@ -134,7 +137,9 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         {
             List<string> busy = Rows.Select(row => row.Summary).Where(text => text.Length > 0).ToList();
 
-            return busy.Count == 0 ? "Locks: all free" : string.Join("  ·  ", busy);
+            string summary = busy.Count == 0 ? "Locks: all free" : string.Join("  ·  ", busy);
+
+            return MemoryHold.Length == 0 ? summary : $"{summary}  ·  held back for memory";
         }
     }
 
@@ -166,6 +171,9 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         SyncRulings(table);
         NeedsRuling = string.Join(", ", _book.NeedsRuling());
         Raise(nameof(NeedsRuling));
+        MemoryHold = _book.MemoryHeldBack()?.Text ?? string.Empty;
+        Raise(nameof(MemoryHold));
+
 
         UpdateUnowned(UnownedContainers.From(_lastContainers, tickets), tickets, now);
 

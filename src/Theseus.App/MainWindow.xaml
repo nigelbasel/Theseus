@@ -3338,7 +3338,18 @@
                         <Border Margin="0,0,0,4" Padding="4" CornerRadius="4"
                                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                Visibility="{Binding Locks.MemoryHold, Converter={StaticResource NotEmptyToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="Held back for memory" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBox Style="{StaticResource ReadText}" Text="{Binding Locks.MemoryHold, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+
+                            </StackPanel>
+                        </Border>
+                        <Border Margin="0,0,0,4" Padding="4" CornerRadius="4"
+                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                                 Visibility="{Binding Locks.NeedsRuling, Converter={StaticResource NotEmptyToVisibility}}">
+
                             <StackPanel>
                                 <controls:FoldToggle Style="{StaticResource LockFold}" IsChecked="{Binding Locks.NeedsRulingFold.IsExpanded, Mode=TwoWay}"
                                                      AutomationProperties.Name="Not ruled on yet">
