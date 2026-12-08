@@ -29,6 +29,7 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     private bool _isStopping;
     private bool _isLaunchInFlight;
     private DateTimeOffset? _stopAskedUtc;
+    private string _shownRunStateLine = string.Empty;
     private string? _startFailure;
     private string _stopTooltip = string.Empty;
     private bool _canCloseNow;
@@ -458,7 +459,8 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
         get => _stopAskedUtc;
         set
         {
-            if (Set(ref _stopAskedUtc, value))
+            // Set on every refresh, so a stop that has overrun its limit is said even though nothing else changed.
+            if (Set(ref _stopAskedUtc, value) || RunStateLine != _shownRunStateLine)
             {
                 RaiseRunState();
             }
@@ -1098,6 +1100,7 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
 
     private void RaiseRunState()
     {
+        _shownRunStateLine = RunStateLine;
         Raise(nameof(RunState));
         Raise(nameof(RunStateLine));
         Raise(nameof(ShowsRunState));

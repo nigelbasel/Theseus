@@ -56,6 +56,36 @@ public class CardRunStatePlacesTests
     }
 
     [Test]
+    public void AStaleRunStateLine_IsRaisedAgainOnTheNextRefresh_ThoughTheStopsTimeIsUnchanged()
+    {
+        WorkstreamCardViewModel card = Card(SessionLifecycle.Running);
+        DateTimeOffset asked = DateTimeOffset.UtcNow - CardRunState.StopLimit - TimeSpan.FromMinutes(1);
+        card.StopAskedUtc = asked;
+        card.Workstream = card.Workstream with { Title = "renamed" };
+        List<string?> raised = [];
+        card.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
+
+        card.StopAskedUtc = asked;
+
+        Assert.That((card.RunStateLine, raised.Contains(nameof(WorkstreamCardViewModel.RunStateLine))),
+            Is.EqualTo(("Stopping: waiting on renamed to end", true)));
+    }
+
+    [Test]
+    public void AnUnchangedRunState_IsNotRaisedAgain()
+    {
+        WorkstreamCardViewModel card = Card(SessionLifecycle.Running);
+        DateTimeOffset asked = DateTimeOffset.UtcNow.AddMinutes(-1);
+        card.StopAskedUtc = asked;
+        List<string?> raised = [];
+        card.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
+
+        card.StopAskedUtc = asked;
+
+        Assert.That(raised, Does.Not.Contain(nameof(WorkstreamCardViewModel.RunStateLine)));
+    }
+
+    [Test]
     public void ACardWhoseStartFailed_NamesTheFailure_AndOffersStartAgain()
     {
         WorkstreamCardViewModel card = Card(SessionLifecycle.Ghost);
