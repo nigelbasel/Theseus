@@ -23,6 +23,9 @@ public sealed class LockHistory
         _log.Append(lockEvent);
     }
 
+    /// <summary>Adds events to the file in one write, in the order given.</summary>
+    public void Append(IReadOnlyList<LockEvent> events) => _log.Append(events);
+
     /// <summary>Every event in the file that can be read, in the order written.</summary>
     public IReadOnlyList<LockEvent> Read() => _log.Read();
 }

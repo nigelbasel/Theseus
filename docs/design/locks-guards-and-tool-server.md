@@ -801,8 +801,9 @@ sequenceDiagram
         end
     end
     B->>B: Promote: GrantPlanner.Plan
-    B->>S: Save(tickets)
+    Note over B: the gate is let go here
     B->>Hi: Append(events)
+    B->>S: Save(newest tickets)
     B-)V: Changed
     V->>V: Dispatcher.BeginInvoke(Refresh)
 ```
@@ -1065,7 +1066,10 @@ sequenceDiagram
     B->>B: Wake: a gap longer than WaiterGrace moves every waiter's and reservation's clock on by the gap
 ```
 
-The queue survives a restart because the whole list is saved on every change. Nobody could reach Theseus while it was
+The queue survives a restart because the whole list is saved on every change, before the caller is answered. The book
+changes its list under its gate and writes the disk after letting the gate go, one write at a time, each taking the
+newest list: a slow disk delays only the change being written, never a `check` or a board's read, and a burst of
+changes is saved once. Nobody could reach Theseus while it was
 down, so nobody is dropped for silence then: waiters get a fresh grace and reservations a fresh two minutes, and the
 same is done after the machine sleeps. An unreadable state file is never read as empty, because a lost state may hide a
 test run still holding its containers: every resource is held by "unknown" until the user releases it.
