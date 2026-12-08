@@ -1,5 +1,7 @@
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
+using Theseus.App.Services;
+using Theseus.Infrastructure.Platform.Windows;
 using Theseus.App.ViewModels;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
@@ -8,6 +10,7 @@ using Theseus.Model.Locks;
 using Theseus.Model.Persistence;
 using Theseus.Model.Sessions;
 using Theseus.Model.Settings;
+using Theseus.Model.Stopping;
 
 namespace Theseus.App.Composition;
 
@@ -34,7 +37,9 @@ public sealed class LocksModule(StartupState startup)
                 new WindowsProcessTree(new ProcessProbe()),
                 OrphanCleaner.ForThisMachine(new ProcessProbe(), provider.GetRequiredService<DockerTestContainers>()),
                 cardFamily: card => RunFamily.Of(card, snapshots.Current, links.Active),
-                tableStore: new ResourceTableStore(startup.Files.Claim("resources.json"), storeHealth));
+                tableStore: new ResourceTableStore(startup.Files.Claim("resources.json"), storeHealth),
+                memory: new WindowsMachineMemory(),
+                memoryRule: new MemoryRuleStore(startup.Files.Claim("lock-memory.json"), storeHealth).Load);
         });
         services.AddSingleton(provider =>
         {
@@ -54,6 +59,12 @@ public sealed class LocksModule(StartupState startup)
         services.GetRequiredService<DockerTestContainers>();
         services.GetRequiredService<LockHistory>();
         LockBook locks = services.GetRequiredService<LockBook>();
+        BoardSnapshotSource snapshots = services.GetRequiredService<BoardSnapshotSource>();
+        LockGrantTells tells = new LockGrantTells(new NextTurnTells(new StopRequestStore(startup.Folders.Tells)),
+            new SessionRegistryReader(SessionRegistryReader.DefaultDirectory, new ProcessProbe()),
+            key => snapshots.Current.Card(key)?.Title ?? key);
+        locks.ToldGranted += (_, notice) => tells.Tell(notice);
+
 
         startup.LockSweep = new Timer(_ => locks.Sweep(), null, TimeSpan.Zero, TimeSpan.FromSeconds(15));
         LocksViewModel strip = services.GetRequiredService<LocksViewModel>();

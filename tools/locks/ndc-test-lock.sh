@@ -19,8 +19,12 @@
 #       Queue until granted, then print a token. Give the command you will run so Theseus can hold just
 #       what it needs; without it, or a scope, the wait is for the old tests lock. Waiting is separate
 #       from running, so a long wait does not eat the time limit of the background task that runs it.
+#   ndc-test-lock.sh queue "<who>" "<label>" [--scope ...] [--lock <name>] -- <command...>
+#       For a session Theseus launched: join the queue and return at once with a token. No process waits:
+#       Theseus keeps the place for as long as the session lives, and tells the session with its next turn
+#       when it is granted, waking it if it is idle. Then start "run --token" within 10 minutes.
 #   ndc-test-lock.sh run --token <token> -- <command...>
-#       Run a command under a grant from "wait". Start it within 2 minutes of the grant.
+#       Run a command under a grant from "wait" (start it within 2 minutes) or "queue" (within 10 minutes).
 #   ndc-test-lock.sh steps "<who>" "<label>" -- <command...> ::: <command...> ::: <command...>
 #       Run commands in order, each held only for what it needs and released after it; later steps keep
 #       the sequence's place in the queue. A failing step stops the sequence with its exit code. Run a
@@ -274,7 +278,7 @@ case "${1:-status}" in
       call_waiting check "$(json token="$TOKEN")" 0 || exit 1
       case "$(field status)" in
         granted) attach_and_run "$@" ;;
-        waiting) echo "NOT YET GRANTED: $(field detail) Use 'wait' first." >&2; exit 1 ;;
+        waiting) echo "NOT YET GRANTED: $(field detail) If you queued it, Theseus tells you when it is granted; otherwise use 'wait' first." >&2; exit 1 ;;
         *) echo "LOCK TICKET ENDED: $(field detail)" >&2; exit 5 ;;
       esac
     fi
@@ -291,8 +295,12 @@ case "${1:-status}" in
     result=$?
     if [ "$result" -ne 0 ]; then
       if [ "$result" -eq 1 ] && [ -n "${TOKEN:-}" ] && [ "${NDC_TEST_LOCK_WAIT:-0}" -le 0 ]; then
+        busy_detail=$(field detail)
         call release "$(json token="$TOKEN")" >/dev/null
-        echo "LOCK BUSY. Queue for it: NDC_TEST_LOCK_WAIT=<seconds> on run, or 'wait' then 'run --token' for a long wait." >&2
+        echo "LOCK BUSY: $busy_detail" >&2
+
+        echo "Queue for it: 'queue' then 'run --token' from a session Theseus launched; otherwise 'wait' then 'run --token', or NDC_TEST_LOCK_WAIT=<seconds> on run." >&2
+
       fi
       exit "$result"
     fi
@@ -316,6 +324,47 @@ case "${1:-status}" in
     fi
     exit "$result"
     ;;
+  queue)
+    shift
+    who="${1:-unknown}"; label="${2:-unspecified}"
+    shift 2 2>/dev/null || true
+    take_options "$@"
+    command_text="${ARGS[*]}"
+    if [ -z "${THESEUS_SESSION_ID:-}" ] || [ -z "${THESEUS_CARD:-}" ]; then
+      echo "queue needs a session Theseus launched, which it can tell when the lock is granted. Use 'wait', then 'run --token', instead." >&2
+      exit 2
+    fi
+    if [ -z "$lock_name" ] && [ -z "$scope_option" ] && [ -z "$command_text" ]; then
+      lock_name="tests"
+    fi
+    body=$(json lock="$lock_name" who="$who" purpose="$label" cwd="$(pwd -W 2>/dev/null || pwd)" \
+      reason="${NDC_TEST_LOCK_REASON:-}" scope="$scope_option" command="$command_text" again="$again" \
+      root="$(git rev-parse --show-toplevel 2>/dev/null)" commit="$(git rev-parse HEAD 2>/dev/null)" \
+      owner="$THESEUS_SESSION_ID" card="$THESEUS_CARD")
+    call_waiting queue "$body" 0 || exit 1
+    TOKEN=$(field token)
+    case "$(field status)" in
+      granted)
+        echo "LOCK GRANTED at once. Token: $TOKEN"
+        echo "$(field detail)"
+        echo "Start it now, in a fresh background call:"
+        echo "  ndc-test-lock.sh run --token $TOKEN -- ${command_text:-<command...>}"
+        ;;
+      waiting)
+        if [ -z "$TOKEN" ]; then
+          echo "ALREADY QUEUED: a request with this name and label from this folder is already in the queue. $(field detail)"
+          exit 0
+        fi
+        echo "QUEUED for the $(field lock) lock. Token: $TOKEN"
+        echo "$(field detail)"
+        echo "Nothing is left waiting: Theseus keeps your place and tells you, with your next turn, when it is granted."
+        echo "You then have 10 minutes to start: ndc-test-lock.sh run --token $TOKEN -- ${command_text:-<command...>}"
+        echo "Tell the user you are queued; never ask the holder to give way. To leave the queue: ndc-test-lock.sh release $TOKEN"
+        ;;
+      ended) echo "LOCK TICKET ENDED: $(field detail)" >&2; exit 4 ;;
+      *) echo "LOCK REFUSED: $(field detail)" >&2; exit 2 ;;
+    esac
+    ;;
   status)
     listing=$(curl -s -m 10 "$URL/" 2>/dev/null)
     if [ -z "$listing" ]; then
@@ -333,7 +382,8 @@ case "${1:-status}" in
           const tickets = state.tickets || [], held = tickets.filter(t => t.granted), waiting = tickets.filter(t => !t.granted);
           if (held.length) { console.log("Held:"); held.forEach(t => console.log(`  ${t.who} for ${t.purpose}: ${scope(t)}, ${ago(t.granted)}`)); }
           if (waiting.length) { console.log("Waiting, in order:"); waiting.forEach((t, i) => console.log(`  ${i + 1}. ${t.who} for ${t.purpose}: ${scope(t)}, waiting ${ago(t.requested)}${t.reason ? ` (${t.reason})` : ""}`)); }
-          (state.runs || []).slice(0, 5).forEach(r => console.log(`Finished ${ago(r.when)} ago with exit ${r.exit}: ${r.card || "?"} on ${(r.commit || "?").slice(0, 9)}: ${r.command}`));
+          if (state.memoryHold) { console.log(`Held back for memory: ${state.memoryHold}`); }
+          (state.runs || []).slice(0, 5).forEach(r => console.log(`Finished ${ago(r.when)} ago with exit ${r.exit}${r.peak ? `, memory peak ${r.peak}` : ""}: ${r.card || "?"} on ${(r.commit || "?").slice(0, 9)}: ${r.command}`));
           (state.deadlocks || []).slice(0, 3).forEach(d => console.log(`Refused as a deadlock ${ago(d.when)} ago: ${d.detail}`));
         });' 2>/dev/null
     fi
@@ -404,7 +454,8 @@ case "${1:-status}" in
     exit 2
     ;;
   *)
-    echo "usage: ndc-test-lock.sh {run|wait|steps|status|release|leave}" >&2
+    echo "usage: ndc-test-lock.sh {run|queue|wait|steps|status|release|leave}" >&2
+
     exit 2
     ;;
 esac

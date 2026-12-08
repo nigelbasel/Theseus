@@ -11,7 +11,9 @@ public static class GrantPlanner
 
     /// <param name="mayReserve">Whether holding back for a waiter is safe; a reservation that would close a wait
     /// cycle is not made.</param>
-    public static GrantPlan Plan(IReadOnlyList<LockTicket> tickets, ResourceTable table, Func<LockTicket, IReadOnlySet<string>, bool>? mayReserve = null)
+    /// <param name="memory">The memory a run may be granted; none when free memory is not known.</param>
+    public static GrantPlan Plan(IReadOnlyList<LockTicket> tickets, ResourceTable table, Func<LockTicket, IReadOnlySet<string>, bool>? mayReserve = null,
+        MemoryBudget? memory = null)
     {
         ArgumentNullException.ThrowIfNull(tickets);
         ArgumentNullException.ThrowIfNull(table);
@@ -20,6 +22,7 @@ public static class GrantPlanner
         List<LockTicket> waiting = [];
         HashSet<string> granted = new(StringComparer.Ordinal);
         HashSet<string> reserved = new(StringComparer.Ordinal);
+        HashSet<string> heldForMemory = new(StringComparer.Ordinal);
         Dictionary<string, int> overtaken = new(StringComparer.Ordinal);
 
         void Reserve(LockTicket ticket)
@@ -42,7 +45,15 @@ public static class GrantPlanner
                 Reserve(limited);
             }
 
-            if (table.Fits(ticket.GrantClaims, taken))
+            bool fits = table.Fits(ticket.GrantClaims, taken);
+
+            if (fits && memory is not null && !memory.Admits(ticket))
+            {
+                heldForMemory.Add(ticket.Token);
+                fits = false;
+            }
+
+            if (fits)
             {
                 granted.Add(ticket.Token);
                 taken.Add(ticket.GrantClaims);
@@ -63,7 +74,7 @@ public static class GrantPlanner
             }
         }
 
-        return new GrantPlan(granted, overtaken, reserved);
+        return new GrantPlan(granted, overtaken, reserved, heldForMemory);
     }
 
     private static int Count(LockTicket ticket, Dictionary<string, int> overtaken) =>

@@ -7,7 +7,8 @@ namespace Theseus.App.ViewModels;
 /// Runs the refresh's steps in order, each timed. <see cref="Run"/> runs a whole pass on the calling thread, for a
 /// command that reads the board straight after. <see cref="RunInBackground"/> does each reading step's reading off the
 /// window's thread, so the window answers while the files are read. A pass asked for while one is running is never
-/// nested inside it: the asks merge into one more pass, run as soon as the current one ends.
+/// nested inside it: the asks merge into one more pass, run as soon as the current one ends, and each ask is answered
+/// when that pass has applied, so a command that awaits it sees what it changed.
 /// </summary>
 public sealed class Reconciliation
 {
@@ -23,6 +24,8 @@ public sealed class Reconciliation
     private bool _againInBackground;
     private int _generation;
     private long _lastBackgroundEnded;
+    private TaskCompletionSource? _nextPass;
+    private TaskCompletionSource? _changed;
 
     /// <summary>Runs <paramref name="steps"/> in the order given, timed by whichever timer <paramref name="timer"/> gives at the time.</summary>
     /// <param name="steps">The steps.</param>
@@ -37,7 +40,8 @@ public sealed class Reconciliation
 
     /// <summary>
     /// The least time between the end of one background pass and the start of the next: none normally, longer while the
-    /// machine is under pressure, so asks made meanwhile merge into one pass instead of each reading the files again.
+    /// machine is under pressure, so asks made meanwhile merge into one pass instead of each reading the files again. An
+    /// ask after a change, as a command's is, does not wait it out.
     /// </summary>
     public Func<TimeSpan> Gap { get; set; } = () => TimeSpan.Zero;
 
@@ -63,25 +67,41 @@ public sealed class Reconciliation
 
     /// <summary>
     /// Every step that is due, with each reading done off the window's thread. Asks made while one runs make one more,
-    /// after it. A pass run in place meanwhile makes this one stop, since what it read is older.
+    /// after it, and are answered when it has applied. A pass run in place meanwhile makes this one stop, since what it
+    /// read is older.
     /// </summary>
-    public async Task RunInBackground()
+    /// <param name="afterAChange">
+    /// Whether the asker has just changed what the steps read, as a command has, so a reading under way is older and is
+    /// dropped. A watcher's ask is not, so a stream of them never keeps a pass from finishing.
+    /// </param>
+    public Task RunInBackground(bool afterAChange = false)
     {
         if (_running)
         {
             _againProjectionOnly = false;
             _again = true;
 
-            return;
+            return Task.CompletedTask;
         }
 
         if (_inBackground)
         {
             _againInBackground = true;
 
-            return;
+            if (afterAChange)
+            {
+                _generation++;
+                _changed?.TrySetResult();
+            }
+
+            return (_nextPass ??= new TaskCompletionSource()).Task;
         }
 
+        return BackgroundPassesAsync();
+    }
+
+    private async Task BackgroundPassesAsync()
+    {
         _inBackground = true;
 
         try
@@ -90,18 +110,32 @@ public sealed class Reconciliation
             {
                 if (_lastBackgroundEnded != 0 && Gap() - Stopwatch.GetElapsedTime(_lastBackgroundEnded) is { Ticks: > 0 } wait)
                 {
-                    await Task.Delay(wait);
+                    _changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    await Task.WhenAny(Task.Delay(wait), _changed.Task);
+                    _changed = null;
                 }
 
                 _againInBackground = false;
-                await BackgroundPassAsync(_generation);
-                _lastBackgroundEnded = Stopwatch.GetTimestamp();
+                TaskCompletionSource? answered = _nextPass;
+                _nextPass = null;
+
+                try
+                {
+                    await BackgroundPassAsync(_generation);
+                }
+                finally
+                {
+                    _lastBackgroundEnded = Stopwatch.GetTimestamp();
+                    answered?.TrySetResult();
+                }
             }
             while (_againInBackground);
         }
         finally
         {
             _inBackground = false;
+            _nextPass?.TrySetResult();
+            _nextPass = null;
         }
     }
 

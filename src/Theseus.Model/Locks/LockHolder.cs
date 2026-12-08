@@ -17,6 +17,7 @@ namespace Theseus.Model.Locks;
 /// <param name="Commit">The repository's commit when it was asked for.</param>
 /// <param name="Command">The command line it runs, as sent.</param>
 /// <param name="Overtaken">How many later requests have been granted ahead of it.</param>
+/// <param name="Told">Queued by a session that is told when it is granted, with no process waiting.</param>
 public sealed record LockHolder(
     string Who,
     string Purpose,
@@ -30,4 +31,6 @@ public sealed record LockHolder(
     string? Card,
     string? Commit,
     string? Command,
-    int Overtaken);
+    int Overtaken,
+    bool Told = false);
+
