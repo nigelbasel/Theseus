@@ -724,10 +724,13 @@ public sealed partial class ShellViewModel
     {
         List<(string Key, Workstream Workstream)> cards = [.. Board.Cards.Select(card => (card.Key, card.Workstream))];
         List<string> live = [.. Board.Cards.Where(card => Sessions.Find(card.Workstream.LastSessionId) is not null).Select(card => card.Workstream.LastSessionId!)];
+        IReadOnlyList<LiveSession> sessions = Sessions.Snapshot.Live;
+        DateTimeOffset now = _clock.UtcNow;
 
         return () =>
         {
-            LifecycleReading reading = new(cards, live, Doing);
+            IReadOnlyList<SessionRun> runs = _endings.Reconcile(_runs, sessions, now);
+            LifecycleReading reading = new(cards, live, Doing) { Runs = runs, ByCard = new CardRuns(runs) };
 
             return () => SyncLifecycles(reading);
         };
@@ -736,7 +739,8 @@ public sealed partial class ShellViewModel
     private void SyncLifecycles(LifecycleReading? reading)
     {
         DateTimeOffset now = _clock.UtcNow.ToLocalTime();
-        IReadOnlyList<SessionRun> runs = _endings.Reconcile(_runs, Sessions.Snapshot.Live, _clock.UtcNow);
+        IReadOnlyList<SessionRun> runs = reading?.Runs ?? _endings.Reconcile(_runs, Sessions.Snapshot.Live, _clock.UtcNow);
+        CardRuns byCard = reading?.ByCard ?? new CardRuns(runs);
         _refreshRuns = runs;
         StartMode preferred = _settings.Read().DefaultStartMode;
         string? lastStage = Board.Stages.LastOrDefault();
@@ -761,7 +765,8 @@ public sealed partial class ShellViewModel
             // A question asked outright stays with its card once the session ends, so it can be answered on the board; a
             // guess is only ever of a running session (2.4e).
             OwnerQuestion? question = Questions.Read(card.Workstream.LastSessionId) is { } read && (live || !read.IsGuess) ? read : null;
-            CardState state = CardLifecycle.For(card.Key, session?.Status, live, runs, now, hasOpenQuestion: question is { IsOpen: true });
+            IReadOnlyList<SessionRun> ownRuns = byCard.For(card.Key);
+            CardState state = CardLifecycle.For(card.Key, session?.Status, live, ownRuns, now, hasOpenQuestion: question is { IsOpen: true });
 
             card.Question = question;
             card.Prompt = live ? Theseus.Model.Questions.PermissionPrompt.Showing(Prompts.Read(card.Workstream.LastSessionId), session?.Status, question) : null;
@@ -787,8 +792,7 @@ public sealed partial class ShellViewModel
             card.StopReason = CardStopReasons.For(card, reasons.ProjectRunStates, ProjectTitle, reasons.CardsStoppedByOwner,
                 Chains?.AllLinks ?? [], key => Board.Card(key)?.Title ?? key);
             card.LastRunCrashed = !live && (state.Lifecycle == SessionLifecycle.Ghost
-                                            || runs.Where(run => string.Equals(run.WorkstreamKey, card.Key, StringComparison.OrdinalIgnoreCase))
-                                                .MaxBy(run => run.StartedUtc)?.ExitReason == SessionExitReason.CrashedOrKilled);
+                                            || ownRuns.MaxBy(run => run.StartedUtc)?.ExitReason == SessionExitReason.CrashedOrKilled);
             card.TodoSummary = live ? reading?.DoingOf(card.Workstream.LastSessionId) ?? Doing(card.Workstream.LastSessionId) : string.Empty;
 
             // A request that has been written but not yet collected is otherwise invisible, and the
@@ -860,19 +864,22 @@ public sealed partial class ShellViewModel
 
         // Every card with a transcript, live or not: which model a stopped session was on is worth
         // knowing before restarting it.
-        _transcripts.Refresh([.. Board.Cards.Select(card => (card.Workstream.LastSessionId, card.IsLive))]);
+        Steps.Time("transcripts", () => _transcripts.Refresh([.. Board.Cards.Select(card => (card.Workstream.LastSessionId, card.IsLive))]));
 
-        Chains?.Update();
+        Steps.Time("chains", () => Chains?.Update());
 
         Dictionary<WorkstreamCardViewModel, string> handoffs = Board.Cards.ToDictionary(card => card,
             card => reading?.HandoffOf(card.Key, card.Workstream) ?? HandoffPath.For(card.Workstream));
 
-        HashSet<string> busy = BusyCards(runs);
+        HashSet<string> busy = BusyCards(byCard);
 
-        ResolveSharedHandoffs(handoffs, busy);
-        SyncClashes(handoffs);
-        new HandoffRenameOffers(handoffs, busy).Show();
-        PublishSnapshot(handoffs);
+        Steps.Time("handoffs", () =>
+        {
+            ResolveSharedHandoffs(handoffs, busy);
+            SyncClashes(handoffs);
+            new HandoffRenameOffers(handoffs, busy).Show();
+            PublishSnapshot(handoffs);
+        });
         CloseFinishedSessions();
 
         // An updater's turn ending, or its session ending, changes its project card's face and may ask it to stop.
@@ -882,7 +889,7 @@ public sealed partial class ShellViewModel
         if (ReviewUpdaters(_projectReads.Current) || !string.Equals(updaters, _updaterStates, StringComparison.Ordinal))
         {
             _updaterStates = updaters;
-            WireProjectChoices();
+            Steps.Time("projects again", () => WireProjectChoices());
         }
     }
 
@@ -1109,16 +1116,8 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>The cards whose sessions are running or being started, read once per refresh (AC 3).</summary>
-    private HashSet<string> BusyCards(IReadOnlyList<SessionRun>? refreshRuns = null)
-    {
-        IReadOnlyList<SessionRun> runs = refreshRuns ?? _runs.Read();
-        DateTimeOffset now = _clock.UtcNow;
-
-        return Board.Cards
-            .Where(card => HandoffBusy.Of(card.Key, card.IsLive, runs, now))
-            .Select(card => card.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-    }
+    private HashSet<string> BusyCards(CardRuns? refreshRuns = null) =>
+        new BusyCardKeys(refreshRuns ?? new CardRuns(_runs.Read()), _clock.UtcNow).Among(Board.Cards.Select(card => (card.Key, card.IsLive)));
 
     /// <summary>
     /// The cards the user has ticked. This is the only thing a bulk Start or Stop looks at: there is
