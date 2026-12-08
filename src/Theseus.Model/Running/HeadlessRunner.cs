@@ -79,8 +79,11 @@ public sealed class HeadlessRunner
     /// <summary>Reads a card's repositories' HEAD commits, before and after a run, to see whether it committed.</summary>
     public Func<IEnumerable<string>, IReadOnlyDictionary<string, string>> Heads { get; set; } = RunProgress.Heads;
 
-    /// <summary>Runs a write to a run's stdin; in the background, so a child slow to read it holds up nothing else.</summary>
-    public Action<Action> WriteInput { get; init; } = write => Task.Run(write);
+    /// <summary>
+    /// Runs a run's process start and each write to its stdin away from the caller, so a child slow to start or to read
+    /// holds up neither the window's thread that submitted it nor the run's lock.
+    /// </summary>
+    public Action<Action> InBackground { get; init; } = work => Task.Run(work);
 
     /// <summary>How many headless runs are going.</summary>
     public int Running => _queue.Running;
@@ -115,7 +118,7 @@ public sealed class HeadlessRunner
     }
 
     /// <summary>Starts a card's run now if a slot is free, or queues it.</summary>
-    /// <returns>Null when it started; otherwise its place in the queue.</returns>
+    /// <returns>Null when a slot was free and it is starting; otherwise its place in the queue.</returns>
     public int? Submit(HeadlessSubmission submission)
     {
         ArgumentNullException.ThrowIfNull(submission);
@@ -133,11 +136,15 @@ public sealed class HeadlessRunner
             {
                 _waiting[key] = submission;
             }
+            else
+            {
+                _starting.Add(key);
+            }
         }
 
         if (position is null)
         {
-            Begin(submission, isHandoffRun: false);
+            InBackground(() => Begin(submission, isHandoffRun: false));
         }
         else
         {
@@ -442,7 +449,7 @@ public sealed class HeadlessRunner
 
         Directory.CreateDirectory(_logFolder);
         List<string> folders = new[] { workstream.WorkingDirectory }.Concat(workstream.AddDirectories).ToList();
-        BufferedInput input = new BufferedInput(WriteInput);
+        BufferedInput input = new BufferedInput(InBackground);
         Active active = new Active(submission, Path.Combine(_logFolder, $"{start.RunId:N}.jsonl"), Heads(folders), folders,
             new HeadlessRun(start, input, _clock.UtcNow), input, spec.Prompt, spec.Mode);
 
@@ -597,7 +604,7 @@ public sealed class HeadlessRunner
 
             if (submission is not null)
             {
-                Begin(submission, isHandoffRun: false);
+                InBackground(() => Begin(submission, isHandoffRun: false));
             }
             else
             {
@@ -646,7 +653,7 @@ public sealed class HeadlessRunner
     }
 
     // The run is created before its process, so the first line it writes has a run to read it; what the run writes
-    // before the process exists is held until it does. A line is written to the process by WriteInput, never by the
+    // before the process exists is held until it does. A line is written to the process by InBackground, never by the
     // caller: the caller holds the run's lock, and a child slow to read its stdin would hold that lock with it, stalling
     // the tick and the reading of the child's own output, which the child waits on before it reads.
     private sealed class BufferedInput(Action<Action> writeInput) : IHeadlessInput
