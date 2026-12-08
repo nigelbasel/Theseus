@@ -18,12 +18,10 @@ public sealed partial class ShellViewModel
 
     /// <summary>
     /// The cards of a project Theseus made that should not be kept: its builds' wrong verifiers and its scenario writers aimed
-    /// at another folder than its holdout of today (git-22, item 7a), leaving out those a clear-up already takes away. Each
-    /// project's holdout convention is found once, from <paramref name="conventions"/> when a refresh has found them already.
+    /// at another folder than its holdout of today (git-22, item 7a), leaving out those a clear-up already takes away.
     /// </summary>
     private IReadOnlyList<WrongVerifier> WrongVerifiersOf(string project, HoldoutConventionLookup? conventions = null)
     {
-        HoldoutConventionLookup lookup = conventions ?? HoldoutConventionsFor(Board.Cards.Select(card => card.Workstream.Project ?? string.Empty));
         VerifierClearUp? pending = ClearUp;
         IEnumerable<WriterRecord> writers = Board.Cards
             .Where(card => card.Workstream.Role == WorkstreamRole.ScenarioWriter && pending?.Covers(card.Key) != true)
@@ -31,7 +29,8 @@ public sealed partial class ShellViewModel
                 card.Workstream.IsArchived))
             .Where(writer => string.Equals(writer.Project, project, StringComparison.OrdinalIgnoreCase));
 
-        return [.. WrongBuildVerifiersOf(project, lookup), .. WrongWriters.Among(writers, of => _holdouts.LocationOfProject(of ?? string.Empty).Folder)];
+        return [.. WrongBuildVerifiersOf(project, conventions ?? HoldoutConventionsFor(Board.Cards.Select(card => card.Workstream.Project ?? string.Empty))),
+            .. WrongWriters.Among(writers, of => _holdouts.LocationOfProject(of ?? string.Empty).Folder)];
     }
 
     private IReadOnlyList<WrongVerifier> WrongBuildVerifiersOf(string project, HoldoutConventionLookup conventions)

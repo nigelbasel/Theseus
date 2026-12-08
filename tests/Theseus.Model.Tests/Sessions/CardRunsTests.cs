@@ -15,7 +15,7 @@ public class CardRunsTests
         SessionRun other = Run("beta", Now.AddHours(-2));
         SessionRun second = Run("alpha", Now.AddHours(-1));
 
-        CardRuns runs = CardRuns.Of([first, other, second]);
+        CardRuns runs = new CardRuns([first, other, second]);
 
         Assert.That(runs.For("alpha"), Is.EqualTo(new[] { first, second }));
     }
@@ -25,13 +25,13 @@ public class CardRunsTests
     {
         SessionRun run = Run("tailhawk", Now);
 
-        Assert.That(CardRuns.Of([run]).For("TailHawk"), Is.EqualTo(new[] { run }));
+        Assert.That(new CardRuns([run]).For("TailHawk"), Is.EqualTo(new[] { run }));
     }
 
     [Test]
     public void For_ACardWithNoRuns_IsEmpty()
     {
-        Assert.That(CardRuns.Of([Run("alpha", Now)]).For("beta"), Is.Empty);
+        Assert.That(new CardRuns([Run("alpha", Now)]).For("beta"), Is.Empty);
     }
 
     [Test]
@@ -39,7 +39,7 @@ public class CardRunsTests
     {
         IReadOnlyList<SessionRun> all = [Run("alpha", Now.AddDays(-2)), Run("beta", Now.AddHours(-1)), Run("alpha", Now.AddHours(-4))];
 
-        Assert.That(CardLifecycle.For("alpha", null, isLive: false, CardRuns.Of(all).For("alpha"), Now),
+        Assert.That(CardLifecycle.For("alpha", null, isLive: false, new CardRuns(all).For("alpha"), Now),
             Is.EqualTo(CardLifecycle.For("alpha", null, isLive: false, all, Now)));
     }
 

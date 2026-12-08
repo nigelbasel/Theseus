@@ -8,29 +8,23 @@ namespace Theseus.Model.Sessions;
 /// </summary>
 public sealed class CardRuns
 {
-    private readonly Dictionary<string, List<SessionRun>> _byCard;
-
-    private CardRuns(Dictionary<string, List<SessionRun>> byCard) => _byCard = byCard;
+    private readonly Dictionary<string, List<SessionRun>> _byCard = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Groups <paramref name="runs"/> by card, keeping the log's order within each card.</summary>
-    public static CardRuns Of(IReadOnlyList<SessionRun> runs)
+    public CardRuns(IReadOnlyList<SessionRun> runs)
     {
         ArgumentNullException.ThrowIfNull(runs);
 
-        Dictionary<string, List<SessionRun>> byCard = new(StringComparer.OrdinalIgnoreCase);
-
         foreach (SessionRun run in runs)
         {
-            if (!byCard.TryGetValue(run.WorkstreamKey, out List<SessionRun>? own))
+            if (!_byCard.TryGetValue(run.WorkstreamKey, out List<SessionRun>? own))
             {
                 own = [];
-                byCard[run.WorkstreamKey] = own;
+                _byCard[run.WorkstreamKey] = own;
             }
 
             own.Add(run);
         }
-
-        return new CardRuns(byCard);
     }
 
     /// <summary>The runs of the card with this key; none when it has never run.</summary>

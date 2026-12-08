@@ -728,7 +728,7 @@ public sealed partial class ShellViewModel
         return () =>
         {
             IReadOnlyList<SessionRun> runs = _endings.Reconcile(_runs, sessions, now);
-            LifecycleReading reading = new(cards, live, Doing) { Runs = runs, ByCard = CardRuns.Of(runs) };
+            LifecycleReading reading = new(cards, live, Doing) { Runs = runs, ByCard = new CardRuns(runs) };
 
             return () => SyncLifecycles(reading);
         };
@@ -738,7 +738,7 @@ public sealed partial class ShellViewModel
     {
         DateTimeOffset now = _clock.UtcNow.ToLocalTime();
         IReadOnlyList<SessionRun> runs = reading?.Runs ?? _endings.Reconcile(_runs, Sessions.Snapshot.Live, _clock.UtcNow);
-        CardRuns byCard = reading?.ByCard ?? CardRuns.Of(runs);
+        CardRuns byCard = reading?.ByCard ?? new CardRuns(runs);
         _refreshRuns = runs;
         StartMode preferred = _settings.Read().DefaultStartMode;
         string? lastStage = Board.Stages.LastOrDefault();
@@ -852,16 +852,13 @@ public sealed partial class ShellViewModel
         }
 
         // After the lifecycles above, so a verifier that has just ended no longer stands (review of 72ec6d7).
-        Steps.Time("verifiers", () =>
-        {
-            ArchiveClearedUp();
-            RefreshStandingVerifiers();
+        ArchiveClearedUp();
+        RefreshStandingVerifiers();
 
-            foreach (WorkstreamCardViewModel card in Board.Cards)
-            {
-                SetVerifyTexts(card);
-            }
-        });
+        foreach (WorkstreamCardViewModel card in Board.Cards)
+        {
+            SetVerifyTexts(card);
+        }
 
         // Every card with a transcript, live or not: which model a stopped session was on is worth
         // knowing before restarting it.
@@ -1117,16 +1114,8 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>The cards whose sessions are running or being started, read once per refresh (AC 3).</summary>
-    private HashSet<string> BusyCards(CardRuns? refreshRuns = null)
-    {
-        CardRuns runs = refreshRuns ?? CardRuns.Of(_runs.Read());
-        DateTimeOffset now = _clock.UtcNow;
-
-        return Board.Cards
-            .Where(card => HandoffBusy.Of(card.Key, card.IsLive, runs.For(card.Key), now))
-            .Select(card => card.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-    }
+    private HashSet<string> BusyCards(CardRuns? refreshRuns = null) =>
+        new BusyCardKeys(refreshRuns ?? new CardRuns(_runs.Read()), _clock.UtcNow).Among(Board.Cards.Select(card => (card.Key, card.IsLive)));
 
     /// <summary>
     /// The cards the user has ticked. This is the only thing a bulk Start or Stop looks at: there is
