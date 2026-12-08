@@ -22,6 +22,7 @@ public sealed class Reconciliation
     private bool _inBackground;
     private bool _againInBackground;
     private int _generation;
+    private long _lastBackgroundEnded;
 
     /// <summary>Runs <paramref name="steps"/> in the order given, timed by whichever timer <paramref name="timer"/> gives at the time.</summary>
     /// <param name="steps">The steps.</param>
@@ -33,6 +34,12 @@ public sealed class Reconciliation
         _timer = timer;
         _offThread = offThread ?? (read => Task.FromResult(read()));
     }
+
+    /// <summary>
+    /// The least time between the end of one background pass and the start of the next: none normally, longer while the
+    /// machine is under pressure, so asks made meanwhile merge into one pass instead of each reading the files again.
+    /// </summary>
+    public Func<TimeSpan> Gap { get; set; } = () => TimeSpan.Zero;
 
     /// <summary>The steps, in the order they run.</summary>
     public IReadOnlyList<IReconcileStep> Steps => _steps;
@@ -81,8 +88,14 @@ public sealed class Reconciliation
         {
             do
             {
+                if (_lastBackgroundEnded != 0 && Gap() - Stopwatch.GetElapsedTime(_lastBackgroundEnded) is { Ticks: > 0 } wait)
+                {
+                    await Task.Delay(wait);
+                }
+
                 _againInBackground = false;
                 await BackgroundPassAsync(_generation);
+                _lastBackgroundEnded = Stopwatch.GetTimestamp();
             }
             while (_againInBackground);
         }

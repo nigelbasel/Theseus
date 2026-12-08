@@ -163,6 +163,28 @@ public sealed class ReconciliationTests
     }
 
     [Test]
+    public async Task UnderPressure_ThePassesKeepTheirGap_AndAsksMeanwhileMergeIntoOne()
+    {
+        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), read => Task.FromResult(read()))
+        {
+            Gap = () => TimeSpan.FromMilliseconds(300),
+        };
+
+        await reconcile.RunInBackground();
+        System.Diagnostics.Stopwatch since = System.Diagnostics.Stopwatch.StartNew();
+        Task second = reconcile.RunInBackground();
+        Task third = reconcile.RunInBackground();
+        Task fourth = reconcile.RunInBackground();
+        await Task.WhenAll(second, third, fourth);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(since.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(250)));
+            Assert.That(_log.Passes, Has.Count.EqualTo(2), "the three asks within the gap make one pass");
+        });
+    }
+
+    [Test]
     public async Task ARefreshAskedForWhileApplying_RunsAsOneMoreBackgroundPass()
     {
         Reconciliation? reconcile = null;
