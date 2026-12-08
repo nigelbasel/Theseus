@@ -82,6 +82,11 @@ public static class DutyScheduler
             return Skip(duty, "blocked");
         }
 
+        if (card.StoppedProject is { } project)
+        {
+            return Skip(duty, $"its project, {project}, is stopped: {Theseus.Model.Projects.ProjectStanding.LetItRun} to start it again");
+        }
+
         if (card.StoppedByOwner)
         {
             return Skip(duty, "stopped by you");

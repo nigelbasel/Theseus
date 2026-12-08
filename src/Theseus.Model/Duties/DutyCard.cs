@@ -24,6 +24,9 @@ public sealed record DutyCard(string Key, string Title, SessionLifecycle Lifecyc
     /// <summary>Whether the owner stopped it by hand while its project ran, or its project is stopped.</summary>
     public bool StoppedByOwner { get; init; }
 
+    /// <summary>The title of its project while that is stopped or stopping, or null.</summary>
+    public string? StoppedProject { get; init; }
+
     /// <summary>Whether a question to the owner is open.</summary>
     public bool IsAsking { get; init; }
 

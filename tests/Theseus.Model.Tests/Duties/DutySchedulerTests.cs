@@ -104,6 +104,16 @@ public class DutySchedulerTests
     }
 
     [Test]
+    public void RunNow_OnACardWhoseProjectIsStopped_IsSkipped_SayingTheProjectIsStoppedAndHowToReleaseIt()
+    {
+        DutyDecision decision = Decide(DueDuty(state => state with { RunNowRequested = true }) with { PausedBy = Duty.Theseus },
+            Idle() with { StoppedProject = "Bug fixing", StoppedByOwner = true }, SetAt.AddMinutes(1));
+
+        Assert.That((decision.Action, decision.Reason),
+            Is.EqualTo((DutyAction.Skip, "its project, Bug fixing, is stopped: Let it run to start it again")));
+    }
+
+    [Test]
     public void RunNow_RunsBeforeItIsDue()
     {
         Assert.That(Decide(DueDuty(state => state with { RunNowRequested = true }), Idle(), SetAt.AddMinutes(1)).Action, Is.EqualTo(DutyAction.Run));
