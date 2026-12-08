@@ -588,6 +588,10 @@ classDiagram
 JSON on standard input and output, and keeps one `HeadlessRun` per card. The run reads each output line for tokens,
 cost and the last thing said, and its `Tick`, every two seconds from a dispatcher timer, checks its limits. A run is
 written to the stream, not typed into, so a headless stop is a message on its input.
+Lines for a run's input are queued and written in the background, never by the thread that holds the run: a child slow
+to read its input would otherwise hold the run with it, and with it the tick on the window's thread and the reading of
+the child's own output, which the child waits on before it reads again. The tick skips a run that is busy and checks it
+on the next.
 
 ### Two records of a run
 
