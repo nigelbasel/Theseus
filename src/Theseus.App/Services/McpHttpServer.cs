@@ -25,6 +25,12 @@ public sealed class McpHttpServer : IAsyncDisposable
     private const long LargestBody = 1024 * 1024;
     private static readonly TimeSpan SlowCall = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// The threads kept ready for calls. A tool call holds its thread while it waits on the board, for at most its
+    /// patience, and forty sessions calling at once would otherwise queue behind the thread pool's slow growth.
+    /// </summary>
+    public const int ReadyThreads = 64;
+
     private readonly McpHandler _handler;
     private readonly LockHttpApi? _locks;
     private readonly LocalRequestGate _gate;
@@ -66,6 +72,8 @@ public sealed class McpHttpServer : IAsyncDisposable
             return false;
         }
 
+        ThreadPool.GetMinThreads(out int workers, out int completions);
+        ThreadPool.SetMinThreads(Math.Max(workers, ReadyThreads), completions);
         _loop = Task.Run(ListenAsync);
         TheseusLog.Information("Serving session time tools at http://localhost:{Port}{Path}", Port, Path);
 

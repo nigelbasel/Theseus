@@ -396,8 +396,7 @@ public sealed class ProjectTools
             done();
             outcome = $"{tool} was written to {reading.Name}'s project.md once the board was free.";
         }
-        catch (Exception failure) when (failure is ProjectEditRefusedException or IOException or UnauthorizedAccessException
-                                            or OperationCanceledException or InvalidOperationException)
+        catch (Exception failure) when (failure is not OutOfMemoryException)
         {
             TheseusLog.Warning("{Tool} by {Card} in {Project}, queued while the board was busy, was not written: {Reason}", tool,
                 session.WorkstreamKey, reading.Name, failure.Message);

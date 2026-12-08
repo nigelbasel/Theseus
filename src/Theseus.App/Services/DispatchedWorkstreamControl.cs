@@ -29,9 +29,6 @@ public sealed class DispatchedWorkstreamControl : IWorkstreamControl
         _told = told;
     }
 
-    /// <summary>How long a read the board answers, such as a spec's text, may wait for it.</summary>
-    public static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
-
     /// <inheritdoc />
     public string? Start(string key, string? instruction, string caller) =>
         OnBoard(() => _inner.Start(key, instruction, caller), caller, $"The start of {key}");

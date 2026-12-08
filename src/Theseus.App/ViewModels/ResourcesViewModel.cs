@@ -1,4 +1,5 @@
 using System.Windows.Threading;
+using Theseus.App.Services;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Resources;
 using Theseus.Model.Sessions;

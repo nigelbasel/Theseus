@@ -765,7 +765,6 @@ public sealed partial class McpHandler
 
     private McpResponse CallNamedTool(JsonNode id, string sessionId, string? name, JsonObject? parameters)
     {
-
         if (name is null || !TheseusMcp.ToolNames.Contains(name))
         {
             return new McpResponse(200, Error(id, -32602, $"Unknown tool: {name}"));
@@ -1646,8 +1645,7 @@ public sealed partial class McpHandler
         {
             return landed.GetAwaiter().GetResult();
         }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException
-                                            or OperationCanceledException)
+        catch (Exception failure) when (failure is not OutOfMemoryException)
         {
             return ProposalApproval.Refused($"Theseus could not make it: {failure.Message}");
         }

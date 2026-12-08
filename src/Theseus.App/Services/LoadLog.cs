@@ -1,7 +1,8 @@
+using System.IO;
 using Serilog;
 using Serilog.Core;
 
-namespace Theseus.Model.Diagnostics;
+namespace Theseus.App.Services;
 
 /// <summary>
 /// The load log: one line per sample of the machine's load, in a daily file beside the main log and in its line shape,

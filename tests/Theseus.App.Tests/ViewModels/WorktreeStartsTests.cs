@@ -89,6 +89,41 @@ public class WorktreeStartsTests
         Assert.That(_launched, Has.Count.EqualTo(1));
     }
 
+    [Test]
+    public void ACardPausedWhileItsWorktreesWereMade_IsNotLaunched_AndSaysWhy()
+    {
+        _starts.WhyNotNow = card => card.Key == "a" ? "it was paused or blocked meanwhile" : null;
+
+        _starts.Start([Card("a"), Card("b")], inPlace: false, _said.Add, _failures.Add, Launch);
+        _gitDone.SetResult();
+
+        Assert.That(() => _launched, Has.Count.EqualTo(1).After(5000, 20));
+        Assert.That(_launched[0].Select(card => card.Key), Is.EqualTo(new[] { "b" }));
+        Assert.That(_failures, Has.One.Contains("a was not started once its worktrees were made: it was paused or blocked meanwhile"));
+    }
+
+    [Test]
+    public void OfTwoCards_OneAlreadyStarting_IsSaid_AndTheOtherStarts()
+    {
+        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+        _said.Clear();
+
+        _starts.Start([Card("a"), Card("b")], inPlace: true, _said.Add, _failures.Add, Launch);
+
+        Assert.That(_said, Has.One.EqualTo("a is already starting: its worktrees are being made."));
+        Assert.That(_launched.Single().Select(card => card.Key), Is.EqualTo(new[] { "b" }));
+    }
+
+    [Test]
+    public void AnUnexpectedFailure_IsSaid_NotLost()
+    {
+        _gitDone.SetException(new ArgumentException("a path git would not take"));
+
+        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+
+        Assert.That(() => _failures, Has.One.Contains("a path git would not take").After(5000, 20));
+    }
+
     private void Launch(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> prepared)
     {
         lock (_launched)

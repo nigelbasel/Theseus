@@ -1,4 +1,3 @@
-using System.IO;
 using Theseus.Model.Domain;
 using Theseus.Model.Worktrees;
 
@@ -7,11 +6,18 @@ namespace Theseus.App.ViewModels;
 /// <summary>
 /// The worktrees a start needs, made before its sessions open: off the window's thread when <see cref="OffThread"/> is
 /// set, so a slow git leaves the board answering, and in place when the caller counts the start as soon as it returns.
-/// A card whose worktrees are still being made is not started a second time meanwhile.
+/// A card whose worktrees are still being made is not started a second time meanwhile, and a card that is no longer
+/// startable by the time they are made, because it was paused, closed, removed or started some other way, is not launched.
 /// </summary>
 public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequest?> requestFor)
 {
     private readonly HashSet<string> _making = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Why a card can no longer be started, asked again when its worktrees were made off the window's thread; null when it
+    /// still can. Unset, every card still can.
+    /// </summary>
+    public Func<Workstream, string?>? WhyNotNow { get; set; }
 
     /// <summary>Runs the git work away from the window's thread. Unset, it runs in place.</summary>
     public Func<Func<IReadOnlyList<WorktreePreparation?>>, Task<IReadOnlyList<WorktreePreparation?>>>? OffThread { get; set; }
@@ -27,10 +33,13 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
     {
         List<Workstream> wanted = [.. workstreams.Where(workstream => !_making.Contains(workstream.Key))];
 
+        if (wanted.Count < workstreams.Count)
+        {
+            say($"{Titles([.. workstreams.Except(wanted)])} is already starting: its worktrees are being made.");
+        }
+
         if (wanted.Count == 0)
         {
-            say($"{Titles(workstreams)} is already starting: its worktrees are being made.");
-
             return;
         }
 
@@ -82,24 +91,34 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
             _making.Add(workstream.Key);
         }
 
-        IReadOnlyList<WorktreePreparation?> prepared;
-
         try
         {
-            prepared = await making;
-        }
-        catch (Exception failure) when (failure is IOException or InvalidOperationException or UnauthorizedAccessException)
-        {
-            failed($"Not started: the worktrees for {Titles(workstreams)} could not be made ({failure.Message}).");
+            IReadOnlyList<WorktreePreparation?> prepared = await making;
+            _making.ExceptWith(workstreams.Select(workstream => workstream.Key));
+            List<(Workstream Card, WorktreePreparation? Prepared)> still = [];
 
-            return;
+            foreach ((Workstream card, WorktreePreparation? preparation) in workstreams.Zip(prepared))
+            {
+                if (WhyNotNow?.Invoke(card) is { } why)
+                {
+                    failed($"{card.Title} was not started once its worktrees were made: {why}.");
+                }
+                else
+                {
+                    still.Add((card, preparation));
+                }
+            }
+
+            if (still.Count > 0)
+            {
+                launch([.. still.Select(each => each.Card)], [.. still.Select(each => each.Prepared)]);
+            }
         }
-        finally
+        catch (Exception failure) when (failure is not OutOfMemoryException)
         {
             _making.ExceptWith(workstreams.Select(workstream => workstream.Key));
+            failed($"Not started: {Titles(workstreams)} could not be started once its worktrees were asked for ({failure.Message}).");
         }
-
-        launch(workstreams, prepared);
     }
 
     private static string Titles(IReadOnlyList<Workstream> workstreams) => string.Join(", ", workstreams.Select(workstream => workstream.Title));
