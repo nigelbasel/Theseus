@@ -139,6 +139,15 @@ Source: `src/Theseus.App/MainWindow.xaml`, card items.
 *Breaks if* a colour is guessed for a ticket that matches no card.
 Source: `src/Theseus.App/ViewModels/LockColours.cs`.
 
+**R20. The window never freezes, and work in the background is shown.**
+No refresh step or command holds the window's thread for more than 100 ms. Files, git, processes and building
+what a view shows happen in the background; the window's thread applies only the finished result. Background work
+is shown, naming what it does, with no modal wait, and no background thread waits on the window's thread.
+*Breaks if* a step or command reads a file, runs git or a process, or loops over every run, record or card per card
+on the window's thread; or background work runs with nothing on screen to say so.
+Source: `tests/Theseus.App.Tests/Performance/WindowThreadBudgetTests.cs`; `src/Theseus.App/ViewModels/Reconciliation.cs`
+(the owner's rule, 2026-12-08).
+
 ## Not in this rubric
 
 The coding rules (one type per file, explicit types, comments and the rest) are the method's, in

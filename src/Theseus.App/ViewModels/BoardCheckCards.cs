@@ -96,6 +96,7 @@ public sealed class BoardCheckCards : ICheckCards
             Project = builder.Project,
             Slug = builder.Slug,
         });
+        _board.ShowWritten(key);
         _refresh();
 
         if (_plans.TryRead(key) is null)

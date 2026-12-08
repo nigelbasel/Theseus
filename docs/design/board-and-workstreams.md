@@ -936,7 +936,8 @@ sequenceDiagram
 ```
 
 A refresh is one pass of `Reconciliation` over named steps, of which the board's is the first. Each reading step reads
-off the window's thread and returns the work to apply on it, so a slow disk never freezes the window. The board keeps
+off the window's thread and returns the work to apply on it, so a slow disk never freezes the window; no step may hold
+the window's thread for more than 100 ms, which `WindowThreadBudgetTests` checks over a board shaped as a real one. The board keeps
 the card view models it already has and only replaces their `Workstream`, so ticks and folds survive a refresh and the
 window's element tree is not rebuilt. Nothing watches the plan folder itself: a refresh is started by Claude Code's
 session registry changing, by a run ending, by a store raising `Changed`, or by the user.

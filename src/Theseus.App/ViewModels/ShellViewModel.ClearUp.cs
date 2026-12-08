@@ -20,7 +20,7 @@ public sealed partial class ShellViewModel
     /// The cards of a project Theseus made that should not be kept: its builds' wrong verifiers and its scenario writers aimed
     /// at another folder than its holdout of today (git-22, item 7a), leaving out those a clear-up already takes away.
     /// </summary>
-    private IReadOnlyList<WrongVerifier> WrongVerifiersOf(string project)
+    private IReadOnlyList<WrongVerifier> WrongVerifiersOf(string project, HoldoutConventionLookup? conventions = null)
     {
         VerifierClearUp? pending = ClearUp;
         IEnumerable<WriterRecord> writers = Board.Cards
@@ -29,10 +29,11 @@ public sealed partial class ShellViewModel
                 card.Workstream.IsArchived))
             .Where(writer => string.Equals(writer.Project, project, StringComparison.OrdinalIgnoreCase));
 
-        return [.. WrongBuildVerifiersOf(project), .. WrongWriters.Among(writers, of => _holdouts.LocationOfProject(of ?? string.Empty).Folder)];
+        return [.. WrongBuildVerifiersOf(project, conventions ?? HoldoutConventionsFor(Board.Cards.Select(card => card.Workstream.Project ?? string.Empty))),
+            .. WrongWriters.Among(writers, of => _holdouts.LocationOfProject(of ?? string.Empty).Folder)];
     }
 
-    private IReadOnlyList<WrongVerifier> WrongBuildVerifiersOf(string project)
+    private IReadOnlyList<WrongVerifier> WrongBuildVerifiersOf(string project, HoldoutConventionLookup conventions)
     {
         IReadOnlyList<Link> links = Chains?.AllLinks ?? [];
         VerifierClearUp? pending = ClearUp;
@@ -59,7 +60,7 @@ public sealed partial class ShellViewModel
             });
         }
 
-        return WrongVerifiers.Among(records, HoldoutOwner);
+        return WrongVerifiers.Among(records, folder => HoldoutOwner(folder, conventions));
     }
 
     /// <summary>
@@ -67,12 +68,12 @@ public sealed partial class ShellViewModel
     /// the one project that chose it in Options; null when none is, or when several chose it, as with the folder set for
     /// every project. Being found beside a repo comes first: a folder chosen for other projects too is still that repo's.
     /// </summary>
-    private string? HoldoutOwner(string folder)
+    private string? HoldoutOwner(string folder, HoldoutConventionLookup conventions)
     {
         List<string> projects = Board.Cards.Select(card => card.Workstream.Project).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         // By name as well as by clone: a project's cards often start in a notes folder and list no clone to find (live read).
-        if (projects.FirstOrDefault(project => HoldoutConventionOf(project) is var convention
+        if (projects.FirstOrDefault(project => _conventions.Of(conventions, project) is var convention
                 && (SameFolder(convention.BesideRepo, folder) || SameFolder(convention.RecordedFolder, folder))
                 || (HomeRepo.NameIn(_projectReads.Current.FirstOrDefault(each => string.Equals(each.Name, project, StringComparison.OrdinalIgnoreCase))?.Text)
                     is { } repo && string.Equals(Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), repo + HomeRepo.HoldoutSuffix,

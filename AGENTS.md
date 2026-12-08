@@ -94,6 +94,12 @@ so it is not part of the generic kit in `method/`.
 - Only the user reorders, cancels or releases a lock, from the board. Clean-up touches only what can be proved to
   belong to the run being cleaned up.
 - Nothing destructive happens at startup without asking.
+- **The window never freezes.** No refresh step or command holds the window's thread for more than 100 ms: reading files,
+  running git or a process, and building what a view shows happen in the background, and only the finished result is
+  applied on the window's thread. Work in the background is shown, naming what it is doing, and nothing waits modally
+  for it. No background thread waits on the window's thread without a short bound, and the window's thread never waits
+  on one that might. `WindowThreadBudgetTests` holds a refresh to the budget over a board shaped as a real one is
+  after weeks of projects; every brief and review checks a change against this rule.
 - No secrets on the machine: nothing needs a token to run or update.
 
 ## The repo is public
