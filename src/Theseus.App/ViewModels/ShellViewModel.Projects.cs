@@ -575,7 +575,7 @@ public sealed partial class ShellViewModel
     private void ApplyHoldouts(HoldoutConventionLookup conventions, HoldoutReading reading)
     {
         _conventions.Remember(conventions);
-        _holdouts.Apply(reading, HoldoutConventionOf);
+        _holdouts.Apply(reading, project => _conventions.Of(conventions, project));
 
         if (HoldoutFolderFile.Write(HoldoutFolderFile.PathIn(), _holdouts.GuardedEntries))
         {
@@ -1404,7 +1404,7 @@ public sealed partial class ShellViewModel
             ProjectOverview overview = project.Overview(new ProjectOverviewFacts(
                 Chains?.Proposals?.Pending.Select(row => row.Proposal) ?? [], StartRequests.Pending, key => Board.Card(key)?.Title ?? key)
             {
-                WrongVerifiers = WrongVerifiersOf(reading.Name),
+                WrongVerifiers = WrongVerifiersOf(reading.Name, facts.Conventions),
                 ClearUpNotice = ClearUpNoticeOf(reading),
                 Underway = new ChecksUnderway(pieces).Lines,
                 OtherWaits = HeadlessWaitsOf(reading, cards),
