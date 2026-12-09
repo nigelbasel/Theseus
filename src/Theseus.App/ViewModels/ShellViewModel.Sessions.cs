@@ -13,6 +13,7 @@ using Theseus.Model.Stopping;
 using Theseus.Model.Terminal;
 using Theseus.Model.Settings;
 using Theseus.Model.Questions;
+using Theseus.Model.Worktrees;
 
 namespace Theseus.App.ViewModels;
 
@@ -118,8 +119,9 @@ public sealed partial class ShellViewModel
         NoticeSeverity saidSeverity = NoticeSeverity;
 
         Notice = string.Empty;
-        // A session's start answers the session; a dialog here would hold every MCP call behind the owner.
-        StartMany(workstreams, startMode: StartMode.Resume, explain: false, trigger: trigger);
+        // A session's start answers the session; a dialog here would hold every MCP call behind the owner. It is counted
+        // as soon as StartMany returns, so its worktrees are made in place.
+        StartMany(workstreams, startMode: StartMode.Resume, explain: false, trigger: trigger, worktreesInPlace: true);
 
         if (Runs() > before)
         {
@@ -1239,7 +1241,7 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void StartMany(IReadOnlyList<Workstream> workstreams,
         StartMode? startMode = null, bool evenIfWaiting = false, bool chosenOnTheCard = false, bool explain = true,
-        [System.Runtime.CompilerServices.CallerMemberName] string trigger = "")
+        [System.Runtime.CompilerServices.CallerMemberName] string trigger = "", bool worktreesInPlace = false)
     {
         // Which gesture asked, recorded before anything can go wrong with it. There are four callers
         // — a card's own button, Start selected, Start without inputs, and creating a workstream — and
@@ -1327,6 +1329,13 @@ public sealed partial class ShellViewModel
             }
         }
 
+        WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say, Warn,
+            (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain));
+    }
+
+    private void LaunchPrepared(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> preparations,
+        StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain)
+    {
         // One press opens the tab: a tab already open under the same name
         // with nothing running in it is said on the board, not asked about first.
         IReadOnlyList<Workstream> withOldTabs = Abandoned(workstreams);
@@ -1338,9 +1347,9 @@ public sealed partial class ShellViewModel
         List<(StartBlock Block, Workstream Asked)> blocks = new List<(StartBlock Block, Workstream Asked)>();
         List<string> worktreeNotes = new List<string>();
 
-        foreach (Workstream candidate in workstreams)
+        foreach ((Workstream candidate, WorktreePreparation? preparation) in workstreams.Zip(preparations))
         {
-            if (WithWorktrees(AimedWriter(Board.Pin(candidate)), refusals, worktreeNotes) is not { } workstream)
+            if (WithWorktrees(candidate, refusals, worktreeNotes, preparation) is not { } workstream)
             {
                 continue;
             }

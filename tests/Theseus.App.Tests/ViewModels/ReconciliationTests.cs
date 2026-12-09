@@ -163,6 +163,46 @@ public sealed class ReconciliationTests
     }
 
     [Test]
+    public async Task UnderPressure_ThePassesKeepTheirGap_AndAsksMeanwhileMergeIntoOne()
+    {
+        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), read => Task.FromResult(read()))
+        {
+            Gap = () => TimeSpan.FromMilliseconds(300),
+        };
+
+        await reconcile.RunInBackground();
+        System.Diagnostics.Stopwatch since = System.Diagnostics.Stopwatch.StartNew();
+        Task second = reconcile.RunInBackground();
+        Task third = reconcile.RunInBackground();
+        Task fourth = reconcile.RunInBackground();
+        await Task.WhenAll(second, third, fourth);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(since.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(250)));
+            Assert.That(_log.Passes, Has.Count.EqualTo(2), "the three asks within the gap make one pass");
+        });
+    }
+
+    [Test]
+    public async Task UnderPressure_ACommandsAsk_DoesNotWaitOutTheGap()
+    {
+        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), read => Task.FromResult(read()))
+        {
+            Gap = () => TimeSpan.FromSeconds(30),
+        };
+
+        await reconcile.RunInBackground();
+        Task watcher = reconcile.RunInBackground();
+        Task command = reconcile.RunInBackground(afterAChange: true);
+
+        Task both = Task.WhenAll(watcher, command);
+
+        Assert.That(await Task.WhenAny(both, Task.Delay(TimeSpan.FromSeconds(5))), Is.SameAs(both), "the command's pass ran at once");
+        Assert.That(_log.Passes, Has.Count.EqualTo(2));
+    }
+
+    [Test]
     public async Task AnAskDuringABackgroundPass_IsAnsweredOnlyOnceThePassAfterItHasApplied()
     {
         TaskCompletionSource gate = new();

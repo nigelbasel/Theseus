@@ -44,7 +44,7 @@ public class ProjectToolsTests
         _book = new StageReportBook(Path.Combine(_folder.Folder, "stage-skips.json"));
         _session = new McpSession("s1", "card", "Card");
         _tools = new ProjectTools(key => ProjectMembers.From(new ProjectFileRepository().ReadAll(_folder.Folder)).Of(key),
-            ReadingOf, _book, () => Now, TimeZoneInfo.Utc, WriteDirectly);
+            ReadingOf, _book, () => Now, TimeZoneInfo.Utc, (project, edit) => Task.FromResult(WriteDirectly(project, edit)));
     }
 
     [TearDown]
@@ -106,7 +106,7 @@ public class ProjectToolsTests
             {
                 written.Add(project);
 
-                return edit(Text);
+                return Task.FromResult(edit(Text));
             });
 
         tools.Call("record_decision", _session, new JsonObject { ["decision"] = "x", ["by"] = "Nigel" });
@@ -124,6 +124,51 @@ public class ProjectToolsTests
         ProjectToolOutcome outcome = tools.Call("record_decision", _session, new JsonObject { ["decision"] = "x", ["by"] = "Nigel" });
 
         Assert.That((outcome.IsError, outcome.Text), Is.EqualTo((true, "Refused: the file could not be written (the file is locked).")));
+    }
+
+    [Test]
+    public void AWriteWhileTheBoardIsBusy_AnswersAtOnce_AndIsWrittenOnceTheBoardIsFree()
+    {
+        TaskCompletionSource boardFree = new TaskCompletionSource();
+        List<string> told = [];
+        ProjectTools tools = new ProjectTools(_ => new ProjectMember(Project, "build-it"), ReadingOf, _book, () => Now, TimeZoneInfo.Utc,
+            (project, edit) => boardFree.Task.ContinueWith(_ => WriteDirectly(project, edit), TaskScheduler.Default))
+        {
+            Patience = new BoardPatience(TimeSpan.FromMilliseconds(100)),
+            Told = (key, text) => told.Add($"{key}: {text}"),
+        };
+
+        ProjectToolOutcome outcome = tools.Call("record_decision", _session, new JsonObject { ["decision"] = "Queue it.", ["by"] = "Nigel" });
+        boardFree.SetResult();
+
+        Assert.That(() => told, Is.Not.Empty.After(5000, 20));
+        Assert.Multiple(() =>
+        {
+            Assert.That(outcome.IsError, Is.False);
+            Assert.That(outcome.Text, Does.StartWith("The board is busy; the change is queued"));
+            Assert.That(outcome.Text, Does.EndWith("Do not send it again."));
+            Assert.That(told.Single(), Does.EndWith("record_decision was written to p's project.md once the board was free."));
+            Assert.That(System.IO.File.ReadAllText(_folder.Home(Project) + "/project.md"), Does.Contain("Queue it."));
+        });
+    }
+
+    [Test]
+    public void AWriteRefusedOnceTheBoardIsFree_TellsTheCardWhy()
+    {
+        TaskCompletionSource boardFree = new TaskCompletionSource();
+        List<string> told = [];
+        ProjectTools tools = new ProjectTools(_ => new ProjectMember(Project, "build-it"), ReadingOf, _book, () => Now, TimeZoneInfo.Utc,
+            (_, _) => boardFree.Task.ContinueWith<string>(_ => throw new ProjectEditRefusedException("the file changed"), TaskScheduler.Default))
+        {
+            Patience = new BoardPatience(TimeSpan.FromMilliseconds(100)),
+            Told = (key, text) => told.Add($"{key}: {text}"),
+        };
+
+        tools.Call("record_decision", _session, new JsonObject { ["decision"] = "x", ["by"] = "Nigel" });
+        boardFree.SetResult();
+
+        Assert.That(() => told, Is.Not.Empty.After(5000, 20));
+        Assert.That(told.Single(), Does.EndWith("record_decision was not written to p's project.md: the file changed."));
     }
 
     [Test]
@@ -247,7 +292,7 @@ public class ProjectToolsTests
     {
         ProjectFileReading stale = ProjectViewFixtures.Read(_folder, Project);
         ProjectTools tools = new ProjectTools(_ => new ProjectMember(Project, "build-it"), _ => stale, _book, () => Now, TimeZoneInfo.Utc,
-            (_, edit) => new ProjectFileRepository().Apply(stale, edit));
+            (_, edit) => Task.FromResult(new ProjectFileRepository().Apply(stale, edit)));
         _folder.Write($"{Project}/project.md", Text + "\nA note.\n");
 
         ProjectToolOutcome outcome = tools.Call("record_decision", _session, new JsonObject { ["decision"] = "x", ["by"] = "Nigel" });

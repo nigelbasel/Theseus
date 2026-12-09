@@ -41,6 +41,8 @@ public sealed class LockBook
     private const int RunsRemembered = 200;
 
     private readonly Lock _gate = new();
+    private readonly Lock _writing = new();
+    private readonly List<LockEvent> _unwritten = [];
     private readonly List<LockTicket> _tickets;
     private readonly Dictionary<string, string> _ended = new(StringComparer.Ordinal);
     private readonly Queue<string> _endedOrder = new();
@@ -62,6 +64,8 @@ public sealed class LockBook
     private MemoryReading? _reading;
     private ResourceTable _table;
     private DateTimeOffset _lastAwakeUtc;
+    private long _version;
+    private long _savedVersion;
 
     /// <summary>
     /// Opens the book from its saved state. Waiters are given a fresh grace period and unattached grants
@@ -177,7 +181,7 @@ public sealed class LockBook
         {
             _table = _table.With(rule with { RuledBy = ruledBy, RuledUtc = now });
             _tableStore?.Save(_table);
-            _history.Append(new LockEvent(now, LockEventKind.Ruled, ResourceClaim.Name(rule.Name), ruledBy, rule.Why,
+            Record(new LockEvent(now, LockEventKind.Ruled, ResourceClaim.Name(rule.Name), ruledBy, rule.Why,
                 Detail: $"capacity {rule.Capacity}; clashes with {(rule.ClashesWith.Count == 0 ? "nothing" : string.Join(", ", rule.ClashesWith))}"));
             Promote(now);
 
@@ -198,7 +202,7 @@ public sealed class LockBook
 
             _table = new ResourceTable(_table.Rules.Where(rule => rule.Name != name));
             _tableStore?.Save(_table);
-            _history.Append(new LockEvent(now, LockEventKind.Overturned, name, "the owner", "overturned from the board"));
+            Record(new LockEvent(now, LockEventKind.Overturned, name, "the owner", "overturned from the board"));
 
             return (true, true);
         });
@@ -351,12 +355,12 @@ public sealed class LockBook
                         _deadlocks.RemoveAt(0);
                     }
 
-                    _history.Append(new LockEvent(now, LockEventKind.DeadlockRefused, label, ticket.Who, ticket.Purpose, Detail: stopped.Detail));
+                    Record(new LockEvent(now, LockEventKind.DeadlockRefused, label, ticket.Who, ticket.Purpose, Detail: stopped.Detail));
 
                     return (new LockAnswer(LockStatus.Refused, stopped.Detail), true);
                 }
 
-                _history.Append(new LockEvent(now, LockEventKind.Requested, label, ticket.Who, ticket.Purpose, Detail: ticket.Reason,
+                Record(new LockEvent(now, LockEventKind.Requested, label, ticket.Who, ticket.Purpose, Detail: ticket.Reason,
                     Scope: string.Join(" + ", scope), Command: ticket.Command, Commit: ticket.Commit) { Card = ticket.Card, Session = ticket.SessionId });
                 changed = true;
             }
@@ -420,7 +424,7 @@ public sealed class LockBook
             }
 
             _tickets[index] = ticket with { ProcessId = processId, ProcessStart = start, ReservedUntilUtc = null, LastSeenUtc = now };
-            _history.Append(new LockEvent(now, LockEventKind.Attached, ticket.Lock, ticket.Who, ticket.Purpose, Detail: $"process {processId}"));
+            Record(new LockEvent(now, LockEventKind.Attached, ticket.Lock, ticket.Who, ticket.Purpose, Detail: $"process {processId}"));
 
             return (Answer(token, now), true);
         });
@@ -534,7 +538,7 @@ public sealed class LockBook
                 : waiters.Count > 0 ? _tickets.IndexOf(waiters[^1]) + 1 : _tickets.Count;
 
             _tickets.Insert(insertAt, ticket);
-            _history.Append(new LockEvent(now, LockEventKind.Reordered, ticket.Lock, ticket.Who, ticket.Purpose, Detail: $"moved to {place + 1} in the queue"));
+            Record(new LockEvent(now, LockEventKind.Reordered, ticket.Lock, ticket.Who, ticket.Purpose, Detail: $"moved to {place + 1} in the queue"));
 
             return (true, true);
         });
@@ -558,7 +562,7 @@ public sealed class LockBook
             _tickets.RemoveAt(index);
             int place = IndexOf(anchor) + (after ? 1 : 0);
             _tickets.Insert(place, ticket);
-            _history.Append(new LockEvent(now, LockEventKind.Reordered, ticket.Lock, ticket.Who, ticket.Purpose,
+            Record(new LockEvent(now, LockEventKind.Reordered, ticket.Lock, ticket.Who, ticket.Purpose,
                 Detail: $"moved {(after ? "behind" : "ahead of")} {_tickets[IndexOf(anchor)].Who}"));
 
             return (true, true);
@@ -684,6 +688,7 @@ public sealed class LockBook
     {
         T result;
         bool changed;
+        bool unwritten;
         List<LockGrantNotice> told;
 
         lock (_gate)
@@ -697,11 +702,17 @@ public sealed class LockBook
 
             if (changed)
             {
-                _store.Save(_tickets);
+                _version++;
             }
 
+            unwritten = changed || _unwritten.Count > 0;
             told = [.. _toldGrants];
             _toldGrants.Clear();
+        }
+
+        if (unwritten)
+        {
+            Write();
         }
 
         if (changed)
@@ -716,6 +727,42 @@ public sealed class LockBook
 
         return result;
     }
+
+    // The disk is written outside the gate, so a slow disk delays only the change being written, never a read or a
+    // check. Each write takes the newest state, so a burst of changes is saved once, and the history keeps its order.
+    private void Write()
+    {
+        lock (_writing)
+        {
+            List<LockEvent> events;
+            List<LockTicket>? newest = null;
+            long version;
+
+            lock (_gate)
+            {
+                events = [.. _unwritten];
+                _unwritten.Clear();
+                version = _version;
+
+                if (_savedVersion < version)
+                {
+                    newest = [.. _tickets];
+                }
+            }
+
+            if (events.Count > 0)
+            {
+                _history.Append(events);
+            }
+
+            if (newest is not null && _store.Save(newest))
+            {
+                _savedVersion = version;
+            }
+        }
+    }
+
+    private void Record(LockEvent lockEvent) => _unwritten.Add(lockEvent);
 
     private bool Expire(DateTimeOffset now)
     {
@@ -875,7 +922,7 @@ public sealed class LockBook
                 _toldGrants.Add(new LockGrantNotice(ticket.Token, card, owner, ticket.Lock, ticket.Purpose, ticket.Command, now, ticket.ReservedUntilUtc!.Value));
             }
 
-            _history.Append(new LockEvent(now, LockEventKind.Granted, ticket.Lock, ticket.Who, ticket.Purpose, WaitedSeconds: Seconds(now - ticket.RequestedUtc)) { Card = ticket.Card, Session = ticket.SessionId });
+            Record(new LockEvent(now, LockEventKind.Granted, ticket.Lock, ticket.Who, ticket.Purpose, WaitedSeconds: Seconds(now - ticket.RequestedUtc)) { Card = ticket.Card, Session = ticket.SessionId });
             changed = true;
         }
 
@@ -916,7 +963,7 @@ public sealed class LockBook
             ? new LockEvent(now, kind, ticket.Lock, ticket.Who, ticket.Purpose, Seconds(granted - ticket.RequestedUtc), Seconds(now - granted), historyDetail)
             : new LockEvent(now, kind, ticket.Lock, ticket.Who, ticket.Purpose, Seconds(now - ticket.RequestedUtc), Detail: historyDetail);
 
-        _history.Append(ended with
+        Record(ended with
         {
             Card = ticket.Card,
             Session = ticket.SessionId,

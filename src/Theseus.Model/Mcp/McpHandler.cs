@@ -127,8 +127,8 @@ public sealed partial class McpHandler
     private readonly SessionPathRule? _paths;
     private readonly ProposalBook? _proposals;
     private readonly Func<string> _briefFolderName;
-    private readonly Func<WorkstreamProposal, bool, ProposalApproval>? _approve;
-    private readonly Func<WorkstreamProposal, bool, ProposalApproval>? _create;
+    private readonly Func<WorkstreamProposal, bool, Task<ProposalApproval>>? _approve;
+    private readonly Func<WorkstreamProposal, bool, Task<ProposalApproval>>? _create;
     private readonly StartRequestBook? _startRequests;
     private readonly IWorkItemBook? _workItems;
     private readonly IWorkstreamControl? _control;
@@ -180,13 +180,13 @@ public sealed partial class McpHandler
         SessionPathRule? paths = null,
         ProposalBook? proposals = null,
         Func<string>? briefFolderName = null,
-        Func<WorkstreamProposal, bool, ProposalApproval>? approve = null,
+        Func<WorkstreamProposal, bool, Task<ProposalApproval>>? approve = null,
         IWorkItemBook? workItems = null,
         IWorkstreamControl? control = null,
         ISpecGates? gates = null,
         Func<string, string>? events = null,
         ProjectTools? projectTools = null,
-        Func<WorkstreamProposal, bool, ProposalApproval>? create = null,
+        Func<WorkstreamProposal, bool, Task<ProposalApproval>>? create = null,
         AskOwnerTool? askOwner = null,
         StartRequestBook? startRequests = null,
         DutyTools? duties = null,
@@ -267,6 +267,12 @@ public sealed partial class McpHandler
     /// <summary>The instructions for a card, attended or not.</summary>
     public static string InstructionsFor(bool unattended) =>
         unattended ? Instructions.Replace(AskSentence, ParkSentence, StringComparison.Ordinal) : Instructions;
+
+    /// <summary>How long a tool waits for work it queued on the board before answering that it is under way.</summary>
+    public BoardPatience Patience { get; init; } = new(BoardPatience.Default);
+
+    /// <summary>Tells a card's events() what became of board work that finished after its tool answered; null for no one.</summary>
+    public Action<string, string>? Told { get; set; }
 
     /// <summary>Answers one POSTed JSON-RPC message for the session its path names.</summary>
     public McpResponse Handle(string sessionId, string body, string? protocolVersionHeader)
@@ -754,6 +760,11 @@ public sealed partial class McpHandler
     {
         string? name = Text(parameters?["name"]);
 
+        return CallNamedTool(id, sessionId, name, parameters) with { Tool = name ?? "(none)" };
+    }
+
+    private McpResponse CallNamedTool(JsonNode id, string sessionId, string? name, JsonObject? parameters)
+    {
         if (name is null || !TheseusMcp.ToolNames.Contains(name))
         {
             return new McpResponse(200, Error(id, -32602, $"Unknown tool: {name}"));
@@ -1043,13 +1054,20 @@ public sealed partial class McpHandler
             _ => null,
         };
 
-        refusal ??= call switch
+        try
         {
-            WorkstreamCall.Start => _control.Start(card.Key, instruction, session.WorkstreamKey),
-            WorkstreamCall.Stop => _control.Stop(card.Key, session.WorkstreamKey),
-            WorkstreamCall.Pause => _control.Pause(card.Key, session.WorkstreamKey, Text(arguments["reason"])),
-            _ => _control.Resume(card.Key, instruction, session.WorkstreamKey),
-        };
+            refusal ??= call switch
+            {
+                WorkstreamCall.Start => _control.Start(card.Key, instruction, session.WorkstreamKey),
+                WorkstreamCall.Stop => _control.Stop(card.Key, session.WorkstreamKey),
+                WorkstreamCall.Pause => _control.Pause(card.Key, session.WorkstreamKey, Text(arguments["reason"])),
+                _ => _control.Resume(card.Key, instruction, session.WorkstreamKey),
+            };
+        }
+        catch (BoardBusyException busy)
+        {
+            return Result(busy.Message);
+        }
 
         return refusal is not null
             ? Result(refusal, isError: true)
@@ -1542,25 +1560,23 @@ public sealed partial class McpHandler
 
         WorkstreamProposal proposal = outcome.Proposal!;
         bool startNow = arguments["start_now"] is JsonValue value && value.TryGetValue<bool>(out bool start) && start;
-        ProposalApproval made;
+        Task<ProposalApproval> making = OnBoard(() => _create!(proposal, startNow));
 
-        try
+        if (!Patience.Ended(making))
         {
-            made = _create!(proposal, startNow);
+            _ = making.ContinueWith(landed => MadeLater(session, proposal, outcome.IsRepeat, landed), CancellationToken.None,
+                TaskContinuationOptions.None, TaskScheduler.Default);
+
+            return Result($"Proposal {proposal.Id}: the board is busy, so {request.Title} is being made now, under objective "
+                          + $"{request.Objective} of {project}. Do not call propose_workstream again: proposal_status shows it as created, "
+                          + "or withdrawn if it could not be made, and events() says which.");
         }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException or TaskCanceledException)
-        {
-            made = ProposalApproval.Refused($"Theseus could not make it: {failure.Message}");
-        }
+
+        ProposalApproval made = Made(making);
 
         if (made.Refusal is { } notMade)
         {
-            // A repeat is a proposal filed earlier, perhaps waiting for the user since before this card joined the project:
-            // it is not this call's to take back (review of PR 1, finding 3).
-            if (!outcome.IsRepeat)
-            {
-                _proposals.Withdraw(session.WorkstreamKey, session.SessionId, proposal.Id);
-            }
+            NotMade(session, proposal, outcome.IsRepeat);
 
             return Result($"Nothing was made: {notMade}", isError: true);
         }
@@ -1581,6 +1597,58 @@ public sealed partial class McpHandler
         }
 
         return Result(string.Join("\n", lines));
+    }
+
+    // A repeat is a proposal filed earlier, perhaps waiting for the user since before this card joined the project: it is
+    // not this call's to take back.
+    private void NotMade(McpSession session, WorkstreamProposal proposal, bool isRepeat)
+    {
+        if (!isRepeat)
+        {
+            _proposals!.Withdraw(session.WorkstreamKey, session.SessionId, proposal.Id);
+        }
+    }
+
+    private void MadeLater(McpSession session, WorkstreamProposal proposal, bool isRepeat, Task<ProposalApproval> landed)
+    {
+        ProposalApproval made = Made(landed);
+
+        if (made.Refusal is { } notMade)
+        {
+            NotMade(session, proposal, isRepeat);
+            Told?.Invoke(session.WorkstreamKey, $"{proposal.Request.Title} (proposal {proposal.Id}) was not made: {notMade}");
+
+            return;
+        }
+
+        Told?.Invoke(session.WorkstreamKey, made.Shortfall is { } shortfall
+            ? $"{proposal.Request.Title} was made as {made.Key}, but not in its project: {shortfall}."
+            : $"{proposal.Request.Title} was made as {made.Key}, linked from this workstream.");
+    }
+
+    private static Task<ProposalApproval> OnBoard(Func<Task<ProposalApproval>> call)
+    {
+        try
+        {
+            return call();
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException
+                                            or OperationCanceledException)
+        {
+            return Task.FromException<ProposalApproval>(failure);
+        }
+    }
+
+    private static ProposalApproval Made(Task<ProposalApproval> landed)
+    {
+        try
+        {
+            return landed.GetAwaiter().GetResult();
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            return ProposalApproval.Refused($"Theseus could not make it: {failure.Message}");
+        }
     }
 
     private JsonObject ProposalStatusFor(McpSession session)
@@ -1722,7 +1790,20 @@ public sealed partial class McpHandler
         }
 
         bool startNow = arguments["start_now"] is JsonValue value && value.TryGetValue<bool>(out bool start) && start;
-        ProposalApproval approval = _approve(proposal, startNow);
+        Task<ProposalApproval> approving = OnBoard(() => _approve(proposal, startNow));
+
+        if (!Patience.Ended(approving))
+        {
+            _ = approving.ContinueWith(landed => Told?.Invoke(session.WorkstreamKey, Made(landed) is { Refusal: { } later }
+                    ? $"Proposal {proposal.Id} ({proposal.Request.Title}) was not approved: {later}"
+                    : $"Proposal {proposal.Id} ({proposal.Request.Title}) is approved and on the board."),
+                CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+            return Result($"Proposal {proposal.Id}: the board is busy, so it is being approved now. Do not call approve_proposal again: "
+                          + "proposal_status shows the outcome, and events() says which.");
+        }
+
+        ProposalApproval approval = Made(approving);
 
         if (approval.Refusal is { } refusal)
         {

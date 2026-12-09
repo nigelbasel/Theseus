@@ -23,7 +23,9 @@ public sealed class Reconciliation
     private bool _inBackground;
     private bool _againInBackground;
     private int _generation;
+    private long _lastBackgroundEnded;
     private TaskCompletionSource? _nextPass;
+    private TaskCompletionSource? _changed;
 
     /// <summary>Runs <paramref name="steps"/> in the order given, timed by whichever timer <paramref name="timer"/> gives at the time.</summary>
     /// <param name="steps">The steps.</param>
@@ -35,6 +37,13 @@ public sealed class Reconciliation
         _timer = timer;
         _offThread = offThread ?? (read => Task.FromResult(read()));
     }
+
+    /// <summary>
+    /// The least time between the end of one background pass and the start of the next: none normally, longer while the
+    /// machine is under pressure, so asks made meanwhile merge into one pass instead of each reading the files again. An
+    /// ask after a change, as a command's is, does not wait it out.
+    /// </summary>
+    public Func<TimeSpan> Gap { get; set; } = () => TimeSpan.Zero;
 
     /// <summary>Names a step's reading on screen while it runs in the background, until disposed. Unset, nothing is shown.</summary>
     public Func<string, IDisposable>? ShowReading { get; set; }
@@ -85,6 +94,7 @@ public sealed class Reconciliation
             if (afterAChange)
             {
                 _generation++;
+                _changed?.TrySetResult();
             }
 
             return (_nextPass ??= new TaskCompletionSource()).Task;
@@ -101,6 +111,13 @@ public sealed class Reconciliation
         {
             do
             {
+                if (_lastBackgroundEnded != 0 && Gap() - Stopwatch.GetElapsedTime(_lastBackgroundEnded) is { Ticks: > 0 } wait)
+                {
+                    _changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    await Task.WhenAny(Task.Delay(wait), _changed.Task);
+                    _changed = null;
+                }
+
                 _againInBackground = false;
                 TaskCompletionSource? answered = _nextPass;
                 _nextPass = null;
@@ -111,6 +128,7 @@ public sealed class Reconciliation
                 }
                 finally
                 {
+                    _lastBackgroundEnded = Stopwatch.GetTimestamp();
                     answered?.TrySetResult();
                 }
             }

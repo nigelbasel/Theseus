@@ -42,7 +42,7 @@ public class PieceEventsTests
         _events = new PieceEvents(new JsonLinesLog<PieceEvent>(Path.Combine(_folder.Folder, "piece-events.jsonl")), _ids, MemberOf,
             card => card is "card" or "verify-card" ? "piece-1" : null, () => Now, TimeZoneInfo.Utc);
         _tools = new ProjectTools(MemberOf, ReadingOf, new StageReportBook(Path.Combine(_folder.Folder, "stage-skips.json")), () => Now,
-            TimeZoneInfo.Utc, (project, edit) => new ProjectFileRepository().Apply(ReadingOf(project)!, edit), _events);
+            TimeZoneInfo.Utc, (project, edit) => Task.FromResult(new ProjectFileRepository().Apply(ReadingOf(project)!, edit)), _events);
     }
 
     [TearDown]

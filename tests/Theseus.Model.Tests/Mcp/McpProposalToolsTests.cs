@@ -54,7 +54,7 @@ public class McpProposalToolsTests
             {
                 _approved.Add((proposal, startNow));
 
-                return _approval;
+                return Task.FromResult(_approval);
             });
         _approved = [];
     }

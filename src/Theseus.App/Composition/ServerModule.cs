@@ -124,6 +124,8 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             dispatcher.BeginInvoke(() => shell.Reports?.ChecksPassed(key));
         };
 
+        void TellOnBoard(string key, string text) => dispatcher.BeginInvoke(() => shell.LogFor(key, text));
+
         Theseus.Model.Mcp.McpSession? LaunchedSession(string sessionId) => runs.Read()
             .Where(run => string.Equals(run.ClaudeSessionId, sessionId, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(run => run.StartedUtc)
@@ -141,21 +143,23 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 paths: new SessionPathRule(startup.Current.PlanDirectory, startup.DataDirectory),
                 proposals: provider.GetRequiredService<Theseus.Model.Proposals.ProposalBook>(),
                 briefFolderName: () => settings.Read().BriefFolderName,
-                approve: (proposal, startNow) => dispatcher.Invoke(() => shell.ApproveFromSession(proposal, startNow)),
+                approve: (proposal, startNow) => dispatcher.InvokeAsync(() => shell.ApproveFromSession(proposal, startNow)).Task,
                 workItems: provider.GetRequiredService<WorkItemBook>(),
-                control: new DispatchedWorkstreamControl(shell.WorkstreamControl, dispatcher),
-                gates: new DiagramCheckedSpecGates(new DispatchedSpecGates(shell.SpecGatesOnBoard, dispatcher),
+                control: new DispatchedWorkstreamControl(shell.WorkstreamControl, dispatcher,
+                    new Theseus.Model.Mcp.BoardPatience(Theseus.Model.Mcp.BoardPatience.Default), TellOnBoard),
+                gates: new DiagramCheckedSpecGates(new DispatchedSpecGates(shell.SpecGatesOnBoard, dispatcher, new Theseus.Model.Mcp.BoardPatience(Theseus.Model.Mcp.BoardPatience.Default), TellOnBoard),
                     key => SpecTextOf(shell, dispatcher, key), provider.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>()),
                 // Read off the UI thread: the log has its own lock, and a board busy with a dialog must not lose what it marks
                 // read (review of PR 6, finding 2).
                 events: shell.EventsFor,
                 projectTools: new Theseus.Model.Mcp.ProjectTools(shell.MemberOf, shell.ProjectReadingOf, stageReports,
-                    () => DateTimeOffset.UtcNow, zone: null, write: shell.WriteProjectFileFromTool,
+                    () => DateTimeOffset.UtcNow, zone: null, write: (project, edit) => Task.Run(() => shell.WriteProjectFileFromTool(project, edit)),
                     pieceEvents: provider.GetRequiredService<Theseus.Model.Projects.PieceEvents>())
                 {
                     ChecksAsked = key => checks.Asked(key, onlyIfNeverChecked: false),
+                    Told = TellOnBoard,
                 },
-                create: (proposal, startNow) => dispatcher.Invoke(() => shell.CreateForSession(proposal, startNow)),
+                create: (proposal, startNow) => dispatcher.InvokeAsync(() => shell.CreateForSession(proposal, startNow)).Task,
                 askOwner: new Theseus.Model.Mcp.AskOwnerTool(shell.Questions, () => DateTimeOffset.UtcNow,
                     () => dispatcher.BeginInvoke(shell.RefreshInBackground)),
                 startRequests: shell.StartRequests,
@@ -164,6 +168,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 arbiter: () => settings.Read().LockArbiterCard)
         {
             CheckTools = checkTools,
+            Told = TellOnBoard,
             ChecksSummaryOf = shell.ChecksSummaryOf,
             DiagramFaultsOf = path => FaultsInFileAsync(provider.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>(), path),
             Reported = key =>
@@ -187,7 +192,8 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         return await check.FaultsInAsync(text, CancellationToken.None).ConfigureAwait(false);
     }
 
-    // Read on the board's thread, as gates() itself is; a board that does not answer in time leaves the spec unchecked.
+    // Read on the board's thread, as gates() itself is; a board that does not answer within its patience leaves the spec's
+    // diagrams unchecked in that answer only.
     private static string? SpecTextOf(ShellViewModel shell, System.Windows.Threading.Dispatcher dispatcher, string callerKey)
     {
         System.Windows.Threading.DispatcherOperation<string?> read = dispatcher.InvokeAsync(() =>
@@ -196,6 +202,6 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 ? Theseus.Model.Projects.SpecGates.SpecOf(reading, slug)?.Text
                 : null);
 
-        return read.Wait(DispatchedWorkstreamControl.Wait) == System.Windows.Threading.DispatcherOperationStatus.Completed ? read.Result : null;
+        return read.Wait(Theseus.Model.Mcp.BoardPatience.Default) == System.Windows.Threading.DispatcherOperationStatus.Completed ? read.Result : null;
     }
 }

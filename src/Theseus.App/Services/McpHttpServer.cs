@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -22,6 +23,13 @@ public sealed class McpHttpServer : IAsyncDisposable
     private const string Path = "/mcp/";
     private const string LocksPath = "/locks/";
     private const long LargestBody = 1024 * 1024;
+    private static readonly TimeSpan SlowCall = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// The threads kept ready for calls. A tool call holds its thread while it waits on the board, for at most its
+    /// patience, and forty sessions calling at once would otherwise queue behind the thread pool's slow growth.
+    /// </summary>
+    public const int ReadyThreads = 64;
 
     private readonly McpHandler _handler;
     private readonly LockHttpApi? _locks;
@@ -64,6 +72,8 @@ public sealed class McpHttpServer : IAsyncDisposable
             return false;
         }
 
+        ThreadPool.GetMinThreads(out int workers, out int completions);
+        ThreadPool.SetMinThreads(Math.Max(workers, ReadyThreads), completions);
         _loop = Task.Run(ListenAsync);
         TheseusLog.Information("Serving session time tools at http://localhost:{Port}{Path}", Port, Path);
 
@@ -131,8 +141,13 @@ public sealed class McpHttpServer : IAsyncDisposable
                     return;
                 }
 
-                await WriteAsync(response, _locks.Handle(request.HttpMethod, path[LocksPath.Length..].Trim('/'), await ReadAsync(request).ConfigureAwait(false)))
-                    .ConfigureAwait(false);
+                string verb = path[LocksPath.Length..].Trim('/');
+                string lockBody = await ReadAsync(request).ConfigureAwait(false);
+                long lockStarted = Stopwatch.GetTimestamp();
+                McpResponse answer = _locks.Handle(request.HttpMethod, verb, lockBody);
+                TimeSpan lockTook = Stopwatch.GetElapsedTime(lockStarted);
+                Timed("Lock call {Method} {Verb} took {Milliseconds:0} ms", request.HttpMethod, verb.Length == 0 ? "list" : verb, lockTook);
+                await WriteAsync(response, answer).ConfigureAwait(false);
                 return;
             }
 
@@ -163,7 +178,16 @@ public sealed class McpHttpServer : IAsyncDisposable
 
             string body = await ReadAsync(request).ConfigureAwait(false);
 
-            await WriteAsync(response, _handler.Handle(sessionId, body, request.Headers["MCP-Protocol-Version"])).ConfigureAwait(false);
+            long started = Stopwatch.GetTimestamp();
+            McpResponse handled = _handler.Handle(sessionId, body, request.Headers["MCP-Protocol-Version"]);
+            TimeSpan took = Stopwatch.GetElapsedTime(started);
+
+            if (handled.Tool is { } tool)
+            {
+                Timed("Tool call {Tool} for {Session} took {Milliseconds:0} ms", tool, sessionId, took);
+            }
+
+            await WriteAsync(response, handled).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or HttpListenerException or InvalidOperationException or ArgumentException)
         {
@@ -179,6 +203,19 @@ public sealed class McpHttpServer : IAsyncDisposable
             {
                 TheseusLog.Debug("A session time response could not be closed: {Reason}", exception.Message);
             }
+        }
+    }
+
+    // Every call is timed, so a recorded day shows the tool and lock budgets; a slow one is a warning.
+    private static void Timed(string template, string what, string detail, TimeSpan took)
+    {
+        if (took >= SlowCall)
+        {
+            TheseusLog.Warning(template, what, detail, took.TotalMilliseconds);
+        }
+        else
+        {
+            TheseusLog.Information(template, what, detail, took.TotalMilliseconds);
         }
     }
 

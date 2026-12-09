@@ -63,6 +63,7 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/project-overview | Projects |
 | nigel/verifier-card | Board, Projects, Questions, Proposals, Sessions |
 | nigel/window-never-freezes | Shell, Frame, Board, Workstreams, Sessions, Runs, Projects, Time |
+| nigel/theseus-under-load | Sessions, Settings |
 <!-- /branches -->
 
 ## The shared fields, and who may delete each

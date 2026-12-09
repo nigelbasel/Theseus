@@ -50,6 +50,14 @@ public class McpHttpServerTests
         _locksUrl = $"http://localhost:{port}/locks/";
     }
 
+    [Test]
+    public void OnceListening_KeepsThreadsReadyForCallsThatWaitOnTheBoard()
+    {
+        ThreadPool.GetMinThreads(out int workers, out _);
+
+        Assert.That(workers, Is.GreaterThanOrEqualTo(McpHttpServer.ReadyThreads));
+    }
+
     [TearDown]
     public async Task TearDown()
     {
