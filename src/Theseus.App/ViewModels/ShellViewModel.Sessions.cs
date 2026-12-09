@@ -253,16 +253,17 @@ public sealed partial class ShellViewModel
             .ToDictionary(group => group.Key, group => group.First().Name, StringComparer.OrdinalIgnoreCase);
 
     private IReadOnlyList<StopStep> CardSteps(object? parameter) =>
-        parameter is WorkstreamCardViewModel card ? StepsFor([card]) : [];
+        parameter is WorkstreamCardViewModel { RunState.CanStop: true } card ? StepsFor([card]) : [];
 
     // A selected project stops as its own ■ does: each of its cards with a session open (1.1d AC 43).
     private IReadOnlyList<StopStep> ChosenSteps() =>
-        StepsFor(Board.CardsOf(Runner.StopSelected([.. Chosen().Select(card => card.Key)], [.. Board.ChosenProjects.Select(project => project.OnBoard)])));
+        StepsFor([.. Board.CardsOf(Runner.StopSelected([.. Chosen().Select(card => card.Key)], [.. Board.ChosenProjects.Select(project => project.OnBoard)])).Where(card => card.RunState.CanStop)]);
 
     /// <summary>A start that never reached its tab: said on the board, and remembered for a verifier, which waits for nobody else.</summary>
     public void StartLost(string key, string text)
     {
         Warn(text);
+        Board.Card(key)?.StartFailure = text;
 
         if (Board.Card(key) is { Workstream.Role: WorkstreamRole.Verifier })
         {
@@ -784,10 +785,11 @@ public sealed partial class ShellViewModel
                 state = state with { Lifecycle = SessionLifecycle.NeedsAttention, Since = launchedUtc };
             }
             card.MotionAllowed = _motionAllowed;
-            card.Lifecycle = state.Lifecycle;
+            (card.Lifecycle, card.IsLaunchInFlight) = (state.Lifecycle, _launcher.InFlight.IsInFlight(card.Key));
             card.LifecycleSinceUtc = state.Since;
             card.LastExitedUtc = state.LastExitedUtc;
             card.LastStartedUtc = state.LastStartedUtc;
+            card.WaitsHeld = new HeldCard(reasons).HoldsWaitsOf(card.Workstream);
             card.IsInLastStage = lastStage is not null && string.Equals(card.Column, lastStage, StringComparison.OrdinalIgnoreCase);
             card.StopReason = CardStopReasons.For(card, reasons.ProjectRunStates, ProjectTitle, reasons.CardsStoppedByOwner,
                 Chains?.AllLinks ?? [], key => Board.Card(key)?.Title ?? key);
@@ -1067,11 +1069,13 @@ public sealed partial class ShellViewModel
     /// <summary>Tells each card whether a stop is under way for it, how far it has got, and whether Close now is offered.</summary>
     private void SyncStopStates()
     {
+        HeldCard hold = new HeldCard(_settings.Read());
         foreach (WorkstreamCardViewModel card in Board.Cards)
         {
             StopView? view = StopViewOf(card);
 
             card.IsStopping = view?.State is not null;
+            card.StopAskedUtc = hold.StopAskedAt(card.Workstream, card.IsLive, card.IsStopping, card.StopAskedUtc, _clock.UtcNow);
             card.StopTooltip = view is null ? string.Empty : StopStageText.For(view, TimeZoneInfo.Local);
             card.CanCloseNow = view?.CanCloseNow == true;
         }
@@ -1219,7 +1223,7 @@ public sealed partial class ShellViewModel
     private bool CanStartCard(object? parameter) =>
         parameter is WorkstreamCardViewModel card
         && _launcher.CanLaunch
-        && StartSelection.IsEligible(card.Workstream, Sessions.Snapshot);
+        && StartSelection.IsEligible(card.Workstream, Sessions.Snapshot) && card.RunState.CanStart;
 
     /// <summary>A card's own ▶ (1.1e AC 10, 12): see <see cref="CardRunCommands.StartCard"/>.</summary>
     private void StartCard(object? parameter)
@@ -1376,6 +1380,7 @@ public sealed partial class ShellViewModel
                 if (_launcher.LastRefusal is { } refusal)
                 {
                     refusals.Add(refusal);
+                    Board.Card(workstream.Key)?.StartFailure = refusal;
                     StartRefusals.Refused(workstream, refusal);
                 }
 

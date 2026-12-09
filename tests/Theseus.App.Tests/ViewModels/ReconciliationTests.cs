@@ -220,6 +220,33 @@ public sealed class ReconciliationTests
     }
 
     [Test]
+    public async Task ABackgroundReading_IsShownByItsStepsName_WhileItReads()
+    {
+        TaskCompletionSource gate = new();
+        List<string> shown = [];
+        Reconciliation reconcile = new([Reading("board"), Reading("projects")], () => new StepTimer(TimeProvider.System, _log), Held(gate))
+        {
+            ShowReading = step =>
+            {
+                shown.Add($"+{step}");
+
+                return new BusyScope(null, () => shown.Add($"-{step}"));
+            },
+        };
+
+        Task pass = reconcile.RunInBackground();
+        List<string> whileReading = [.. shown];
+        gate.SetResult();
+        await pass;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(whileReading, Is.EqualTo(new[] { "+board" }));
+            Assert.That(shown, Is.EqualTo(new[] { "+board", "-board", "+projects", "-projects" }));
+        });
+    }
+
+    [Test]
     public async Task ACommandsAsk_DropsTheReadUnderWay_SinceItIsOlderThanWhatTheCommandWrote()
     {
         TaskCompletionSource gate = new();

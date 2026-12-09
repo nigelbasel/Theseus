@@ -119,6 +119,7 @@ public sealed class FrameModule(StartupState startup)
             : null;
         startup.App!.Resources[DiagramPictures.ResourceKey] = services.GetRequiredService<DiagramPictures>();
         shell.BusyLine.ShowBusy = () => new Theseus.App.Platform.BusyCursor(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+        shell.Reconcile.ShowReading = step => shell.BusyLine.Begin($"Bringing the board up to date: {step}…");
         shell.Reconcile.Run();
         services.GetRequiredService<ProposalsViewModel>().Update();
         shell.ApplyTheme();

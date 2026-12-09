@@ -87,6 +87,90 @@ public class BoardActiveOnlyTests
     }
 
     [Test]
+    public void ACardWaitingOnTheOwner_ThatIsStoppedOrPaused_IsNotActive()
+    {
+        BoardFixture fixture = Board();
+        fixture.Board.WaitsOnOwner = key => key == "quiet";
+        fixture.Card("quiet")!.WaitsHeld = true;
+
+        fixture.Board.ShowsActiveOnly = true;
+
+        Assert.That(Shown(fixture), Does.Not.Contain("quiet"));
+    }
+
+    [Test]
+    public void AStoppedProjectWithWaits_IsNotActive()
+    {
+        BoardFixture fixture = Board();
+        ProjectCardViewModel still = Project(fixture, "still");
+        still.Waiting = ["Confirm a report"];
+        still.Standing = new Theseus.Model.Projects.ProjectStanding(
+            Theseus.Model.Projects.ProjectStops.Stop(Theseus.Model.Settings.TheseusSettings.Default, "still",
+                new Theseus.Model.Settings.ProjectStopping(DateTimeOffset.UtcNow)), "still", "Still", _ => false, DateTimeOffset.UtcNow);
+
+        fixture.Board.ShowsActiveOnly = true;
+
+        Assert.That(Shown(fixture), Does.Not.Contain("Still"));
+    }
+
+    [Test]
+    public void UncoveringACardActiveOnlyHides_TurnsActiveOnlyOff_SoItIsShown()
+    {
+        BoardFixture fixture = Board();
+        fixture.Board.ShowsActiveOnly = true;
+
+        fixture.Board.Uncover(fixture.Card("quiet")!);
+
+        Assert.That((fixture.Board.ShowsActiveOnly, Shown(fixture).Contains("quiet")), Is.EqualTo((false, true)));
+    }
+
+    [Test]
+    public void UncoveringACardTheSearchHides_ClearsTheSearch_SoItIsShown()
+    {
+        BoardFixture fixture = Board();
+        fixture.Board.Search.Text = "live";
+        fixture.Board.Search.HideRest = true;
+
+        fixture.Board.Uncover(fixture.Card("quiet")!);
+
+        Assert.That(Shown(fixture), Does.Contain("quiet"));
+    }
+
+    [Test]
+    public void UncoveringACard_WhileOnlyProjectsAreShown_ShowsEverything()
+    {
+        BoardFixture fixture = Board();
+        fixture.Board.Shows = Theseus.Model.Settings.BoardShows.Projects;
+
+        fixture.Board.Uncover(fixture.Card("quiet")!);
+
+        Assert.That(Shown(fixture), Does.Contain("quiet"));
+    }
+
+    [Test]
+    public void UncoveringACardKeptInItsProject_UncoversTheProjectCard()
+    {
+        BoardFixture fixture = Board();
+        fixture.Board.KeepOutOfGrid = card => card.Workstream.Project is not null;
+        fixture.Board.ShowsActiveOnly = true;
+
+        fixture.Board.Uncover(fixture.Card("other-member")!);
+
+        Assert.That(Shown(fixture), Does.Contain("Still"));
+    }
+
+    [Test]
+    public void UncoveringAShownCard_ChangesNoFilter()
+    {
+        BoardFixture fixture = Board();
+        fixture.Board.ShowsActiveOnly = true;
+
+        fixture.Board.Uncover(fixture.Card("live")!);
+
+        Assert.That(fixture.Board.ShowsActiveOnly, Is.True);
+    }
+
+    [Test]
     public void ActiveOnly_IsRemembered_AndSaidInTheStatusBar()
     {
         BoardFixture fixture = Board();

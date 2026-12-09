@@ -396,6 +396,19 @@ public class PiecesOfWorkTests
     }
 
     [Test]
+    public void ARunningCard_OffersFocusAndStop_ButAStoppingOne_OffersFocusOnly()
+    {
+        PieceOfWork running = OnePiece(_folder, "feature", Files("spec.md"), Card(ACard, SessionLifecycle.Idle), accepted: true);
+        PieceOfWork stopping = OnePiece(_folder, "feature", Files("spec.md"), Card(ACard, SessionLifecycle.Idle) with { CanStop = false }, accepted: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(running.Stages[3].Actions.Select(action => action.Action), Is.SupersetOf(new[] { StageAction.Focus, StageAction.Stop }));
+            Assert.That(stopping.Stages[3].Actions.Select(action => action.Action), Does.Contain(StageAction.Focus).And.Not.Contain(StageAction.Stop));
+        });
+    }
+
+    [Test]
     public void ACardHandedWorkButListedNowhere_IsAPieceOfItsOwn_AfterTheListedOnes_InLinkOrder()
     {
         IReadOnlyList<PieceOfWork> pieces = BuildYourMarketPieces(_folder);

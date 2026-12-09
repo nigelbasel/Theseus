@@ -391,6 +391,7 @@ public sealed partial class ShellViewModel
         }
 
         Board.Select(card);
+        Reveal(card);
         Drawer.Show(card, tab);
 
         if (ReferenceEquals(Drawer.Card, card))

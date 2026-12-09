@@ -49,7 +49,8 @@ internal sealed class ProjectViewRedraw
 
         _view.RaiseEach(nameof(_view.Title), nameof(_view.Summary), nameof(_view.Overview), nameof(_view.Sentence), nameof(_view.ClearUpNotice),
             nameof(_view.LeadText), nameof(_view.FocusLeadCommand), nameof(_view.FocusLeadToolTip), nameof(_view.FocusLeadIconToolTip),
-            nameof(_view.HasLead), nameof(_view.WaitsHeading), nameof(_view.HasWaits), nameof(_view.MoreWaitsText), nameof(_view.MoreWaitsName),
+            nameof(_view.HasLead), nameof(_view.Standing), nameof(_view.StandingText), nameof(_view.IsHeld), nameof(_view.StartProjectCommand),
+            nameof(_view.OffersStart), nameof(_view.StartProjectLabel), nameof(_view.WaitsHeading), nameof(_view.HasWaits), nameof(_view.MoreWaitsText), nameof(_view.MoreWaitsName),
             nameof(_view.HasMoreWaits), nameof(_view.OthersText), nameof(_view.LeadWaitsText), nameof(_view.UnderwayText), nameof(_view.WaitingSpecs),
             nameof(_view.BackCommand), nameof(_view.UndoClearUpCommand), nameof(_view.DismissClearUpCommand),
             nameof(_view.MakeOverviewCommand), nameof(_view.AskOverviewProseCommand));

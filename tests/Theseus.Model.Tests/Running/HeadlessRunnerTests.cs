@@ -40,19 +40,48 @@ public class HeadlessRunnerTests
         }
     }
 
-    private HeadlessRunner Runner(ManualResetEventSlim? stdinRead = null) =>
+    private HeadlessRunner Runner(ManualResetEventSlim? stdinRead = null, ManualResetEventSlim? started = null) =>
         new(_ledger, () => _settings, _clock, (request, line, exited) =>
             {
+                started?.Wait();
                 FakeHeadlessProcess process = new FakeHeadlessProcess(request, line, exited) { Reading = stdinRead };
-                _processes.Add(process);
+
+                lock (_processes)
+                {
+                    _processes.Add(process);
+                }
 
                 return process;
             }, Path.Combine(_folder, "runs"), TimeZoneInfo.Utc)
         {
             Heads = _ => new Dictionary<string, string>(),
             Tripped = (key, trip) => _trips.Add((key, trip)),
-            WriteInput = stdinRead is null ? write => write() : write => Task.Run(write),
+            InBackground = stdinRead is null && started is null ? work => work() : work => Task.Run(work),
         };
+
+    [Test]
+    public void AChildSlowToStart_DoesNotHoldTheSubmitter_AndItsSlotIsHeldMeanwhile()
+    {
+        using ManualResetEventSlim started = new();
+        _runner = Runner(started: started);
+
+        try
+        {
+            Task submitted = Task.Run(() => _runner.Submit(Submission()));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(submitted.Wait(TimeSpan.FromSeconds(5)), Is.True, "the window's thread submits; the process starts elsewhere");
+                Assert.That(_runner.Holds("card"), Is.True, "the board shows it under way while it starts");
+            });
+        }
+        finally
+        {
+            started.Set();
+        }
+
+        Assert.That(SpinWait.SpinUntil(() => _processes.Count == 1, TimeSpan.FromSeconds(5)), Is.True, "the process does start");
+    }
 
     [Test]
     public void AChildThatDoesNotReadItsStdin_StallsNeitherTheTickNorItsOwnOutput()
@@ -64,6 +93,7 @@ public class HeadlessRunnerTests
         {
             Task submitted = Task.Run(() => _runner.Submit(Submission()));
             Assert.That(submitted.Wait(TimeSpan.FromSeconds(5)), Is.True, "submitting waits for no stdin write");
+            Assert.That(SpinWait.SpinUntil(() => _processes.Count == 1, TimeSpan.FromSeconds(5)), Is.True, "the process starts");
 
             Task output = Task.Run(() => _processes.Single().Writes(StreamLines.Init));
             Task tick = Task.Run(_runner.Tick);
@@ -349,6 +379,7 @@ public class HeadlessRunnerTests
             }, Path.Combine(_folder, "runs"), TimeZoneInfo.Utc)
         {
             Heads = _ => new Dictionary<string, string>(),
+            InBackground = work => work(),
         };
         _runner.Submit(Submission());
 

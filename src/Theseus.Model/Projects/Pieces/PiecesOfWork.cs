@@ -181,7 +181,7 @@ public static class PiecesOfWork
         WorkstreamStage stage = StageCalculator.Calculate(objective.Pipelines, artefacts, acceptanceOf(row.Slug));
         string workstream = card?.Title ?? row.Workstream;
         StageNodeContext context = new StageNodeContext(workstream, artefacts.Source.Folder, card is not null, isCurrent,
-            card?.HasSession == true, card is null ? null : currentPiece, card?.CanStart == true);
+            card?.HasSession == true, card is null ? null : currentPiece, card?.CanStart == true) { CanStop = card?.CanStop != false };
         List<StageDraft> stages = stage.Pipeline is null or PipelineKind.Freeform
             ? [FreeformDraft(isBeforeKit || objective.IsDone)]
             : RecordDrafts(stage.Pipeline.Value, stage, artefacts, isBeforeKit);
@@ -247,7 +247,7 @@ public static class PiecesOfWork
 
     private static PieceDraft UnlistedPiece(PieceCard card, IReadOnlyList<string> verifiers)
     {
-        StageNodeContext context = new StageNodeContext(card.Title, null, true, true, card.HasSession, card.Title, card.CanStart);
+        StageNodeContext context = new StageNodeContext(card.Title, null, true, true, card.HasSession, card.Title, card.CanStart) { CanStop = card.CanStop };
         List<StageDraft> stages = StageCalculator.StagesOf(PipelineKind.Feature)
             .Select(stage => Draft(PipelineKind.Feature, stage, StageNodeState.ToDo, null, false))
             .ToList();

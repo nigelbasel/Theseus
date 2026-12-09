@@ -37,7 +37,7 @@ public sealed class WaitingForYouViewModel : ObservableObject
     public void Show(IEnumerable<WorkstreamCardViewModel> cards, IEnumerable<ProjectTabViewModel> tabs)
     {
         SetQuestions(cards
-            .Where(card => card.Question is { IsOpen: true })
+            .Where(card => card.Question is { IsOpen: true } && !card.WaitsHeld)
             .Select(card => Actions?.Row(card.Key, card.Title, card.Question!, card.Prompt)
                             ?? new WaitingQuestionRow(card.Key, card.Title, card.Question!.Text, card.Question.AskedUtc, null)));
         SetProjects(tabs

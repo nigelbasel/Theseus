@@ -113,6 +113,18 @@ public sealed class ProjectViewModel : ObservableObject
 
     public bool HasLead => LeadText.Length > 0;
 
+    public ProjectStanding? Standing { get; internal set; }
+
+    public string StandingText => Standing is { IsHeld: true } standing ? $"⏸ {standing.Hold}" : string.Empty;
+
+    public bool IsHeld => Standing is { IsHeld: true };
+
+    public ICommand? StartProjectCommand { get; internal set; }
+
+    public string StartProjectLabel => IsHeld ? ProjectStanding.LetItRun : "Start the project";
+
+    public bool OffersStart => IsHeld || (HasLead && FocusLeadCommand?.CanExecute(null) != true && StartProjectCommand is not null);
+
     public ICommand? GoBackCommand => Actions.GoBack;
 
     public ICommand? GoForwardCommand => Actions.GoForward;

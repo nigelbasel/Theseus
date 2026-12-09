@@ -790,6 +790,31 @@ it not started today, with when it last ran. Launching and Ghost are set only by
 launcher reports. A tab waiting at Claude Code's folder-trust question shows NeedsAttention, from `TrustPrompt`, before
 the session has registered.
 
+### What Start and Stop read
+
+```mermaid
+stateDiagram-v2
+    [*] --> Stopped
+    Stopped --> Starting: Start, launch in flight
+    Starting --> Running: the session registers
+    Starting --> FailedToStart: the launch is refused, lost or exits with an error
+    FailedToStart --> Starting: Start again
+    Running --> Stopping: Stop, or its project's stop
+    Stopping --> Stopped: the session's process has gone
+```
+
+`CardRunState` folds the card's lifecycle, whether a launch is in flight, when a stop was asked and why a start failed
+into one state. Every place that offers Start or Stop for a card reads it: the card's buttons and words, its drawer,
+Start and Stop on the selection, and the boxes of the project view and All projects (`PieceCard.CanStart`,
+`PieceCard.CanStop`). Only Stopped and Failed to start offer Start; only Running offers Stop. Stopping lasts until the
+process has gone, and past ten minutes names the card it waits on. A project's `ProjectStanding` does the same for the
+project card, its tab, its page and its All projects row: Starting, Running, Stopping (with how many sessions are still
+to end) and Stopped since a date, with Let it run.
+
+While a card or its project is held (paused, blocked, archived, stopped by the user, or its project stopped or
+stopping), what it waits on the user for leaves Waits for you, Needs you, the counts and Active only, and comes back
+when it runs. Opening a card from any of them lifts the filter that hides it (`BoardViewModel.Uncover`).
+
 ### A launch ticket
 
 ```mermaid

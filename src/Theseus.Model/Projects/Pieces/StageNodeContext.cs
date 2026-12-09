@@ -15,4 +15,8 @@ public sealed record StageNodeContext(
     bool IsCurrentPiece,
     bool HasSession,
     string? CurrentPiece,
-    bool CanStart);
+    bool CanStart)
+{
+    /// <summary>Whether its card's Stop is offered: its session runs and no start or stop is under way.</summary>
+    public bool CanStop { get; init; } = true;
+}

@@ -50,6 +50,9 @@
                 <Setter Property="ContextMenu">
                     <Setter.Value>
                         <ContextMenu FontFamily="{x:Static SystemFonts.MessageFontFamily}">
+                            <MenuItem Header="_Let it run" Command="{Binding StartCommand}"
+                                      Visibility="{Binding IsHeld, Converter={StaticResource Visible}}"
+                                      ToolTip="{Binding Standing.Hold}" />
                             <MenuItem Header="_Start the project" Command="{Binding StartCommand}"
                                       ToolTip="Start the cards that were running when it was stopped, and its duties and queue." />
                             <MenuItem Header="S_top the project" Command="{Binding StopCommand}"
@@ -75,6 +78,10 @@
                                         <controls:StackedCardMark x:Name="Mark" Style="{StaticResource ProjectMark}" Margin="0,0,8,0" />
                                         <TextBlock x:Name="TabTitle" Text="{Binding Title}" FontSize="14" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource ProjectTabTextBrush}" />
+                                        <!-- A stopping or stopped project: the pause mark, with the words in the tab's tooltip and name. -->
+                                        <TextBlock x:Name="HeldMark" Text="⏸" FontSize="12" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource ProjectTabTextBrush}" IsHitTestVisible="False"
+                                                   Visibility="{Binding IsHeld, Converter={StaticResource Visible}}" />
                                         <!-- Waits for you has something (board-small-changes item 2): the banner's own brush, and the
                                              count in the tab's name and tooltip, so the dot is never the only sign. -->
                                         <Ellipse x:Name="WaitsDot" Width="8" Height="8" Margin="8,0,0,0" VerticalAlignment="Center"
@@ -97,6 +104,7 @@
                                     <Setter TargetName="TabTitle" Property="Foreground" Value="{DynamicResource ProjectTabOpenTextBrush}" />
                                     <Setter TargetName="TabTitle" Property="FontWeight" Value="SemiBold" />
                                     <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource ProjectTabOpenTextBrush}" />
+                                    <Setter TargetName="HeldMark" Property="Foreground" Value="{DynamicResource ProjectTabOpenTextBrush}" />
                                     <Setter TargetName="WaitsDot" Property="Stroke" Value="{DynamicResource ProjectTabOpenTextBrush}" />
                                     <Setter TargetName="WaitsDot" Property="StrokeThickness" Value="1" />
                                 </DataTrigger>
