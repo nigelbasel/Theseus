@@ -1,4 +1,4 @@
-﻿using Theseus.App.ViewModels;
+using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 
 namespace Theseus.Tests.ViewModels;

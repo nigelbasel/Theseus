@@ -1,4 +1,4 @@
-﻿using Grouping = Theseus.Model.Settings.ProjectViewGrouping;
+using Grouping = Theseus.Model.Settings.ProjectViewGrouping;
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
