@@ -184,7 +184,7 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void ShowPressure(LoadSample? load)
+    internal void ShowPressure(LoadSample? load)
     {
         if (load is null)
         {

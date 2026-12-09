@@ -21,6 +21,8 @@ public class McpProposalToolsTests
     private McpHandler _handler = null!;
     private List<(WorkstreamProposal Proposal, bool StartNow)> _approved = [];
     private ProposalApproval _approval = ProposalApproval.Made("cache-spike");
+    private TaskCompletionSource? _boardBusy;
+    private List<string> _told = [];
 
     [SetUp]
     public void SetUp()
@@ -54,9 +56,18 @@ public class McpProposalToolsTests
             {
                 _approved.Add((proposal, startNow));
 
-                return Task.FromResult(_approval);
-            });
+                return _boardBusy is { } busy
+                    ? busy.Task.ContinueWith(_ => _approval, TaskScheduler.Default)
+                    : Task.FromResult(_approval);
+            })
+        {
+            Patience = new BoardPatience(TimeSpan.FromMilliseconds(200)),
+            Told = (key, text) => _told.Add($"{key}: {text}"),
+        };
         _approved = [];
+        _approval = ProposalApproval.Made("cache-spike");
+        _boardBusy = null;
+        _told = [];
     }
 
     [TearDown]
@@ -253,6 +264,39 @@ public class McpProposalToolsTests
         Assert.That(Text(result), Does.Contain("dialog is open"));
         Assert.That(_approved.Single().StartNow, Is.False, "a card starts only when asked");
         Assert.That(_proposals.Pending, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void ApproveProposal_PastItsPatience_AnswersThatItIsUnderWay_AndTellsTheCardOnceApproved()
+    {
+        Call("propose_workstream", Proposal(), "research-session");
+        string id = _proposals.Pending.Single().Id;
+        _boardBusy = new TaskCompletionSource();
+
+        JsonNode result = Call("approve_proposal", new JsonObject { ["proposal_id"] = id }, "research-session");
+        _boardBusy.SetResult();
+
+        Assert.That(() => _told, Is.Not.Empty.After(5000, 20));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result["isError"]!.GetValue<bool>(), Is.False, Text(result));
+            Assert.That(Text(result), Does.Contain("the board is busy, so it is being approved now"));
+            Assert.That(_told.Single(), Does.StartWith($"auth-research: Proposal {id} (").And.EndWith(") is approved and on the board."));
+        });
+    }
+
+    [Test]
+    public void ApproveProposal_PastItsPatience_TellsTheCardWhyItWasNotApproved()
+    {
+        Call("propose_workstream", Proposal(), "research-session");
+        _boardBusy = new TaskCompletionSource();
+        _approval = ProposalApproval.Refused("The new workstream dialog is open on the board.");
+
+        Call("approve_proposal", new JsonObject { ["proposal_id"] = _proposals.Pending.Single().Id }, "research-session");
+        _boardBusy.SetResult();
+
+        Assert.That(() => _told, Is.Not.Empty.After(5000, 20));
+        Assert.That(_told.Single(), Does.EndWith("was not approved: The new workstream dialog is open on the board."));
     }
 
     [Test]
