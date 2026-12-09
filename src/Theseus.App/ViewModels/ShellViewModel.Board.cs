@@ -202,7 +202,7 @@ public sealed partial class ShellViewModel
             return () => () => { };
         }
 
-        BoardSnapshotReading reading = new(_published!, Board.AllWorkstreamsAsRead(), WriterProject, _clock.UtcNow);
+        BoardSnapshotReading reading = new(_published!, Board.AllWorkstreamsAsRead(), WriterProject, MemberOf, _clock.UtcNow);
 
         return () =>
         {

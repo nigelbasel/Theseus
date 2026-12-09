@@ -3,13 +3,13 @@ using Theseus.Model.Domain;
 namespace Theseus.Model.Running;
 
 /// <summary>
-/// The mode a card runs in: its own, else its project's default, else headless for a verifier or scenario writer, whose
-/// work nobody watches, else a tab.
+/// The mode a card runs in: its own, else headless when its objective runs its cards headless, else its project's
+/// default, else headless for a verifier or scenario writer, whose work nobody watches, else a tab.
 /// </summary>
 public static class RunModeChoice
 {
     /// <summary>The card's mode.</summary>
-    public static RunMode For(Workstream workstream, IReadOnlyDictionary<string, RunMode> projectModes)
+    public static RunMode For(Workstream workstream, IReadOnlyDictionary<string, RunMode> projectModes, bool objectiveRunsHeadless = false)
     {
         ArgumentNullException.ThrowIfNull(workstream);
         ArgumentNullException.ThrowIfNull(projectModes);
@@ -17,6 +17,11 @@ public static class RunModeChoice
         if (workstream.RunMode is { } own)
         {
             return own;
+        }
+
+        if (objectiveRunsHeadless)
+        {
+            return RunMode.Headless;
         }
 
         if (workstream.Project is { } project && projectModes.TryGetValue(project, out RunMode projectMode))

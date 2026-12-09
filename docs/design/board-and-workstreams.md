@@ -1,4 +1,4 @@
-[How Theseus works](../how-theseus-works.md) · [Design pages](index.md)
+﻿[How Theseus works](../how-theseus-works.md) · [Design pages](index.md)
 
 # The board, workstreams and repos
 
@@ -298,7 +298,8 @@ classDiagram
 The board reaches its files only through the two ports, `ISessionPlanFiles` and `IBoardRepository`, so a test can hand
 it memory instead. `PlanStore` reads one JSON file per card from the plan folder; `BoardStore` keeps every card's entry
 in one `board.json`. Both, and `WorkItemBook`, write whole files through `AtomicFile`, so a crash leaves the old file or
-the new one, never half of each. The board's file opens `ReadOnly`: if it is there but cannot be read, the board opens
+the new one, never half of each. `JsonDocumentStore` writes outside the lock its loads take, so a load on the window's
+thread never waits for a slow disk: it is given the document as last written. The board's file opens `ReadOnly`: if it is there but cannot be read, the board opens
 empty and refuses every save, so it never overwrites the cards it could not read ([S3](#s3-the-boards-file-cannot-be-read-at-start-up)).
 `CardEventLog` is the card's History, appended to on each pause, resume, start and breaker.
 
@@ -794,6 +795,17 @@ classDiagram
         +StartRecheck(settings)
         +WhyNotNow(now, live) string
     }
+    class CardStarts {
+        +OffThread
+        +Run(starts, inPlace, said, started, finished)
+    }
+    class CardStart {
+        <<record>>
+        +Workstream Workstream
+        +Open() LaunchOutcome
+        +bool OnTheWindowsThread
+    }
+    CardStarts ..> CardStart
     WorktreeStarts --> IGit
     WorktreeStarts ..> WorktreePreparer
     WorktreeStarts ..> StartRecheck : WhyNotNow, wired
@@ -804,13 +816,21 @@ names the branch and the repos; `CloneLocator` finds each repo's clone in the cl
 fetches or pushes here, and never deletes a branch. `GitProcess`, the one `IGit`, sits in `Model/Worktrees` today.
 
 `WorktreeStarts`, in `App/ViewModels`, makes a start's worktrees before its sessions open. The app runs the git work off
-the window's thread, so the board answers while it runs, and the cards launch on the window's thread once it is done.
-A card whose worktrees are still being made is not started again meanwhile: a start that asks only for such cards is
-said, not launched. Once git is done each card is asked again whether it can still start (`WhyNotNow`, which
+the window's thread, so the board answers while it runs, and the cards are handed to `CardStarts` once it is done.
+A card whose worktrees are still being made is not started again meanwhile: such a card is said and left out of the
+start, and a start that asks only for such cards launches nothing. Once git is done each card is asked again whether it can still start (`WhyNotNow`, which
 `StartRecheck` in `Model/Launching` answers with the start's own checks): a card taken off the board, already running,
 archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched.
 `WorktreePreparation.Ready` turns each remaining card and its preparation into the card that opens in its worktrees. A
 start a session asks for is counted as soon as it returns, so it makes them in place.
+
+`CardStarts` then opens the cards one after another. On the window's thread the shell takes what each launch reads from
+the board (`LaunchCoordinator.Gather`: the related cards, a snapshot of the links, the branch rules, the projects, the
+run mode). The launch itself (`Open`: the transcript, the handoff, the run log, the folders trusted, the terminal
+started, the run recorded) runs on the thread pool. Each card's outcome comes back to the window's thread, which records
+its session or its refusal. The busy line says "Starting 2 of 5: <title>…" meanwhile. A headless card's run is opened
+on the window's thread. A start counted as soon as it returns opens every card in place. A card still waiting to
+open is not started again by a second press, which says it is already starting.
 
 ```mermaid
 sequenceDiagram
@@ -819,8 +839,11 @@ sequenceDiagram
     participant Pool as thread pool
     participant Git as WorktreePreparer, IGit
     Board->>Starts: Start(cards)
-    alt every card is already being made ready
-        Starts-->>Board: say, not launched
+    alt some cards are already being made ready
+        Starts-->>Board: say (those are not started again)
+    end
+    opt none left
+        Note over Starts: returns, nothing launched
     end
     Starts->>Pool: OffThread(prepare)
     Starts-->>Board: Making the worktrees for ...
@@ -834,7 +857,13 @@ sequenceDiagram
         end
     end
     Starts->>Board: launch(cards still startable, preparations)
-    Board->>Board: WithWorktrees, Launch
+    Board->>Board: WithWorktrees, Gather per card
+    loop each card, one after another
+        Board->>Pool: CardStarts: OffThread(Open), busy line "Starting n of m"
+        Pool-->>Board: LaunchOutcome
+        Board->>Board: Started: session remembered, or refusal shown
+    end
+    Board->>Board: the start's notice, Refresh
 ```
 
 ### Snapshots
@@ -842,7 +871,7 @@ sequenceDiagram
 ```mermaid
 classDiagram
     class BoardSnapshotReading {
-        +BoardSnapshotReading(handoffs, all, writerProject, taken)
+        +BoardSnapshotReading(handoffs, all, writerProject, memberOf, taken)
         +Read() BoardSnapshot
     }
     class BoardSnapshot {
@@ -1545,7 +1574,7 @@ sequenceDiagram
     participant H as McpHandler
     participant S as Session
     Rec->>Shell: the "snapshot" step, after sessions and projects are read
-    Shell->>Read: new BoardSnapshotReading(handoffs, all workstreams, writerProject, now)
+    Shell->>Read: new BoardSnapshotReading(handoffs, all workstreams, writerProject, MemberOf, now)
     Note over Rec,Read: Read() runs off the window's thread
     Read-->>Shell: BoardSnapshot(cards with lifecycle, live, handoff)
     Shell->>Src: Publish(snapshot)
@@ -1557,7 +1586,9 @@ sequenceDiagram
 
 The tool server answers on its own threads and must never read the window's view models. After each refresh the shell
 publishes an immutable `BoardSnapshot` of every card, archived ones included, and `BoardSnapshotSource` swaps it in
-with one volatile write. Tools, the lock service, the links and the projects all read `Current`.
+with one volatile write. A card the board does not show, such as a project's card off the main board, is read from its
+plan, which names no project, so the reading places it in its project by the project files' membership, as the shown
+cards are placed. Tools, the lock service, the links and the projects all read `Current`.
 
 ### S22. The user restores a data folder snapshot
 

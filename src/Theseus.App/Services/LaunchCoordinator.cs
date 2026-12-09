@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
@@ -150,8 +150,8 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     /// </summary>
     public Func<IReadOnlySet<string>>? ReadableProjects { get; set; }
 
-    /// <summary>What changed in a workstream's links since a moment, for a resumed session.</summary>
-    public Func<string, DateTimeOffset, string?>? RelatedSince { get; set; }
+    /// <summary>What changed in a workstream's links since a moment, for a resumed session, from the links as they are when asked.</summary>
+    public Func<string, Func<DateTimeOffset, string?>>? RelatedSinceFrom { get; set; }
 
     /// <summary>Why the last <see cref="Launch"/> failed to open its tab, when the terminal refused it.</summary>
     public string? LastRefusal { get; private set; }
@@ -169,42 +169,61 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     public string? Launch(Workstream workstream, string? planPath = null, StartMode? startMode = null, RunReason reason = RunReason.Owner,
         bool chosenOnTheCard = false)
     {
+        LaunchOutcome outcome = Open(workstream, Gather(workstream), planPath, startMode, reason, chosenOnTheCard);
+        LastRefusal = outcome.Refusal;
+        LastBlock = outcome.Block;
+
+        return outcome.SessionId;
+    }
+
+    /// <summary>Takes what a launch reads from the board; on the window's thread, as the board is read there.</summary>
+    public LaunchInputs Gather(Workstream workstream)
+    {
         ArgumentNullException.ThrowIfNull(workstream);
 
-        LastRefusal = null;
-        LastBlock = null;
+        return new LaunchInputs(RelatedFor?.Invoke(workstream.Key), RelatedSinceFrom?.Invoke(workstream.Key), BranchRulesFor?.Invoke(workstream),
+            ReadableProjects?.Invoke(), RunModeOf(workstream), PieceFor?.Invoke(workstream));
+    }
+
+    /// <summary>
+    /// Opens a tab for one workstream, or runs it headless, from what <see cref="Gather"/> took, and records the attempt. A
+    /// tab's launch reads and writes files and starts the terminal, and runs on any thread.
+    /// </summary>
+    public LaunchOutcome Open(Workstream workstream, LaunchInputs inputs, string? planPath = null, StartMode? startMode = null,
+        RunReason reason = RunReason.Owner, bool chosenOnTheCard = false)
+    {
+        ArgumentNullException.ThrowIfNull(workstream);
+        ArgumentNullException.ThrowIfNull(inputs);
 
         // A tab waiting at Claude Code's question about trusting its folder has registered no session yet, so the board's
         // own check would start the card again.
         if (InFlight.IsInFlight(workstream.Key))
         {
-            LastRefusal = $"{workstream.Title} is already starting: its tab is open, perhaps asking whether to trust its folder. Answer it there.";
             TheseusLog.Information("Refused a second start of {Workstream}: its launch is still in flight", workstream.Key);
 
-            return null;
+            return new LaunchOutcome(null,
+                $"{workstream.Title} is already starting: its tab is open, perhaps asking whether to trust its folder. Answer it there.", null);
         }
 
         if (_claude.Locate() is not { } claudePath)
         {
-            return null;
+            return Failed;
         }
 
         TheseusSettings settings = _settings.Read();
-        bool headless = Headless is not null && RunModeChoice.For(workstream, settings.ProjectRunModes) == RunMode.Headless;
+        bool headless = Headless is not null && inputs.RunMode == RunMode.Headless;
         TerminalResolution? terminal = headless ? null : _terminals.Resolve();
 
         if (!headless && terminal is not { Source: not TerminalSource.None })
         {
-            return null;
+            return Failed;
         }
 
         if (headless && (Headless!.Holds(workstream.Key) ? $"{workstream.Title} already has a headless run going or queued." : Headless.Refusal(workstream)) is { } refusal)
         {
-            LastRefusal = refusal;
-            LastBlock = Headless.Holds(workstream.Key) ? null : Headless.Block(workstream);
             TheseusLog.Information("Refused a headless start of {Workstream}: {Refusal}", workstream.Key, refusal);
 
-            return null;
+            return new LaunchOutcome(null, refusal, Headless.Holds(workstream.Key) ? null : Headless.Block(workstream));
         }
         StartMode requested = startMode ?? settings.DefaultStartMode;
 
@@ -240,16 +259,16 @@ public sealed class LaunchCoordinator : IAsyncDisposable
             File.Exists(handoff),
             planPath,
             settings.IdentityPrompt,
-            RelatedFor?.Invoke(workstream.Key));
+            inputs.Related);
 
-        string? rules = BranchRulesFor?.Invoke(workstream);
+        string? rules = inputs.BranchRules;
         bool toldBefore = settings.CardsToldBranchRules.Contains(workstream.Key, StringComparer.OrdinalIgnoreCase);
 
         // A resume keeps its conversation, so it opens with one line. The full opening still
         // travels with it, for the shim to use if the resume dies at once and is reminted fresh.
         string opening;
         (fullOpening, opening) = Theseus.Model.Projects.ProjectBranchRules.Openings(fullOpening,
-            resume ? SessionOpening.ForResume(workstream, _clock.UtcNow, handoff, RelatedSinceLastRun(workstream.Key)) : null,
+            resume ? SessionOpening.ForResume(workstream, _clock.UtcNow, handoff, RelatedSinceLastRun(workstream.Key, inputs.RelatedSince)) : null,
             rules, toldBefore);
 
         // Which cards were given the rules, so a later resume without them is told they are withdrawn (1.1e AC 12b).
@@ -261,12 +280,13 @@ public sealed class LaunchCoordinator : IAsyncDisposable
 
         if (headless)
         {
-            return LaunchHeadless(workstream, launching, sessionId, mode, claudePath, opening, resume ? fullOpening : null, handoff, settings, reason, memory);
+            return new LaunchOutcome(LaunchHeadless(workstream, launching, sessionId, mode, claudePath, opening, resume ? fullOpening : null, handoff,
+                settings, reason, memory, inputs.Piece), null, null);
         }
 
         // Which window this tab joins is the whole of grouping: same name, same window; a name
         // nothing is using yet makes a new one. Nothing else has to exist for sessions to be grouped.
-        string windowName = WindowGroupName.For(settings.TerminalWindowName, workstream, settings.AreaWindows, ReadableProjects?.Invoke());
+        string windowName = WindowGroupName.For(settings.TerminalWindowName, workstream, settings.AreaWindows, inputs.ReadableProjects);
 
         TrustFolders?.Invoke([launching.WorkingDirectory, .. launching.AddDirectories]);
 
@@ -303,11 +323,10 @@ public sealed class LaunchCoordinator : IAsyncDisposable
             _pipe.Withdraw(plan.Ticket.Ticket);
             TheseusLog.Warning(exception, "The terminal {Terminal} would not start for {Workstream}",
                 plan.TerminalExecutablePath, workstream.Key);
-            LastRefusal = StartNotice.Refusal(workstream.Title, exception.Message);
             InFlight.Ended(plan.Ticket.Ticket);
             _sink.TicketRefused(plan.Ticket.Ticket, $"The terminal would not start: {exception.Message}");
 
-            return null;
+            return new LaunchOutcome(null, StartNotice.Refusal(workstream.Title, exception.Message), null);
         }
 
         Launched?.Invoke(sessionId);
@@ -321,8 +340,10 @@ public sealed class LaunchCoordinator : IAsyncDisposable
             WindowName = windowName,
         });
 
-        return sessionId;
+        return new LaunchOutcome(sessionId, null, null);
     }
+
+    private static readonly LaunchOutcome Failed = new(null, null, null);
 
     /// <summary>
     /// Runs headless the cards whose mode says so; null runs every card in a tab, as before.
@@ -331,6 +352,13 @@ public sealed class LaunchCoordinator : IAsyncDisposable
 
     /// <summary>The project's current piece of work for a card, recorded with its headless runs, or null.</summary>
     public Func<Workstream, string?>? PieceFor { get; set; }
+
+    /// <summary>The modes cards run in, their objectives' included; null takes each card's own, its project's or its role's.</summary>
+    public ObjectiveRunModes? RunModes { get; set; }
+
+    /// <summary>The mode the card runs in from its next start.</summary>
+    public RunMode RunModeOf(Workstream workstream) =>
+        RunModes?.For(workstream) ?? RunModeChoice.For(workstream, _settings.Read().ProjectRunModes);
 
     /// <summary>The folder the steps' scratch worktrees are made in, given to each Tests card's session; null gives none.</summary>
     public string? ScratchFolder { get; set; }
@@ -342,7 +370,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     // Built exactly as a tab's launch is, so a headless run keeps the Theseus tools, its folders, its resume and its
     // handoff; only the process differs.
     private string LaunchHeadless(Workstream workstream, Workstream launching, string sessionId, LaunchMode mode, string claudePath, string opening,
-        string? openingIfReminted, string handoff, TheseusSettings settings, RunReason reason, string? memory)
+        string? openingIfReminted, string handoff, TheseusSettings settings, RunReason reason, string? memory, string? piece)
     {
         WorkstreamLaunchRequest request = new WorkstreamLaunchRequest(launching, Guid.NewGuid().ToString("N"), sessionId, mode, claudePath,
             string.Empty, _launcherPath, _pipeName, string.Empty, opening, McpConfigFor?.Invoke(sessionId), openingIfReminted)
@@ -365,14 +393,14 @@ public sealed class LaunchCoordinator : IAsyncDisposable
             workstream.Title, workstream.ColorHex, _clock.UtcNow, null, null, null, null,
             SessionExitReason.Unknown));
 
-        Headless!.Submit(new HeadlessSubmission(workstream, spec, reason, stopText) { Piece = PieceFor?.Invoke(workstream) });
+        Headless!.Submit(new HeadlessSubmission(workstream, spec, reason, stopText) { Piece = piece });
 
         return sessionId;
     }
 
-    private string? RelatedSinceLastRun(string key)
+    private string? RelatedSinceLastRun(string key, Func<DateTimeOffset, string?>? relatedSince)
     {
-        if (RelatedSince is null)
+        if (relatedSince is null)
         {
             return null;
         }
@@ -382,7 +410,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
             .Select(run => (DateTimeOffset?)run.StartedUtc)
             .Max();
 
-        return last is { } started ? RelatedSince(key, started) : null;
+        return last is { } started ? relatedSince(started) : null;
     }
 
     /// <summary>

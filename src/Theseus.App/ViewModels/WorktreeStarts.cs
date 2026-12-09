@@ -25,7 +25,7 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
     /// <summary>
     /// Makes what <paramref name="workstreams"/> need and hands each card and its preparation, null for a card that needs
     /// none, to <paramref name="launch"/>: at once, or once git is done when it was put off the window's thread.
-    /// <paramref name="say"/> hears that it was put off, or that every card asked for is already being made ready;
+    /// <paramref name="say"/> hears that it was put off, and which cards are already being made ready and left out;
     /// <paramref name="failed"/> hears why git failed, and nothing is launched.
     /// </summary>
     public void Start(IReadOnlyList<Workstream> workstreams, bool inPlace, Action<string> say, Action<string> failed,

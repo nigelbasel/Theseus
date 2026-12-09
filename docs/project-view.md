@@ -237,7 +237,10 @@ words: an objective marked Later that a session is working on, or one marked Don
 Headings fold and open with their chevron, **Enter** or **Space**; a phase or objective project.md marks Done starts
 folded, and the view opens at the first phase that is not Done. Click an objective heading to show it in Properties:
 its pieces of work, its criteria, and **Rename objective…**, which changes its title. Click a phase heading to see its
-exit gate and objectives, with **Add objective…**, which adds one at the end of that phase. Sessions add work where it
+exit gate and objectives, with **Add objective…**, which adds one at the end of that phase. An objective heading's menu
+also has **Run its cards headless**: every card of the objective then runs with no tab from its next start, unless a card
+has a run mode of its own. The switch is kept by the objective's title, so a renamed objective's cards go back to their
+project's mode. Sessions add work where it
 belongs instead: after the objective it follows, with the rest of the phase renumbered and the move recorded in the
 Decisions table. Right-click a heading, or press **Shift+F10** or the Menu key on it, for the same.
 

@@ -101,6 +101,8 @@ public sealed class UpdateViewModel : ObservableObject
     /// <summary>Where a check asked for by hand reports: up to date, an update, or that it failed.</summary>
     public Action<string>? Said { get; set; }
 
+    public BusyLineViewModel? BusyLine { get; set; }
+
     /// <summary>The release on offer, or null.</summary>
     public AvailableRelease? Offer
     {
@@ -266,13 +268,14 @@ public sealed class UpdateViewModel : ObservableObject
 
     private async Task UpdateAsync()
     {
-        if (_offer is not { } release)
+        if (_offer is not { } offered)
         {
             return;
         }
 
         SetBusy(true);
         Severity = NoticeSeverity.Information;
+        AvailableRelease release = await NewestAsync(offered);
         Status = $"Downloading Theseus {release.Version}…";
         using CancellationTokenSource download = new();
         StartDownload(download);
@@ -306,6 +309,47 @@ public sealed class UpdateViewModel : ObservableObject
             // Whatever ended it, Cancel must not reach a disposed source.
             EndDownload();
         }
+    }
+
+    // The offer may be hours old, and builds published since would each be offered after the next restart.
+    private async Task<AvailableRelease> NewestAsync(AvailableRelease offered)
+    {
+        const string finding = "Finding the latest build of Theseus…";
+        Status = finding;
+        using BusyScope? shown = BusyLine?.Begin(finding);
+        AvailableRelease? latest = null;
+        string? failure = null;
+
+        try
+        {
+            latest = await Task.Run(() => _feed.LatestAsync(CancellationToken.None));
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or IOException
+                                              or InvalidDataException or System.Text.Json.JsonException)
+        {
+            TheseusLog.Warning(exception, "Checking for the latest build before updating failed");
+            failure = exception.Message;
+        }
+
+        if (latest is null)
+        {
+            string reason = failure is null ? string.Empty : $" ({failure})";
+            string notice = $"Could not check for a newer build{reason}, so installing Theseus {offered.Version}, the one on offer.";
+            TheseusLog.Information("{Notice}", notice);
+            Said?.Invoke(notice);
+
+            return offered;
+        }
+
+        if (!UpdatePolicy.IsNewer(offered.Version, latest.Version))
+        {
+            return offered;
+        }
+
+        TheseusLog.Information("Installing Theseus {Latest}, published since {Offered} was offered", latest.Version, offered.Version);
+        Offer = latest;
+
+        return latest;
     }
 
     private void StartDownload(CancellationTokenSource download)

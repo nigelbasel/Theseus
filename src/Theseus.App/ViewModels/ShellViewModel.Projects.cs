@@ -1204,7 +1204,7 @@ public sealed partial class ShellViewModel
     private ProjectViewEdits EditsOf(string project) =>
         ProjectViewFileEdits.For(project, EditProject, () => AskObjective?.Invoke(),
             (title, prompt, current) => AskText?.Invoke(title, prompt, current),
-            () => WireProjectChoices());
+            () => WireProjectChoices(), _launcher.RunModes);
 
     /// <summary>
     /// Reads the projects in the projects folder; the cards they name are put in them when the read lands. With no folder

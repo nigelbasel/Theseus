@@ -3,9 +3,10 @@ namespace Theseus.Tests.Performance;
 /// <summary>
 /// The factory's full load, reproduced against a Theseus server on its own data folder and port: forty sessions calling
 /// tools, a lock queue of twenty taking turns, a board refreshing off the window's thread, headless runs whose children
-/// never read their stdin or are slow to start, and, when THESEUS_SOAK_LOAD is <c>reference</c>, the machine topped up
-/// to the recorded working day. It fails on any window operation over 100 ms, a tool call over 2 s, a lock call or
-/// grant over 5 s, or a board still held when it ends. THESEUS_SOAK_REPORT names a file for the report.
+/// never read their stdin or are slow to start, a ten-card project started through the shell every two minutes, and,
+/// when THESEUS_SOAK_LOAD is <c>reference</c>, the machine topped up to the recorded working day. It fails on any window
+/// operation over 100 ms, a tool call over 2 s, a lock call or grant over 5 s, or a board still held when it ends.
+/// THESEUS_SOAK_REPORT names a file for the report.
 /// </summary>
 [TestFixture]
 [Explicit("A soak run: minutes long, and it loads the machine when asked to")]
@@ -13,6 +14,7 @@ namespace Theseus.Tests.Performance;
 public class SoakTests
 {
     private static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan ProjectStartEvery = TimeSpan.FromMinutes(2);
 
     [Test]
     public async Task TheFactorysLoad_IsHeldWithinTheWindowToolAndLockBudgets()
@@ -25,9 +27,11 @@ public class SoakTests
         using LoadGenerator? load = profile.MachineLoad ? new LoadGenerator(profile.MemoryFloorBytes) : null;
         using SoakHeadless headless = new(rig.Window.Dispatcher, rig.Root, latencies, profile.SlowStart);
         using SoakStallWatch stalls = new(latencies);
-        SoakTraffic traffic = new(client, rig.Port, profile, latencies, DateTime.UtcNow + WarmUp + profile.Duration);
+        DateTime until = DateTime.UtcNow + WarmUp + profile.Duration;
+        SoakTraffic traffic = new(client, rig.Port, profile, latencies, until);
+        using SoakProjectStart projectStart = new(rig.Window.Dispatcher, latencies);
 
-        IReadOnlyList<Task> work = traffic.Start(headless);
+        IReadOnlyList<Task> work = [.. traffic.Start(headless), projectStart.RunAsync(ProjectStartEvery, until)];
         await Task.Delay(WarmUp);
         report.WarmedUp();
         await Task.WhenAll(work);

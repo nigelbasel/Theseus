@@ -1,4 +1,4 @@
-using Theseus.Model.Settings;
+﻿using Theseus.Model.Settings;
 
 namespace Theseus.Tests.Settings;
 
@@ -86,6 +86,26 @@ public class SettingsDocumentTests
         store.Write(store.Read() with { JiraBaseUrl = "https://facade.test" });
 
         Assert.That(jira.Value, Is.EqualTo("https://facade.test"));
+    }
+
+    [Test]
+    public void TheSettings_AreReadAtOnce_WhileAnUpdateWaitsOnTheDisk()
+    {
+        SettingsDocument document = new(_path);
+        _ = document.Current;
+        Task<bool> stalled;
+
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            stalled = Task.Run(() => document.Update(settings => settings with { ShowArchived = true }));
+            Thread.Sleep(100);
+            Task<TheseusSettings> read = Task.Run(() => document.Current);
+
+            Assert.That(read.Wait(TimeSpan.FromMilliseconds(500)), Is.True);
+            Assert.That(read.Result.ShowArchived, Is.True);
+        }
+
+        Assert.That(stalled.Wait(TimeSpan.FromSeconds(10)), Is.True);
     }
 
     [Test]

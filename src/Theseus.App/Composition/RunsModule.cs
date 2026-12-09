@@ -41,6 +41,7 @@ public sealed class RunsModule(StartupState startup)
 
         launcher.Headless = runner;
         launcher.PieceFor = workstream => shell.CurrentPieceOf(workstream.Key);
+        launcher.RunModes = new ObjectiveRunModes(settings, shell.MemberOf, shell.ProjectReadingOf);
         shell.RunLedger = runLedger;
         shell.Headless = runner;
         mcp.ToolCalled = runner.ToolCalled;
