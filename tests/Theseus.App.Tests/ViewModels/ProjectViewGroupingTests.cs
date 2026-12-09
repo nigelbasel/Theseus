@@ -331,6 +331,61 @@ public class ProjectViewGroupingTests
     }
 
     [Test]
+    public void ASelectedObjectiveHeading_OffersTheSwitch_InItsPropertiesAndTheProjectMenu()
+    {
+        ProjectViewModel view = Objectives(TheseusWithFileEdits(HeadlessEdits(out _)));
+        ObjectiveHeadingViewModel heading = Objective(view, "0.3");
+
+        view.Select(heading);
+
+        Assert.That((view.SelectedObjective, view.SelectedObjective!.CanSwitchHeadless), Is.EqualTo((heading, true)));
+        Assert.That((view.Properties.HasHeadlessSwitch, view.Properties.HeadlessSwitch!.RunsHeadless), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void TheProjectMenusSwitch_RecordsTheSelectedObjectiveAsHeadless()
+    {
+        ProjectViewModel view = Objectives(TheseusWithFileEdits(HeadlessEdits(out ObjectiveRunModes modes)));
+        view.Select(Objective(view, "0.3"));
+
+        view.SelectedObjective!.ToggleHeadlessCommand!.Execute(null);
+
+        Assert.That(modes.RunsHeadless(TheseusProject, view.SelectedObjective.Objective!), Is.True);
+    }
+
+    [Test]
+    public void AfterTheSwitch_TheViewDrawnAgain_TicksTheSelectedHeadingInTheProjectMenuAndProperties()
+    {
+        ProjectViewEdits edits = HeadlessEdits(out _);
+        ProjectViewModel view = Objectives(TheseusWithFileEdits(edits));
+        ObjectiveHeadingViewModel heading = Objective(view, "0.3");
+        view.Select(heading);
+
+        heading.ToggleHeadlessCommand!.Execute(null);
+        TheseusWithFileEdits(edits, previous: view);
+
+        Assert.That(view.SelectedObjective, Is.SameAs(heading), "the heading is kept, so the menu bar's binding still holds it");
+        Assert.That((view.SelectedObjective!.RunsHeadless, view.Properties.HeadlessSwitch!.RunsHeadless), Is.EqualTo((true, true)));
+    }
+
+    private ProjectViewEdits HeadlessEdits(out ObjectiveRunModes modes)
+    {
+        modes = new ObjectiveRunModes(new MemorySettingsStore(), _ => null, _ => null);
+
+        return ProjectViewFileEdits.For(TheseusProject, (_, _, _) => true, () => null, (_, _, current) => current, () => Redraws++, modes);
+    }
+
+    [Test]
+    public void ASelectionThatIsNoObjectiveHeading_LeavesTheProjectMenusSwitchOff()
+    {
+        ProjectViewModel view = Objectives(_views.Theseus());
+
+        view.Select(Phase(view, 1));
+
+        Assert.That((view.SelectedObjective, view.Properties.HasHeadlessSwitch), Is.EqualTo(((ObjectiveHeadingViewModel?)null, false)));
+    }
+
+    [Test]
     public void APhaseHeadingsMenu_HasAddObjective_ForThatPhase_AndSoDoesItsProperties()
     {
         ProjectViewModel view = Objectives(_views.Theseus());
@@ -412,13 +467,13 @@ public class ProjectViewGroupingTests
     private int Redraws { get; set; }
 
     // Theseus bootstrap's view with its edits wired as the shell wires them.
-    private ProjectViewModel TheseusWithFileEdits(ProjectViewEdits edits)
+    private ProjectViewModel TheseusWithFileEdits(ProjectViewEdits edits, ProjectViewModel? previous = null)
     {
         ProjectFileReading reading = WriteTheseus(_folder);
         IReadOnlyList<PieceCard> cards = [Card(Git22, SessionLifecycle.Idle)];
 
         return ProjectViewModel.Build(reading, PiecesOfWork.Build(reading, _ => null, cards, []), LinksOn([], cards),
-            _views.Tabs(TheseusProject), _views.Settings, _views.Actions, null, edits);
+            _views.Tabs(TheseusProject), _views.Settings, _views.Actions, null, edits, previous);
     }
 
     private string ProjectText => File.ReadAllText(Path.Combine(_folder.Home(TheseusProject), ProjectFile.FileName));
