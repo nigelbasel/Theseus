@@ -11,7 +11,9 @@ be tried before it is merged into `main`.
 Theseus checks GitHub for a newer release a minute after it starts, then every six hours. It needs no token. When there
 is one, a yellow bar appears under the toolbar:
 
-- **Update and restart** downloads the installer, checks it against the release's SHA-256 checksum, keeps a copy
+- **Update and restart** first checks again for the latest published build ("Finding the latest build of Theseus…"),
+  so that when several builds have come out since the bar appeared, the newest is the one installed. If that check
+  fails, for example offline, it installs the build on offer and the status bar says so. It then downloads the installer, checks it against the release's SHA-256 checksum, keeps a copy
   of your data ("Preparing the update…"), closes Theseus, runs the installer (Windows asks for permission) and opens
   Theseus again. Your running sessions are not touched. An installer that does not match its checksum is refused
   before anything runs it, and the bar says why. See the [threat model](threat-model.md).
