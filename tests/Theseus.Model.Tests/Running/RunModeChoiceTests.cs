@@ -45,4 +45,18 @@ public class RunModeChoiceTests
 
         Assert.That(RunModeChoice.For(Card(RunMode.Tab, "proj"), modes), Is.EqualTo(RunMode.Tab));
     }
+
+    [Test]
+    public void AHeadlessObjective_ComesBeforeTheProjectsDefault()
+    {
+        Dictionary<string, RunMode> modes = new Dictionary<string, RunMode> { ["proj"] = RunMode.Tab };
+
+        Assert.That(RunModeChoice.For(Card(project: "proj"), modes, objectiveRunsHeadless: true), Is.EqualTo(RunMode.Headless));
+    }
+
+    [Test]
+    public void TheCardsOwnMode_ComesBeforeAHeadlessObjective()
+    {
+        Assert.That(RunModeChoice.For(Card(RunMode.Tab, "proj"), NoDefaults, objectiveRunsHeadless: true), Is.EqualTo(RunMode.Tab));
+    }
 }

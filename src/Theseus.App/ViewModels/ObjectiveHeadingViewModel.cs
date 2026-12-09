@@ -17,6 +17,18 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
     /// <summary>Rename objective…'s tooltip, on the heading's menu and in Properties.</summary>
     public const string EditObjectiveToolTip = "Rename objective: change its title in project.md. Its criteria's wording is changed in project.md itself";
 
+    /// <summary>The heading's switch that makes the objective's cards run headless.</summary>
+    public const string RunHeadlessLabel = "Run its cards headless";
+
+    /// <summary>The heading's switch back, once the objective runs its cards headless.</summary>
+    public const string RunAsProjectSaysLabel = "Run its cards as their project says";
+
+    private const string RunHeadlessToolTip =
+        "Every card of this objective runs headless from its next start, with no tab, unless a card has a run mode of its own";
+
+    private const string RunAsProjectSaysToolTip =
+        "This objective's cards run headless now. Switch back: each runs as its own mode or its project says";
+
     private bool _isOpen;
     private bool _isShown = true;
     private bool _isSelected;
@@ -48,6 +60,13 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
         if (EditObjectiveCommand is { } edit)
         {
             menu.Add(new PieceActionViewModel("Rename objective…", () => edit.Execute(null), toolTip: EditObjectiveToolTip));
+        }
+
+        if (Objective is { } switched && edits is { RunsHeadless: { } runsHeadless, ToggleHeadless: { } toggleHeadless })
+        {
+            menu.Add(runsHeadless(switched)
+                ? new PieceActionViewModel(RunAsProjectSaysLabel, () => toggleHeadless(switched), toolTip: RunAsProjectSaysToolTip)
+                : new PieceActionViewModel(RunHeadlessLabel, () => toggleHeadless(switched), toolTip: RunHeadlessToolTip));
         }
 
         MenuItems = menu;

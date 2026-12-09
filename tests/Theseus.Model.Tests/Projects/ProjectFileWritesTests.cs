@@ -1,4 +1,4 @@
-using Theseus.Model.Projects;
+﻿using Theseus.Model.Projects;
 
 namespace Theseus.Tests.Projects;
 
@@ -78,6 +78,26 @@ public class ProjectFileWritesTests
         Assert.That(file.Text, Is.EqualTo("Abc"));
     }
 
+    [Test]
+    public void TheLatestReading_IsGivenAtOnce_WhileAWriteWaitsOnTheDisk()
+    {
+        MemoryProjectFile file = new MemoryProjectFile("A");
+        ProjectFileWrites writes = new ProjectFileWrites(file);
+        ProjectFileReading written = writes.Write(AsRead, text => text + "b");
+        file.Writing = new ManualResetEventSlim(false);
+
+        Task stalled = Task.Run(() => writes.Write(AsRead, text => text + "c"));
+        Assert.That(SpinWait.SpinUntil(() => file.Applying == 1, TimeSpan.FromSeconds(10)), Is.True);
+
+        Task<ProjectFileReading?> latest = Task.Run(() => writes.Latest(AsRead));
+        bool given = latest.Wait(TimeSpan.FromMilliseconds(500));
+        file.Writing.Set();
+
+        Assert.That(given, Is.True);
+        Assert.That(latest.Result, Is.SameAs(written));
+        Assert.That(stalled.Wait(TimeSpan.FromSeconds(10)), Is.True);
+    }
+
     private static ProjectFileReading Reading(string text) =>
         ProjectFileReading.Unreadable("a-project", "a stand-in reading") with { Folder = "home", Text = text };
 
@@ -89,7 +109,7 @@ public class ProjectFileWritesTests
 
         public string Text { get; private set; } = text;
 
-        public ManualResetEventSlim? Writing { get; init; }
+        public ManualResetEventSlim? Writing { get; set; }
 
         public int Applying => Volatile.Read(ref _applying);
 

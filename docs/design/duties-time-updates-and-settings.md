@@ -1,4 +1,4 @@
-[How Theseus works](../how-theseus-works.md) · [Design pages](index.md)
+﻿[How Theseus works](../how-theseus-works.md) · [Design pages](index.md)
 
 # Duties, time, updates and settings
 
@@ -1786,7 +1786,8 @@ classDiagram
 
 `FrameModule` registers one `SettingsDocument` on `settings.json` and one `SettingsStore` over it, and every feature
 is given the store as `ISettingsStore`. `Update(change)` takes the settings as they are, under the document's lock, and
-keeps and saves what the change returns, so two changes at once both land. `Write(settings)` replaces the whole record;
+keeps and saves what the change returns, so two changes at once both land. The save is made outside the lock that
+`Current` takes, so reading the settings never waits for the disk. `Write(settings)` replaces the whole record;
 a caller that reads, changes and writes can lose another change made in between, which is why `Update` is the safer
 call. A file that exists but cannot be read leaves the defaults in force and is never written over. The Options window
 is one `SettingsViewModel` with a child view model for each area with its own rules: duties, headless limits, locks,

@@ -1,4 +1,4 @@
-[How Theseus works](../how-theseus-works.md) · [Design pages](index.md)
+﻿[How Theseus works](../how-theseus-works.md) · [Design pages](index.md)
 
 # Projects
 
@@ -1116,7 +1116,8 @@ sequenceDiagram
 ```
 
 Sessions never write the structured lines by hand: they call a tool, and the tool writes through the same path as the
-user, one write at a time. A criterion's text must match the file's, so a session cannot tick the wrong line after the
+user, one write at a time. The writes wait for each other and never for a reader: `Latest` takes only the short lock
+over the readings as written, so the window's thread never waits for a write on a slow disk. A criterion's text must match the file's, so a session cannot tick the wrong line after the
 file has moved.
 
 ### A session says which stage it is at

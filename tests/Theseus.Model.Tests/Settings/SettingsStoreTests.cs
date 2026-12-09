@@ -91,6 +91,7 @@ public class SettingsStoreTests
             Breakers = new Theseus.Model.Breakers.BreakerSettings(Crashes: 5),
             MaxHeadlessRuns = 7,
             ProjectRunModes = new Dictionary<string, Theseus.Model.Domain.RunMode> { ["bym"] = Theseus.Model.Domain.RunMode.Headless },
+            HeadlessObjectives = new Dictionary<string, IReadOnlyList<string>> { ["bym"] = ["Headless runner check"] },
             Duties = new DutySettings { DailyRunCap = 12, QuietHoursOn = true, QueueProjects = ["bym"] },
             ChainsFilters = new Theseus.Model.Links.ChainFilters(ActiveOnly: true, WaitingOnMe: false, HideCompleted: false),
             ChainsFolds = new Dictionary<string, bool> { ["git-22"] = false, ["project:Theseus"] = true },
@@ -116,6 +117,7 @@ public class SettingsStoreTests
         Assert.That(read.ProjectGrouping["a-project"], Is.EqualTo(ProjectViewGrouping.Objectives));
         Assert.That(read.ProjectBudgets["bym"].CardDayCostLimitUsd, Is.EqualTo(3m));
         Assert.That(read.ProjectRunModes["bym"], Is.EqualTo(Theseus.Model.Domain.RunMode.Headless));
+        Assert.That(read.HeadlessObjectives["bym"], Is.EqualTo(new[] { "Headless runner check" }));
         Assert.That(read.ProjectRunStates["a-project"], Is.EqualTo(new[] { "git-22", "git-23" }));
         Assert.That(read.ProjectLeads["a-project"], Is.EqualTo("git-22"));
         Assert.That(read.CardsStoppedByOwner, Is.EqualTo(new[] { "git-24" }));
@@ -156,6 +158,7 @@ public class SettingsStoreTests
                 ProjectUpdaterRuns = settings.ProjectUpdaterRuns,
                 ProjectTags = settings.ProjectTags, TagColours = settings.TagColours,
                 ProjectBudgets = settings.ProjectBudgets, ProjectRunModes = settings.ProjectRunModes,
+                HeadlessObjectives = settings.HeadlessObjectives,
                 Duties = read.Duties with { QueueProjects = settings.Duties.QueueProjects },
                 ChainsFolds = settings.ChainsFolds, LocksFolds = settings.LocksFolds,
                 AutoModeSourceControlHosts = settings.AutoModeSourceControlHosts, AutoModeInternalDomains = settings.AutoModeInternalDomains,

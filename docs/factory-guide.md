@@ -1521,8 +1521,8 @@ minutes, when a session's hold has gone idle, or when a test container is runnin
 ## Headless runs, budgets and breakers
 
 A card can run **headless**: Claude Code in print mode, with no tab, its input and output streamed as JSON, started and
-read by Theseus. A card's run mode is its own choice if it has one, else its project's, else headless for verifier,
-scenario writer, Review and Tests cards (whose work nobody watches), else a tab. A headless run can be followed in its
+read by Theseus. A card's run mode is its own choice if it has one, else headless if its objective runs its cards
+headless, else its project's, else headless for verifier, scenario writer, Review and Tests cards (whose work nobody watches), else a tab. A headless run can be followed in its
 output window, or ended and resumed as the same conversation in a tab. At most three headless runs go at once on the
 machine; the rest queue.
 
