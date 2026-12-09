@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Board;
 using Theseus.Model.Domain;
@@ -1522,29 +1522,78 @@ public sealed class BoardViewModel : ObservableObject
 
     /// <summary>
     /// Lifts whatever hides this card, so a wait, count or Active only entry followed to it lands on it: Active only, the
-    /// search's Hide the rest, and Show. A card kept in its project's card uncovers that project card.
+    /// search's Hide the rest, Show, a folded row or column, and the folded project card that keeps it. What was lifted is
+    /// said through <see cref="Said"/>.
     /// </summary>
     public void Uncover(WorkstreamCardViewModel card)
     {
-        IBoardCard shown = KeepOutOfGrid?.Invoke(card) == true
-                           && ProjectCards.FirstOrDefault(project => KeysIn(project).Contains(card.Key, StringComparer.OrdinalIgnoreCase)) is { } holder
-            ? holder
-            : card;
+        ArgumentNullException.ThrowIfNull(card);
+
+        ProjectCardViewModel? holder = KeepOutOfGrid?.Invoke(card) == true
+            ? ProjectCards.FirstOrDefault(project => KeysIn(project).Contains(card.Key, StringComparer.OrdinalIgnoreCase))
+            : null;
+        IBoardCard shown = holder ?? (IBoardCard)card;
+        List<string> lifted = [];
 
         if (HiddenByActiveOnly(shown))
         {
             ShowsActiveOnly = false;
+            lifted.Add("Active only");
         }
 
         if (HiddenBySearch(shown))
         {
             Search.Clear();
+            lifted.Add("the search");
         }
 
         if (Kept(shown is ProjectCardViewModel ? BoardShows.Workstreams : BoardShows.Projects))
         {
             Shows = BoardShows.All;
+            lifted.Add("Show");
         }
+
+        lifted.AddRange(UnfoldAround(shown));
+
+        if (holder is { IsCollapsed: true })
+        {
+            Fold(holder, false);
+            lifted.Add($"the folded {holder.Title} project card");
+        }
+
+        if (lifted.Count > 0)
+        {
+            Said?.Invoke($"{string.Join(", ", lifted)} hid {card.Title}, so {(lifted.Count == 1 ? "it was" : "they were")} lifted.");
+        }
+    }
+
+    /// <summary>Says what <see cref="Uncover"/> lifted, in the shell's notice line.</summary>
+    public Action<string>? Said { get; set; }
+
+    private List<string> UnfoldAround(IBoardCard shown)
+    {
+        List<string> unfolded = [];
+        BoardRowViewModel? row = Rows.FirstOrDefault(candidate => candidate.Cells.Any(cell => cell.Cards.Contains(shown) || cell.Projects.Contains(shown)));
+        ColumnViewModel? cell = row?.Cells.FirstOrDefault(candidate => candidate.Cards.Contains(shown) || candidate.Projects.Contains(shown));
+
+        if (row is { IsCollapsed: true })
+        {
+            row.IsCollapsed = false;
+            unfolded.Add($"the folded {row.Area} row");
+        }
+
+        if (cell is { IsCollapsed: true } && StageHeaders.FirstOrDefault(header => string.Equals(header.Stage, cell.Column, StringComparison.Ordinal)) is { } header)
+        {
+            header.IsCollapsed = false;
+            unfolded.Add($"the folded {header.Stage} column");
+        }
+
+        if (unfolded.Count > 0)
+        {
+            RememberGridFolds();
+        }
+
+        return unfolded;
     }
 
     // The archive shows workstreams only, so while it is on the choice hides nothing (review, finding 4).

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
@@ -16,13 +16,14 @@ public sealed class WorkstreamsModule(StartupState startup)
             startup.Files.Claim("work-items.json"), provider.GetRequiredService<StoreHealth>()));
     }
 
-    /// <summary>Gives the shell the work items, and reads pull requests again when they change.</summary>
+    /// <summary>Gives the shell the work items, and reads pull requests again when they change; says what a card followed to was hidden by.</summary>
     public void Wire(IServiceProvider services)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
         WorkItemBook workItems = services.GetRequiredService<WorkItemBook>();
 
         shell.WorkItems = workItems;
+        shell.Board.Said = shell.Say;
         workItems.Changed += (_, _) => startup.Dispatcher.BeginInvoke(shell.SyncPullRequests);
     }
 

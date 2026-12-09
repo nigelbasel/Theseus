@@ -13,6 +13,8 @@ namespace Theseus.Tests.ViewModels;
 [TestFixture]
 public class CardRunStatePlacesTests
 {
+    private static readonly DateTimeOffset Noon = new(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
+
     [Test]
     public void AStoppedCard_ShowsStartOnly_AndNoWords()
     {
@@ -25,7 +27,7 @@ public class CardRunStatePlacesTests
     public void ACardWhoseStartIsInFlight_ShowsStarting_WithNeitherStartNorStop()
     {
         WorkstreamCardViewModel card = Card(SessionLifecycle.NotStarted);
-        card.IsLaunchInFlight = true;
+        card.Run.IsLaunchInFlight = true;
 
         Assert.That(Faces(card), Is.EqualTo((false, false, false, "Starting…")));
     }
@@ -46,7 +48,8 @@ public class CardRunStatePlacesTests
     public void AStoppingCard_ShowsTheStoppingMarkAndWords_WithNeitherStartNorStop_UntilItsSessionHasEnded()
     {
         WorkstreamCardViewModel card = Card(SessionLifecycle.Running);
-        card.StopAskedUtc = DateTimeOffset.UtcNow.AddMinutes(-1);
+        card.Run.Now = Noon;
+        card.Run.StopAskedUtc = Noon.AddMinutes(-1);
 
         Assert.That(Faces(card), Is.EqualTo((false, false, true, "Stopping…")));
 
@@ -56,40 +59,39 @@ public class CardRunStatePlacesTests
     }
 
     [Test]
-    public void AStaleRunStateLine_IsRaisedAgainOnTheNextRefresh_ThoughTheStopsTimeIsUnchanged()
+    public void AStopThatOverrunsItsLimit_IsSaidOnTheNextRefresh_ThoughTheStopsTimeIsUnchanged()
     {
         WorkstreamCardViewModel card = Card(SessionLifecycle.Running);
-        DateTimeOffset asked = DateTimeOffset.UtcNow - CardRunState.StopLimit - TimeSpan.FromMinutes(1);
-        card.StopAskedUtc = asked;
-        card.Workstream = card.Workstream with { Title = "renamed" };
+        card.Run.Now = Noon;
+        card.Run.StopAskedUtc = Noon.AddMinutes(-1);
         List<string?> raised = [];
-        card.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
+        card.Run.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
 
-        card.StopAskedUtc = asked;
+        card.Run.Now = Noon + CardRunState.StopLimit;
 
-        Assert.That((card.RunStateLine, raised.Contains(nameof(WorkstreamCardViewModel.RunStateLine))),
-            Is.EqualTo(("Stopping: waiting on renamed to end", true)));
+        Assert.That((card.Run.Line, raised.Contains(nameof(CardRunFace.Line))), Is.EqualTo(("Stopping: waiting on a-card to end", true)));
     }
 
     [Test]
     public void AnUnchangedRunState_IsNotRaisedAgain()
     {
         WorkstreamCardViewModel card = Card(SessionLifecycle.Running);
-        DateTimeOffset asked = DateTimeOffset.UtcNow.AddMinutes(-1);
-        card.StopAskedUtc = asked;
+        card.Run.Now = Noon;
+        card.Run.StopAskedUtc = Noon.AddMinutes(-1);
         List<string?> raised = [];
-        card.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
+        card.Run.PropertyChanged += (_, change) => raised.Add(change.PropertyName);
 
-        card.StopAskedUtc = asked;
+        card.Run.StopAskedUtc = Noon.AddMinutes(-1);
+        card.Run.Now = Noon.AddMinutes(1);
 
-        Assert.That(raised, Does.Not.Contain(nameof(WorkstreamCardViewModel.RunStateLine)));
+        Assert.That(raised, Does.Not.Contain(nameof(CardRunFace.Line)));
     }
 
     [Test]
     public void ACardWhoseStartFailed_NamesTheFailure_AndOffersStartAgain()
     {
         WorkstreamCardViewModel card = Card(SessionLifecycle.Ghost);
-        card.StartFailure = "the terminal never ran the session";
+        card.Run.StartFailure = "the terminal never ran the session";
 
         Assert.That(Faces(card), Is.EqualTo((true, false, false, "Failed to start: the terminal never ran the session")));
     }
@@ -98,11 +100,11 @@ public class CardRunStatePlacesTests
     public void AFailureIsForgotten_OnceALaterStartRuns()
     {
         WorkstreamCardViewModel card = Card(SessionLifecycle.Ghost);
-        card.StartFailure = "it timed out";
+        card.Run.StartFailure = "it timed out";
         card.Lifecycle = SessionLifecycle.Running;
         card.Lifecycle = SessionLifecycle.Ghost;
 
-        Assert.That(card.RunState.Kind, Is.EqualTo(CardRunStateKind.Stopped));
+        Assert.That(card.Run.State.Kind, Is.EqualTo(CardRunStateKind.Stopped));
     }
 
     [Test]
@@ -122,7 +124,7 @@ public class CardRunStatePlacesTests
     }
 
     private static (bool Start, bool Stop, bool Stopping, string Line) Faces(WorkstreamCardViewModel card) =>
-        (card.ShowStart, card.ShowStop, card.ShowStopping, card.RunStateLine);
+        (card.Run.ShowStart, card.Run.ShowStop, card.Run.ShowStopping, card.Run.Line);
 
     private static WorkstreamCardViewModel Card(SessionLifecycle lifecycle) =>
         new(ProjectCards.Card("a-card")) { Lifecycle = lifecycle };
