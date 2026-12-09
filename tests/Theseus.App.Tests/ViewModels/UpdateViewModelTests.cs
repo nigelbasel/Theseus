@@ -335,6 +335,137 @@ public class UpdateViewModelTests
         Assert.That(installed, Is.False);
     }
 
+    [Test]
+    public async Task UpdateAndRestart_WhenNewerBuildsWerePublishedSinceTheOffer_InstallsTheNewest()
+    {
+        PublishingFeed feed = new(Release("2026.10.29.100"));
+        Installs installs = new();
+        UpdateViewModel updates = new(feed, Running, Folder(), installs.Run);
+        await updates.CheckAsync();
+        feed.Latest = Release("2026.10.31.300");
+
+        string installed = await installs.Press(updates);
+
+        Assert.That(Path.GetFileName(installed), Is.EqualTo("Theseus-2026.10.31.300.msi"));
+    }
+
+    [Test]
+    public async Task UpdateAndRestart_FindsTheLatestBuildOffTheWindowsThread_AndSaysSoOnTheBusyLine()
+    {
+        PublishingFeed feed = new(Release("2026.10.29.100"));
+        Installs installs = new();
+        BusyLineViewModel busyLine = new();
+        UpdateViewModel updates = new(feed, Running, Folder(), installs.Run) { BusyLine = busyLine };
+        await updates.CheckAsync();
+        List<string> shown = [];
+        busyLine.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(BusyLineViewModel.Text) && busyLine.Text.Length > 0)
+            {
+                shown.Add(busyLine.Text);
+            }
+        };
+        SynchronizationContext window = new();
+        SynchronizationContext? before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(window);
+
+        try
+        {
+            await installs.Press(updates);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(before);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(feed.ContextAtCheck, Is.Not.SameAs(window), "the check ran on the window's thread");
+            Assert.That(shown, Is.EqualTo(new[] { "Finding the latest build of Theseus…" }));
+            Assert.That(busyLine.IsBusy, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task UpdateAndRestart_WhenTheCheckFails_InstallsTheOfferedBuild_AndSaysSo()
+    {
+        PublishingFeed feed = new(Release("2026.10.29.100"));
+        Installs installs = new();
+        List<string> said = [];
+        UpdateViewModel updates = new(feed, Running, Folder(), installs.Run) { Said = said.Add };
+        await updates.CheckAsync();
+        feed.Failure = new HttpRequestException("No such host is known.");
+
+        string installed = await installs.Press(updates);
+
+        Assert.That((Path.GetFileName(installed), said.SingleOrDefault()), Is.EqualTo(("Theseus-2026.10.29.100.msi",
+            "Could not check for a newer build (No such host is known.), so installing Theseus 2026.10.29.100, the one on offer.")));
+    }
+
+    [Test]
+    public async Task UpdateAndRestart_WhenTheCheckFindsNothing_InstallsTheOfferedBuild_AndSaysSo()
+    {
+        PublishingFeed feed = new(Release("2026.10.29.100"));
+        Installs installs = new();
+        List<string> said = [];
+        UpdateViewModel updates = new(feed, Running, Folder(), installs.Run) { Said = said.Add };
+        await updates.CheckAsync();
+        feed.Latest = null;
+
+        string installed = await installs.Press(updates);
+
+        Assert.That((Path.GetFileName(installed), said.SingleOrDefault()), Is.EqualTo(("Theseus-2026.10.29.100.msi",
+            "Could not check for a newer build, so installing Theseus 2026.10.29.100, the one on offer.")));
+    }
+
+    [Test]
+    public async Task UpdateAndRestart_WhenTheCheckAnswersWithAnOlderBuild_InstallsTheOfferedOne()
+    {
+        PublishingFeed feed = new(Release("2026.10.30.100"));
+        Installs installs = new();
+        UpdateViewModel updates = new(feed, Running, Folder(), installs.Run);
+        await updates.CheckAsync();
+        feed.Latest = Release("2026.10.29.100");
+
+        string installed = await installs.Press(updates);
+
+        Assert.That(Path.GetFileName(installed), Is.EqualTo("Theseus-2026.10.30.100.msi"));
+    }
+
+    [TestCase("2026.10.31.300", TestName = "AfterAnInstall_TheInstalledBuildIsNotOffered")]
+    [TestCase("2026.10.29.100", TestName = "AfterAnInstall_AnOlderBuildIsNotOffered")]
+    public async Task AfterAnInstall_NoBuildThatIsNotNewerIsOffered(string published)
+    {
+        UpdateViewModel updates = new(new Feed(Release(published)), "2026.10.31.300", Path.GetTempPath(), _ => { });
+
+        await updates.CheckAsync();
+        await updates.CheckForRefreshAsync();
+        await updates.CheckNowAsync();
+
+        Assert.That(updates.IsOffered, Is.False);
+    }
+
+    private readonly List<string> _folders = [];
+
+    [TearDown]
+    public void RemoveFolders()
+    {
+        foreach (string folder in _folders.Where(Directory.Exists))
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        _folders.Clear();
+    }
+
+    private string Folder()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), $"theseus-update-{Guid.NewGuid():N}");
+        _folders.Add(folder);
+
+        return folder;
+    }
+
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     private static UpdateViewModel Updates(AvailableRelease latest) =>
@@ -362,5 +493,43 @@ public class UpdateViewModelTests
 
         public Task<byte[]> DownloadAsync(Uri uri, CancellationToken cancellationToken) =>
             Task.FromResult(uri == latest.Installer ? installer : Encoding.ASCII.GetBytes($"{hash}  Theseus.msi\n"));
+    }
+
+    // Every release it has published carries the same verifiable installer, so whichever is installed can be told by its file name.
+    private sealed class PublishingFeed(AvailableRelease latest) : IReleaseFeed
+    {
+        private static readonly byte[] Installer = Encoding.ASCII.GetBytes("an installer no one has signed");
+
+        public AvailableRelease? Latest { get; set; } = latest;
+
+        public Exception? Failure { get; set; }
+
+        public SynchronizationContext? ContextAtCheck { get; private set; }
+
+        public Task<AvailableRelease?> LatestAsync(CancellationToken cancellationToken)
+        {
+            ContextAtCheck = SynchronizationContext.Current;
+
+            return Failure is null ? Task.FromResult(Latest) : Task.FromException<AvailableRelease?>(Failure);
+        }
+
+        public Task<byte[]> DownloadAsync(Uri uri, CancellationToken cancellationToken) =>
+            Task.FromResult(uri.AbsolutePath.EndsWith(".msi", StringComparison.Ordinal)
+                ? Installer
+                : Encoding.ASCII.GetBytes($"{Hash(Installer)}  Theseus.msi\n"));
+    }
+
+    private sealed class Installs
+    {
+        private readonly TaskCompletionSource<string> _installed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Run(string path) => _installed.TrySetResult(path);
+
+        public async Task<string> Press(UpdateViewModel updates)
+        {
+            updates.UpdateCommand.Execute(null);
+
+            return await _installed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
     }
 }
