@@ -80,7 +80,7 @@ public sealed class FrameModule(StartupState startup)
         startup.WhenInteractive.Add(() => _ = Task.Run(() => snapshots.TakeInTime("start-up")));
     }
 
-    /// <summary>Builds the board, the sessions, the launcher and the shell over them, in that order.</summary>
+    /// <summary>Builds the board, the sessions, the launcher and the shell over them, in that order; the board speaks on the shell's notice line.</summary>
     public void BuildShell(IServiceProvider services)
     {
         services.GetRequiredService<BoardViewModel>();
@@ -88,7 +88,8 @@ public sealed class FrameModule(StartupState startup)
         services.GetRequiredService<RunLog>();
         services.GetRequiredService<BoardLaunchEventSink>();
         startup.Launcher = services.GetRequiredService<LaunchCoordinator>();
-        services.GetRequiredService<ShellViewModel>();
+        ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
+        shell.Board.Said = shell.Say;
         startup.Steps.Mark("shell built", StartupState.StartUp);
     }
 

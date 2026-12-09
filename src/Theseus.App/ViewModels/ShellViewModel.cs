@@ -127,7 +127,6 @@ public sealed partial class ShellViewModel : ObservableObject
         Board.ChainOf = key => Chains?.ChainName(key);
         Board.RefreshRest = Refresh;
         Board.WaitsOnOwner = key => Chains?.NeedsYou.Any(row => string.Equals(row.Link.From, key, StringComparison.OrdinalIgnoreCase)) == true;
-        Board.Said = Say;
         _transcripts.Changed += (_, _) => ApplyTranscripts();
 
         Refreshing = new RefreshRun(() =>
