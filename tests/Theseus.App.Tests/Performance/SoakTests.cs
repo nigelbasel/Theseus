@@ -10,6 +10,7 @@ using Theseus.Infrastructure.Persistence.Projects;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Attention;
 using Theseus.Model.Board;
+using Theseus.Model.Diagnostics;
 using Theseus.Model.Locks;
 using Theseus.Model.Mcp;
 using Theseus.Model.Persistence;
@@ -47,10 +48,14 @@ public class SoakTests
         using SyntheticDataFolder data = SyntheticDataFolder.Create();
         DataFolderPaths paths = data.Paths;
         IReadOnlyList<string> keys = data.Keys;
-        BoardViewModel? board = null;
-        using SoakBoard window = new(() => board?.Refresh(), profile.RefreshEvery, _latencies);
+        Reconciliation? reconcile = null;
+        using SoakBoard window = new(() => reconcile?.RunInBackground() ?? Task.CompletedTask, profile.RefreshEvery, _latencies);
         window.Dispatcher.Invoke(() =>
-            board = new BoardViewModel(new PlanStore(paths.Plans), new BoardStore(paths.Board), new SettingsStore(paths.Settings)));
+        {
+            BoardViewModel board = new(new PlanStore(paths.Plans), new BoardStore(paths.Board), new SettingsStore(paths.Settings));
+            reconcile = new Reconciliation([new ReadingStep("board", "Board", board.Reading)],
+                () => new StepTimer(TimeProvider.System, new StepLog((_, _) => { }, (_, _) => { })), read => Task.Run(read));
+        });
         ProjectFileRepository repository = new();
         Dictionary<string, ProjectFileReading> readings = Readings(repository, paths.Projects);
         LockBook book = new(new LockStateStore(Path.Combine(paths.Locks, "soak-locks.json")),

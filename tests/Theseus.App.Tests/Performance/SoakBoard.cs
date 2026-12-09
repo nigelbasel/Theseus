@@ -5,7 +5,8 @@ namespace Theseus.Tests.Performance;
 
 /// <summary>
 /// A window's thread for a soak run: a dispatcher on its own thread, refreshing a board every few seconds as the real
-/// one does, with a heartbeat that records every time the thread did not answer for more than 100 ms.
+/// one does (reading off the thread, applying on it), with a heartbeat that records every time the thread did not answer
+/// for more than 100 ms.
 /// </summary>
 internal sealed class SoakBoard : IDisposable
 {
@@ -16,8 +17,8 @@ internal sealed class SoakBoard : IDisposable
     private readonly TaskCompletionSource<Dispatcher> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private long _lastBeat = Stopwatch.GetTimestamp();
 
-    /// <summary>Starts the thread; <paramref name="refresh"/> runs on it every <paramref name="every"/>.</summary>
-    public SoakBoard(Action refresh, TimeSpan every, SoakLatencies latencies)
+    /// <summary>Starts the thread; <paramref name="refresh"/> is asked for on it every <paramref name="every"/>.</summary>
+    public SoakBoard(Func<Task> refresh, TimeSpan every, SoakLatencies latencies)
     {
         _latencies = latencies;
         _thread = new Thread(() => Run(refresh, every)) { IsBackground = true, Name = "Soak board" };
@@ -39,7 +40,7 @@ internal sealed class SoakBoard : IDisposable
         _thread.Join(TimeSpan.FromSeconds(30));
     }
 
-    private void Run(Action refresh, TimeSpan every)
+    private void Run(Func<Task> refresh, TimeSpan every)
     {
         DispatcherTimer heartbeat = new(DispatcherPriority.Input) { Interval = Beat };
         long last = Stopwatch.GetTimestamp();
@@ -55,10 +56,10 @@ internal sealed class SoakBoard : IDisposable
             }
         };
         DispatcherTimer refreshing = new(DispatcherPriority.Background) { Interval = every };
-        refreshing.Tick += (_, _) =>
+        refreshing.Tick += async (_, _) =>
         {
             long started = Stopwatch.GetTimestamp();
-            refresh();
+            await refresh();
             _latencies.Add("board refresh", Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         };
         heartbeat.Start();
