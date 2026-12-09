@@ -34,6 +34,7 @@ public sealed class McpHttpServer : IAsyncDisposable
     private readonly McpHandler _handler;
     private readonly LockHttpApi? _locks;
     private readonly LocalRequestGate _gate;
+    private readonly CallTimes? _times;
     private readonly HttpListener _listener = new();
     private Task? _loop;
 
@@ -41,9 +42,10 @@ public sealed class McpHttpServer : IAsyncDisposable
     /// Creates a server for a handler on one port, and, when given the lock API, the plain HTTP lock
     /// calls at <c>/locks/</c> that the wrapper script and the guard hook use.
     /// </summary>
-    public McpHttpServer(McpHandler handler, int port, LocalRequestGate gate, LockHttpApi? locks = null)
+    public McpHttpServer(McpHandler handler, int port, LocalRequestGate gate, LockHttpApi? locks = null, CallTimes? times = null)
     {
         _handler = handler;
+        _times = times;
         _gate = gate;
         _locks = locks;
         Port = port;
@@ -146,7 +148,7 @@ public sealed class McpHttpServer : IAsyncDisposable
                 long lockStarted = Stopwatch.GetTimestamp();
                 McpResponse answer = _locks.Handle(request.HttpMethod, verb, lockBody);
                 TimeSpan lockTook = Stopwatch.GetElapsedTime(lockStarted);
-                Timed("Lock call {Method} {Verb} took {Milliseconds:0} ms", request.HttpMethod, verb.Length == 0 ? "list" : verb, lockTook);
+                Timed($"lock {(verb.Length == 0 ? "list" : verb)}", "Lock call {Method} {Verb} took {Milliseconds:0} ms", request.HttpMethod, verb.Length == 0 ? "list" : verb, lockTook);
                 await WriteAsync(response, answer).ConfigureAwait(false);
                 return;
             }
@@ -184,7 +186,7 @@ public sealed class McpHttpServer : IAsyncDisposable
 
             if (handled.Tool is { } tool)
             {
-                Timed("Tool call {Tool} for {Session} took {Milliseconds:0} ms", tool, sessionId, took);
+                Timed($"tool {tool}", "Tool call {Tool} for {Session} took {Milliseconds:0} ms", tool, sessionId, took);
             }
 
             await WriteAsync(response, handled).ConfigureAwait(false);
@@ -206,16 +208,13 @@ public sealed class McpHttpServer : IAsyncDisposable
         }
     }
 
-    // Every call is timed, so a recorded day shows the tool and lock budgets; a slow one is a warning.
-    private static void Timed(string template, string what, string detail, TimeSpan took)
+    private void Timed(string name, string template, string what, string detail, TimeSpan took)
     {
+        _times?.Record(name, took);
+
         if (took >= SlowCall)
         {
             TheseusLog.Warning(template, what, detail, took.TotalMilliseconds);
-        }
-        else
-        {
-            TheseusLog.Information(template, what, detail, took.TotalMilliseconds);
         }
     }
 

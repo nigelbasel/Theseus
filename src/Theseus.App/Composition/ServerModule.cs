@@ -20,11 +20,13 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
     public void Register(IServiceCollection services)
     {
         services.AddSingleton(Handler);
+        services.AddSingleton<Theseus.Model.Mcp.CallTimes>();
         services.AddSingleton(provider => new McpHttpServer(
             provider.GetRequiredService<Theseus.Model.Mcp.McpHandler>(),
             Theseus.Model.Sessions.TheseusMcp.DefaultPort,
             new Theseus.Model.Mcp.LocalRequestGate(),
-            new LockHttpApi(provider.GetRequiredService<LockBook>(), () => DateTimeOffset.UtcNow)));
+            new LockHttpApi(provider.GetRequiredService<LockBook>(), () => DateTimeOffset.UtcNow),
+            provider.GetRequiredService<Theseus.Model.Mcp.CallTimes>()));
     }
 
     /// <summary>

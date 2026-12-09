@@ -111,12 +111,10 @@ public sealed class FrameModule(StartupState startup)
         shell.ReadOffThread = read => Task.Run(read);
         shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
         SettingsStore startSettings = services.GetRequiredService<SettingsStore>();
-        shell.WorktreeStarts.WhyNotNow = asked => shell.Board.Card(asked.Key) is not { } card ? "it is no longer on the board"
-            : card.IsLive ? "it is already running"
-            : card.Workstream.IsArchived ? "it was archived"
-            : ProjectClosures.Holds(startSettings.Read(), card.Workstream) ? "its project was closed"
-            : Theseus.Model.Launching.FlaggedStart.Among([card.Workstream]).Count > 0 ? "it was paused or blocked meanwhile"
-            : null;
+        Theseus.Model.Launching.StartRecheck recheck = new(startSettings.Read);
+        shell.WorktreeStarts.WhyNotNow = asked => shell.Board.Card(asked.Key) is { } card
+            ? recheck.WhyNotNow(card.Workstream, card.IsLive)
+            : recheck.WhyNotNow(null, false);
         startup.App!.Resources[DiagramPictures.ResourceKey] = services.GetRequiredService<DiagramPictures>();
         shell.BusyLine.ShowBusy = () => new Theseus.App.Platform.BusyCursor(System.Windows.Threading.Dispatcher.CurrentDispatcher);
         shell.Reconcile.ShowReading = step => shell.BusyLine.Begin($"Bringing the board up to date: {step}…");

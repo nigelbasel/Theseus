@@ -736,6 +736,7 @@ classDiagram
         +string Opening
         +Nothing$
         +Refused(reason, made)$
+        +Ready(workstream, sameFolder)
     }
     class PreparedRepo {
         <<record>>
@@ -786,12 +787,17 @@ classDiagram
     WorktreeClearUp ..> RemovableWorktree
     class WorktreeStarts {
         +OffThread
+        +WhyNotNow
         +Start(workstreams, inPlace, say, failed, launch)
-        +Ready(workstream, prepared, sameFolder)
         +Prepare(request) WorktreePreparation
+    }
+    class StartRecheck {
+        +StartRecheck(settings)
+        +WhyNotNow(now, live) string
     }
     WorktreeStarts --> IGit
     WorktreeStarts ..> WorktreePreparer
+    WorktreeStarts ..> StartRecheck : WhyNotNow, wired
 ```
 
 A card in a project gets one worktree per repo, all on its row's branch, under the worktrees folder. The project's row
@@ -800,8 +806,12 @@ fetches or pushes here, and never deletes a branch. `GitProcess`, the one `IGit`
 
 `WorktreeStarts`, in `App/ViewModels`, makes a start's worktrees before its sessions open. The app runs the git work off
 the window's thread, so the board answers while it runs, and the cards launch on the window's thread once it is done.
-A card whose worktrees are still being made is not started again meanwhile. A start a session asks for is counted as
-soon as it returns, so it makes them in place.
+A card whose worktrees are still being made is not started again meanwhile: a start that asks only for such cards is
+said, not launched. Once git is done each card is asked again whether it can still start (`WhyNotNow`, which
+`StartRecheck` in `Model/Launching` answers with the start's own checks): a card taken off the board, already running,
+archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched.
+`WorktreePreparation.Ready` turns each remaining card and its preparation into the card that opens in its worktrees. A
+start a session asks for is counted as soon as it returns, so it makes them in place.
 
 ```mermaid
 sequenceDiagram
@@ -810,12 +820,21 @@ sequenceDiagram
     participant Pool as thread pool
     participant Git as WorktreePreparer, IGit
     Board->>Starts: Start(cards)
+    alt every card is already being made ready
+        Starts-->>Board: say, not launched
+    end
     Starts->>Pool: OffThread(prepare)
     Starts-->>Board: Making the worktrees for ...
     Pool->>Git: Prepare(request) per card
     Git-->>Pool: WorktreePreparation
     Pool-->>Starts: preparations
-    Starts->>Board: launch(cards, preparations)
+    loop each card
+        Starts->>Starts: WhyNotNow(card)
+        alt no longer startable
+            Starts-->>Board: failed(why), not launched
+        end
+    end
+    Starts->>Board: launch(cards still startable, preparations)
     Board->>Board: WithWorktrees, Launch
 ```
 

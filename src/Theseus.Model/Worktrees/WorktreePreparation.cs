@@ -1,3 +1,5 @@
+using Theseus.Model.Domain;
+
 namespace Theseus.Model.Worktrees;
 
 /// <summary>What preparing a card's worktrees came to: the repos ready, or why the card must not start.</summary>
@@ -72,6 +74,32 @@ public sealed record WorktreePreparation(IReadOnlyList<PreparedRepo> Repos, stri
 
             return $"Your repos are ready, one folder each, on the branch {Branch}:\n{string.Join('\n', lines)}";
         }
+    }
+
+    /// <summary>
+    /// The card ready to open in these worktrees, and the folders that were not among its extra directories before; the
+    /// card as it was, and none, when its row names no repos.
+    /// </summary>
+    /// <param name="sameFolder">Whether two folder paths name the same folder.</param>
+    public (Workstream Ready, IReadOnlyList<string> Added) Ready(Workstream workstream, Func<string?, string, bool> sameFolder)
+    {
+        ArgumentNullException.ThrowIfNull(workstream);
+        ArgumentNullException.ThrowIfNull(sameFolder);
+
+        if (Repos.Count == 0)
+        {
+            return (workstream, []);
+        }
+
+        List<string> added = [.. Folders.Where(folder => !workstream.AddDirectories.Any(existing => sameFolder(existing, folder)))];
+
+        return (workstream with
+        {
+            AddDirectories = [.. workstream.AddDirectories, .. added],
+            StartInstruction = string.IsNullOrWhiteSpace(workstream.StartInstruction)
+                ? Opening
+                : $"{workstream.StartInstruction}{Environment.NewLine}{Environment.NewLine}{Opening}",
+        }, added);
     }
 
     private bool OffBranch(PreparedRepo repo) => !string.Equals(repo.Branch, Branch, StringComparison.Ordinal);

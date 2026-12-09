@@ -56,7 +56,7 @@ public sealed partial class ShellViewModel
             notes.Add($"{workstream.Title} {notice}.");
         }
 
-        (Workstream ready, IReadOnlyList<string> added) = WorktreeStarts.Ready(workstream, prepared, SameFolder);
+        (Workstream ready, IReadOnlyList<string> added) = prepared.Ready(workstream, SameFolder);
 
         if (added.Count > 0)
         {
