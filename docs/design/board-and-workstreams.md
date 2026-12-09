@@ -827,7 +827,7 @@ start a session asks for is counted as soon as it returns, so it makes them in p
 `CardStarts` then opens the cards one after another. On the window's thread the shell takes what each launch reads from
 the board (`LaunchCoordinator.Gather`: the related cards, a snapshot of the links, the branch rules, the projects, the
 run mode). The launch itself (`Open`: the transcript, the handoff, the run log, the folders trusted, the terminal
-started, the run recorded) runs on the thread pool. Each card's outcome comes back to the window's thread, which records
+started, the run recorded, the plan's resume point written by `ResumePoint`) runs on the thread pool. Each card's outcome comes back to the window's thread, which records
 its session or its refusal. The busy line says "Starting 2 of 5: <title>…" meanwhile. A headless card's run is opened
 on the window's thread. A start counted as soon as it returns opens every card in place. A card still waiting to
 open is not started again by a second press, which says it is already starting.

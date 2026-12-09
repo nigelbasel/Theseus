@@ -1380,7 +1380,10 @@ public sealed partial class ShellViewModel
                     ? kept.Failure ?? $"Trusted {string.Join(", ", kept.Trusted)} in Claude Code."
                     : null;
 
-                return _launcher.Open(workstream, inputs, planPath, startMode, RunReason.Owner, chosenOnTheCard) with { Note = trusted };
+                LaunchOutcome opened = _launcher.Open(workstream, inputs, planPath, startMode, RunReason.Owner, chosenOnTheCard) with { Note = trusted };
+                new ResumePoint(_plans).Remember(workstream.Key, opened.SessionId);
+
+                return opened;
             }, inputs.RunMode == RunMode.Headless));
         }
 
@@ -1451,7 +1454,7 @@ public sealed partial class ShellViewModel
         }
 
         _stores.StopRequests.StartedAgain(workstream.Key, sessionId, _closed.IsFinished, _clock.UtcNow);
-        Remember(workstream, sessionId);
+        Board.RememberSession(workstream.Key, sessionId);
         _notYetRegistered[sessionId] = _clock.UtcNow;
         _verifierStartFailures.Remove(workstream.Key);
         RunCommands.Started(workstream.Key);
@@ -1510,11 +1513,7 @@ public sealed partial class ShellViewModel
     private void Remember(Workstream workstream, string sessionId)
     {
         Board.RememberSession(workstream.Key, sessionId);
-
-        if (_plans.TryRead(workstream.Key) is { } plan)
-        {
-            _plans.Write(workstream.Key, plan with { ResumeSessionId = sessionId });
-        }
+        new ResumePoint(_plans).Remember(workstream.Key, sessionId);
     }
 
     /// <summary>
