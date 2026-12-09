@@ -432,11 +432,34 @@ classDiagram
         +Biggest(count)
     }
     class WindowsMachineMemory
+    class LockMemory {
+        +Reading MemoryReading
+        +Budget(tickets) MemoryBudget
+        +HoldFor(ticket, tickets) MemoryHold
+        +Granted(ticket) LockTicket
+        +RecordLowestFree(tickets) bool
+    }
+    class ToldGrants {
+        +Add(ticket, now)
+        +Withdraw(token)
+        +TakeAll()
+    }
+    class MemoryRule {
+        <<record>>
+        +FloorBytes
+        +SizeOf(purpose)
+    }
     class MemoryRuleStore {
         +Load() MemoryRule
     }
-    LockBook --> IMachineMemory : free memory, biggest programs
-    LockBook --> MemoryRuleStore : lock-memory.json
+    class LocksModule
+    LockBook *-- LockMemory : the memory side
+    LockBook *-- ToldGrants : grants to tell
+    LockMemory --> IMachineMemory : free memory, biggest programs
+    LockMemory --> MemoryRule : floor and suite sizes
+    LocksModule --> MemoryRuleStore : lock-memory.json
+    LocksModule ..> LockBook : passes MemoryRuleStore.Load as its rule
+    MemoryRuleStore ..> MemoryRule
     WindowsMachineMemory ..|> IMachineMemory
     LockBook --> ILockLiveness : is the holder alive
     LockBook --> IProcessTree : test hosts under a holder
@@ -461,13 +484,18 @@ holder. A session hold is alive while Claude Code's session registry lists the s
 an append-only log of `LockEvent`s, which the time pages read to measure what waiting costs.
 
 Memory is read through a fifth port, `IMachineMemory`, whose adapter `WindowsMachineMemory` is in
-`Infrastructure/Platform/Windows`. The book reads free memory at the start of every change and sweep. Without a reading,
-nothing is held back for memory. The floor and the suite sizes come from `lock-memory.json`, which the owner edits; it
-is read once, at start.
+`Infrastructure/Platform/Windows`. The book keeps its memory side in `LockMemory`: it reads free memory at the start of
+every change and sweep, knows which requests are held back for it, and measures how far free memory falls under each run
+granted by memory. Without a reading, nothing is held back for memory. The floor and the suite sizes are a `MemoryRule`,
+which the book takes as a function; `LocksModule` passes it `MemoryRuleStore.Load`, which reads `lock-memory.json`, the
+file the owner edits. The last reading is shown on the Locks panel and by `status`, whether or not anything is held back.
 
-A queued request's grant is raised as `ToldGranted`, outside the book's lock. `LockGrantTells`, in `App/Services`, leaves
-the notice in the tells folder for the session's next turn, through `NextTurnTells`, and wakes an idle session by
-typing the hand-in marker into its console.
+A queued request's grant is collected in `ToldGrants` and raised as `ToldGranted`, outside the book's lock.
+`LockGrantTells`, in `App/Services`, runs off the thread that made the change. It leaves the notice in the tells folder
+for the session's next turn, through `NextTurnTells`, and wakes an idle session by typing the hand-in marker into its
+console. It returns what happened, which the book records in the lock history with `Told`. A grant whose notice could
+not be left, because the stop hook is not installed or the tells folder refused it, is given up at once, so the next in
+line does not wait ten minutes behind a session that will never hear of it.
 
 ### What talks to the book
 
@@ -768,19 +796,26 @@ sequenceDiagram
         B->>B: grant when its turn comes and memory allows
     end
     B-->>T: ToldGranted (token, window of 10 minutes)
-    T->>T: leave the text in the tells folder, until the window ends
-    alt session idle
-        T->>S: type the hand-in marker into its console
+    alt stop hook installed and the notice left
+        T->>T: leave the text in the tells folder, until the window ends
+        opt session idle
+            T->>S: type the hand-in marker into its console
+        end
+        T->>B: Told(left, what happened)
+        H-->>S: the grant, with its next turn
+    else notice not left
+        T->>B: Told(not left, why)
+        B->>B: give the grant up, grant the next in line
     end
-    H-->>S: the grant, with its next turn
     S->>A: run --token: check, attach, run, finish
 ```
 
 A queued ticket is never dropped for silence, only when its session ends. Its grant waits ten minutes, not two, because
-a busy session is told only when its turn ends. A request granted at once is answered, not told.
+a busy session is told only when its turn ends. A request granted at once is answered, not told. A request queued again
+under the same names is answered without its token, since anyone can ask with those names; if that asking is what
+granted it, the session that first queued it is told instead.
 
 ### S4. A grant nobody takes up, and a waiter that stops asking
-
 
 ```mermaid
 sequenceDiagram

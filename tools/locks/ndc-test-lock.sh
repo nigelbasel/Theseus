@@ -298,9 +298,7 @@ case "${1:-status}" in
         busy_detail=$(field detail)
         call release "$(json token="$TOKEN")" >/dev/null
         echo "LOCK BUSY: $busy_detail" >&2
-
         echo "Queue for it: 'queue' then 'run --token' from a session Theseus launched; otherwise 'wait' then 'run --token', or NDC_TEST_LOCK_WAIT=<seconds> on run." >&2
-
       fi
       exit "$result"
     fi
@@ -345,6 +343,10 @@ case "${1:-status}" in
     TOKEN=$(field token)
     case "$(field status)" in
       granted)
+        if [ -z "$TOKEN" ]; then
+          echo "ALREADY GRANTED: a request with this name and label from this folder holds the lock. Theseus tells its session the token with its next turn, if it has not already. $(field detail)"
+          exit 0
+        fi
         echo "LOCK GRANTED at once. Token: $TOKEN"
         echo "$(field detail)"
         echo "Start it now, in a fresh background call:"
@@ -382,6 +384,7 @@ case "${1:-status}" in
           const tickets = state.tickets || [], held = tickets.filter(t => t.granted), waiting = tickets.filter(t => !t.granted);
           if (held.length) { console.log("Held:"); held.forEach(t => console.log(`  ${t.who} for ${t.purpose}: ${scope(t)}, ${ago(t.granted)}`)); }
           if (waiting.length) { console.log("Waiting, in order:"); waiting.forEach((t, i) => console.log(`  ${i + 1}. ${t.who} for ${t.purpose}: ${scope(t)}, waiting ${ago(t.requested)}${t.reason ? ` (${t.reason})` : ""}`)); }
+          if (state.memory) { console.log(`Memory: ${state.memory}`); }
           if (state.memoryHold) { console.log(`Held back for memory: ${state.memoryHold}`); }
           (state.runs || []).slice(0, 5).forEach(r => console.log(`Finished ${ago(r.when)} ago with exit ${r.exit}${r.peak ? `, memory peak ${r.peak}` : ""}: ${r.card || "?"} on ${(r.commit || "?").slice(0, 9)}: ${r.command}`));
           (state.deadlocks || []).slice(0, 3).forEach(d => console.log(`Refused as a deadlock ${ago(d.when)} ago: ${d.detail}`));
@@ -455,7 +458,6 @@ case "${1:-status}" in
     ;;
   *)
     echo "usage: ndc-test-lock.sh {run|queue|wait|steps|status|release|leave}" >&2
-
     exit 2
     ;;
 esac

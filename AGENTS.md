@@ -88,8 +88,9 @@ so it is not part of the generic kit in `method/`.
 - Nothing starts a session on its own. Ready is shown, never acted on. The few exceptions are each a decision of the
   user's, recorded in the rubric. Among them: a start a session asks for with `start_workstream`, which passes the
   user in the tab; a duty's run, because the user set it or a session set it on a card it could start itself; the
-  overnight queue, off until the user switches it on for a project, which only ever wakes an open, idle card; and the
-  Review and Tests cards Theseus makes for each coding step in a project.
+  overnight queue, off until the user switches it on for a project, which only ever wakes an open, idle card; the
+  Review and Tests cards Theseus makes for each coding step in a project; and a lock grant, which wakes the open, idle
+  session that queued for it with `queue` to hand it its token, and never starts a stopped one.
 - Theseus reads trackers and never writes to them. Sessions never report durations.
 - Only the user reorders, cancels or releases a lock, from the board. Clean-up touches only what can be proved to
   belong to the run being cleaned up.

@@ -34,7 +34,6 @@ public sealed class MemoryBudget
         ArgumentNullException.ThrowIfNull(ticket);
 
         if (!ticket.GrantedByMemory)
-
         {
             return true;
         }

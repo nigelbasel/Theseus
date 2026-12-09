@@ -45,7 +45,6 @@ function announceWaitIfHeldByAnother(command, finish) {
       process.stdout.write(JSON.stringify({ systemMessage: `Theseus refused the lock listing: ${state.detail}` }));
     } else if (lock && lock.holder && lock.holder.who !== request[2]) {
       const waits = request[1] !== 'run' || /NDC_TEST_LOCK_WAIT=[1-9]\d*/.test(command);
-
       const queued = (lock.waiting || []).length;
       process.stdout.write(JSON.stringify({
         systemMessage:

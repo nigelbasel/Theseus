@@ -38,7 +38,8 @@ public class LockScriptTests
             new LockStateStore(Path.Combine(_directory, "locks.json")),
             new LockHistory(Path.Combine(_directory, "locks-history.jsonl")),
             new RegistryLockLiveness(new ProcessProbe(), new NoSessions(), new SystemClock()),
-            new SystemClock());
+            new SystemClock(),
+            memory: new PlentyOfMemory());
 
         int port = FreePort();
         McpHandler handler = new McpHandler(new WorkLog(Path.Combine(_directory, "work.jsonl")), () => [], _ => null, () => DateTimeOffset.UtcNow);
@@ -256,6 +257,30 @@ public class LockScriptTests
     }
 
     [Test]
+    public void Queue_AskedAgainOnceGranted_SaysSoWithoutAnEmptyToken()
+    {
+        Directory.CreateDirectory(_directory);
+        Dictionary<string, string> session = new Dictionary<string, string> { ["THESEUS_SESSION_ID"] = "5b0c9d2e-session", ["THESEUS_CARD"] = "contacts-card" };
+        Script("queue \"KITE-1190\" \"Api.Contacts.Tests\" -- bash -c 'exit 0'", session);
+
+        (int code, string output) = Script("queue \"KITE-1190\" \"Api.Contacts.Tests\" -- bash -c 'exit 0'", session);
+
+        Assert.That(code, Is.Zero, output);
+        Assert.That(output, Does.Contain("ALREADY GRANTED"));
+        Assert.That(output, Does.Not.Contain("LOCK GRANTED at once").And.Not.Contain("--token  --"));
+    }
+
+    [Test]
+    public void Status_ShowsFreeMemory()
+    {
+        _book.Sweep();
+
+        (int _, string output) = Script("status");
+
+        Assert.That(output, Does.Contain("Memory: 60.0 GB free of 64.0 GB"), output);
+    }
+
+    [Test]
     public void Queue_FromASessionTheseusDidNotLaunch_SaysToUseWait()
     {
         (int code, string output) = Script("queue \"KITE-1190\" \"Api.Contacts.Tests\" -- bash -c 'exit 0'");
@@ -369,6 +394,13 @@ public class LockScriptTests
         Assert.That(process.WaitForExit(TimeSpan.FromSeconds(60)), Is.True, "the script did not finish");
 
         return (process.ExitCode, output.Result + error.Result);
+    }
+
+    private sealed class PlentyOfMemory : IMachineMemory
+    {
+        public MemoryReading? Read() => new(60 * MemorySize.Gigabyte, 64 * MemorySize.Gigabyte);
+
+        public IReadOnlyList<MemoryConsumer> Biggest(int count) => [];
     }
 
     private static int FreePort()

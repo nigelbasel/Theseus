@@ -113,7 +113,46 @@ public class ToldQueueTests
         }
 
         Assert.That(_book.Check(queued.Token!).Status, Is.EqualTo(LockStatus.Ended));
+    }
 
+    [Test]
+    public void AQueuedRequestAskedAgain_AndGrantedByThatAsking_IsStillToldItsToken()
+    {
+        HoldWithProcess();
+        LockAnswer queued = Queue();
+        _liveness.Processes.Clear();
+
+        LockAnswer again = Queue();
+
+        Assert.That(again.Status, Is.EqualTo(LockStatus.Granted));
+        Assert.That(again.Token, Is.Null, "asking again proves nothing, so the answer carries no token");
+        Assert.That(_told.Single().Token, Is.EqualTo(queued.Token), "the session that queued it is told instead");
+    }
+
+    [Test]
+    public void AToldGrant_WhoseNoticeCouldNotBeLeft_PassesToTheNextInLine()
+    {
+        string holder = HoldWithProcess();
+        LockAnswer queued = Queue();
+        LockAnswer behind = _book.Request(new LockRequest(LockNames.Tests, "KITE-1201", "Api.Media.Tests", HoldMode.Process, @"C:\work	hree"));
+        _book.Release(holder);
+
+        _book.Told(_told.Single(), new LockGrantTold(false, "The notice could not be left for the session that queued it."));
+
+        Assert.That(_book.Check(queued.Token!).Status, Is.EqualTo(LockStatus.Ended));
+        Assert.That(_book.Check(behind.Token!).Status, Is.EqualTo(LockStatus.Granted));
+    }
+
+    [Test]
+    public void AToldGrant_WhoseNoticeWasLeft_KeepsItsGrant()
+    {
+        string holder = HoldWithProcess();
+        LockAnswer queued = Queue();
+        _book.Release(holder);
+
+        _book.Told(_told.Single(), new LockGrantTold(true, "Told with the session's next turn."));
+
+        Assert.That(_book.Check(queued.Token!).Status, Is.EqualTo(LockStatus.Granted));
     }
 
     private LockAnswer Queue() =>

@@ -35,8 +35,11 @@ and a duty's run: one the owner set, or one a session set on a card
 `start_workstream` lets it act on; and the overnight queue waking an open, idle card of a project whose owner switched
 it on, never starting a stopped one; and, in a project, a stopped card started with the reason the owner gave when
 sending its spec or report back, unless the owner paused or held it, and the parent a report accepted between steps
-reports to, as a confirmed report's parent is (objective 4.3's accepted spec).
+reports to, as a confirmed report's parent is (objective 4.3's accepted spec); and a lock grant waking the open,
+idle session that asked to be told of it with `ndc-test-lock.sh queue`, to hand it its token, never starting a stopped
+one (objective 4.26's accepted brief).
 Source: `src/Theseus.App/ViewModels/ChainsViewModel.cs`; `src/Theseus.App/MainWindow.xaml`, chains.
+Lock grants: `src/Theseus.App/Services/LockGrantTells.cs`.
 Descendants: `src/Theseus.Model/Proposals/WorkstreamDescendants.cs`, `src/Theseus.Model/Mcp/McpHandler.cs`.
 
 **R4. Theseus reads trackers and never writes them; sessions never report durations.**

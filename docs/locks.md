@@ -64,7 +64,7 @@ granted into too little memory, and every wait beside it, could be stopped part 
 A run's expected size is 4 GB unless its label has a size of its own. Runs are granted memory in queue order, so a
 large run is not passed for ever by small ones. Session holds, such as the dev stack, are not held back for memory.
 
-While a run is held back, its waiters are told why, and the Locks panel shows **Held back for memory**: how much is free,
+The Locks panel and `status` always show the machine's free and total memory. While a run is held back, its waiters are told why, and the Locks panel shows **Held back for memory**: how much is free,
 how much the run needs, and the programs holding the most, such as the WSL machine Docker's containers run in. It is
 granted within 15 seconds of memory being free.
 

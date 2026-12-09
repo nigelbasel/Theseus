@@ -33,7 +33,6 @@ namespace Theseus.Model.Locks;
 /// </param>
 /// <param name="Told">Queued by a session that is told when it is granted, so no process waits for it.</param>
 /// <param name="ExpectedBytes">For a run granted by memory, the memory it was expected to take.</param>
-/// <param name="FreeAtGrantBytes">Free memory when it was granted.</param>
 /// <param name="LowestFreeBytes">The least free memory seen while it held.</param>
 public sealed record LockTicket(
     string Token,
@@ -71,7 +70,6 @@ public sealed record LockTicket(
     public LockHolder PublicView() =>
         new(Who, Purpose, Mode, RequestedUtc, GrantedUtc, ProcessId, WorkingDirectory, Reason, Claims, Card, Commit, Command, Overtaken, Told);
 
-
     /// <summary>Whether this ticket holds its lock.</summary>
     public bool IsHolder => GrantedUtc is not null;
 
@@ -97,6 +95,5 @@ public sealed record LockTicket(
         Mode == HoldMode.Process && (Needs(ResourceTable.SqlContainers) || Needs(ResourceTable.CpuBuild) || Needs(ResourceTable.DockerBuild));
 
     public bool Needs(string resource) =>
-
         Claims.Any(claim => string.Equals(claim.Resource, resource, StringComparison.Ordinal));
 }
