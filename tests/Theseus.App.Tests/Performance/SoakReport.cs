@@ -12,12 +12,11 @@ internal sealed class SoakReport(SoakProfile profile, SoakLatencies latencies)
 {
     private TimeSpan _pausedBefore;
     private int _fullBefore;
-    private IReadOnlyList<(string Name, double Milliseconds)> _warming = [];
 
-    /// <summary>Ends the warm-up: what it measured is set apart, and collections are counted from here.</summary>
+    /// <summary>Ends the warm-up: what began in it is set apart, and collections are counted from here.</summary>
     public void WarmedUp()
     {
-        _warming = latencies.Restart();
+        latencies.CountFromNow();
         _pausedBefore = GC.GetTotalPauseDuration();
         _fullBefore = GC.CollectionCount(2);
     }
@@ -61,8 +60,8 @@ internal sealed class SoakReport(SoakProfile profile, SoakLatencies latencies)
         }
 
         return text.AppendLine()
-            .Append(CultureInfo.InvariantCulture, $"Not counted: the first {warmUp.TotalSeconds:0} s, as a cold process starts every session at once. Its slowest: ")
-            .AppendJoin(", ", _warming.Select(each => string.Create(CultureInfo.InvariantCulture, $"{each.Name} {each.Milliseconds:0} ms")))
+            .Append(CultureInfo.InvariantCulture, $"Not counted: what began in the first {warmUp.TotalSeconds:0} s, as a cold process starts every session at once. Its slowest: ")
+            .AppendJoin(", ", latencies.WarmUp().Select(each => string.Create(CultureInfo.InvariantCulture, $"{each.Name} {each.Milliseconds:0} ms")))
             .AppendLine(".")
             .ToString();
     }
