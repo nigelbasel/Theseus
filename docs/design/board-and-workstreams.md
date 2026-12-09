@@ -805,8 +805,8 @@ fetches or pushes here, and never deletes a branch. `GitProcess`, the one `IGit`
 
 `WorktreeStarts`, in `App/ViewModels`, makes a start's worktrees before its sessions open. The app runs the git work off
 the window's thread, so the board answers while it runs, and the cards launch on the window's thread once it is done.
-A card whose worktrees are still being made is not started again meanwhile: a start that asks only for such cards is
-said, not launched. Once git is done each card is asked again whether it can still start (`WhyNotNow`, which
+A card whose worktrees are still being made is not started again meanwhile: such a card is said and left out of the
+start, and a start that asks only for such cards launches nothing. Once git is done each card is asked again whether it can still start (`WhyNotNow`, which
 `StartRecheck` in `Model/Launching` answers with the start's own checks): a card taken off the board, already running,
 archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched.
 `WorktreePreparation.Ready` turns each remaining card and its preparation into the card that opens in its worktrees. A
@@ -819,8 +819,11 @@ sequenceDiagram
     participant Pool as thread pool
     participant Git as WorktreePreparer, IGit
     Board->>Starts: Start(cards)
-    alt every card is already being made ready
-        Starts-->>Board: say, not launched
+    alt some cards are already being made ready
+        Starts-->>Board: say (those are not started again)
+    end
+    opt none left
+        Note over Starts: returns, nothing launched
     end
     Starts->>Pool: OffThread(prepare)
     Starts-->>Board: Making the worktrees for ...
