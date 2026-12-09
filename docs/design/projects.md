@@ -249,7 +249,8 @@ Every edit is a function from the file's text to new text, built by `ProjectFile
 if the file on disk still has the exact text that was read, and writes atomically; otherwise it throws
 `ProjectEditRefusedException`, so a session's hand edit is never overwritten. `BackgroundProjectReads` keeps the
 current readings and which cards each project names, reads off the UI thread, and remembers members while a file is
-broken so its cards do not fall out of their project.
+broken so its cards do not fall out of their project. The piece ids and the remembered members are saved on the read's
+worker thread, so a read lands on the UI thread without touching the disk.
 
 ### The Project aggregate
 
@@ -1037,6 +1038,7 @@ sequenceDiagram
     Repo->>Reader: Read(name, text)
     Reader-->>Repo: ProjectFileReading
     Repo-->>Reads: readings, with each workstream's records
+    Reads->>Reads: Kept: piece ids and remembered members saved, on the worker thread
     Reads->>Shell: Changed, posted to the UI thread
     Shell->>Shell: RefreshInBackground, projects step
     Shell->>Set: new ProjectSet(readings, members, board facts)

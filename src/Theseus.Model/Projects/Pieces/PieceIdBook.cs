@@ -1,4 +1,4 @@
-using Theseus.Model.Diagnostics;
+﻿using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Persistence;
@@ -20,6 +20,7 @@ public sealed class PieceIdBook
 {
     private readonly JsonDocumentStore<List<PieceIdEntry>> _store;
     private readonly Func<string> _newId;
+    private readonly Lock _saving = new();
     private readonly Lock _gate = new();
     private readonly List<PieceIdEntry> _pieces;
 
@@ -92,11 +93,13 @@ public sealed class PieceIdBook
                 }
             }
 
-            if (changed)
+            if (!changed)
             {
-                Save();
+                return;
             }
         }
+
+        Save();
     }
 
     /// <summary>The id of a piece by its project and slug, or null.</summary>
@@ -134,36 +137,47 @@ public sealed class PieceIdBook
             return null;
         }
 
+        string? id;
+        bool added;
+
         lock (_gate)
         {
-            if (memberOf(subject) is { } member && Find(member.Project, member.Slug) is { } piece)
-            {
-                if (AddCard(piece, card.Key))
-                {
-                    Save();
-                }
-
-                return piece.Id;
-            }
-
-            if (_pieces.FirstOrDefault(each => each.Cards.Contains(card.Key, StringComparer.OrdinalIgnoreCase)) is { } remembered)
-            {
-                return remembered.Id;
-            }
-
-            if (card.Role == WorkstreamRole.None && LatestTo(card.Key, LinkKind.HandsOver, links, from: false) is { } parent
-                && memberOf(parent) is { } parentMember && Find(parentMember.Project, parentMember.Slug) is { } parentPiece)
-            {
-                if (AddCard(parentPiece, card.Key))
-                {
-                    Save();
-                }
-
-                return parentPiece.Id;
-            }
-
-            return null;
+            id = Locate(card, subject, memberOf, links, out added);
         }
+
+        if (added)
+        {
+            Save();
+        }
+
+        return id;
+    }
+
+    private string? Locate(Workstream card, string subject, Func<string, ProjectMember?> memberOf, IReadOnlyList<Link> links, out bool added)
+    {
+        added = false;
+
+        if (memberOf(subject) is { } member && Find(member.Project, member.Slug) is { } piece)
+        {
+            added = AddCard(piece, card.Key);
+
+            return piece.Id;
+        }
+
+        if (_pieces.FirstOrDefault(each => each.Cards.Contains(card.Key, StringComparer.OrdinalIgnoreCase)) is { } remembered)
+        {
+            return remembered.Id;
+        }
+
+        if (card.Role == WorkstreamRole.None && LatestTo(card.Key, LinkKind.HandsOver, links, from: false) is { } parent
+            && memberOf(parent) is { } parentMember && Find(parentMember.Project, parentMember.Slug) is { } parentPiece)
+        {
+            added = AddCard(parentPiece, card.Key);
+
+            return parentPiece.Id;
+        }
+
+        return null;
     }
 
     // A verifier reports back to the card it checks; a hand-over child is the To of its parent's link.
@@ -190,7 +204,22 @@ public sealed class PieceIdBook
 
     private void Replace(PieceIdEntry old, PieceIdEntry updated) => _pieces[_pieces.IndexOf(old)] = updated;
 
-    private void Save() => _store.Save([.. _pieces]);
+    // Saved outside _gate, so finding an id never waits for the disk; the copy is taken under _saving, so the last save
+    // writes the latest pieces.
+    private void Save()
+    {
+        lock (_saving)
+        {
+            List<PieceIdEntry> pieces;
+
+            lock (_gate)
+            {
+                pieces = [.. _pieces];
+            }
+
+            _store.Save(pieces);
+        }
+    }
 
     private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 }

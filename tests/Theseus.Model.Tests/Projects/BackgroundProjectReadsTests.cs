@@ -1,4 +1,4 @@
-using Theseus.Model.Projects;
+﻿using Theseus.Model.Projects;
 
 namespace Theseus.Tests.Projects;
 
@@ -222,6 +222,35 @@ public class BackgroundProjectReadsTests
             action();
             _posted.Release();
         });
+
+    [Test]
+    public void TheMembers_AreSavedWithTheRead_SoWhatIsPostedOnlyPutsItInPlace()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), $"theseus-reads-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+
+        try
+        {
+            RememberedProjects remembered = new(Path.Combine(folder, "members.json"));
+            List<bool> savedBeforePosting = [];
+            BackgroundProjectReads reads = new(new FakeProjectRepository(_ => [Read]), action =>
+            {
+                savedBeforePosting.Add(File.Exists(remembered.FilePath));
+                action();
+                _posted.Release();
+            }, remembered);
+
+            reads.Request(@"C:\projects");
+            WaitForTheResult();
+
+            Assert.That(savedBeforePosting, Is.EqualTo(new[] { true }));
+            Assert.That(reads.HasLanded, Is.True);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 
     [Test]
     public void NoFolderSet_RunsNoRead()
