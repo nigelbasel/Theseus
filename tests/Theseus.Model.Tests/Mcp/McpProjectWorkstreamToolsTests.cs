@@ -529,6 +529,39 @@ public class McpProjectWorkstreamToolsTests
         Assert.That(Text(result), Does.Contain("outside the brief folder"));
     }
 
+    [Test]
+    public void ProposeFromAProjectMember_WhoseBoardSnapshotNamesNoProject_IsStillMadeInTheProject()
+    {
+        _cards[0] = Card("lead", null);
+        _handler.MemberOf = key => key == "lead" ? new ProjectMember(Project, "lead") : null;
+
+        JsonNode result = Propose("New piece", objective: "1.6", slug: "new-piece");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Text(result), Does.StartWith("Created New piece as new-piece under objective 1.6 of theseus"));
+            Assert.That(_created, Is.EqualTo(new[] { "new-piece start:False" }));
+            Assert.That(_proposals.Pending, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void ProposeFromAProjectMember_BeforeTheProjectIsRead_IsRefused_AndMakesNothing()
+    {
+        _handler.MemberOf = key => key == "lead" ? new ProjectMember(Project, "lead") : null;
+        _handler.ProjectRead = _ => false;
+
+        JsonNode result = Propose("New piece", objective: "1.6", slug: "new-piece");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(IsError(result), Is.True);
+            Assert.That(Text(result), Does.StartWith("Theseus has not read theseus yet"));
+            Assert.That(_created, Is.Empty);
+            Assert.That(_proposals.Pending, Is.Empty);
+        });
+    }
+
     private JsonNode Propose(string title, string? objective, string? slug, bool startNow = false, string session = "lead-session")
     {
         string brief = Path.Combine(_directory, "work", slug ?? "ad-hoc", "BRIEF.md");

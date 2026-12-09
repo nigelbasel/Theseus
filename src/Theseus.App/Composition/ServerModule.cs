@@ -51,6 +51,8 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
 
         mcpHandler.PieceEvents = services.GetRequiredService<Theseus.Model.Projects.PieceEvents>();
 
+        mcpHandler.MemberOf = shell.MemberOf;
+        mcpHandler.ProjectRead = project => shell.ProjectReadingOf(project) is not null;
         mcpHandler.ProposalProjectOf = project => shell.ProjectReadingOf(project)?.Folder is { } home
             ? new Theseus.Model.Proposals.ProposalProject(Path.Combine(home, "work"),
                 Theseus.Model.Projects.ProjectBranchRules.GrantedPrimary(project, settings.Read().ProjectBranchRules,

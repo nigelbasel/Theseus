@@ -1,4 +1,5 @@
 using Theseus.Model.Domain;
+using Theseus.Model.Projects;
 using Theseus.Model.Stopping;
 
 namespace Theseus.App.ViewModels;
@@ -13,9 +14,12 @@ public sealed class BoardSnapshotReading
     private readonly IReadOnlyList<Workstream> _hidden;
     private readonly DateTimeOffset _taken;
 
-    /// <summary>Takes the shown cards with their handover notes, and every workstream the board holds.</summary>
+    /// <summary>
+    /// Takes the shown cards with their handover notes, and every workstream the board holds, each placed in its project by
+    /// <paramref name="memberOf"/> as the shown cards are.
+    /// </summary>
     public BoardSnapshotReading(IReadOnlyDictionary<WorkstreamCardViewModel, string> handoffs, IEnumerable<Workstream> all,
-        Func<Workstream, string?> writerProject, DateTimeOffset taken)
+        Func<Workstream, string?> writerProject, Func<string, ProjectMember?> memberOf, DateTimeOffset taken)
     {
         HashSet<string> shown = handoffs.Keys.Select(card => card.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         _shown =
@@ -27,7 +31,10 @@ public sealed class BoardSnapshotReading
                 ProjectOfRole = entry.Key.Workstream.Role == WorkstreamRole.ScenarioWriter ? writerProject(entry.Key.Workstream) : null,
             }),
         ];
-        _hidden = [.. all.Where(workstream => !shown.Contains(workstream.Key))];
+        _hidden = [.. all.Where(workstream => !shown.Contains(workstream.Key)).Select(workstream =>
+            workstream.Project is null && memberOf(workstream.Key) is { } member
+                ? workstream with { Project = member.Project, Slug = member.Slug }
+                : workstream)];
         _taken = taken;
     }
 

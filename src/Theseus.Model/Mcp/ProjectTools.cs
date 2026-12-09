@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Projects;
@@ -68,10 +69,18 @@ public sealed class ProjectTools
         ["now_at", "record_round", "tick_criterion", "add_objective", "set_criteria", "record_decision", "set_waiting"];
 
     /// <summary>Runs one of the tools for a session.</summary>
+    public const string NotReadYet =
+        "Theseus has not read {0} yet: it reads its projects as it starts. Nothing was done; try again in a few seconds.";
+
     public ProjectToolOutcome Call(string name, McpSession session, JsonObject arguments)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(arguments);
+
+        if (_memberOf(session.WorkstreamKey) is { } unread && _readingOf(unread.Project) is null)
+        {
+            return ProjectToolOutcome.Refused(string.Format(CultureInfo.InvariantCulture, NotReadYet, unread.Project));
+        }
 
         if (_memberOf(session.WorkstreamKey) is not { } member || _readingOf(member.Project) is not { IsReadable: true } reading)
         {
