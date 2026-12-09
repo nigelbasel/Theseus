@@ -16,6 +16,7 @@ namespace Theseus.Model.Locks;
 /// <param name="Again">A second run of the same command on the same commit, asked for on purpose.</param>
 /// <param name="Root">The repository's top folder, which a build's tree is named by; the working directory when absent.</param>
 /// <param name="Since">For a later step of a sequence, when the sequence first asked, so the step keeps its place.</param>
+/// <param name="Told">Queued without a waiting process: <paramref name="Owner"/>'s session is told when it is granted.</param>
 public sealed record LockRequest(
     string Lock,
     string Who,
@@ -31,4 +32,5 @@ public sealed record LockRequest(
     string? Commit = null,
     bool Again = false,
     string? Root = null,
-    DateTimeOffset? Since = null);
+    DateTimeOffset? Since = null,
+    bool Told = false);

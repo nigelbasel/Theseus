@@ -24,7 +24,10 @@ public class WorkStageNode : StageNode
         if (Context.HasSession)
         {
             yield return new StageActionOffer(StageAction.Focus, $"⧉ Focus {Context.Workstream}");
-            yield return new StageActionOffer(StageAction.Stop, "■ Stop");
+            if (Context.CanStop)
+            {
+                yield return new StageActionOffer(StageAction.Stop, "■ Stop");
+            }
         }
         else if (Context.CanStart)
         {

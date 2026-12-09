@@ -10,6 +10,7 @@ public sealed class PlanStore : ISessionPlanFiles
 {
     private readonly string _directory;
     private readonly Dictionary<string, SessionPlan> _lastGood = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _rejected = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _gate = new();
 
     /// <summary>Creates a store over a directory of plan files.</summary>
@@ -50,12 +51,13 @@ public sealed class PlanStore : ISessionPlanFiles
             lock (_gate)
             {
                 _lastGood.Remove(key);
+                _rejected.Remove(key);
             }
 
             return null;
         }
 
-        if (text is not null && Parsed(key, text) is { } plan)
+        if (text is not null && !WasRejected(key, text) && Parsed(key, text) is { } plan)
         {
             lock (_gate)
             {
@@ -96,7 +98,24 @@ public sealed class PlanStore : ISessionPlanFiles
         && !string.IsNullOrWhiteSpace(plan.Cwd)
         && !string.IsNullOrWhiteSpace(plan.WrittenAt);
 
-    private static SessionPlan? Parsed(string key, string text)
+    // A plan read every refresh that cannot be used is said once; the same text is not parsed again until it changes.
+    private bool WasRejected(string key, string text)
+    {
+        lock (_gate)
+        {
+            return _rejected.TryGetValue(key, out string? rejected) && string.Equals(rejected, text, StringComparison.Ordinal);
+        }
+    }
+
+    private void Reject(string key, string text)
+    {
+        lock (_gate)
+        {
+            _rejected[key] = text;
+        }
+    }
+
+    private SessionPlan? Parsed(string key, string text)
     {
         SessionPlan? plan;
 
@@ -107,6 +126,7 @@ public sealed class PlanStore : ISessionPlanFiles
         catch (JsonException exception)
         {
             TheseusLog.Warning("Plan {Key} did not parse: {Reason}", key, exception.Message);
+            Reject(key, text);
 
             return null;
         }
@@ -114,8 +134,14 @@ public sealed class PlanStore : ISessionPlanFiles
         if (plan is not null && !IsUsable(plan))
         {
             TheseusLog.Warning("Plan {Key} is missing a prompt, working directory or timestamp, so it is being ignored", key);
+            Reject(key, text);
 
             return null;
+        }
+
+        lock (_gate)
+        {
+            _rejected.Remove(key);
         }
 
         return plan;

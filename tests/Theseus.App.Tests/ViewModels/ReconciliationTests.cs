@@ -163,6 +163,105 @@ public sealed class ReconciliationTests
     }
 
     [Test]
+    public async Task UnderPressure_ThePassesKeepTheirGap_AndAsksMeanwhileMergeIntoOne()
+    {
+        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), read => Task.FromResult(read()))
+        {
+            Gap = () => TimeSpan.FromMilliseconds(300),
+        };
+
+        await reconcile.RunInBackground();
+        System.Diagnostics.Stopwatch since = System.Diagnostics.Stopwatch.StartNew();
+        Task second = reconcile.RunInBackground();
+        Task third = reconcile.RunInBackground();
+        Task fourth = reconcile.RunInBackground();
+        await Task.WhenAll(second, third, fourth);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(since.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(250)));
+            Assert.That(_log.Passes, Has.Count.EqualTo(2), "the three asks within the gap make one pass");
+        });
+    }
+
+    [Test]
+    public async Task UnderPressure_ACommandsAsk_DoesNotWaitOutTheGap()
+    {
+        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), read => Task.FromResult(read()))
+        {
+            Gap = () => TimeSpan.FromSeconds(30),
+        };
+
+        await reconcile.RunInBackground();
+        Task watcher = reconcile.RunInBackground();
+        Task command = reconcile.RunInBackground(afterAChange: true);
+
+        Task both = Task.WhenAll(watcher, command);
+
+        Assert.That(await Task.WhenAny(both, Task.Delay(TimeSpan.FromSeconds(5))), Is.SameAs(both), "the command's pass ran at once");
+        Assert.That(_log.Passes, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public async Task AnAskDuringABackgroundPass_IsAnsweredOnlyOnceThePassAfterItHasApplied()
+    {
+        TaskCompletionSource gate = new();
+        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), Held(gate));
+
+        Task first = reconcile.RunInBackground();
+        Task second = reconcile.RunInBackground();
+
+        Assert.That(second.IsCompleted, Is.False, "what the asker changed is read only by the pass after the one under way");
+
+        gate.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.That(_ran, Is.EqualTo(new[] { "prepare board", "read board", "apply board", "prepare board", "read board", "apply board" }));
+    }
+
+    [Test]
+    public async Task ABackgroundReading_IsShownByItsStepsName_WhileItReads()
+    {
+        TaskCompletionSource gate = new();
+        List<string> shown = [];
+        Reconciliation reconcile = new([Reading("board"), Reading("projects")], () => new StepTimer(TimeProvider.System, _log), Held(gate))
+        {
+            ShowReading = step =>
+            {
+                shown.Add($"+{step}");
+
+                return new BusyScope(null, () => shown.Add($"-{step}"));
+            },
+        };
+
+        Task pass = reconcile.RunInBackground();
+        List<string> whileReading = [.. shown];
+        gate.SetResult();
+        await pass;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(whileReading, Is.EqualTo(new[] { "+board" }));
+            Assert.That(shown, Is.EqualTo(new[] { "+board", "-board", "+projects", "-projects" }));
+        });
+    }
+
+    [Test]
+    public async Task ACommandsAsk_DropsTheReadUnderWay_SinceItIsOlderThanWhatTheCommandWrote()
+    {
+        TaskCompletionSource gate = new();
+        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), Held(gate));
+
+        Task first = reconcile.RunInBackground();
+        Task command = reconcile.RunInBackground(afterAChange: true);
+        gate.SetResult();
+        await Task.WhenAll(first, command);
+
+        Assert.That(_ran, Is.EqualTo(new[] { "prepare board", "read board", "prepare board", "read board", "apply board" }),
+            "the read under way is never applied; the pass after the command's ask is");
+    }
+
+    [Test]
     public async Task ARefreshAskedForWhileApplying_RunsAsOneMoreBackgroundPass()
     {
         Reconciliation? reconcile = null;

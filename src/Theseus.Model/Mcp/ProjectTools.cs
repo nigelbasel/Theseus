@@ -23,7 +23,7 @@ public sealed class ProjectTools
     private readonly StageReportBook _reports;
     private readonly Func<DateTimeOffset> _clock;
     private readonly TimeZoneInfo _zone;
-    private readonly Func<string, Func<string, string>, string> _write;
+    private readonly Func<string, Func<string, string>, Task<string>> _write;
     private readonly PieceEvents? _pieceEvents;
 
     /// <summary>Creates the tools.</summary>
@@ -33,13 +33,13 @@ public sealed class ProjectTools
     /// <param name="clock">The time now.</param>
     /// <param name="zone">The zone a date is written in; this machine's when null.</param>
     /// <param name="write">
-    /// Applies an edit to a project's file, by name, and returns the text written, throwing
+    /// Queues an edit of a project's file, by name; the task ends with the text written, or fails with
     /// <see cref="ProjectEditRefusedException"/> when it is refused. The app passes the board's own edit path, so tools and
     /// the owner's edits are one at a time and each is read back before the next.
     /// </param>
     /// <param name="pieceEvents">Where stage changes and criterion ticks are kept, with their time and who made them (7.3); null keeps none.</param>
     public ProjectTools(Func<string, ProjectMember?> memberOf, Func<string, ProjectFileReading?> readingOf, StageReportBook reports,
-        Func<DateTimeOffset> clock, TimeZoneInfo? zone, Func<string, Func<string, string>, string> write,
+        Func<DateTimeOffset> clock, TimeZoneInfo? zone, Func<string, Func<string, string>, Task<string>> write,
         PieceEvents? pieceEvents = null)
     {
         _pieceEvents = pieceEvents;
@@ -56,6 +56,12 @@ public sealed class ProjectTools
     /// on the server's thread; null for no one.
     /// </summary>
     public Action<string>? ChecksAsked { get; set; }
+
+    /// <summary>How long a tool waits for its write before answering that it is queued.</summary>
+    public BoardPatience Patience { get; init; } = new(BoardPatience.Default);
+
+    /// <summary>Tells a card's events() what became of a write that finished after its tool answered; null for no one.</summary>
+    public Action<string, string>? Told { get; set; }
 
     /// <summary>The tools' names.</summary>
     public static IReadOnlyList<string> Names { get; } =
@@ -85,6 +91,13 @@ public sealed class ProjectTools
                 "set_waiting" => SetWaiting(session, reading, arguments),
                 _ => ProjectToolOutcome.Refused($"Unknown tool: {name}"),
             };
+        }
+        catch (BoardBusyException busy)
+        {
+            TheseusLog.Information("{Tool} by {Card} in {Project} is queued: the board did not answer within {Wait} ms", name,
+                session.WorkstreamKey, member.Project, Patience.Wait.TotalMilliseconds);
+
+            return new ProjectToolOutcome($"{busy.Message} events() says whether it was written or refused. Do not send it again.");
         }
         catch (ProjectEditRefusedException refused)
         {
@@ -188,14 +201,16 @@ public sealed class ProjectTools
 
         RoundRecord round = new RoundRecord(name, why, Text(arguments, "by") ?? "Owner", Today(), objectives);
         int number = 0;
-        Write(reading, text =>
+        Write(session, reading, "record_round", text =>
         {
             (string edited, number) = new ProjectFileChanges(text).Write(new Project(reading.Name, text).RecordRound(round).OrRefuse());
 
             return edited;
+        }, () =>
+        {
+            Log(session, reading, $"round {number}, {name}, for objectives {string.Join(", ", objectives)}");
+            _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.Round, name, objective: string.Join(", ", objectives));
         });
-        Log(session, reading, $"round {number}, {name}, for objectives {string.Join(", ", objectives)}");
-        _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.Round, name, objective: string.Join(", ", objectives));
 
         return new ProjectToolOutcome($"Recorded round {number}, {name}, with objectives {string.Join(", ", objectives)} in it.");
     }
@@ -209,9 +224,13 @@ public sealed class ProjectTools
 
         bool ticked = arguments["ticked"] is JsonValue value && value.TryGetValue<bool>(out bool flag) ? flag : true;
         string? evidence = Text(arguments, "evidence");
-        Write(reading, text => new ProjectFileChanges(text).Write(new Project(reading.Name, text).TickCriterion(at.Objective, at.Index, at.Text, ticked, evidence).OrRefuse()));
-        Log(session, reading, $"{(ticked ? "ticked" : "unticked")} criterion {at.Index + 1} of objective {at.Objective}");
-        _pieceEvents?.Criterion(reading.Name, at.Objective, at.Index, ticked, session.WorkstreamKey);
+        Write(session, reading, "tick_criterion",
+            text => new ProjectFileChanges(text).Write(new Project(reading.Name, text).TickCriterion(at.Objective, at.Index, at.Text, ticked, evidence).OrRefuse()),
+            () =>
+            {
+                Log(session, reading, $"{(ticked ? "ticked" : "unticked")} criterion {at.Index + 1} of objective {at.Objective}");
+                _pieceEvents?.Criterion(reading.Name, at.Objective, at.Index, ticked, session.WorkstreamKey);
+            });
 
         return new ProjectToolOutcome($"{(ticked ? "Ticked" : "Unticked")} criterion {at.Index + 1} of objective {at.Objective}.");
     }
@@ -242,7 +261,7 @@ public sealed class ProjectTools
             : null;
         string number = string.Empty;
         string moved = string.Empty;
-        Write(reading, text =>
+        Write(session, reading, "add_objective", text =>
         {
             AddedObjective added = new ProjectFileChanges(text).Write(new Project(reading.Name, text).AddObjective(phase, title, criteria, waiting, after, pipeline, state).OrRefuse());
             number = added.Number;
@@ -251,9 +270,11 @@ public sealed class ProjectTools
             return after is null
                 ? added.Text
                 : ProjectFileEditor.AddDecision(added.Text, Today(), Inserted(added.Number, title, after, added.Moved), session.WorkstreamKey);
+        }, () =>
+        {
+            Log(session, reading, $"objective {number}, {title}{(moved.Length > 0 ? $"; renumbered {moved}" : string.Empty)}");
+            _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.ObjectiveAdded, title, objective: number);
         });
-        Log(session, reading, $"objective {number}, {title}{(moved.Length > 0 ? $"; renumbered {moved}" : string.Empty)}");
-        _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.ObjectiveAdded, title, objective: number);
 
         return new ProjectToolOutcome(after is null
             ? $"Added objective {number}: {title}, at the end of phase {phase}. Next time, say after which objective it belongs, so the plan keeps the order of work."
@@ -275,15 +296,18 @@ public sealed class ProjectTools
         }
 
         int first = 0;
-        Write(reading, text =>
+        string Span() => criteria.Count == 1 ? $"criterion {first + 1}" : $"criteria {first + 1} to {first + criteria.Count}";
+        Write(session, reading, "set_criteria", text =>
         {
             (string edited, first) = new ProjectFileChanges(text).Write(new Project(reading.Name, text).SetCriteria(objective, criteria, waiting).OrRefuse());
 
             return edited;
+        }, () =>
+        {
+            Log(session, reading, $"{Span()} of objective {objective}");
+            _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.CriteriaSet, Span(), objective, first + 1);
         });
-        string span = criteria.Count == 1 ? $"criterion {first + 1}" : $"criteria {first + 1} to {first + criteria.Count}";
-        Log(session, reading, $"{span} of objective {objective}");
-        _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.CriteriaSet, span, objective, first + 1);
+        string span = Span();
 
         return new ProjectToolOutcome($"Wrote {span} of objective {objective}.");
     }
@@ -298,9 +322,11 @@ public sealed class ProjectTools
             return ProjectToolOutcome.Refused("record_decision needs the decision and who made it.");
         }
 
-        Write(reading, text => ProjectFileEditor.AddDecision(text, Today(), decision, by));
-        Log(session, reading, $"decision by {by}: {decision}");
-        _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.Decision, decision, detail: by);
+        Write(session, reading, "record_decision", text => ProjectFileEditor.AddDecision(text, Today(), decision, by), () =>
+        {
+            Log(session, reading, $"decision by {by}: {decision}");
+            _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.Decision, decision, detail: by);
+        });
 
         return new ProjectToolOutcome($"Recorded the decision, dated {Today():yyyy-MM-dd}.");
     }
@@ -314,16 +340,18 @@ public sealed class ProjectTools
 
         WaitingRequest ask = new WaitingRequest(Text(arguments, "who"), Text(arguments, "what"), Text(arguments, "question"), Strings(arguments, "options"));
         WaitingChange? written = null;
-        Write(reading, text =>
+        Write(session, reading, "set_waiting", text =>
         {
             written = new Project(reading.Name, text).SetWaiting(at.Objective, at.Index, at.Text, ask).OrRefuse();
 
             return new ProjectFileChanges(text).Write(written);
+        }, () =>
+        {
+            Log(session, reading, $"criterion {at.Index + 1} of objective {at.Objective} waits on {written!.Who}");
+            _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.Waiting, written.Note ?? "none", at.Objective, at.Index + 1);
         });
-        Log(session, reading, $"criterion {at.Index + 1} of objective {at.Objective} waits on {written!.Who}");
-        _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.Waiting, written.Note ?? "none", at.Objective, at.Index + 1);
 
-        return new ProjectToolOutcome(written.IsNone
+        return new ProjectToolOutcome(written!.IsNone
             ? $"Criterion {at.Index + 1} of objective {at.Objective} no longer says what it waits on."
             : $"Criterion {at.Index + 1} of objective {at.Objective} now waits on {written.Who}: {written.What}.");
     }
@@ -341,7 +369,42 @@ public sealed class ProjectTools
         return (objective, number - 1, text);
     }
 
-    private void Write(ProjectFileReading reading, Func<string, string> edit) => _write(reading.Name, edit);
+    // Past the patience the tool answers that it is queued, and what it does once written runs when the write lands.
+    private void Write(McpSession session, ProjectFileReading reading, string tool, Func<string, string> edit, Action done)
+    {
+        Task<string> writing = _write(reading.Name, edit);
+
+        if (!Patience.Ended(writing))
+        {
+            _ = writing.ContinueWith(landed => Landed(session, reading, tool, landed, done), CancellationToken.None,
+                TaskContinuationOptions.None, TaskScheduler.Default);
+
+            throw new BoardBusyException();
+        }
+
+        writing.GetAwaiter().GetResult();
+        done();
+    }
+
+    private void Landed(McpSession session, ProjectFileReading reading, string tool, Task<string> landed, Action done)
+    {
+        string outcome;
+
+        try
+        {
+            landed.GetAwaiter().GetResult();
+            done();
+            outcome = $"{tool} was written to {reading.Name}'s project.md once the board was free.";
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            TheseusLog.Warning("{Tool} by {Card} in {Project}, queued while the board was busy, was not written: {Reason}", tool,
+                session.WorkstreamKey, reading.Name, failure.Message);
+            outcome = $"{tool} was not written to {reading.Name}'s project.md: {failure.Message}.";
+        }
+
+        Told?.Invoke(session.WorkstreamKey, outcome);
+    }
 
     private static void Log(McpSession session, ProjectFileReading reading, string what) =>
         TheseusLog.Information("{Card} wrote {Project}'s project.md through a tool: {What}", session.WorkstreamKey, reading.Name, what);

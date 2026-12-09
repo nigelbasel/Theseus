@@ -239,6 +239,33 @@ public class LockScriptTests
     }
 
     [Test]
+    public void Queue_ReturnsAtOnceWithItsToken_AndLeavesAToldTicketWithNoProcessWaiting()
+    {
+        HoldTestsLock();
+
+        (int code, string output) = Script("queue \"KITE-1190\" \"Api.Contacts.Tests\" -- bash -c 'exit 0'",
+            new Dictionary<string, string> { ["THESEUS_SESSION_ID"] = "5b0c9d2e-session", ["THESEUS_CARD"] = "contacts-card" });
+
+        Assert.That(code, Is.Zero, output);
+        Assert.That(output, Does.Contain("QUEUED for the "));
+        Assert.That(output, Does.Contain("10 minutes"));
+        LockTicket queued = _book.Snapshot().Single(ticket => ticket.Who == "KITE-1190");
+        Assert.That(queued.Told, Is.True);
+        Assert.That(queued.Owner, Is.EqualTo("5b0c9d2e-session"));
+        Assert.That(output, Does.Contain($"Token: {queued.Token}"));
+    }
+
+    [Test]
+    public void Queue_FromASessionTheseusDidNotLaunch_SaysToUseWait()
+    {
+        (int code, string output) = Script("queue \"KITE-1190\" \"Api.Contacts.Tests\" -- bash -c 'exit 0'");
+
+        Assert.That(code, Is.EqualTo(2), output);
+        Assert.That(output, Does.Contain("Use 'wait'"));
+        Assert.That(_book.Snapshot(), Is.Empty);
+    }
+
+    [Test]
     public void Leave_NeverReleasesAHeldLock()
     {
         LockAnswer answer = _book.Request(new LockRequest(LockNames.Tests, "KITE-1190", "Api.Contacts.Tests", HoldMode.Process,
@@ -327,6 +354,8 @@ public class LockScriptTests
         start.Environment["THESEUS_LOCKS_URL"] = _url;
         start.Environment["THESEUS_LOCK_TOKENS_DIR"] = Path.Combine(_directory, "lock-tokens").Replace('\\', '/');
         start.Environment["NDC_TEST_LOCK_DIR"] = LegacyLockDirectory.Replace('\\', '/');
+        start.Environment.Remove("THESEUS_SESSION_ID");
+        start.Environment.Remove("THESEUS_CARD");
 
         foreach ((string? name, string? value) in environment ?? new Dictionary<string, string>())
         {

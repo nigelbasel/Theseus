@@ -28,7 +28,14 @@ internal sealed class FakeHeadlessProcess : IHeadlessProcess
 
     public string? LastError { get; set; }
 
-    public void WriteLine(string line) => Input.Add(line);
+    /// <summary>While unset, the process reads nothing from stdin, so a line written to it waits, as a full pipe does.</summary>
+    public ManualResetEventSlim? Reading { get; set; }
+
+    public void WriteLine(string line)
+    {
+        Reading?.Wait();
+        Input.Add(line);
+    }
 
     public void Close() => Closed = true;
 

@@ -42,5 +42,7 @@ public sealed class MachineModule(StartupState startup)
 
         startup.Resources = services.GetRequiredService<ResourcesViewModel>();
         shell.Resources = startup.Resources;
+        ResourcesViewModel resources = startup.Resources;
+        shell.Reconcile.Gap = () => resources.UnderPressure ? Theseus.Model.Resources.PressureWatch.RefreshGap : TimeSpan.Zero;
     }
 }

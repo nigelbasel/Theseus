@@ -783,11 +783,40 @@ classDiagram
     GitProcess ..|> IGit
     WorktreeClearUp --> IGit
     WorktreeClearUp ..> RemovableWorktree
+    class WorktreeStarts {
+        +OffThread
+        +Start(workstreams, inPlace, say, failed, launch)
+        +Ready(workstream, prepared, sameFolder)
+        +Prepare(request) WorktreePreparation
+    }
+    WorktreeStarts --> IGit
+    WorktreeStarts ..> WorktreePreparer
 ```
 
 A card in a project gets one worktree per repo, all on its row's branch, under the worktrees folder. The project's row
 names the branch and the repos; `CloneLocator` finds each repo's clone in the clones folder. Theseus never clones,
 fetches or pushes here, and never deletes a branch. `GitProcess`, the one `IGit`, sits in `Model/Worktrees` today.
+
+`WorktreeStarts`, in `App/ViewModels`, makes a start's worktrees before its sessions open. The app runs the git work off
+the window's thread, so the board answers while it runs, and the cards launch on the window's thread once it is done.
+A card whose worktrees are still being made is not started again meanwhile. A start a session asks for is counted as
+soon as it returns, so it makes them in place.
+
+```mermaid
+sequenceDiagram
+    participant Board as ShellViewModel (window's thread)
+    participant Starts as WorktreeStarts
+    participant Pool as thread pool
+    participant Git as WorktreePreparer, IGit
+    Board->>Starts: Start(cards)
+    Starts->>Pool: OffThread(prepare)
+    Starts-->>Board: Making the worktrees for ...
+    Pool->>Git: Prepare(request) per card
+    Git-->>Pool: WorktreePreparation
+    Pool-->>Starts: preparations
+    Starts->>Board: launch(cards, preparations)
+    Board->>Board: WithWorktrees, Launch
+```
 
 ### Snapshots
 
@@ -936,7 +965,8 @@ sequenceDiagram
 ```
 
 A refresh is one pass of `Reconciliation` over named steps, of which the board's is the first. Each reading step reads
-off the window's thread and returns the work to apply on it, so a slow disk never freezes the window. The board keeps
+off the window's thread and returns the work to apply on it, so a slow disk never freezes the window; no step may hold
+the window's thread for more than 100 ms, which `WindowThreadBudgetTests` checks over a board shaped as a real one. The board keeps
 the card view models it already has and only replaces their `Workstream`, so ticks and folds survive a refresh and the
 window's element tree is not rebuilt. Nothing watches the plan folder itself: a refresh is started by Claude Code's
 session registry changing, by a run ending, by a store raising `Changed`, or by the user.

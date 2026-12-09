@@ -608,7 +608,7 @@ classDiagram
         +IsReadingInBackground
         +Run()
         +Rebuild()
-        +RunInBackground() Task
+        +RunInBackground(afterAChange) Task
     }
     class IReconcileStep {
         <<interface>>
@@ -671,14 +671,42 @@ stateDiagram-v2
     InPlace --> InPlace : asked again while running, one more pass after
     InPlace --> Idle : pass done, nothing asked meanwhile
     Background --> Background : asked again, one more background pass after
-    Background --> Abandoned : a Run in place moved the generation on
+    Background --> Abandoned : a Run in place, or a command's ask, moved the generation on
     Abandoned --> Idle : the older reading is thrown away
     Background --> Idle : pass done
 ```
 
-A refresh asked for while one runs is never nested inside it: the asks merge into one more pass. A refresh in place
-started while a background pass is reading moves a generation counter on, and the background pass stops at its next
-step, because what it read is older than what the window now shows.
+A refresh asked for while one runs is never nested inside it: the asks merge into one more pass, and each ask's task
+ends when that pass has applied. A refresh in place started while a background pass is reading moves a generation
+counter on, and the background pass stops at its next step, because what it read is older than what the window now
+shows.
+
+A command's `Refresh()` asks for a background pass after a change (`afterAChange`), which also moves the generation
+on: the reading under way began before the command wrote. A watcher's ask does not, so a stream of them cannot keep a
+pass from finishing. A command that reads the card it has just written next calls `BoardViewModel.ShowWritten`, which
+puts that one plan on the board at once with the others as last read, and asks for the rest in the background. Only the
+first draw at start-up runs a pass in place.
+
+### Work in the background is shown
+
+```mermaid
+sequenceDiagram
+    participant Rec as Reconciliation
+    participant Line as BusyLineViewModel
+    participant View as MainWindow
+    Rec->>Line: ShowReading(step) = Begin("Bringing the board up to date: step…")
+    Line-->>View: IsBusy, Text: the latest job, and how many more
+    Note over View: shown once a job has lasted 0.4 s
+    Rec->>Rec: the step's reading, off the window's thread
+    Rec->>Line: the job's scope disposed
+    Line-->>View: the next job still under way, or nothing
+```
+
+`BusyLineViewModel` holds every job under way, each named, and shows the latest with a count of the others. A job in
+the background is begun with `Begin`, which shows no wait cursor, since nothing waits for it; `Show` is for the rare
+work the window does wait for. A job renames itself as it moves on (`BusyScope.Say`), such as the next of several
+starts. The line under the toolbar appears only once a job has lasted a moment, so an idle board's quick passes never
+flicker it.
 
 ### V1. Theseus starts and draws the board
 
@@ -701,7 +729,7 @@ sequenceDiagram
     Comp->>Modules: Links, Workstreams, Proposals, Sessions, Guards, Settings Wire
     Comp->>Frame: FirstDraw(services)
     Frame->>Shell: ReadOffThread = Task.Run
-    Frame->>Shell: Refresh(), every step in place
+    Frame->>Shell: Reconcile.Run(), every step in place
     Frame->>Shell: ApplyTheme()
     Comp->>Modules: WatchRegistry, Machine, Locks, Projects, Duties, Time, Server, Updates
     Comp->>Frame: ShowWindow(services)

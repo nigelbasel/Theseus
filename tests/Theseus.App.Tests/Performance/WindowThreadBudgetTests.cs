@@ -1,0 +1,95 @@
+using System.Diagnostics;
+using Theseus.Model.Diagnostics;
+
+namespace Theseus.Tests.Performance;
+
+/// <summary>
+/// The window never freezes: a refresh in the background holds the window's thread for no more than the budget at any
+/// step, over a board shaped as one is after weeks of projects. The budget is 100 ms on the machine that recorded
+/// budgets.json, and as much more on a slower machine, such as a CI runner, as its calibration is slower.
+/// </summary>
+[TestFixture]
+[NonParallelizable]
+public class WindowThreadBudgetTests
+{
+    private const double BudgetMilliseconds = 100;
+    private const string ReadSuffix = " (read)";
+    private const string Total = "on the window's thread";
+
+    private SyntheticDataFolder _fixture = null!;
+    private StagedShell _shell = null!;
+    private double _allowed;
+    private IReadOnlyList<StepTime> _nested = [];
+
+    [OneTimeSetUp]
+    public void Build()
+    {
+        _fixture = SyntheticDataFolder.CreateWithVerifiers();
+        _shell = new StagedShell(_fixture.Paths);
+        _shell.Shell.ReadOffThread = read => Task.Run(read);
+        _allowed = Allowed();
+    }
+
+    [OneTimeTearDown]
+    public void Finish()
+    {
+        _shell.Dispose();
+        _fixture.Dispose();
+    }
+
+    [Test]
+    public void EveryStepOfABackgroundRefresh_HoldsTheWindowsThread_NoLongerThanTheBudget()
+    {
+        IReadOnlyList<StepTime> steps = FastestOfThreeBackgroundPasses();
+        List<StepTime> held = [.. steps.Where(step => !step.Name.EndsWith(ReadSuffix, StringComparison.Ordinal) && step.Name != Total)];
+
+        TestContext.Out.WriteLine($"Allowed {_allowed:0} ms: {string.Join(", ", steps.Select(step => $"{step.Name} {step.Took.TotalMilliseconds:0}"))}");
+        TestContext.Out.WriteLine($"Within them: {string.Join(", ", _nested.Where(step => step.Name.Contains('›')).GroupBy(step => step.Name).Select(group => $"{group.Key} {group.Min(step => step.Took.TotalMilliseconds):0}"))}");
+
+        Assert.That(held.Where(step => step.Took.TotalMilliseconds > _allowed).Select(step => $"{step.Name} {step.Took.TotalMilliseconds:0} ms"),
+            Is.Empty, $"each step may hold the window's thread for {_allowed:0} ms");
+    }
+
+    [Test]
+    public void ACommandsRefresh_GivesTheWindowBack_WithinTheBudget()
+    {
+        double fastest = double.MaxValue;
+
+        for (int press = 0; press < 3; press++)
+        {
+            Stopwatch held = Stopwatch.StartNew();
+            _shell.Shell.Refresh();
+            fastest = Math.Min(fastest, held.Elapsed.TotalMilliseconds);
+            _shell.Shell.Reconcile.RunInBackground().GetAwaiter().GetResult();
+            _shell.Settle();
+        }
+
+        Assert.That(fastest, Is.LessThanOrEqualTo(_allowed), "a command's refresh reads in the background, after the command has returned");
+    }
+
+    // Each step at its fastest of three passes, so a pass a busy machine disturbed does not fail it.
+    private IReadOnlyList<StepTime> FastestOfThreeBackgroundPasses()
+    {
+        RecordingStepLog log = new();
+        _shell.Shell.Steps = new StepTimer(TimeProvider.System, log);
+
+        for (int pass = 0; pass < 3; pass++)
+        {
+            _shell.Shell.Reconcile.RunInBackground().GetAwaiter().GetResult();
+            _shell.Settle();
+        }
+
+        _nested = log.Nested;
+
+        return [.. log.Steps.SelectMany(each => each).GroupBy(step => step.Name)
+            .Select(group => group.MinBy(step => step.Took)!)];
+    }
+
+    private static double Allowed()
+    {
+        BudgetFile? baseline = BudgetFile.Read();
+        double here = Timing.Of(PerformanceMeasures.Calibration(), 9).Fastest;
+
+        return baseline is null ? BudgetMilliseconds : BudgetMilliseconds * Math.Max(1, here / baseline.CalibrationMilliseconds);
+    }
+}

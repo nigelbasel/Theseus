@@ -33,4 +33,8 @@ public sealed record LockEvent(
     /// <summary>The session the ticket was taken for, when it said (7.3).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Session { get; init; }
+
+    /// <summary>How far free memory fell while the run held, on the line that ends a run measured for memory.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? PeakBytes { get; init; }
 }

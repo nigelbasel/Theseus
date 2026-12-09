@@ -69,6 +69,14 @@ public sealed class ResourceReading
             busiest);
     }
 
+    /// <summary>What each kind of process uses across the whole machine, the busiest first.</summary>
+    public IReadOnlyList<ProcessGroupLoad> Groups(ProcessGroups groups)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+
+        return groups.Of(_processes.Values.Select(process => (process, Rate(process).Cpu, Rate(process).Io)));
+    }
+
     /// <summary>
     /// The root and everything descended from it. A child must have started no earlier than its
     /// parent: a parent id outlives the parent, and Windows reuses the number, so a process can

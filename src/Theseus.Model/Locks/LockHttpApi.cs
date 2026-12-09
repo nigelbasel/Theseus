@@ -53,6 +53,7 @@ public sealed class LockHttpApi
         return verb switch
         {
             "request" => Answer(_book.Request(Asked(request))),
+            "queue" => Answer(_book.Request(Asked(request) with { Mode = HoldMode.Process, Told = true })),
             "leave" => Answer(_book.Leave(Asked(request) with { Mode = HoldMode.Process })),
             "finish" => request["exit"] is JsonValue exit && exit.TryGetValue<int>(out int exitCode)
                 ? WithToken(request, token => _book.Finish(token, exitCode))
@@ -62,7 +63,7 @@ public sealed class LockHttpApi
             "attach" => request["pid"] is JsonValue pid && pid.TryGetValue<int>(out int processId)
                 ? WithToken(request, token => _book.Attach(token, processId))
                 : Json(400, Problem("attach needs the Windows process id as pid.")),
-            _ => Json(404, Problem($"Unknown lock call '{verb}'. Use request, check, attach, finish, release or leave.")),
+            _ => Json(404, Problem($"Unknown lock call '{verb}'. Use request, queue, check, attach, finish, release or leave.")),
         };
     }
 
@@ -131,6 +132,7 @@ public sealed class LockHttpApi
                 };
             })]),
             ["tickets"] = new JsonArray([.. tickets.Select(ticket => (JsonNode?)Public(ticket.PublicView()))]),
+            ["memoryHold"] = _book.MemoryHeldBack()?.Text,
             ["resources"] = new JsonArray([.. ResourceNames(tickets, table).Select(name => (JsonNode?)new JsonObject
             {
                 ["name"] = name,
@@ -153,6 +155,8 @@ public sealed class LockHttpApi
                 ["command"] = run.Command,
                 ["exit"] = run.ExitCode,
                 ["when"] = run.WhenUtc.ToString("o", CultureInfo.InvariantCulture),
+                ["purpose"] = run.Purpose,
+                ["peak"] = run.PeakBytes is { } peak ? new MemorySize(peak).ToString() : null,
             })]),
             ["rules"] = new JsonArray([.. table.Rules.Select(rule => (JsonNode?)new JsonObject
             {
@@ -199,7 +203,9 @@ public sealed class LockHttpApi
         ["commit"] = holder.Commit,
         ["command"] = holder.Command,
         ["overtaken"] = holder.Overtaken,
+        ["told"] = holder.Told,
     };
+
 
     private static JsonObject Problem(string detail) =>
         new() { ["status"] = "refused", ["detail"] = detail };

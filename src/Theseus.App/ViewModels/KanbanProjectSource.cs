@@ -23,6 +23,9 @@ public sealed record KanbanProjectSource(string Name, string Title, ProjectViewM
     /// <summary>Where its objectives stand; none when its file does not read.</summary>
     public ObjectiveTally Objectives { get; init; } = ObjectiveTally.None;
 
+    /// <summary>Its card on the board, for its standing and Start the project; null when it has none.</summary>
+    public ProjectCardViewModel? Card { get; init; }
+
     /// <summary>Why its file does not read, said on its row header (AC 7); null when it reads.</summary>
     public string? Problem { get; init; }
 }

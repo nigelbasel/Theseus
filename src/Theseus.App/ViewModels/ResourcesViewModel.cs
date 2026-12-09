@@ -1,4 +1,5 @@
 using System.Windows.Threading;
+using Theseus.App.Services;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Resources;
 using Theseus.Model.Sessions;
@@ -33,6 +34,13 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
     private readonly DispatcherTimer _timer;
     private readonly ICoreCounters _cores = new PdhCoreCounters();
     private readonly CoreClampWatch _clamp;
+    private readonly SystemMemory _memory = new();
+    private readonly PdhDiskCounters _disk = new(reason =>
+        TheseusLog.Warning("The disk counters {Reason}, so disk load will not be recorded", reason));
+    private readonly LoadLog _load = new(TheseusLog.Directory);
+    private readonly ProcessGroups _groups = new();
+    private readonly PressureWatch _pressure = new();
+    private string _pressureText = string.Empty;
     private string _machineText = string.Empty;
     private string _clampText = string.Empty;
     private string _clampTooltip = string.Empty;
@@ -62,6 +70,19 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
         private set => Set(ref _machineText, value);
     }
 
+    /// <summary>
+    /// The pressure warning, for example "The machine is under pressure: 2.1 GB of memory free, most held by builds and tests
+    /// (11.4 GB)", or empty when there is none.
+    /// </summary>
+    public string PressureText
+    {
+        get => _pressureText;
+        private set => Set(ref _pressureText, value);
+    }
+
+    /// <summary>Whether the machine is under pressure, so Theseus does less of its own work until it clears.</summary>
+    public bool UnderPressure => _pressure.UnderPressure;
+
     /// <summary>What the status bar's figures mean.</summary>
     public string MachineTooltip => MachineExplanation;
 
@@ -88,6 +109,8 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
         _disposed = true;
         _timer.Stop();
         _cores.Dispose();
+        _disk.Dispose();
+        _load.Dispose();
     }
 
     private async Task SampleAsync()
@@ -108,14 +131,22 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
                     Process: _processFor(card.Workstream.LastSessionId)))
                 .ToList();
 
-            (ResourceReading? reading, Dictionary<WorkstreamCardViewModel, int>? agents, CoreSample? cores) = await Task.Run(() =>
+            (ResourceReading? reading, Dictionary<WorkstreamCardViewModel, int>? agents, CoreSample? cores, LoadSample? load) = await Task.Run(() =>
             {
                 DateTimeOffset now = DateTimeOffset.UtcNow;
                 ResourceReading taken = _sampler.Take(SystemProcessTable.Capture(),
                     targets.Select(target => target.Process).OfType<int>());
                 Dictionary<WorkstreamCardViewModel, int> running = targets.ToDictionary(target => target.Card, target => Agents(target.SessionId, now));
+                MemoryStatus? memory = _memory.Read();
+                DiskLoad? disk = _disk.Read();
+                LoadSample? sample = taken.HasRates ? new LoadSample(taken.Machine.CpuPercent, memory, disk, taken.Groups(_groups)) : null;
 
-                return (taken, running, _cores.Read());
+                if (sample is not null)
+                {
+                    _load.Write(sample.Line());
+                }
+
+                return (taken, running, _cores.Read(), sample);
             });
 
             if (_disposed)
@@ -134,6 +165,7 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
 
             MachineText = ResourceText.Machine(reading.Machine, reading.HasRates);
             ShowClamp(cores);
+            ShowPressure(load);
         }
         catch (Exception exception)
         {
@@ -143,6 +175,27 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
         {
             _sampling = false;
         }
+    }
+
+    private void ShowPressure(LoadSample? load)
+    {
+        if (load is null)
+        {
+            return;
+        }
+
+        PressureState state = _pressure.Observe(load);
+
+        if (state.Started)
+        {
+            TheseusLog.Warning("The machine is under pressure: {Heaviest}; Theseus refreshes less often until it clears", state.Heaviest);
+        }
+        else if (state.Ended)
+        {
+            TheseusLog.Information("The machine is no longer under pressure");
+        }
+
+        PressureText = state.UnderPressure ? $"The machine is under pressure: {state.Heaviest}" : string.Empty;
     }
 
     private void ShowClamp(CoreSample? cores)

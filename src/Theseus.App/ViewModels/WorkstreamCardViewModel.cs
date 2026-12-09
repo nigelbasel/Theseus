@@ -27,6 +27,10 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     private string _resourcesTooltip = string.Empty;
     private bool _stopPending;
     private bool _isStopping;
+    private bool _isLaunchInFlight;
+    private DateTimeOffset? _stopAskedUtc;
+    private string _shownRunStateLine = string.Empty;
+    private string? _startFailure;
     private string _stopTooltip = string.Empty;
     private bool _canCloseNow;
     private string _handoffRenameTo = string.Empty;
@@ -425,9 +429,78 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
                 Raise(nameof(IsWorking));
                 Raise(nameof(IsRunning));
                 RaiseStatus();
+
+                if (value is SessionLifecycle.Running or SessionLifecycle.Idle or SessionLifecycle.NeedsAttention)
+                {
+                    _startFailure = null;
+                }
+
+                RaiseRunState();
             }
         }
     }
+
+    /// <summary>Whether a start was asked for and its tab has not yet reported.</summary>
+    public bool IsLaunchInFlight
+    {
+        get => _isLaunchInFlight;
+        set
+        {
+            if (Set(ref _isLaunchInFlight, value))
+            {
+                RaiseRunState();
+            }
+        }
+    }
+
+    /// <summary>When a stop was asked of its session, by its own Stop or its project's; null when none was.</summary>
+    public DateTimeOffset? StopAskedUtc
+    {
+        get => _stopAskedUtc;
+        set
+        {
+            // Set on every refresh, so a stop that has overrun its limit is said even though nothing else changed.
+            if (Set(ref _stopAskedUtc, value) || RunStateLine != _shownRunStateLine)
+            {
+                RaiseRunState();
+            }
+        }
+    }
+
+    /// <summary>Why its last start failed, until it next starts; null when it did not.</summary>
+    public string? StartFailure
+    {
+        get => _startFailure;
+        set
+        {
+            if (Set(ref _startFailure, value))
+            {
+                RaiseRunState();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether what it waits on the owner for is held: it is paused, blocked, archived or stopped by the owner, or its project is
+    /// stopped or stopping. Its questions and reports then leave Waits for you, Needs you and Active only until it runs again.
+    /// </summary>
+    public bool WaitsHeld { get; set; }
+
+    /// <summary>Its run state: what every place showing its Start, Stop, Resume or Let it run reads.</summary>
+    public CardRunState RunState => new(Title, Lifecycle, _isLaunchInFlight,
+        _stopAskedUtc ?? (_isStopping ? DateTimeOffset.UtcNow : null), _stopTooltip, _startFailure, DateTimeOffset.UtcNow);
+
+    /// <summary>"Starting…", "Stopping…", "Stopping: waiting on … to end" or "Failed to start: …"; empty otherwise.</summary>
+    public string RunStateLine => RunState.Line;
+
+    /// <summary>Whether it shows its run-state line.</summary>
+    public bool ShowsRunState => RunStateLine.Length > 0;
+
+    /// <summary>Whether its Start shows: no session and none on its way.</summary>
+    public bool ShowStart => RunState.CanStart;
+
+    /// <summary>Whether its stopping mark shows in place of Stop.</summary>
+    public bool ShowStopping => RunState.Kind == CardRunStateKind.Stopping;
 
     /// <summary>
     /// Whether a stop is under way for this card's session, from the moment it is asked until the session exits or
@@ -441,19 +514,25 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
         {
             if (Set(ref _isStopping, value))
             {
-                Raise(nameof(ShowStop));
+                RaiseRunState();
             }
         }
     }
 
-    /// <summary>Whether the card offers its Stop icon: a live session with no stop under way.</summary>
-    public bool ShowStop => IsLive && !IsStopping;
+    /// <summary>Whether the card offers its Stop icon: its session runs and no stop is under way.</summary>
+    public bool ShowStop => RunState.CanStop;
 
     /// <summary>Where the stop under way has got to, in the spec's words (close-step AC 6).</summary>
     public string StopTooltip
     {
         get => _stopTooltip;
-        set => Set(ref _stopTooltip, value);
+        set
+        {
+            if (Set(ref _stopTooltip, value))
+            {
+                RaiseRunState();
+            }
+        }
     }
 
     /// <summary>
@@ -733,7 +812,7 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
         {
             SessionLifecycle.Idle => "stopping — waiting for the turn it was given to end",
             SessionLifecycle.NeedsAttention => "stopping — answer it first",
-            _ => "stopping when this turn ends — press Stop again to cut in",
+            _ => "stopping when this turn ends",
         }
         : StopReason is { } reason && !IsLive
             ? reason.Line
@@ -1017,6 +1096,18 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     {
         Raise(nameof(StatusLine));
         Raise(nameof(StatusToolTip));
+    }
+
+    private void RaiseRunState()
+    {
+        _shownRunStateLine = RunStateLine;
+        Raise(nameof(RunState));
+        Raise(nameof(RunStateLine));
+        Raise(nameof(ShowsRunState));
+        Raise(nameof(ShowStop));
+        Raise(nameof(ShowStart));
+        Raise(nameof(ShowStopping));
+        Raise(nameof(PlayTooltip));
     }
 
     private string Since(string verb)

@@ -13,6 +13,7 @@ using Theseus.Model.Stopping;
 using Theseus.Model.Terminal;
 using Theseus.Model.Settings;
 using Theseus.Model.Questions;
+using Theseus.Model.Worktrees;
 
 namespace Theseus.App.ViewModels;
 
@@ -118,8 +119,9 @@ public sealed partial class ShellViewModel
         NoticeSeverity saidSeverity = NoticeSeverity;
 
         Notice = string.Empty;
-        // A session's start answers the session; a dialog here would hold every MCP call behind the owner.
-        StartMany(workstreams, startMode: StartMode.Resume, explain: false, trigger: trigger);
+        // A session's start answers the session; a dialog here would hold every MCP call behind the owner. It is counted
+        // as soon as StartMany returns, so its worktrees are made in place.
+        StartMany(workstreams, startMode: StartMode.Resume, explain: false, trigger: trigger, worktreesInPlace: true);
 
         if (Runs() > before)
         {
@@ -251,16 +253,17 @@ public sealed partial class ShellViewModel
             .ToDictionary(group => group.Key, group => group.First().Name, StringComparer.OrdinalIgnoreCase);
 
     private IReadOnlyList<StopStep> CardSteps(object? parameter) =>
-        parameter is WorkstreamCardViewModel card ? StepsFor([card]) : [];
+        parameter is WorkstreamCardViewModel { RunState.CanStop: true } card ? StepsFor([card]) : [];
 
     // A selected project stops as its own ■ does: each of its cards with a session open (1.1d AC 43).
     private IReadOnlyList<StopStep> ChosenSteps() =>
-        StepsFor(Board.CardsOf(Runner.StopSelected([.. Chosen().Select(card => card.Key)], [.. Board.ChosenProjects.Select(project => project.OnBoard)])));
+        StepsFor([.. Board.CardsOf(Runner.StopSelected([.. Chosen().Select(card => card.Key)], [.. Board.ChosenProjects.Select(project => project.OnBoard)])).Where(card => card.RunState.CanStop)]);
 
     /// <summary>A start that never reached its tab: said on the board, and remembered for a verifier, which waits for nobody else.</summary>
     public void StartLost(string key, string text)
     {
         Warn(text);
+        Board.Card(key)?.StartFailure = text;
 
         if (Board.Card(key) is { Workstream.Role: WorkstreamRole.Verifier })
         {
@@ -722,10 +725,13 @@ public sealed partial class ShellViewModel
     {
         List<(string Key, Workstream Workstream)> cards = [.. Board.Cards.Select(card => (card.Key, card.Workstream))];
         List<string> live = [.. Board.Cards.Where(card => Sessions.Find(card.Workstream.LastSessionId) is not null).Select(card => card.Workstream.LastSessionId!)];
+        IReadOnlyList<LiveSession> sessions = Sessions.Snapshot.Live;
+        DateTimeOffset now = _clock.UtcNow;
 
         return () =>
         {
-            LifecycleReading reading = new(cards, live, Doing);
+            IReadOnlyList<SessionRun> runs = _endings.Reconcile(_runs, sessions, now);
+            LifecycleReading reading = new(cards, live, Doing) { Runs = runs, ByCard = new CardRuns(runs) };
 
             return () => SyncLifecycles(reading);
         };
@@ -734,7 +740,8 @@ public sealed partial class ShellViewModel
     private void SyncLifecycles(LifecycleReading? reading)
     {
         DateTimeOffset now = _clock.UtcNow.ToLocalTime();
-        IReadOnlyList<SessionRun> runs = _endings.Reconcile(_runs, Sessions.Snapshot.Live, _clock.UtcNow);
+        IReadOnlyList<SessionRun> runs = reading?.Runs ?? _endings.Reconcile(_runs, Sessions.Snapshot.Live, _clock.UtcNow);
+        CardRuns byCard = reading?.ByCard ?? new CardRuns(runs);
         _refreshRuns = runs;
         StartMode preferred = _settings.Read().DefaultStartMode;
         string? lastStage = Board.Stages.LastOrDefault();
@@ -759,7 +766,8 @@ public sealed partial class ShellViewModel
             // A question asked outright stays with its card once the session ends, so it can be answered on the board; a
             // guess is only ever of a running session (2.4e).
             OwnerQuestion? question = Questions.Read(card.Workstream.LastSessionId) is { } read && (live || !read.IsGuess) ? read : null;
-            CardState state = CardLifecycle.For(card.Key, session?.Status, live, runs, now, hasOpenQuestion: question is { IsOpen: true });
+            IReadOnlyList<SessionRun> ownRuns = byCard.For(card.Key);
+            CardState state = CardLifecycle.For(card.Key, session?.Status, live, ownRuns, now, hasOpenQuestion: question is { IsOpen: true });
 
             card.Question = question;
             card.Prompt = live ? Theseus.Model.Questions.PermissionPrompt.Showing(Prompts.Read(card.Workstream.LastSessionId), session?.Status, question) : null;
@@ -777,16 +785,16 @@ public sealed partial class ShellViewModel
                 state = state with { Lifecycle = SessionLifecycle.NeedsAttention, Since = launchedUtc };
             }
             card.MotionAllowed = _motionAllowed;
-            card.Lifecycle = state.Lifecycle;
+            (card.Lifecycle, card.IsLaunchInFlight) = (state.Lifecycle, _launcher.InFlight.IsInFlight(card.Key));
             card.LifecycleSinceUtc = state.Since;
             card.LastExitedUtc = state.LastExitedUtc;
             card.LastStartedUtc = state.LastStartedUtc;
+            card.WaitsHeld = new HeldCard(reasons).HoldsWaitsOf(card.Workstream);
             card.IsInLastStage = lastStage is not null && string.Equals(card.Column, lastStage, StringComparison.OrdinalIgnoreCase);
             card.StopReason = CardStopReasons.For(card, reasons.ProjectRunStates, ProjectTitle, reasons.CardsStoppedByOwner,
                 Chains?.AllLinks ?? [], key => Board.Card(key)?.Title ?? key);
             card.LastRunCrashed = !live && (state.Lifecycle == SessionLifecycle.Ghost
-                                            || runs.Where(run => string.Equals(run.WorkstreamKey, card.Key, StringComparison.OrdinalIgnoreCase))
-                                                .MaxBy(run => run.StartedUtc)?.ExitReason == SessionExitReason.CrashedOrKilled);
+                                            || ownRuns.MaxBy(run => run.StartedUtc)?.ExitReason == SessionExitReason.CrashedOrKilled);
             card.TodoSummary = live ? reading?.DoingOf(card.Workstream.LastSessionId) ?? Doing(card.Workstream.LastSessionId) : string.Empty;
 
             // A request that has been written but not yet collected is otherwise invisible, and the
@@ -858,19 +866,22 @@ public sealed partial class ShellViewModel
 
         // Every card with a transcript, live or not: which model a stopped session was on is worth
         // knowing before restarting it.
-        _transcripts.Refresh([.. Board.Cards.Select(card => (card.Workstream.LastSessionId, card.IsLive))]);
+        Steps.Time("transcripts", () => _transcripts.Refresh([.. Board.Cards.Select(card => (card.Workstream.LastSessionId, card.IsLive))]));
 
-        Chains?.Update();
+        Steps.Time("chains", () => Chains?.Update());
 
         Dictionary<WorkstreamCardViewModel, string> handoffs = Board.Cards.ToDictionary(card => card,
             card => reading?.HandoffOf(card.Key, card.Workstream) ?? HandoffPath.For(card.Workstream));
 
-        HashSet<string> busy = BusyCards(runs);
+        HashSet<string> busy = BusyCards(byCard);
 
-        ResolveSharedHandoffs(handoffs, busy);
-        SyncClashes(handoffs);
-        new HandoffRenameOffers(handoffs, busy).Show();
-        PublishSnapshot(handoffs);
+        Steps.Time("handoffs", () =>
+        {
+            ResolveSharedHandoffs(handoffs, busy);
+            SyncClashes(handoffs);
+            new HandoffRenameOffers(handoffs, busy).Show();
+            PublishSnapshot(handoffs);
+        });
         CloseFinishedSessions();
 
         // An updater's turn ending, or its session ending, changes its project card's face and may ask it to stop.
@@ -880,7 +891,7 @@ public sealed partial class ShellViewModel
         if (ReviewUpdaters(_projectReads.Current) || !string.Equals(updaters, _updaterStates, StringComparison.Ordinal))
         {
             _updaterStates = updaters;
-            WireProjectChoices();
+            Steps.Time("projects again", () => WireProjectChoices());
         }
     }
 
@@ -1058,11 +1069,13 @@ public sealed partial class ShellViewModel
     /// <summary>Tells each card whether a stop is under way for it, how far it has got, and whether Close now is offered.</summary>
     private void SyncStopStates()
     {
+        HeldCard hold = new HeldCard(_settings.Read());
         foreach (WorkstreamCardViewModel card in Board.Cards)
         {
             StopView? view = StopViewOf(card);
 
             card.IsStopping = view?.State is not null;
+            card.StopAskedUtc = hold.StopAskedAt(card.Workstream, card.IsLive, card.IsStopping, card.StopAskedUtc, _clock.UtcNow);
             card.StopTooltip = view is null ? string.Empty : StopStageText.For(view, TimeZoneInfo.Local);
             card.CanCloseNow = view?.CanCloseNow == true;
         }
@@ -1107,16 +1120,8 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>The cards whose sessions are running or being started, read once per refresh (AC 3).</summary>
-    private HashSet<string> BusyCards(IReadOnlyList<SessionRun>? refreshRuns = null)
-    {
-        IReadOnlyList<SessionRun> runs = refreshRuns ?? _runs.Read();
-        DateTimeOffset now = _clock.UtcNow;
-
-        return Board.Cards
-            .Where(card => HandoffBusy.Of(card.Key, card.IsLive, runs, now))
-            .Select(card => card.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-    }
+    private HashSet<string> BusyCards(CardRuns? refreshRuns = null) =>
+        new BusyCardKeys(refreshRuns ?? new CardRuns(_runs.Read()), _clock.UtcNow).Among(Board.Cards.Select(card => (card.Key, card.IsLive)));
 
     /// <summary>
     /// The cards the user has ticked. This is the only thing a bulk Start or Stop looks at: there is
@@ -1218,7 +1223,7 @@ public sealed partial class ShellViewModel
     private bool CanStartCard(object? parameter) =>
         parameter is WorkstreamCardViewModel card
         && _launcher.CanLaunch
-        && StartSelection.IsEligible(card.Workstream, Sessions.Snapshot);
+        && StartSelection.IsEligible(card.Workstream, Sessions.Snapshot) && card.RunState.CanStart;
 
     /// <summary>A card's own ▶ (1.1e AC 10, 12): see <see cref="CardRunCommands.StartCard"/>.</summary>
     private void StartCard(object? parameter)
@@ -1236,7 +1241,7 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void StartMany(IReadOnlyList<Workstream> workstreams,
         StartMode? startMode = null, bool evenIfWaiting = false, bool chosenOnTheCard = false, bool explain = true,
-        [System.Runtime.CompilerServices.CallerMemberName] string trigger = "")
+        [System.Runtime.CompilerServices.CallerMemberName] string trigger = "", bool worktreesInPlace = false)
     {
         // Which gesture asked, recorded before anything can go wrong with it. There are four callers
         // — a card's own button, Start selected, Start without inputs, and creating a workstream — and
@@ -1324,6 +1329,13 @@ public sealed partial class ShellViewModel
             }
         }
 
+        WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say, Warn,
+            (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain));
+    }
+
+    private void LaunchPrepared(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> preparations,
+        StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain)
+    {
         // One press opens the tab: a tab already open under the same name
         // with nothing running in it is said on the board, not asked about first.
         IReadOnlyList<Workstream> withOldTabs = Abandoned(workstreams);
@@ -1335,9 +1347,9 @@ public sealed partial class ShellViewModel
         List<(StartBlock Block, Workstream Asked)> blocks = new List<(StartBlock Block, Workstream Asked)>();
         List<string> worktreeNotes = new List<string>();
 
-        foreach (Workstream candidate in workstreams)
+        foreach ((Workstream candidate, WorktreePreparation? preparation) in workstreams.Zip(preparations))
         {
-            if (WithWorktrees(AimedWriter(Board.Pin(candidate)), refusals, worktreeNotes) is not { } workstream)
+            if (WithWorktrees(candidate, refusals, worktreeNotes, preparation) is not { } workstream)
             {
                 continue;
             }
@@ -1368,6 +1380,7 @@ public sealed partial class ShellViewModel
                 if (_launcher.LastRefusal is { } refusal)
                 {
                     refusals.Add(refusal);
+                    Board.Card(workstream.Key)?.StartFailure = refusal;
                     StartRefusals.Refused(workstream, refusal);
                 }
 
@@ -1600,8 +1613,7 @@ public sealed partial class ShellViewModel
             $"Continue the {session.Name} work. Read the session's own notes before changing anything.");
 
         _plans.Write(key, plan);
-
-        Refresh();
+        Board.ShowWritten(key);
 
         Notice = $"Created {session.Name} and adopted the running session.";
     }

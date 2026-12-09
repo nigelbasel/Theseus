@@ -34,14 +34,37 @@ public sealed class LauncherPipeClient : ILaunchReporter, IDisposable
         return new LauncherPipeClient(pipe);
     }
 
+    /// <summary>How long a tab waits for Theseus to answer its ticket before it gives up and says so.</summary>
+    public static readonly TimeSpan RedeemPatience = TimeSpan.FromSeconds(60);
+
     /// <summary>Presents a ticket and returns the launch specification it redeems, or null.</summary>
-    public LaunchSpec? Redeem(string ticket, int shimProcessId)
+    public LaunchSpec? Redeem(string ticket, int shimProcessId) => Redeem(ticket, shimProcessId, RedeemPatience);
+
+    /// <summary>
+    /// Presents a ticket and returns the launch specification it redeems, or null: refused, or not answered within
+    /// <paramref name="patience"/>, which is said in the tab.
+    /// </summary>
+    public LaunchSpec? Redeem(string ticket, int shimProcessId, TimeSpan patience)
     {
         Send(ShimMessageKind.Hello, new HelloPayload(ticket, shimProcessId));
+        using CancellationTokenSource limit = new CancellationTokenSource(patience);
 
         while (true)
         {
-            string? line = _reader.ReadLine();
+            string? line;
+
+            try
+            {
+                line = _reader.ReadLineAsync(limit.Token).AsTask().GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException)
+            {
+                Console.Error.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"Theseus did not answer within {patience.TotalSeconds:0.#} s while waiting for this tab's launch specification."));
+
+                return null;
+            }
+
             if (line is null)
             {
                 return null;

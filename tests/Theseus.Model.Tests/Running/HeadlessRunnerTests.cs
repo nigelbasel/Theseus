@@ -40,18 +40,78 @@ public class HeadlessRunnerTests
         }
     }
 
-    private HeadlessRunner Runner() =>
+    private HeadlessRunner Runner(ManualResetEventSlim? stdinRead = null, ManualResetEventSlim? started = null) =>
         new(_ledger, () => _settings, _clock, (request, line, exited) =>
             {
-                FakeHeadlessProcess process = new FakeHeadlessProcess(request, line, exited);
-                _processes.Add(process);
+                started?.Wait();
+                FakeHeadlessProcess process = new FakeHeadlessProcess(request, line, exited) { Reading = stdinRead };
+
+                lock (_processes)
+                {
+                    _processes.Add(process);
+                }
 
                 return process;
             }, Path.Combine(_folder, "runs"), TimeZoneInfo.Utc)
         {
             Heads = _ => new Dictionary<string, string>(),
             Tripped = (key, trip) => _trips.Add((key, trip)),
+            InBackground = stdinRead is null && started is null ? work => work() : work => Task.Run(work),
         };
+
+    [Test]
+    public void AChildSlowToStart_DoesNotHoldTheSubmitter_AndItsSlotIsHeldMeanwhile()
+    {
+        using ManualResetEventSlim started = new();
+        _runner = Runner(started: started);
+
+        try
+        {
+            Task submitted = Task.Run(() => _runner.Submit(Submission()));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(submitted.Wait(TimeSpan.FromSeconds(5)), Is.True, "the window's thread submits; the process starts elsewhere");
+                Assert.That(_runner.Holds("card"), Is.True, "the board shows it under way while it starts");
+            });
+        }
+        finally
+        {
+            started.Set();
+        }
+
+        Assert.That(SpinWait.SpinUntil(() => _processes.Count == 1, TimeSpan.FromSeconds(5)), Is.True, "the process does start");
+    }
+
+    [Test]
+    public void AChildThatDoesNotReadItsStdin_StallsNeitherTheTickNorItsOwnOutput()
+    {
+        using ManualResetEventSlim stdinRead = new();
+        _runner = Runner(stdinRead);
+
+        try
+        {
+            Task submitted = Task.Run(() => _runner.Submit(Submission()));
+            Assert.That(submitted.Wait(TimeSpan.FromSeconds(5)), Is.True, "submitting waits for no stdin write");
+            Assert.That(SpinWait.SpinUntil(() => _processes.Count == 1, TimeSpan.FromSeconds(5)), Is.True, "the process starts");
+
+            Task output = Task.Run(() => _processes.Single().Writes(StreamLines.Init));
+            Task tick = Task.Run(_runner.Tick);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(tick.Wait(TimeSpan.FromSeconds(5)), Is.True, "the window's tick waits on no write to a child");
+                Assert.That(output.Wait(TimeSpan.FromSeconds(5)), Is.True, "the child's output is read while its stdin is full");
+            });
+        }
+        finally
+        {
+            stdinRead.Set();
+        }
+
+        Assert.That(SpinWait.SpinUntil(() => _processes.Single().Input.Count > 0, TimeSpan.FromSeconds(5)), Is.True,
+            "the prompt reaches the child once it reads");
+    }
 
     private static Workstream Card(string key = "card", BreakerTrip? breaker = null) =>
         new(key, key.ToUpperInvariant(), "#208DD7", false, @"C:\work", [], "Carry on.", 0, "New", false, false, false, null, [], null,
@@ -319,6 +379,7 @@ public class HeadlessRunnerTests
             }, Path.Combine(_folder, "runs"), TimeZoneInfo.Utc)
         {
             Heads = _ => new Dictionary<string, string>(),
+            InBackground = work => work(),
         };
         _runner.Submit(Submission());
 

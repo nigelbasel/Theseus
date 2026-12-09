@@ -426,6 +426,18 @@ classDiagram
     class IClaudeSessionRegistry {
         <<interface>>
     }
+    class IMachineMemory {
+        <<interface>>
+        +Read() MemoryReading
+        +Biggest(count)
+    }
+    class WindowsMachineMemory
+    class MemoryRuleStore {
+        +Load() MemoryRule
+    }
+    LockBook --> IMachineMemory : free memory, biggest programs
+    LockBook --> MemoryRuleStore : lock-memory.json
+    WindowsMachineMemory ..|> IMachineMemory
     LockBook --> ILockLiveness : is the holder alive
     LockBook --> IProcessTree : test hosts under a holder
     LockBook --> IOrphanCleaner : clear up after a dead run
@@ -447,6 +459,15 @@ process with that id has the same start time it had when it attached, so a reuse
 holder. A session hold is alive while Claude Code's session registry lists the session. All four adapters sit in
 `Model/Locks` today, not in Infrastructure. The stores save the whole ticket list on every change, and the history is
 an append-only log of `LockEvent`s, which the time pages read to measure what waiting costs.
+
+Memory is read through a fifth port, `IMachineMemory`, whose adapter `WindowsMachineMemory` is in
+`Infrastructure/Platform/Windows`. The book reads free memory at the start of every change and sweep. Without a reading,
+nothing is held back for memory. The floor and the suite sizes come from `lock-memory.json`, which the owner edits; it
+is read once, at start.
+
+A queued request's grant is raised as `ToldGranted`, outside the book's lock. `LockGrantTells`, in `App/Services`, leaves
+the notice in the tells folder for the session's next turn, through `NextTurnTells`, and wakes an idle session by
+typing the hand-in marker into its console.
 
 ### What talks to the book
 
@@ -584,11 +605,14 @@ twice, by a card or by its verifier (`RunFamily`), is refused with how the first
 flowchart TD
     A(["GrantPlanner.Plan"]) --> B["taken = the claims of every holder"]
     B --> C{"Next waiter, in queue order"}
-    C -- none left --> Z(["GrantPlan: Granted, Overtaken, Reserved"])
+    C -- none left --> Z(["GrantPlan: Granted, Overtaken, Reserved, HeldForMemory"])
     C --> D["passed = earlier waiters it clashes with"]
     D --> E["Reserve any passed waiter<br/>already overtaken twice"]
     E --> F{"Does its whole scope fit<br/>beside taken?"}
-    F -- yes --> G["Grant it, add its claims to taken,<br/>count one overtake for each passed waiter"]
+    F -- yes --> M{"MemoryBudget admits it?"}
+    M -- no --> N["Held back for memory;<br/>no later run is admitted this pass"]
+    N --> H
+    M -- yes --> G["Grant it, add its claims to taken,<br/>count one overtake for each passed waiter"]
     G --> C
     F -- no --> H["It waits"]
     H --> I{"Overtaken twice?"}
@@ -600,6 +624,12 @@ flowchart TD
 The planner lets a small request pass a large one, so one long test run does not hold up a quick model-server call. To
 stop a large request waiting for ever, a waiter passed twice has what it needs held back as if already granted. A
 reservation that would itself close a cycle is not made. The planner runs on every change and every sweep.
+
+`MemoryBudget` governs process holds that need SQL containers, a build slot or a docker build. It starts from free memory,
+less the floor, less what each run already granted is still expected to take: its expected size, less how far free memory
+has fallen since it was granted. Each admitted run takes its size from what is left. Once one run does not fit, no later
+run is admitted in that pass, so memory goes in queue order. A run granted by memory records free memory at its grant
+and the lowest seen at each sweep; the difference is its peak, written to the history and the recent runs.
 
 ### A resource's ruling
 
@@ -720,7 +750,37 @@ sequenceDiagram
 Waiting and running are split so a long wait cannot use up the time a background task is allowed, which would kill the
 suite part way. If `wait` runs out it exits 1 and keeps the place for one more `wait` within the waiter grace.
 
+### S3a. Queue with no process, and be told when granted
+
+```mermaid
+sequenceDiagram
+    participant S as Session (queue, then run --token)
+    participant A as LockHttpApi
+    participant B as LockBook
+    participant T as LockGrantTells
+    participant H as Stop hook
+    S->>A: POST queue (owner, card, command)
+    A->>B: Request, told
+    B-->>S: waiting, token
+    Note over S: exits at once, leaving nothing running
+    loop every sweep
+        B->>B: keep the place while the owner session lives
+        B->>B: grant when its turn comes and memory allows
+    end
+    B-->>T: ToldGranted (token, window of 10 minutes)
+    T->>T: leave the text in the tells folder, until the window ends
+    alt session idle
+        T->>S: type the hand-in marker into its console
+    end
+    H-->>S: the grant, with its next turn
+    S->>A: run --token: check, attach, run, finish
+```
+
+A queued ticket is never dropped for silence, only when its session ends. Its grant waits ten minutes, not two, because
+a busy session is told only when its turn ends. A request granted at once is answered, not told.
+
 ### S4. A grant nobody takes up, and a waiter that stops asking
+
 
 ```mermaid
 sequenceDiagram
@@ -741,8 +801,9 @@ sequenceDiagram
         end
     end
     B->>B: Promote: GrantPlanner.Plan
-    B->>S: Save(tickets)
+    Note over B: the gate is let go here
     B->>Hi: Append(events)
+    B->>S: Save(newest tickets)
     B-)V: Changed
     V->>V: Dispatcher.BeginInvoke(Refresh)
 ```
@@ -1005,7 +1066,10 @@ sequenceDiagram
     B->>B: Wake: a gap longer than WaiterGrace moves every waiter's and reservation's clock on by the gap
 ```
 
-The queue survives a restart because the whole list is saved on every change. Nobody could reach Theseus while it was
+The queue survives a restart because the whole list is saved on every change, before the caller is answered. The book
+changes its list under its gate and writes the disk after letting the gate go, one write at a time, each taking the
+newest list: a slow disk delays only the change being written, never a `check` or a board's read, and a burst of
+changes is saved once. Nobody could reach Theseus while it was
 down, so nobody is dropped for silence then: waiters get a fresh grace and reservations a fresh two minutes, and the
 same is done after the machine sleeps. An unreadable state file is never read as empty, because a lost state may hide a
 test run still holding its containers: every resource is held by "unknown" until the user releases it.

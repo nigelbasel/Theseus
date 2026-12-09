@@ -323,6 +323,10 @@ classDiagram
     class LostSessions {
         +Find(workstreams, live) lost
     }
+    class CardRuns {
+        +Of(runs) CardRuns
+        +For(cardKey) runs
+    }
     class CardLifecycle {
         +For(key, status, live, runs, now, hasOpenQuestion) CardState
     }
@@ -337,12 +341,14 @@ classDiagram
     RunEndings ..> LiveSession
     LostSessions ..> LiveSession
     CardLifecycle ..> SessionActivity
+    CardRuns ..> CardLifecycle : a card's own runs
 ```
 
 Theseus does not ask a session what it is doing; it reads the files Claude Code keeps. The registry has one entry per
 live session, and `SessionRegistryReader` counts an entry only if its process is running. A watcher on that folder asks
-the shell to refresh. On each refresh the lifecycles step settles the run log with `RunEndings`, then asks
-`CardLifecycle` for each card's state, using `SessionActivity` to map the registry's `busy`, `idle` and `waiting`.
+the shell to refresh. On each refresh the lifecycles step settles the run log with `RunEndings` and groups it by card
+with `CardRuns`, off the window's thread; back on it, it asks `CardLifecycle` for each card's state from that card's
+own runs, using `SessionActivity` to map the registry's `busy`, `idle` and `waiting`. No card's state scans every run.
 `LostSessions` finds live sessions that belong to a card but are not followed by it.
 
 ### Other readers of Claude Code's files
@@ -582,6 +588,10 @@ classDiagram
 JSON on standard input and output, and keeps one `HeadlessRun` per card. The run reads each output line for tokens,
 cost and the last thing said, and its `Tick`, every two seconds from a dispatcher timer, checks its limits. A run is
 written to the stream, not typed into, so a headless stop is a message on its input.
+Lines for a run's input are queued and written in the background, never by the thread that holds the run: a child slow
+to read its input would otherwise hold the run with it, and with it the tick on the window's thread and the reading of
+the child's own output, which the child waits on before it reads again. The tick skips a run that is busy and checks it
+on the next.
 
 ### Two records of a run
 
@@ -779,6 +789,31 @@ status. Once it has gone, `CardLifecycle` reads the run log: a run during today 
 it not started today, with when it last ran. Launching and Ghost are set only by `BoardLaunchEventSink`, from what the
 launcher reports. A tab waiting at Claude Code's folder-trust question shows NeedsAttention, from `TrustPrompt`, before
 the session has registered.
+
+### What Start and Stop read
+
+```mermaid
+stateDiagram-v2
+    [*] --> Stopped
+    Stopped --> Starting: Start, launch in flight
+    Starting --> Running: the session registers
+    Starting --> FailedToStart: the launch is refused, lost or exits with an error
+    FailedToStart --> Starting: Start again
+    Running --> Stopping: Stop, or its project's stop
+    Stopping --> Stopped: the session's process has gone
+```
+
+`CardRunState` folds the card's lifecycle, whether a launch is in flight, when a stop was asked and why a start failed
+into one state. Every place that offers Start or Stop for a card reads it: the card's buttons and words, its drawer,
+Start and Stop on the selection, and the boxes of the project view and All projects (`PieceCard.CanStart`,
+`PieceCard.CanStop`). Only Stopped and Failed to start offer Start; only Running offers Stop. Stopping lasts until the
+process has gone, and past ten minutes names the card it waits on. A project's `ProjectStanding` does the same for the
+project card, its tab, its page and its All projects row: Starting, Running, Stopping (with how many sessions are still
+to end) and Stopped since a date, with Let it run.
+
+While a card or its project is held (paused, blocked, archived, stopped by the user, or its project stopped or
+stopping), what it waits on the user for leaves Waits for you, Needs you, the counts and Active only, and comes back
+when it runs. Opening a card from any of them lifts the filter that hides it (`BoardViewModel.Uncover`).
 
 ### A launch ticket
 

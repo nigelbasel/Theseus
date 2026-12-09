@@ -482,6 +482,13 @@
                                                Visibility="{Binding PutAwayText, Converter={StaticResource NotEmpty}}" />
                                     <TextBlock Text="{Binding WaitsText}" FontSize="12" Foreground="{DynamicResource StateWaitingBrush}"
                                                Visibility="{Binding HasWaits, Converter={StaticResource Visible}}" />
+                                    <StackPanel x:Name="RowStanding" Visibility="{Binding IsHeld, Converter={StaticResource Visible}}">
+                                        <TextBox Text="{Binding StandingText, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <Button Style="{StaticResource LinkButton}" Command="{Binding LetItRunCommand}" IsTabStop="False" HorizontalAlignment="Left"
+                                                ToolTip="Start the project: the cards that were running when it was stopped, and its duties and queue."
+                                                AutomationProperties.Name="{Binding Title, StringFormat=Let {0} run}" Content="Let it run" />
+                                    </StackPanel>
                                     <ItemsControl x:Name="ObjectiveBar" ItemsSource="{Binding ObjectiveStates}" Focusable="False" Height="6" Margin="0,4,0,4"
                                                   ItemContainerStyle="{StaticResource ItemNamedByItsWord}"
                                                   ToolTip="{Binding ObjectivesToolTip}" AutomationProperties.Name="{Binding ObjectivesToolTip}"

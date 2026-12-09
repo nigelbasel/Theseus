@@ -348,7 +348,7 @@ public sealed partial class ShellViewModel
             ? plan with { Prompt = updater.Prompt }
             : new SessionPlan(_plans.Keys().Count + 1, updater.Title, ProjectCardViewModel.NoColour, updater.WorkingDirectory, [],
                 null, _clock.UtcNow.ToLocalTime().ToString("s"), updater.Prompt));
-        Refresh();
+        Board.ShowWritten(key);
 
         if (Board.Card(key) is not { } card)
         {
@@ -575,7 +575,7 @@ public sealed partial class ShellViewModel
     private void ApplyHoldouts(HoldoutConventionLookup conventions, HoldoutReading reading)
     {
         _conventions.Remember(conventions);
-        _holdouts.Apply(reading, HoldoutConventionOf);
+        _holdouts.Apply(reading, project => _conventions.Of(conventions, project));
 
         if (HoldoutFolderFile.Write(HoldoutFolderFile.PathIn(), _holdouts.GuardedEntries))
         {
@@ -636,7 +636,7 @@ public sealed partial class ShellViewModel
         _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, writer.Title, card.Workstream.ColorHex,
             writer.WorkingDirectory, writer.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), writer.Prompt));
 
-        Refresh();
+        Board.ShowWritten(key);
         Board.Place(key, card.Column, card.Workstream.Area);
 
         if (Board.Card(key) is not { } created)
@@ -773,7 +773,7 @@ public sealed partial class ShellViewModel
         _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, verifier.Title, card.Workstream.ColorHex,
             verifier.WorkingDirectory, verifier.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), verifier.Prompt));
 
-        Refresh();
+        Board.ShowWritten(key);
         Board.Place(key, card.Column, card.Workstream.Area);
 
         // Without the card there is no role to give it, and a card with no role must not be linked as a verifier
@@ -890,7 +890,7 @@ public sealed partial class ShellViewModel
 
         _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, lead.Title, ProjectCardViewModel.NoColour, lead.WorkingDirectory, [],
             null, _clock.UtcNow.ToLocalTime().ToString("s"), lead.Prompt));
-        Refresh();
+        Board.ShowWritten(key);
 
         if (Board.Card(key) is not { } card)
         {
@@ -1001,34 +1001,32 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>The project as last read, by name, when it reads.</summary>
-    private ProjectFileReading? Readable(string project) =>
-        _projectReads.Current.FirstOrDefault(reading =>
-            reading.IsReadable && string.Equals(reading.Name, project, StringComparison.OrdinalIgnoreCase));
+    private ProjectFileReading? Readable(string project) => ProjectReadingOf(project) is { IsReadable: true } reading ? reading : null;
 
-    /// <summary>
-    /// Writes an owner's edit to a project's file (1.1c AC 9) and reads the projects again; a refusal, such as the file
-    /// having changed since it was read, is the notice. Returns whether it was written.
-    /// </summary>
-    /// <summary>
-    /// Applies a project tool's edit to a project's file on the UI thread, as the owner's own edits are made, so the two
-    /// are one at a time and a second edit is checked against the file as just written (1.1g review of PR 2, finding 2).
-    /// Throws <see cref="ProjectEditRefusedException"/> when it is refused.
-    /// </summary>
-    public string WriteProjectFile(string project, Func<string, string> edit) =>
-        Write(Readable(project) ?? throw new ProjectEditRefusedException($"{project} does not read"), edit);
+    /// <summary>Applies an edit to a project's file and shows it at once. Throws <see cref="ProjectEditRefusedException"/> when it is refused.</summary>
+    public string WriteProjectFile(string project, Func<string, string> edit) => Write(project, edit, ShowProjectWritten);
 
-    private string Write(ProjectFileReading reading, Func<string, string> edit)
+    /// <summary>Applies a project tool's edit on the tool's thread, so a slow disk holds the tool and not the window.</summary>
+    public string WriteProjectFileFromTool(string project, Func<string, string> edit) =>
+        Write(project, edit, name => _dispatcher.Post(() => ShowProjectWritten(name)));
+
+    private string Write(string project, Func<string, string> edit, Action<string> show)
     {
-        string written = _stores.Projects.Apply(reading, edit);
-        _projectReads.MarkStale(reading.Name);
-        _projectReads.Replace(ProjectFileReader.Read(reading.Name, written) with
-        {
-            Folder = reading.Folder,
-            Text = written,
-            Artefacts = reading.Artefacts,
-        });
+        ProjectFileReading board = Readable(project) ?? throw new ProjectEditRefusedException($"{project} does not read");
+        string written = _projectWrites.Write(board, edit).Text!;
+        show(board.Name);
 
         return written;
+    }
+
+    private void ShowProjectWritten(string project)
+    {
+        if (_projectReads.Current.FirstOrDefault(each => string.Equals(each.Name, project, StringComparison.OrdinalIgnoreCase)) is { } board
+            && _projectWrites.Latest(board) is { } written && !ReferenceEquals(written, board))
+        {
+            _projectReads.MarkStale(project);
+            _projectReads.Replace(written);
+        }
     }
 
     private bool EditProject(string project, Func<string, string> edit, string done)
@@ -1042,7 +1040,7 @@ public sealed partial class ShellViewModel
 
         try
         {
-            Write(reading, edit);
+            Write(reading.Name, edit, ShowProjectWritten);
             TheseusLog.Information("Edited the project file of {Project}: {Edit}", project, done);
             Notice = done;
 
@@ -1307,7 +1305,7 @@ public sealed partial class ShellViewModel
 
     /// <summary>A project as last read, by name, for the tools that write its file (1.1f B9); null when there is none.</summary>
     public ProjectFileReading? ProjectReadingOf(string name) =>
-        _projectReads.Current.FirstOrDefault(reading => string.Equals(reading.Name, name, StringComparison.OrdinalIgnoreCase));
+        _projectWrites.Latest(_projectReads.Current.FirstOrDefault(reading => string.Equals(reading.Name, name, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>What sessions said about their stages through now_at (1.1f E24); none until the app sets it.</summary>
     public StageReports StageReports { get; set; } = StageReports.None;
@@ -1404,7 +1402,7 @@ public sealed partial class ShellViewModel
             ProjectOverview overview = project.Overview(new ProjectOverviewFacts(
                 Chains?.Proposals?.Pending.Select(row => row.Proposal) ?? [], StartRequests.Pending, key => Board.Card(key)?.Title ?? key)
             {
-                WrongVerifiers = WrongVerifiersOf(reading.Name),
+                WrongVerifiers = WrongVerifiersOf(reading.Name, facts.Conventions),
                 ClearUpNotice = ClearUpNoticeOf(reading),
                 Underway = new ChecksUnderway(pieces).Lines,
                 OtherWaits = HeadlessWaitsOf(reading, cards),
@@ -1435,13 +1433,12 @@ public sealed partial class ShellViewModel
             WireProjectCard(projectCard, reading, colours);
             string? lead = ProjectLead.KeyOf(file, _settings.Read().ProjectLeads);
             WorkstreamCardViewModel? leadCard = lead is null ? null : Board.Card(lead);
-            projectCard.FocusLeadToolTip = leadCard is null
-                ? "This project has no lead card on the board"
-                : FocusCardCommand.CanExecute(leadCard) ? $"Bring {leadCard.Title}'s terminal forward" : $"{leadCard.Title} has no session: start it first";
-            projectCard.FocusLeadCommand = _commands.Track(new Command(_ => FocusCardCommand.Execute(leadCard), _ => leadCard is not null && FocusCardCommand.CanExecute(leadCard), projectCard));
+            LeadFocus leadFocus = new LeadFocus(projectCard, leadCard, FocusCardCommand, (caption, question, action) => ConfirmProjectClose?.Invoke(caption, question, action) == true, text => Notice = text);
+            (projectCard.FocusLeadToolTip, projectCard.FocusLeadCommand) = (leadFocus.ToolTip, _commands.Track(leadFocus.NewCommand(projectCard)));
 
-            if (ProjectCardFace.Fill(projectCard, pieces, _settings.Read().ProjectRunStates.GetValueOrDefault(name),
-                    _settings.Read().CardsStoppedByOwner, overview, lead, project.Others))
+            if (ProjectCardFace.Fill(projectCard, pieces, _settings.Read().ProjectRunStates.GetValueOrDefault(name), _settings.Read().CardsStoppedByOwner, overview, lead,
+                    project.Others, new ProjectStanding(_settings.Read(), name, file.Title, key => Board.Card(key)?.IsLive == true, _clock.UtcNow,
+                        [.. pieces.Select(piece => piece.CardKey)], key => Board.Card(key)?.RunState.Kind == CardRunStateKind.Starting)))
             {
                 _commands.RaiseAll();
             }
@@ -1459,7 +1456,7 @@ public sealed partial class ShellViewModel
             }
 
             // The badge counts what the summary sentence counts: one source (walkthrough row 6).
-            IReadOnlyList<string> waiting = [.. overview.Waits.Select(wait => wait.Text)];
+            IReadOnlyList<string> waiting = projectCard.ShowsStanding ? [] : [.. overview.Waits.Select(wait => wait.Text)];
 
             if (!waiting.SequenceEqual(projectCard.Waiting))
             {
@@ -1467,7 +1464,7 @@ public sealed partial class ShellViewModel
             }
 
             projectCards.Add(projectCard);
-            waitsByProject[name] = overview.Waits.Count;
+            waitsByProject[name] = waiting.Count;
 
             if (string.Equals(name, _openProjectName, StringComparison.OrdinalIgnoreCase))
             {
@@ -1486,8 +1483,7 @@ public sealed partial class ShellViewModel
             name => ProjectColours.Of(colours, name), name => waitsByProject.GetValueOrDefault(name),
             name => new Command(_ => PutProjectAway(name, ProjectClosureKind.Closed)),
             name => new Command(_ => PutProjectAway(name, ProjectClosureKind.Archived)),
-            name => projectCards.FirstOrDefault(card => string.Equals(card.Name, name, StringComparison.OrdinalIgnoreCase))?.StartCommand,
-            name => projectCards.FirstOrDefault(card => string.Equals(card.Name, name, StringComparison.OrdinalIgnoreCase))?.StopCommand);
+            name => projectCards.FirstOrDefault(card => string.Equals(card.Name, name, StringComparison.OrdinalIgnoreCase)));
         SetProjectTabs(tabs);
 
         if (open is { } openOne)
@@ -1711,17 +1707,18 @@ public sealed partial class ShellViewModel
     /// <summary>What the project view knows of a board card (1.1d AC 1): its session, marks, role and whether Start would start it.</summary>
     private PieceCard PieceCardOf(WorkstreamCardViewModel card) =>
         new(card.Key, card.Title, card.ColorHex, card.Lifecycle, card.IsBlocked, card.Workstream.Role,
-            StartSelection.IsEligible(card.Workstream, Sessions.Snapshot))
+            StartSelection.IsEligible(card.Workstream, Sessions.Snapshot) && card.RunState.CanStart)
         {
-            StopLine = card.StopReason?.Line,
+            StopLine = card.StopReason?.Line, CanStop = card.RunState.CanStop,
             Question = card.Question,
             Prompt = card.Prompt,
             PausedBy = card.Workstream.PausedBy is { } by ? Board.Card(by)?.Title ?? by : null,
             BranchRulesSince = BranchRulesSince(card.Workstream),
             IsArchived = card.Workstream.IsArchived,
             HasRun = HasRun(card),
-            StartFailure = _verifierStartFailures.GetValueOrDefault(card.Key),
+            StartFailure = _verifierStartFailures.GetValueOrDefault(card.Key) ?? card.RunState.FailureReason,
             ChecksFor = card.Workstream.ChecksFor,
+            ChecksHeld = CheckHolds.OwnerOf(card.Key),
             IsStarting = _launcher.InFlight.IsInFlight(card.Key),
             IsHeadless = Headless?.Holds(card.Key) == true,
             IsObsolete = IsObsolete(card),
@@ -1762,15 +1759,10 @@ public sealed partial class ShellViewModel
     /// Focus lead session, on the Workstream menu and Ctrl+L: brings the open project's lead terminal forward, as the
     /// header's Focus does. Disabled with no project open or no lead session.
     /// </summary>
-    public System.Windows.Input.ICommand FocusLeadCommand => _focusLead ??= _commands.Track(new Command(
-        _ => ProjectView?.FocusLeadCommand?.Execute(null), _ => ProjectView?.FocusLeadCommand?.CanExecute(null) == true, this));
+    public System.Windows.Input.ICommand FocusLeadCommand => ProjectFocusLeadCommand;
 
     /// <summary>The menu item's tooltip: what it would focus, or why it cannot.</summary>
-    public string FocusLeadToolTip => ProjectView is { } view
-        ? view.FocusLeadToolTip.Length == 0 ? "This project has no lead card" : view.FocusLeadToolTip
-        : "Open a project to focus its lead session";
-
-    private System.Windows.Input.ICommand? _focusLead;
+    public string FocusLeadToolTip => ProjectFocusLeadCommand.WhyNot ?? OpenProjectCard?.FocusLeadToolTip ?? "Open a project to focus its lead session";
 
     /// <summary>Replaces the board with a project's view (AC 14). The drawer, side panels and status bar stay.</summary>
     public void OpenProject(string name)

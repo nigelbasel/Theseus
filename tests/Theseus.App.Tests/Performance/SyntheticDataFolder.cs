@@ -59,6 +59,18 @@ internal sealed class SyntheticDataFolder : IDisposable
         return new SyntheticDataFolder(paths, keys);
     }
 
+    /// <summary>
+    /// The fixture as a board is after weeks of projects: each project's builds checked by verifier cards that report back
+    /// to them, most archived, and each piece's folder holding its records.
+    /// </summary>
+    public static SyntheticDataFolder CreateWithVerifiers()
+    {
+        SyntheticDataFolder folder = Create();
+        SyntheticVerifiers.AddTo(folder.Paths, folder.Keys);
+
+        return folder;
+    }
+
     /// <summary>The working folder of a card.</summary>
     public static string WorkingFolder(string root, string key) => Path.Combine(root, "work", key);
 

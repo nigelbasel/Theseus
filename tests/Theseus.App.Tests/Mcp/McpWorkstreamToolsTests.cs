@@ -48,7 +48,7 @@ public class McpWorkstreamToolsTests
             board: () => new BoardSnapshot(_cards, Nine),
             paths: new SessionPathRule(Path.Combine(_directory, "plans"), Path.Combine(_directory, "data")),
             proposals: _proposals,
-            approve: (_, _) => ProposalApproval.Made("x"),
+            approve: (_, _) => Task.FromResult(ProposalApproval.Made("x")),
             control: _control);
 
         Approved("parent-session", "child");

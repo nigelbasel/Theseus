@@ -524,6 +524,24 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>Reads the plans and sidecars and rebuilds the board from them.</summary>
     public void Refresh() => Apply(ReadPlans());
 
+    /// <summary>Reads the rest of what the board shows again after a change, in the background. Set by the shell.</summary>
+    public Action RefreshRest { get; set; } = () => { };
+
+    /// <summary>
+    /// Puts the plan just written under <paramref name="key"/> on the board at once, for a command that reads its card next,
+    /// with the other plans as last read; the rest is read again in the background.
+    /// </summary>
+    public void ShowWritten(string key)
+    {
+        if (_plans.TryRead(key) is { } plan)
+        {
+            PlanReading last = LastPlans ?? ReadPlans();
+            Apply(new PlanReading(new Dictionary<string, SessionPlan>(last.Plans, StringComparer.OrdinalIgnoreCase) { [key] = plan }, last.Unreadable));
+        }
+
+        RefreshRest();
+    }
+
     /// <summary>The reading of the plans, which runs on any thread and gives their apply, which runs here.</summary>
     public Func<Action> Reading() => () =>
     {
@@ -1372,9 +1390,14 @@ public sealed class BoardViewModel : ObservableObject
         }
     }
 
-    /// <summary>Selects one card and clears any other selection.</summary>
+    /// <summary>Selects one card, lifting whatever filter hides it, and clears any other selection.</summary>
     public void Select(WorkstreamCardViewModel? card)
     {
+        if (card is not null)
+        {
+            Uncover(card);
+        }
+
         foreach (WorkstreamCardViewModel other in Cards)
         {
             other.IsAdoptTarget = ReferenceEquals(other, card);
@@ -1488,14 +1511,41 @@ public sealed class BoardViewModel : ObservableObject
 
     private bool IsActive(IBoardCard item) => item switch
     {
-        WorkstreamCardViewModel card => card.IsLive || WaitsOnOwner?.Invoke(card.Key) == true,
-        ProjectCardViewModel project => project.IsLive || project.WaitingCount > 0
+        WorkstreamCardViewModel card => card.IsLive || (!card.WaitsHeld && WaitsOnOwner?.Invoke(card.Key) == true),
+        ProjectCardViewModel project => project.IsLive || (!project.ShowsStanding && project.WaitingCount > 0)
             || KeysIn(project).Any(key => Card(key) is { } member && IsActive(member)),
         _ => item.IsLive,
     };
 
     // The archive is a view of its own, so the filter leaves it alone, as Show does.
     private bool HiddenByActiveOnly(IBoardCard item) => _activeOnly && !ShowArchived && !IsActive(item);
+
+    /// <summary>
+    /// Lifts whatever hides this card, so a wait, count or Active only entry followed to it lands on it: Active only, the
+    /// search's Hide the rest, and Show. A card kept in its project's card uncovers that project card.
+    /// </summary>
+    public void Uncover(WorkstreamCardViewModel card)
+    {
+        IBoardCard shown = KeepOutOfGrid?.Invoke(card) == true
+                           && ProjectCards.FirstOrDefault(project => KeysIn(project).Contains(card.Key, StringComparer.OrdinalIgnoreCase)) is { } holder
+            ? holder
+            : card;
+
+        if (HiddenByActiveOnly(shown))
+        {
+            ShowsActiveOnly = false;
+        }
+
+        if (HiddenBySearch(shown))
+        {
+            Search.Clear();
+        }
+
+        if (Kept(shown is ProjectCardViewModel ? BoardShows.Workstreams : BoardShows.Projects))
+        {
+            Shows = BoardShows.All;
+        }
+    }
 
     // The archive shows workstreams only, so while it is on the choice hides nothing (review, finding 4).
     private bool Kept(BoardShows shows) => _shows == shows && !ShowArchived;

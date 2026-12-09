@@ -46,6 +46,9 @@ internal sealed class ProjectViewBuilder
         _view.Title = file.Title;
         _view.Summary = ProjectSummary.For(source.Pieces);
         FillLead(file, source);
+        ProjectTabViewModel? own = source.Tabs.FirstOrDefault(tab => string.Equals(tab.Name, source.Reading.Name, StringComparison.OrdinalIgnoreCase));
+        _view.Standing = own?.Standing;
+        _view.StartProjectCommand = own?.StartCommand;
         _view.OverviewRequest = new OverviewRequest(source.Reading, source.Pieces, source.Links.Links, source.Overview.Sentence,
             [.. source.Overview.Waits.Select(wait => wait.Text)])
         {
@@ -61,7 +64,8 @@ internal sealed class ProjectViewBuilder
         _view.Rounds = Kept(_view.Rounds, [.. tree.Rounds.Select((round, index) => RoundFor(round, tree.Rounds.ElementAtOrDefault(index + 1)?.Round,
             index == tree.Rounds.Count - 1, file, byPiece))], round => round.Round.Number, (old, fresh) => old.Refresh(fresh));
 
-        _view.Waits = Lines(_view.Waits, [.. source.Overview.Waits.Select(item => _waitLines.Line(item, source.Reading.Name)).OfType<WaitItemViewModel>()]);
+        _view.Waits = Lines(_view.Waits, source.Tabs.Any(tab => tab.IsHeld && string.Equals(tab.Name, source.Reading.Name, StringComparison.OrdinalIgnoreCase)) ? []
+            : [.. source.Overview.Waits.Select(item => _waitLines.Line(item, source.Reading.Name)).OfType<WaitItemViewModel>()]);
         _view.OtherWaits = Lines(_view.OtherWaits,
             [.. source.Overview.Others.Select(item => _waitLines.Line(item, source.Reading.Name, answerable: false)).OfType<WaitItemViewModel>()]);
         FillCounts();
@@ -320,6 +324,6 @@ internal sealed class ProjectViewBuilder
     }
 
     private static bool SameTabs(IReadOnlyList<ProjectTabViewModel> shown, IReadOnlyList<ProjectTabViewModel> fresh) =>
-        shown.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount))
-            .SequenceEqual(fresh.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount)));
+        shown.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount, tab.Standing?.Hold))
+            .SequenceEqual(fresh.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount, tab.Standing?.Hold)));
 }
