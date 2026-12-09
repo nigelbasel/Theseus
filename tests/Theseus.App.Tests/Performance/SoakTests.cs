@@ -224,7 +224,7 @@ public class SoakTests
         table.AppendLine(CultureInfo.InvariantCulture,
                 $"Soak: {profile.Duration.TotalMinutes:0} min, {profile.Sessions} sessions every {profile.CallEvery.TotalSeconds:0} s, "
                 + $"{profile.LockPollers} lock pollers, board refresh every {profile.RefreshEvery.TotalSeconds:0} s, "
-                + $"machine load {(profile.MachineLoad ? $"on ({heldBytes / (1024 * 1024 * 1024)} GB held at the end)" : "off")}, "
+                + $"machine load {(profile.MachineLoad ? $"{LoadGenerator.Targets}, free memory to the floor ({heldBytes / (1024 * 1024 * 1024)} GB held at the end)" : "off")}, "
                 + $"window budget {(profile.HoldsWithinBudget ? "enforced" : "reported only")}, "
                 + $"tool patience {(profile.Patience == Timeout.InfiniteTimeSpan ? "none (before)" : $"{(profile.Patience ?? BoardPatience.Default).TotalMilliseconds:0} ms")}")
             .AppendLine()

@@ -755,9 +755,8 @@ public sealed class LockBook
                 _history.Append(events);
             }
 
-            if (newest is not null)
+            if (newest is not null && _store.Save(newest))
             {
-                _store.Save(newest);
                 _savedVersion = version;
             }
         }
