@@ -1126,6 +1126,8 @@ classDiagram
     class McpHandler {
         +IsUnattended
         +ProposalProjectOf
+        +MemberOf
+        +ProjectRead
         +PieceEvents
         +CheckTools
         +ToolCalled
@@ -1303,7 +1305,7 @@ sequenceDiagram
     TC->>SM: Register(services)
     SM->>H: new McpHttpServer(handler, 47813, LocalRequestGate, LockHttpApi)
     TC->>SM: WireHandler(services)
-    SM->>SM: IsUnattended, PieceEvents, ProposalProjectOf
+    SM->>SM: IsUnattended, PieceEvents, MemberOf, ProjectRead, ProposalProjectOf
     TC->>SM: Serve(services)
     SM->>H: Start()
     alt listening

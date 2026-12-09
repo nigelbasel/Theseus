@@ -98,6 +98,18 @@ public class ProjectToolsTests
     }
 
     [Test]
+    public void AToolFromAMember_BeforeItsProjectIsRead_SaysTheseusIsStillReadingIt()
+    {
+        ProjectTools tools = new ProjectTools(_ => new ProjectMember(Project, "build-it"), _ => null, _book, () => Now, TimeZoneInfo.Utc,
+            (_, _) => throw new InvalidOperationException("nothing is written"));
+
+        ProjectToolOutcome outcome = tools.Call("set_criteria", _session, new JsonObject());
+
+        Assert.That((outcome.IsError, outcome.Text), Is.EqualTo((true,
+            $"Theseus has not read {Project} yet: it reads its projects as it starts. Nothing was done; try again in a few seconds.")));
+    }
+
+    [Test]
     public void TheToolsWrite_ThroughTheWriterTheyAreGiven()
     {
         List<string> written = new List<string>();

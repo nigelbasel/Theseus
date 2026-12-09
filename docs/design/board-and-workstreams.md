@@ -846,7 +846,7 @@ sequenceDiagram
 ```mermaid
 classDiagram
     class BoardSnapshotReading {
-        +BoardSnapshotReading(handoffs, all, writerProject, taken)
+        +BoardSnapshotReading(handoffs, all, writerProject, memberOf, taken)
         +Read() BoardSnapshot
     }
     class BoardSnapshot {
@@ -1549,7 +1549,7 @@ sequenceDiagram
     participant H as McpHandler
     participant S as Session
     Rec->>Shell: the "snapshot" step, after sessions and projects are read
-    Shell->>Read: new BoardSnapshotReading(handoffs, all workstreams, writerProject, now)
+    Shell->>Read: new BoardSnapshotReading(handoffs, all workstreams, writerProject, MemberOf, now)
     Note over Rec,Read: Read() runs off the window's thread
     Read-->>Shell: BoardSnapshot(cards with lifecycle, live, handoff)
     Shell->>Src: Publish(snapshot)
@@ -1561,7 +1561,9 @@ sequenceDiagram
 
 The tool server answers on its own threads and must never read the window's view models. After each refresh the shell
 publishes an immutable `BoardSnapshot` of every card, archived ones included, and `BoardSnapshotSource` swaps it in
-with one volatile write. Tools, the lock service, the links and the projects all read `Current`.
+with one volatile write. A card the board does not show, such as a project's card off the main board, is read from its
+plan, which names no project, so the reading places it in its project by the project files' membership, as the shown
+cards are placed. Tools, the lock service, the links and the projects all read `Current`.
 
 ### S22. The user restores a data folder snapshot
 

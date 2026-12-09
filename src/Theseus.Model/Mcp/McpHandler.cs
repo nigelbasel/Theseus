@@ -264,6 +264,15 @@ public sealed partial class McpHandler
     /// </summary>
     public Func<string, ProposalProject?>? ProposalProjectOf { get; set; }
 
+    /// <summary>
+    /// A card's place in a project by the project files, as the project tools read it, so every tool agrees on a card's
+    /// project; unset, or null for a card, the board's snapshot says.
+    /// </summary>
+    public Func<string, ProjectMember?>? MemberOf { get; set; }
+
+    /// <summary>Whether Theseus has read a project yet; unset, every project counts as read.</summary>
+    public Func<string, bool>? ProjectRead { get; set; }
+
     /// <summary>The instructions for a card, attended or not.</summary>
     public static string InstructionsFor(bool unattended) =>
         unattended ? Instructions.Replace(AskSentence, ParkSentence, StringComparison.Ordinal) : Instructions;
@@ -939,7 +948,7 @@ public sealed partial class McpHandler
     /// </summary>
     private (string? Project, IReadOnlyList<BoardSnapshotCard> Cards) Controllable(McpSession session, BoardSnapshot board)
     {
-        if (board.Card(session.WorkstreamKey)?.Workstream.Project is { } project)
+        if (ProjectOf(board, session.WorkstreamKey) is { } project)
         {
             return (project, [.. board.Cards.Where(card =>
                 (string.Equals(card.Workstream.Project, project, StringComparison.OrdinalIgnoreCase)
@@ -1472,6 +1481,8 @@ public sealed partial class McpHandler
 
     private static string Title(BoardSnapshot board, string key) => board.Card(key)?.Title ?? key;
 
+    private string? ProjectOf(BoardSnapshot board, string key) => MemberOf?.Invoke(key)?.Project ?? board.Card(key)?.Workstream.Project;
+
     private JsonObject ProposeWorkstream(McpSession session, JsonObject arguments)
     {
         if (_proposals is null || _links is null)
@@ -1500,7 +1511,13 @@ public sealed partial class McpHandler
         };
 
         BoardSnapshot board = _board();
-        string? inProject = board.Card(session.WorkstreamKey)?.Workstream.Project;
+        string? inProject = ProjectOf(board, session.WorkstreamKey);
+
+        if (inProject is { } unread && ProjectRead?.Invoke(unread) == false)
+        {
+            return Result(string.Format(CultureInfo.InvariantCulture, ProjectTools.NotReadYet, unread), isError: true);
+        }
+
         ProposalCheckResult check = ProposalCheck.Check(request, session.WorkstreamKey, board, _links.All, _paths, _briefFolderName(),
             inProject is null ? null : ProposalProjectOf?.Invoke(inProject));
 
