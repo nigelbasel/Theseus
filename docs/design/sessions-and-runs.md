@@ -217,7 +217,9 @@ worktree (`StartFolders`), what the opening prompt says (`SessionOpening`), and 
 (`WindowGroupName`: same name, same window). The model's `WorkstreamLaunchPlanner` turns that into a ticket that holds
 the full `LaunchSpec`, and into the `wt.exe` arguments that open a tab running the launcher with only the pipe name and
 the ticket. The specification never goes on a command line. When the card's run mode is headless, the coordinator plans
-the same specification and hands it to the `HeadlessRunner` instead.
+the same specification and hands it to the `HeadlessRunner` instead. The mode is `ObjectiveRunModes.For`: the card's
+own, else headless when its objective is one the owner switched to headless (kept in the settings by project and
+objective title), else its project's, else its role's (`RunModeChoice`).
 
 ### The launch pipe and the launcher
 

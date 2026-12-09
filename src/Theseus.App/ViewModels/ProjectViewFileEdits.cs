@@ -1,4 +1,5 @@
 using Theseus.Model.Projects;
+using Theseus.Model.Running;
 
 namespace Theseus.App.ViewModels;
 
@@ -20,8 +21,9 @@ public static class ProjectViewFileEdits
     /// Draws the view again from the file as last read, after an edit was refused: a criterion or objective that no
     /// longer reads as shown means the view is older than the file (PR 4 review, finding 1).
     /// </param>
+    /// <param name="runModes">The objectives' run modes, for Run its cards headless; null offers no switch.</param>
     public static ProjectViewEdits For(string project, Func<string, Func<string, string>, string, bool> editProject,
-        Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action refused)
+        Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action refused, ObjectiveRunModes? runModes = null)
     {
         ArgumentNullException.ThrowIfNull(editProject);
         ArgumentNullException.ThrowIfNull(askObjective);
@@ -61,6 +63,12 @@ public static class ProjectViewFileEdits
         {
             EditFile = Write,
             AskText = askText,
+            RunsHeadless = runModes is null ? null : objective => runModes.RunsHeadless(project, objective),
+            ToggleHeadless = runModes is null ? null : objective =>
+            {
+                runModes.Toggle(project, objective);
+                refused();
+            },
         };
     }
 }

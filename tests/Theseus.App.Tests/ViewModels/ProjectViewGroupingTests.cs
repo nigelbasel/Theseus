@@ -2,6 +2,8 @@ using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Projects;
 using Theseus.Model.Settings;
+using Theseus.Model.Running;
+using Theseus.Tests.ViewModels;
 using Theseus.Tests.Projects;
 using static Theseus.Tests.Projects.ProjectViewFixtures;
 using Theseus.Infrastructure.Persistence.Projects;
@@ -307,6 +309,25 @@ public class ProjectViewGroupingTests
 
         heading.MenuItems[1].Command.Execute(null);
         Assert.That(_views.Edited, Is.EqualTo(new[] { "Edit:0.3" }));
+    }
+
+    [Test]
+    public void AnObjectiveHeadingsMenu_SwitchesItsCardsToHeadless_AndBack()
+    {
+        MemorySettingsStore settings = new MemorySettingsStore();
+        ObjectiveRunModes modes = new ObjectiveRunModes(settings, _ => null, _ => null);
+        ProjectViewEdits edits = ProjectViewFileEdits.For(TheseusProject, (_, _, _) => true, () => null, (_, _, current) => current,
+            () => Redraws++, modes);
+        ObjectiveHeadingViewModel heading = Objective(Objectives(TheseusWithFileEdits(edits)), "0.3");
+
+        Assert.That(heading.MenuItems.Last().Label, Is.EqualTo(ObjectiveHeadingViewModel.RunHeadlessLabel));
+
+        heading.MenuItems.Last().Command.Execute(null);
+
+        Assert.That(modes.RunsHeadless(TheseusProject, heading.Objective!), Is.True);
+        Assert.That(Redraws, Is.EqualTo(1));
+        Assert.That(Objective(Objectives(TheseusWithFileEdits(edits)), "0.3").MenuItems.Last().Label,
+            Is.EqualTo(ObjectiveHeadingViewModel.RunAsProjectSaysLabel));
     }
 
     [Test]
