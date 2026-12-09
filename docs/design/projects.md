@@ -1072,9 +1072,11 @@ sequenceDiagram
     end
 ```
 
-Every write, from the user or from a session, goes through one path on the UI thread. After a write the shell replaces
-the reading at once, so the view does not wait for the watcher, and a second edit is checked against the file as just
-written.
+Every write, from the user or from a session, goes through one writer, `ProjectFileWrites`, which makes them one at a
+time. Until the board's reading shows a write, the writer gives the reading as written, so a second edit is checked
+against the file as just written and a tool's next call sees it. The user's edits run on the window's thread and replace
+the reading at once. A session's edits run on the tool's own thread, so a slow disk holds the tool and not the window,
+and the window replaces the reading once it is free.
 
 ### A session ticks a criterion
 
@@ -1083,9 +1085,10 @@ sequenceDiagram
     participant CC as Claude Code session
     participant Handler as McpHandler
     participant Tools as ProjectTools
-    participant Disp as Dispatcher
     participant Shell as ShellViewModel
+    participant Writes as ProjectFileWrites
     participant Repo as ProjectFileRepository
+    participant Disp as Dispatcher
     participant Proj as Project
     participant Events as PieceEvents
     CC->>Handler: tick_criterion(objective, criterion, text, evidence)
@@ -1094,9 +1097,9 @@ sequenceDiagram
     alt not a member of a readable project
         Tools-->>CC: refused, nothing to record against
     else
-        Tools->>Disp: Invoke(WriteProjectFile(project, edit))
-        Disp->>Shell: WriteProjectFile
-        Shell->>Repo: Apply(reading, edit)
+        Tools->>Shell: WriteProjectFileFromTool(project, edit), on the tool's thread
+        Shell->>Writes: Write(reading, edit), one at a time
+        Writes->>Repo: Apply(latest reading, edit)
         Repo->>Proj: new Project(project, text).TickCriterion(...)
         alt refused: no evidence, or the criterion no longer reads as shown
             Proj-->>Tools: ProjectRefusal
@@ -1105,6 +1108,7 @@ sequenceDiagram
             Repo-->>Tools: refused, and why
             Tools-->>CC: refused, and why
         else written by ProjectFileChanges
+            Shell->>Disp: Post(show the reading as written)
             Tools->>Events: Criterion(project, objective, index, ticked, card)
             Tools-->>CC: ticked
         end
@@ -1112,7 +1116,7 @@ sequenceDiagram
 ```
 
 Sessions never write the structured lines by hand: they call a tool, and the tool writes through the same path as the
-user, on the UI thread. A criterion's text must match the file's, so a session cannot tick the wrong line after the
+user, one write at a time. A criterion's text must match the file's, so a session cannot tick the wrong line after the
 file has moved.
 
 ### A session says which stage it is at

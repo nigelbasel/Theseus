@@ -1001,34 +1001,32 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>The project as last read, by name, when it reads.</summary>
-    private ProjectFileReading? Readable(string project) =>
-        _projectReads.Current.FirstOrDefault(reading =>
-            reading.IsReadable && string.Equals(reading.Name, project, StringComparison.OrdinalIgnoreCase));
+    private ProjectFileReading? Readable(string project) => ProjectReadingOf(project) is { IsReadable: true } reading ? reading : null;
 
-    /// <summary>
-    /// Writes an owner's edit to a project's file (1.1c AC 9) and reads the projects again; a refusal, such as the file
-    /// having changed since it was read, is the notice. Returns whether it was written.
-    /// </summary>
-    /// <summary>
-    /// Applies a project tool's edit to a project's file on the UI thread, as the owner's own edits are made, so the two
-    /// are one at a time and a second edit is checked against the file as just written (1.1g review of PR 2, finding 2).
-    /// Throws <see cref="ProjectEditRefusedException"/> when it is refused.
-    /// </summary>
-    public string WriteProjectFile(string project, Func<string, string> edit) =>
-        Write(Readable(project) ?? throw new ProjectEditRefusedException($"{project} does not read"), edit);
+    /// <summary>Applies an edit to a project's file and shows it at once. Throws <see cref="ProjectEditRefusedException"/> when it is refused.</summary>
+    public string WriteProjectFile(string project, Func<string, string> edit) => Write(project, edit, ShowProjectWritten);
 
-    private string Write(ProjectFileReading reading, Func<string, string> edit)
+    /// <summary>Applies a project tool's edit on the tool's thread, so a slow disk holds the tool and not the window.</summary>
+    public string WriteProjectFileFromTool(string project, Func<string, string> edit) =>
+        Write(project, edit, name => _dispatcher.Post(() => ShowProjectWritten(name)));
+
+    private string Write(string project, Func<string, string> edit, Action<string> show)
     {
-        string written = _stores.Projects.Apply(reading, edit);
-        _projectReads.MarkStale(reading.Name);
-        _projectReads.Replace(ProjectFileReader.Read(reading.Name, written) with
-        {
-            Folder = reading.Folder,
-            Text = written,
-            Artefacts = reading.Artefacts,
-        });
+        ProjectFileReading board = Readable(project) ?? throw new ProjectEditRefusedException($"{project} does not read");
+        string written = _projectWrites.Write(board, edit).Text!;
+        show(board.Name);
 
         return written;
+    }
+
+    private void ShowProjectWritten(string project)
+    {
+        if (_projectReads.Current.FirstOrDefault(each => string.Equals(each.Name, project, StringComparison.OrdinalIgnoreCase)) is { } board
+            && _projectWrites.Latest(board) is { } written && !ReferenceEquals(written, board))
+        {
+            _projectReads.MarkStale(project);
+            _projectReads.Replace(written);
+        }
     }
 
     private bool EditProject(string project, Func<string, string> edit, string done)
@@ -1042,7 +1040,7 @@ public sealed partial class ShellViewModel
 
         try
         {
-            Write(reading, edit);
+            Write(reading.Name, edit, ShowProjectWritten);
             TheseusLog.Information("Edited the project file of {Project}: {Edit}", project, done);
             Notice = done;
 
@@ -1307,7 +1305,7 @@ public sealed partial class ShellViewModel
 
     /// <summary>A project as last read, by name, for the tools that write its file (1.1f B9); null when there is none.</summary>
     public ProjectFileReading? ProjectReadingOf(string name) =>
-        _projectReads.Current.FirstOrDefault(reading => string.Equals(reading.Name, name, StringComparison.OrdinalIgnoreCase));
+        _projectWrites.Latest(_projectReads.Current.FirstOrDefault(reading => string.Equals(reading.Name, name, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>What sessions said about their stages through now_at (1.1f E24); none until the app sets it.</summary>
     public StageReports StageReports { get; set; } = StageReports.None;

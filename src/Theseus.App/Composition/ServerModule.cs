@@ -150,7 +150,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 // read (review of PR 6, finding 2).
                 events: shell.EventsFor,
                 projectTools: new Theseus.Model.Mcp.ProjectTools(shell.MemberOf, shell.ProjectReadingOf, stageReports,
-                    () => DateTimeOffset.UtcNow, zone: null, write: (project, edit) => dispatcher.Invoke(() => shell.WriteProjectFile(project, edit)),
+                    () => DateTimeOffset.UtcNow, zone: null, write: shell.WriteProjectFileFromTool,
                     pieceEvents: provider.GetRequiredService<Theseus.Model.Projects.PieceEvents>())
                 {
                     ChecksAsked = key => checks.Asked(key, onlyIfNeverChecked: false),

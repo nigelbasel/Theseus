@@ -30,6 +30,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly Dictionary<string, string> _verifierStartFailures = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyDictionary<string, ProjectBranchGrant> _branchGrants = new Dictionary<string, ProjectBranchGrant>();
     private readonly BackgroundProjectReads _projectReads;
+    private readonly ProjectFileWrites _projectWrites;
     private bool _hasProjectsFolder;
 
     /// <summary>Sessions' requests to start cards the owner paused (sessions-run-the-project items 12 to 15).</summary>
@@ -84,6 +85,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _colours = colours;
         _pullRequests = new PullRequestResolver(new GitRemoteReader());
 
+        _projectWrites = new ProjectFileWrites(_stores.Projects);
         _projectReads = new BackgroundProjectReads(
             _stores.Projects,
             _dispatcher.Post,

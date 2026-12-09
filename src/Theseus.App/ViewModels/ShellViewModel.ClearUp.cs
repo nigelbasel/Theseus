@@ -265,7 +265,7 @@ public sealed partial class ShellViewModel
         try
         {
             IReadOnlyList<ClearedRow> taken = [];
-            Write(reading, text =>
+            WriteProjectFile(reading.Name, text =>
             {
                 (string? edited, taken) = ProjectFileEditor.TakeRows(text, due);
 

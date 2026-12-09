@@ -416,6 +416,7 @@ classDiagram
         Refresh()
         RefreshInBackground()
         WriteProjectFile(project, edit) string
+        WriteProjectFileFromTool(project, edit) string
     }
     class ShellStores {
         IProjectRepository Projects
