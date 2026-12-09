@@ -44,6 +44,20 @@ internal sealed class ShellFixture : IDisposable
     /// <c>data</c>, <c>plans</c> and <c>projects</c>), with no live session; over empty folders when it is null.
     /// </summary>
     public ShellFixture(DateTimeOffset now, string? copyOf)
+        : this(now, copyOf, window: null)
+    {
+    }
+
+    /// <summary>
+    /// Builds the shell over empty temporary folders, posting to <paramref name="window"/>, a real window's dispatcher,
+    /// in place of <see cref="Dispatcher"/>. Build it on that dispatcher's thread.
+    /// </summary>
+    public ShellFixture(DateTimeOffset now, IUiDispatcher window)
+        : this(now, copyOf: null, window)
+    {
+    }
+
+    private ShellFixture(DateTimeOffset now, string? copyOf, IUiDispatcher? window)
     {
         Clock = new DutyTestClock(now);
         Folders = new ShellFolders(
@@ -76,7 +90,7 @@ internal sealed class ShellFixture : IDisposable
             $"theseus-test-{Guid.NewGuid():N}", launcher, Settings, Processes);
         BoardViewModel board = new(_plans, _board, Settings);
         Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _plans, _runs,
-            new FakeTodos(), new FakeColours(), new RunEndings(now), Folders, Stores, Clock, Dispatcher);
+            new FakeTodos(), new FakeColours(), new RunEndings(now), Folders, Stores, Clock, window ?? Dispatcher);
     }
 
     /// <summary>The shell under test.</summary>
@@ -216,10 +230,21 @@ internal sealed class ShellFixture : IDisposable
         /// <summary>The starts asked for, in order.</summary>
         public List<ProcessStartRequest> Started { get; } = [];
 
+        /// <summary>How long each start takes, as a terminal's would; unset, none.</summary>
+        public Func<TimeSpan>? Takes { get; set; }
+
         /// <inheritdoc />
         public IProcessHandle Start(ProcessStartRequest request)
         {
-            Started.Add(request);
+            if (Takes is { } takes)
+            {
+                Thread.Sleep(takes());
+            }
+
+            lock (Started)
+            {
+                Started.Add(request);
+            }
 
             return new NoProcess();
         }
