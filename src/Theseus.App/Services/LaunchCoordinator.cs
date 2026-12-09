@@ -190,7 +190,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         }
 
         TheseusSettings settings = _settings.Read();
-        bool headless = Headless is not null && RunModeChoice.For(workstream, settings.ProjectRunModes) == RunMode.Headless;
+        bool headless = Headless is not null && RunModeOf(workstream) == RunMode.Headless;
         TerminalResolution? terminal = headless ? null : _terminals.Resolve();
 
         if (!headless && terminal is not { Source: not TerminalSource.None })
@@ -331,6 +331,13 @@ public sealed class LaunchCoordinator : IAsyncDisposable
 
     /// <summary>The project's current piece of work for a card, recorded with its headless runs, or null.</summary>
     public Func<Workstream, string?>? PieceFor { get; set; }
+
+    /// <summary>The modes cards run in, their objectives' included; null takes each card's own, its project's or its role's.</summary>
+    public ObjectiveRunModes? RunModes { get; set; }
+
+    /// <summary>The mode the card runs in from its next start.</summary>
+    public RunMode RunModeOf(Workstream workstream) =>
+        RunModes?.For(workstream) ?? RunModeChoice.For(workstream, _settings.Read().ProjectRunModes);
 
     /// <summary>The folder the steps' scratch worktrees are made in, given to each Tests card's session; null gives none.</summary>
     public string? ScratchFolder { get; set; }

@@ -20,8 +20,10 @@ tab opens anyway and the status bar says the older one is there, so you can clos
 A card set to run **headless** (its menu's **Headless > Run mode**) starts with no tab. Its session runs inside its
 budget, its latest output shows on the card, and **Headless > Output…** shows all it has written. **Open in a tab**
 ends the headless run and carries on the same conversation in a tab. Headless runs share a machine-wide limit; the
-status bar says how many are going and how many wait for a place. With **Project default**, a card takes its project's
-run mode, and with none set, verifiers and scenario writers run headless and the rest in a tab.
+status bar says how many are going and how many wait for a place. With **Project default**, a card takes its
+objective's run mode, else its project's, and with neither set, verifiers and scenario writers run headless and the rest
+in a tab. To run every card of one objective headless, right-click the objective's heading in the project view and
+choose **Run its cards headless**; **Run its cards as their project says** switches it back.
 
 A card Theseus has paused after several runs in a row that made no progress says so. In a project, its **Waits for
 you** asks whether to let it run again. **Tools > Paused after failing runs…** lists every such card, with Resume for
