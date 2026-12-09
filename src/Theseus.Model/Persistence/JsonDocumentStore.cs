@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace Theseus.Model.Persistence;
 
@@ -17,6 +17,7 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
     private readonly Func<string, T?> _parse;
     private readonly Func<T, string> _write;
     private readonly Lock _gate = new();
+    private readonly Lock _writing = new();
     private string? _text;
     private bool _read;
     private string? _pending;
@@ -101,7 +102,10 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
 
                 return true;
             }
+        }
 
+        lock (_writing)
+        {
             return Write(text);
         }
     }
@@ -109,16 +113,39 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
     /// <inheritdoc />
     public void Flush()
     {
-        lock (_gate)
+        lock (_writing)
         {
-            if (_pending is { } text)
+            string? text;
+
+            lock (_gate)
             {
-                _pending = null;
-                Write(text);
+                text = _pending;
+            }
+
+            if (text is null)
+            {
+                return;
+            }
+
+            bool written = File.Write(text);
+
+            lock (_gate)
+            {
+                if (ReferenceEquals(_pending, text))
+                {
+                    _pending = null;
+                }
+
+                if (written)
+                {
+                    _text = text;
+                    _read = true;
+                }
             }
         }
     }
 
+    // The disk write runs outside _gate, so a load never waits for the disk; it is given the last document written.
     private bool Write(string text)
     {
         if (!File.Write(text))
@@ -126,8 +153,11 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
             return false;
         }
 
-        _text = text;
-        _read = true;
+        lock (_gate)
+        {
+            _text = text;
+            _read = true;
+        }
 
         return true;
     }

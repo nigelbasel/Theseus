@@ -1003,6 +1003,10 @@ sequenceDiagram
     participant Shell as ShellViewModel
     participant New as NewWorkstreamViewModel
     S->>H: propose_workstream(..., objective, slug, start_now)
+    H->>H: the card's project: MemberOf, else the board snapshot
+    alt the project is not read yet
+        H-->>S: "Theseus has not read ... yet", nothing made
+    end
     H->>H: ProposalCheck.Check with ProposalProjectOf(project)
     alt no objective or no slug
         H-->>S: error sentence
@@ -1025,7 +1029,9 @@ sequenceDiagram
 ```
 
 In a project the session runs the project, so its proposal makes the card at once under an objective, with no cap, and
-is recorded as made by its session (`MadeBySession`). The card event says who made it, and nothing is told back,
+is recorded as made by its session (`MadeBySession`). The card's project comes from the project files' membership
+(`MemberOf`), the same lookup the project tools use, so the two always agree; before Theseus has read that project, both
+refuse and say so rather than treat the card as ad hoc. The card event says who made it, and nothing is told back,
 because the session already has the answer. A card that cannot be made leaves nothing behind: the proposal is
 withdrawn, unless it was an earlier proposal this call only repeated.
 

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.Services;
@@ -79,7 +79,7 @@ public sealed class SessionsModule(StartupState startup)
             }
         };
         launcher.RelatedFor = chains.RelatedParagraph;
-        launcher.RelatedSince = chains.RelatedSince;
+        launcher.RelatedSinceFrom = chains.RelatedSinceFrom;
         launcher.TrustFolders = folders => shell.Settings.FolderTrust?.KeepLaunch(folders);
     }
 

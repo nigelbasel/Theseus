@@ -1,4 +1,4 @@
-using Theseus.Model.Board;
+﻿using Theseus.Model.Board;
 using Theseus.Model.Mcp;
 using System.IO;
 using System.Windows.Threading;
@@ -7,6 +7,7 @@ using Theseus.Model.Abstractions;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Launching;
+using Theseus.Model.Running;
 using Theseus.Model.Projects;
 using Theseus.Model.Sessions;
 using Theseus.Model.Stopping;
@@ -1330,11 +1331,11 @@ public sealed partial class ShellViewModel
         }
 
         WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say, Warn,
-            (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain));
+            (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain, worktreesInPlace));
     }
 
     private void LaunchPrepared(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> preparations,
-        StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain)
+        StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain, bool inPlace)
     {
         // One press opens the tab: a tab already open under the same name
         // with nothing running in it is said on the board, not asked about first.
@@ -1346,6 +1347,7 @@ public sealed partial class ShellViewModel
         List<string> refusals = new List<string>();
         List<(StartBlock Block, Workstream Asked)> blocks = new List<(StartBlock Block, Workstream Asked)>();
         List<string> worktreeNotes = new List<string>();
+        List<CardStart> starts = new List<CardStart>();
 
         foreach ((Workstream candidate, WorktreePreparation? preparation) in workstreams.Zip(preparations))
         {
@@ -1369,99 +1371,93 @@ public sealed partial class ShellViewModel
                 };
             }
 
-            // The base folders' records are checked before the tab opens, so a card under one is not asked (objective 1.3f).
-            if (Settings.FolderTrust?.Keep() is { } kept && (kept.Trusted.Count > 0 || kept.Failure is not null))
+            LaunchInputs inputs = _launcher.Gather(workstream);
+            string planPath = _plans.PathFor(workstream.Key);
+            starts.Add(new CardStart(workstream, previousSession, tookTell, () =>
             {
-                worktreeNotes.Add(kept.Failure ?? $"Trusted {string.Join(", ", kept.Trusted)} in Claude Code.");
-            }
+                // The base folders' records are checked before the tab opens, so a card under one is not asked (objective 1.3f).
+                string? trusted = Settings.FolderTrust?.Keep() is { } kept && (kept.Trusted.Count > 0 || kept.Failure is not null)
+                    ? kept.Failure ?? $"Trusted {string.Join(", ", kept.Trusted)} in Claude Code."
+                    : null;
 
-            if (_launcher.Launch(workstream, _plans.PathFor(workstream.Key), startMode, chosenOnTheCard: chosenOnTheCard) is not { } sessionId)
-            {
-                if (_launcher.LastRefusal is { } refusal)
-                {
-                    refusals.Add(refusal);
-                    Board.Card(workstream.Key)?.StartFailure = refusal;
-                    StartRefusals.Refused(workstream, refusal);
-                }
-
-                if (_launcher.LastBlock is { } block)
-                {
-                    blocks.Add((block, workstream));
-                }
-
-                // What it was to be told goes back to wait for its next start, so a start that fails loses no answer (2.4e).
-                if (tookTell is not null)
-                {
-                    Tells.Queue(workstream.Key, workstream.Title, previousSession, tookTell, _clock.UtcNow);
-                }
-
-                continue;
-            }
-
-            // An answer given on the board went with this start: its wait clears (2.4e).
-            if (tookTell is not null)
-            {
-                Questions.ClearAnswered(previousSession);
-            }
-
-            // Starting a workstream withdraws any request to stop it. A resumed session keeps its
-            // identifier, so a request nobody collected outlives the session it was meant for and is
-            // handed to the next one on its opening prompt - told to write a handoff and exit before
-            // it has done anything at all.
-            PendingStopRequest? undelivered = _stores.StopRequests.Waiting(sessionId);
-
-            if (_stores.StopRequests.Cancel(sessionId))
-            {
-                TheseusLog.Information(
-                    "Withdrew the stop request for {Workstream}, which is being started again", workstream.Key);
-
-                if (undelivered is not null)
-                {
-                    StopTiming.ReportUnfinished(undelivered, delivered: false, StopRemoval.StartedAgain, _clock.UtcNow);
-                }
-            }
-
-            // A request already handed over is finished with too. On 2026-10-07 a workstream was asked
-            // to stop, handed over, and was never closed; it was restarted, and because the resumed
-            // session kept the same identifier, the delivered request was still on disk. Two minutes
-            // later the close step found it idle with a fresh handoff and typed /exit into the new one.
-            PendingStopRequest? handed = _stores.StopRequests.Delivered(sessionId);
-
-            if (_stores.StopRequests.Retire(sessionId))
-            {
-                TheseusLog.Information(
-                    "Retired the delivered stop request for {Workstream}, which is being started again", workstream.Key);
-
-                if (handed is not null && !_closed.IsFinished(handed))
-                {
-                    StopTiming.ReportUnfinished(handed, delivered: true, StopRemoval.StartedAgain, _clock.UtcNow);
-                }
-            }
-
-            Remember(workstream, sessionId);
-            _notYetRegistered[sessionId] = _clock.UtcNow;
-            _verifierStartFailures.Remove(workstream.Key);
-            RunCommands.Started(workstream.Key);
-            started.Add(workstream.Title);
-            startedKeys.Add(workstream.Key);
-            StartRefusals.Forget(workstream.Key);
-            startedFolders.AddRange(SessionFolders(workstream));
+                return _launcher.Open(workstream, inputs, planPath, startMode, RunReason.Owner, chosenOnTheCard) with { Note = trusted };
+            }, inputs.RunMode == RunMode.Headless));
         }
 
-        List<string> untrusted = Settings.FolderTrust?.NeedsFor(startedFolders).Select(need => need.Key).ToList() ?? [];
-        List<string> oldTabs = withOldTabs.Where(workstream => startedKeys.Contains(workstream.Key)).Select(workstream => workstream.Title).ToList();
-        SetNotice(refusals.Count > 0 ? NoticeSeverity.Warning : NoticeSeverity.Information, string.Join(" ", new[]
+        CardStarts.Run(starts, inPlace, worktreeNotes.Add, (start, outcome) =>
         {
-            StartNotice.For(started, refusals), worktreeNotes.Count == 0 ? null : string.Join(" ", worktreeNotes),
-            StartNotice.OldTabLine(oldTabs), StartNotice.TrustLine(untrusted),
-        }.OfType<string>()));
+            if (outcome.Note is { } note)
+            {
+                worktreeNotes.Add(note);
+            }
 
-        Refresh();
-
-        if (explain)
+            if (Started(start, outcome, refusals, blocks))
+            {
+                started.Add(start.Workstream.Title);
+                startedKeys.Add(start.Workstream.Key);
+                startedFolders.AddRange(SessionFolders(start.Workstream));
+            }
+        }, () =>
         {
-            ExplainBlocked(blocks, startMode, evenIfWaiting, chosenOnTheCard);
+            List<string> untrusted = Settings.FolderTrust?.NeedsFor(startedFolders).Select(need => need.Key).ToList() ?? [];
+            List<string> oldTabs = withOldTabs.Where(workstream => startedKeys.Contains(workstream.Key)).Select(workstream => workstream.Title).ToList();
+            SetNotice(refusals.Count > 0 ? NoticeSeverity.Warning : NoticeSeverity.Information, string.Join(" ", new[]
+            {
+                StartNotice.For(started, refusals), worktreeNotes.Count == 0 ? null : string.Join(" ", worktreeNotes),
+                StartNotice.OldTabLine(oldTabs), StartNotice.TrustLine(untrusted),
+            }.OfType<string>()));
+
+            Refresh();
+
+            if (explain)
+            {
+                ExplainBlocked(blocks, startMode, evenIfWaiting, chosenOnTheCard);
+            }
+        });
+    }
+
+    // Applies one card's launch on the window's thread: whether it started.
+    private bool Started(CardStart start, LaunchOutcome outcome, List<string> refusals, List<(StartBlock Block, Workstream Asked)> blocks)
+    {
+        Workstream workstream = start.Workstream;
+
+        if (outcome.SessionId is not { } sessionId)
+        {
+            if (outcome.Refusal is { } refusal)
+            {
+                refusals.Add(refusal);
+                Board.Card(workstream.Key)?.StartFailure = refusal;
+                StartRefusals.Refused(workstream, refusal);
+            }
+
+            if (outcome.Block is { } block)
+            {
+                blocks.Add((block, workstream));
+            }
+
+            // What it was to be told goes back to wait for its next start, so a start that fails loses no answer (2.4e).
+            if (start.TookTell is { } tell)
+            {
+                Tells.Queue(workstream.Key, workstream.Title, start.PreviousSession, tell, _clock.UtcNow);
+            }
+
+            return false;
         }
+
+        // An answer given on the board went with this start: its wait clears (2.4e).
+        if (start.TookTell is not null)
+        {
+            Questions.ClearAnswered(start.PreviousSession);
+        }
+
+        _stores.StopRequests.StartedAgain(workstream.Key, sessionId, _closed.IsFinished, _clock.UtcNow);
+        Remember(workstream, sessionId);
+        _notYetRegistered[sessionId] = _clock.UtcNow;
+        _verifierStartFailures.Remove(workstream.Key);
+        RunCommands.Started(workstream.Key);
+        StartRefusals.Forget(workstream.Key);
+
+        return true;
     }
 
     /// <summary>

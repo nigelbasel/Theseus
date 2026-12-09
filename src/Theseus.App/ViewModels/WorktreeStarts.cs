@@ -25,7 +25,7 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
     /// <summary>
     /// Makes what <paramref name="workstreams"/> need and hands each card and its preparation, null for a card that needs
     /// none, to <paramref name="launch"/>: at once, or once git is done when it was put off the window's thread.
-    /// <paramref name="say"/> hears that it was put off, or that every card asked for is already being made ready;
+    /// <paramref name="say"/> hears that it was put off, and which cards are already being made ready and left out;
     /// <paramref name="failed"/> hears why git failed, and nothing is launched.
     /// </summary>
     public void Start(IReadOnlyList<Workstream> workstreams, bool inPlace, Action<string> say, Action<string> failed,
@@ -56,28 +56,6 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
 
         say($"Making the worktrees for {Titles(wanted)}…");
         _ = LaunchWhenMade(wanted, off(prepare), failed, launch);
-    }
-
-    /// <summary>
-    /// The card ready to open in its worktrees, and the folders that were not among its extra directories before; the card
-    /// as it was, and none, when its row names no repos.
-    /// </summary>
-    public (Workstream Ready, IReadOnlyList<string> Added) Ready(Workstream workstream, WorktreePreparation prepared, Func<string?, string, bool> sameFolder)
-    {
-        if (prepared.Repos.Count == 0)
-        {
-            return (workstream, []);
-        }
-
-        List<string> added = [.. prepared.Folders.Where(folder => !workstream.AddDirectories.Any(existing => sameFolder(existing, folder)))];
-
-        return (workstream with
-        {
-            AddDirectories = [.. workstream.AddDirectories, .. added],
-            StartInstruction = string.IsNullOrWhiteSpace(workstream.StartInstruction)
-                ? prepared.Opening
-                : $"{workstream.StartInstruction}{Environment.NewLine}{Environment.NewLine}{prepared.Opening}",
-        }, added);
     }
 
     /// <summary>Makes one card's worktrees in place.</summary>

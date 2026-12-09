@@ -1,4 +1,4 @@
-using Theseus.Model.Persistence;
+﻿using Theseus.Model.Persistence;
 
 namespace Theseus.Tests.Persistence;
 
@@ -101,6 +101,46 @@ public class JsonDocumentStoreTests
         store.Save(new Note("soon", 1));
 
         Assert.That(() => File.Exists(_path), Is.True.After(3000, 50));
+    }
+
+    [Test]
+    public void Load_IsGivenAtOnce_WhileASaveWaitsOnTheDisk()
+    {
+        JsonDocumentStore<Note> store = Store();
+        store.Save(new Note("saved", 1));
+        Task<bool> stalled;
+
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            stalled = Task.Run(() => store.Save(new Note("held by the disk", 2)));
+            Thread.Sleep(100);
+            Task<Note?> load = Task.Run(store.Load);
+
+            Assert.That(load.Wait(TimeSpan.FromMilliseconds(500)), Is.True);
+            Assert.That(load.Result, Is.EqualTo(new Note("saved", 1)));
+        }
+
+        Assert.That(stalled.Wait(TimeSpan.FromSeconds(10)), Is.True);
+    }
+
+    [Test]
+    public void TwoSaves_FromTwoThreads_LeaveTheLaterOne()
+    {
+        JsonDocumentStore<Note> store = Store();
+        store.Save(new Note("first", 0));
+        Task first;
+
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            first = Task.Run(() => store.Save(new Note("first", 1)));
+            Thread.Sleep(100);
+        }
+
+        Assert.That(first.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        store.Save(new Note("second", 2));
+
+        Assert.That(Store().Load(), Is.EqualTo(new Note("second", 2)));
+        Assert.That(store.Load(), Is.EqualTo(new Note("second", 2)));
     }
 
     private JsonDocumentStore<Note> Store(Durability durability = Durability.Durable) =>

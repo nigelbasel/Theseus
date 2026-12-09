@@ -20,11 +20,13 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
     public void Register(IServiceCollection services)
     {
         services.AddSingleton(Handler);
+        services.AddSingleton<Theseus.Model.Mcp.CallTimes>();
         services.AddSingleton(provider => new McpHttpServer(
             provider.GetRequiredService<Theseus.Model.Mcp.McpHandler>(),
             Theseus.Model.Sessions.TheseusMcp.DefaultPort,
             new Theseus.Model.Mcp.LocalRequestGate(),
-            new LockHttpApi(provider.GetRequiredService<LockBook>(), () => DateTimeOffset.UtcNow)));
+            new LockHttpApi(provider.GetRequiredService<LockBook>(), () => DateTimeOffset.UtcNow),
+            provider.GetRequiredService<Theseus.Model.Mcp.CallTimes>()));
     }
 
     /// <summary>
@@ -49,6 +51,8 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
 
         mcpHandler.PieceEvents = services.GetRequiredService<Theseus.Model.Projects.PieceEvents>();
 
+        mcpHandler.MemberOf = shell.MemberOf;
+        mcpHandler.ProjectRead = project => shell.ProjectReadingOf(project) is not null;
         mcpHandler.ProposalProjectOf = project => shell.ProjectReadingOf(project)?.Folder is { } home
             ? new Theseus.Model.Proposals.ProposalProject(Path.Combine(home, "work"),
                 Theseus.Model.Projects.ProjectBranchRules.GrantedPrimary(project, settings.Read().ProjectBranchRules,

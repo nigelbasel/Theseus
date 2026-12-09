@@ -1105,8 +1105,9 @@ the window is. Past it the session is told the change is under way, the change i
 never withdrawn, and the calling card's events() say what became of it. propose_workstream in a project,
 approve_proposal work the same way. The tools that write project.md wait for the same patience, but their write runs off
 the UI thread, through the one writer every project.md write goes through, so a slow disk holds the tool and not the
-window; the work they do after the write (a piece event, a log line) runs when the write lands. Every tool call is timed in the log: `Tool call <tool> for <session> took
-<n> ms`.
+window; the work they do after the write (a piece event, a log line) runs when the write lands. Every tool and lock call is timed. `CallTimes` counts
+them, and the load log writes one line per sample naming each call's count and slowest time. Only a call of 2 s or more
+reaches the main log, as a warning: `Tool call <tool> for <session> took <n> ms`.
 
 ### A durable save fails
 

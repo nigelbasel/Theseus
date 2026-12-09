@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using Theseus.App.Services;
 using Theseus.Model.Diagnostics;
@@ -175,6 +175,11 @@ public sealed partial class ShellViewModel
 
     /// <summary>The line under the toolbar naming what the window is busy with.</summary>
     public BusyLineViewModel BusyLine { get; } = new();
+
+    /// <summary>Opens the cards one press starts, one after another; off the window's thread when the app says how.</summary>
+    public CardStarts CardStarts => _cardStarts ??= new CardStarts(BusyLine);
+
+    private CardStarts? _cardStarts;
 
     /// <summary>Runs a reading away from the window's thread. Set by the app; unset, a reading runs in place.</summary>
     public Func<Func<Action>, Task<Action>>? ReadOffThread { get; set; }

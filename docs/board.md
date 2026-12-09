@@ -224,4 +224,12 @@ Microsoft Defender and by Docker; hover for what each means), the plan usage for
 week (with a button to read it now), when GitHub was last read for pull requests and CI, the locks in use, the Claude account sessions run as, and
 the version of Theseus.
 
+When the machine is under pressure the status bar says so: **The machine is under pressure**, with what is scarce (the
+processors nearly all busy, memory nearly gone, or the disks busy with a queue) and what holds the most of it, such as
+builds and tests. It appears after about fifteen seconds of strain, so a brief spike does not show, and goes once the
+machine has been clear for about thirty. While it shows, Theseus brings the board up to date less often, at most every
+ten seconds, so its own reading does not add to the load; nothing is stopped and nothing is lost. The warning and its
+end are in the log, and every five seconds Theseus writes the machine's load, and how long its tool and lock calls took,
+to a daily load log beside it (`load-YYYYMMDD.log`, the last 14 days kept).
+
 **View > Toolbar** and **View > Status bar** hide or show each. With the toolbar hidden, **Show** and the search stay.

@@ -38,6 +38,7 @@ public sealed class UpdatesModule(StartupState startup)
         }, prepare: () => Task.Run(() => startup.Snapshots?.TakeInTime("update")));
 
         updates.Said = shell.Say;
+        updates.BusyLine = shell.BusyLine;
         shell.Updates = updates;
 
         System.Windows.Threading.DispatcherTimer timer = new() { Interval = TimeSpan.FromMinutes(1) };

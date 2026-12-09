@@ -217,7 +217,9 @@ worktree (`StartFolders`), what the opening prompt says (`SessionOpening`), and 
 (`WindowGroupName`: same name, same window). The model's `WorkstreamLaunchPlanner` turns that into a ticket that holds
 the full `LaunchSpec`, and into the `wt.exe` arguments that open a tab running the launcher with only the pipe name and
 the ticket. The specification never goes on a command line. When the card's run mode is headless, the coordinator plans
-the same specification and hands it to the `HeadlessRunner` instead.
+the same specification and hands it to the `HeadlessRunner` instead. The mode is `ObjectiveRunModes.For`: the card's
+own, else headless when its objective is one the owner switched to headless (kept in the settings by project and
+objective title), else its project's, else its role's (`RunModeChoice`).
 
 ### The launch pipe and the launcher
 
@@ -759,6 +761,93 @@ usage client reads Claude Code's stored sign-in and asks the account's usage end
 it is throttled. The resources view model reads the processor through Windows' performance counters, and the sampler
 takes the process table and works out each live session's share. `CoreClampWatch` warns when the machine keeps most of
 its processors parked while the rest are saturated.
+
+### The machine's load and pressure
+
+```mermaid
+classDiagram
+    class ResourcesViewModel {
+        +string PressureText
+        +bool UnderPressure
+    }
+    class SystemMemory {
+        +Read() MemoryStatus
+    }
+    class PdhDiskCounters {
+        +Read() DiskLoad
+    }
+    class ProcessGroups
+    class LoadSample {
+        <<record>>
+        +Line() string
+    }
+    class PressureWatch {
+        +RefreshGap$
+        +bool UnderPressure
+        +Observe(sample) PressureState
+    }
+    class PressureState {
+        <<record>>
+        +bool Started
+        +bool Ended
+        +string Heaviest
+    }
+    class LoadLog {
+        +Write(line)
+    }
+    class CallTimes {
+        +Record(name, took)
+        +Summary() string
+    }
+    class Reconciliation {
+        +Gap
+    }
+    ResourcesViewModel --> SystemMemory
+    ResourcesViewModel --> PdhDiskCounters
+    ResourcesViewModel --> ProcessGroups
+    ResourcesViewModel ..> LoadSample
+    ResourcesViewModel --> PressureWatch
+    PressureWatch ..> PressureState
+    ResourcesViewModel --> LoadLog
+    ResourcesViewModel --> CallTimes
+    MachineModule ..> Reconciliation : Gap from UnderPressure
+```
+
+Each resources sample, off the window's thread, reads memory (`SystemMemory`), the disks (`PdhDiskCounters`) and the
+processors, groups the process table into the kinds of work that load the machine (`ProcessGroups`: sessions, builds and
+tests, Docker, Defender), and makes a `LoadSample`. The sample's line goes to the load log, `load-YYYYMMDD.log` beside
+the main log in the main log's line shape, with the last 14 days kept; so does the `CallTimes` summary of the tool and
+lock calls since the last sample (how many of each, and the slowest), so a recorded day shows every budget without a
+line per call. `PressureWatch` decides from the samples whether the machine is under pressure: three strained samples in
+a row begin it and six clear ones end it, so a spike does not. While it holds, `PressureText` is the status bar's
+warning, naming what is scarce and what holds the most, its start and end are logged once each, and `MachineModule`
+gives `Reconciliation.Gap` the `PressureWatch.RefreshGap`, so background refreshes are spaced at least ten seconds
+apart. A command's own refresh does not wait out the gap.
+
+```mermaid
+sequenceDiagram
+    participant Res as ResourcesViewModel
+    participant Pool as thread pool
+    participant Watch as PressureWatch
+    participant Log as LoadLog
+    participant Rec as Reconciliation
+    loop the resources timer
+        Res->>Pool: sample
+        Pool->>Pool: SystemMemory, PdhDiskCounters, ProcessGroups to LoadSample
+        Pool->>Log: Write(sample.Line()), Write(CallTimes.Summary())
+        Pool-->>Res: sample
+        Res->>Watch: Observe(sample)
+        alt pressure began or holds
+            Res->>Res: PressureText = "The machine is under pressure: ..."
+        else it ended
+            Res->>Res: PressureText = ""
+        end
+    end
+    Rec->>Res: UnderPressure?
+    alt under pressure
+        Rec->>Rec: next background pass no sooner than RefreshGap
+    end
+```
 
 ## States
 

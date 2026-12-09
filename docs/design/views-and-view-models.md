@@ -1013,7 +1013,7 @@ sequenceDiagram
     participant Handler as McpHandler
     participant Session as Card session
     Rec->>Shell: snapshot step, ReadSnapshot()
-    Shell->>Reading: new BoardSnapshotReading(published cards, all workstreams, now)
+    Shell->>Reading: new BoardSnapshotReading(published cards, all workstreams, MemberOf, now)
     Rec->>Pool: Reading.Read()
     Pool-->>Rec: BoardSnapshot
     Rec->>Snap: Publish(snapshot), on the window's thread

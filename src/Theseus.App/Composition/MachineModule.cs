@@ -28,7 +28,8 @@ public sealed class MachineModule(StartupState startup)
             return new ResourcesViewModel(
                 () => [.. shell.Board.Cards],
                 sessionId => shell.Sessions.Find(sessionId)?.Pid,
-                startup.Current.CoreClamp);
+                startup.Current.CoreClamp,
+                provider.GetRequiredService<Theseus.Model.Mcp.CallTimes>());
         });
     }
 

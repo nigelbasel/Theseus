@@ -270,7 +270,7 @@ public sealed partial class ShellViewModel
         RunCommands.Started(workstream.Key);
         SyncHeadless();
 
-        RunMode mode = RunModeChoice.For(workstream, _settings.Read().ProjectRunModes);
+        RunMode mode = _launcher.RunModeOf(workstream);
 
         return Headless?.StateOf(workstream.Key)?.QueuePosition is { } position
             ? new RunQueued(position)

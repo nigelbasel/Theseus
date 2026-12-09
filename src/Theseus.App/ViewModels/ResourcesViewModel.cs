@@ -40,6 +40,7 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
     private readonly LoadLog _load = new(TheseusLog.Directory);
     private readonly ProcessGroups _groups = new();
     private readonly PressureWatch _pressure = new();
+    private readonly Theseus.Model.Mcp.CallTimes? _calls;
     private string _pressureText = string.Empty;
     private string _machineText = string.Empty;
     private string _clampText = string.Empty;
@@ -53,9 +54,10 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
     /// </summary>
     /// <param name="clamp">The figures for the cores-held-back warning, from the settings file.</param>
     public ResourcesViewModel(Func<IReadOnlyList<WorkstreamCardViewModel>> cards, Func<string?, int?> processFor,
-        Theseus.Model.Settings.CoreClampSettings? clamp = null)
+        Theseus.Model.Settings.CoreClampSettings? clamp = null, Theseus.Model.Mcp.CallTimes? calls = null)
     {
         _cards = cards;
+        _calls = calls;
         _processFor = processFor;
         _clamp = new CoreClampWatch(clamp ?? new Theseus.Model.Settings.CoreClampSettings());
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = Interval };
@@ -146,6 +148,11 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
                     _load.Write(sample.Line());
                 }
 
+                if (_calls?.Summary() is { } calls)
+                {
+                    _load.Write(calls);
+                }
+
                 return (taken, running, _cores.Read(), sample);
             });
 
@@ -177,7 +184,7 @@ public sealed class ResourcesViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void ShowPressure(LoadSample? load)
+    internal void ShowPressure(LoadSample? load)
     {
         if (load is null)
         {

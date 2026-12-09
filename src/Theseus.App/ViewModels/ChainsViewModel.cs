@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using Theseus.Model.Board;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
@@ -505,9 +505,13 @@ public sealed class ChainsViewModel : ObservableObject
         return _cards().FirstOrDefault(card => string.Equals(card.Key, root, StringComparison.OrdinalIgnoreCase))?.Title ?? root;
     }
 
-    /// <summary>What changed in this card's links since its last session started.</summary>
-    public string RelatedSince(string key, DateTimeOffset lastSessionStartedUtc) =>
-        RelatedWorkstreams.Since(key, Current(), lastSessionStartedUtc);
+    /// <summary>What changed in this card's links since a moment, from the links as they are now; answers on any thread.</summary>
+    public Func<DateTimeOffset, string?> RelatedSinceFrom(string key)
+    {
+        LinkStatus now = Current();
+
+        return lastSessionStartedUtc => RelatedWorkstreams.Since(key, now, lastSessionStartedUtc);
+    }
 
     /// <summary>The waiting cards among these, which a Start holds back and asks about.</summary>
     public IReadOnlyList<Workstream> Waiting(IReadOnlyList<Workstream> workstreams) =>

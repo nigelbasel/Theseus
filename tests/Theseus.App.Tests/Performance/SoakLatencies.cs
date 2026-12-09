@@ -9,13 +9,24 @@ internal sealed class SoakLatencies
     private const double Outlier = 1000;
 
     private readonly Dictionary<string, List<double>> _byName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, double> _warming = new(StringComparer.Ordinal);
+    private DateTime _countFrom = DateTime.MinValue;
     private readonly List<(DateTime At, string Name, double Milliseconds)> _outliers = [];
 
-    /// <summary>Adds one latency, in milliseconds.</summary>
+    /// <summary>Adds one latency, in milliseconds, that has just ended.</summary>
     public void Add(string name, double milliseconds)
     {
+        DateTime ended = DateTime.Now;
+
         lock (_byName)
         {
+            if (ended.AddMilliseconds(-milliseconds) < _countFrom)
+            {
+                Warming(name, milliseconds);
+
+                return;
+            }
+
             if (!_byName.TryGetValue(name, out List<double>? list))
             {
                 list = [];
@@ -31,17 +42,30 @@ internal sealed class SoakLatencies
         }
     }
 
-    /// <summary>Forgets everything measured so far, giving the slowest of each measure, for a warm-up reported apart.</summary>
-    public IReadOnlyList<(string Name, double Milliseconds)> Restart()
+    /// <summary>
+    /// Sets apart everything measured so far, and anything measured later that began before now, as the warm-up.
+    /// </summary>
+    public void CountFromNow()
     {
         lock (_byName)
         {
-            List<(string Name, double Milliseconds)> worst = [.. _byName.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                .Select(pair => (pair.Key, pair.Value.Max()))];
+            foreach ((string name, List<double> milliseconds) in _byName)
+            {
+                Warming(name, milliseconds.Max());
+            }
+
             _byName.Clear();
             _outliers.Clear();
+            _countFrom = DateTime.Now;
+        }
+    }
 
-            return worst;
+    /// <summary>The slowest of each measure in the warm-up.</summary>
+    public IReadOnlyList<(string Name, double Milliseconds)> WarmUp()
+    {
+        lock (_byName)
+        {
+            return [.. _warming.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => (pair.Key, pair.Value))];
         }
     }
 
@@ -71,4 +95,7 @@ internal sealed class SoakLatencies
             return [.. _byName.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => (pair.Key, (IReadOnlyList<double>)[.. pair.Value]))];
         }
     }
+
+    private void Warming(string name, double milliseconds) =>
+        _warming[name] = Math.Max(milliseconds, _warming.GetValueOrDefault(name));
 }
