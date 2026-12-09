@@ -58,28 +58,6 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         _ = LaunchWhenMade(wanted, off(prepare), failed, launch);
     }
 
-    /// <summary>
-    /// The card ready to open in its worktrees, and the folders that were not among its extra directories before; the card
-    /// as it was, and none, when its row names no repos.
-    /// </summary>
-    public (Workstream Ready, IReadOnlyList<string> Added) Ready(Workstream workstream, WorktreePreparation prepared, Func<string?, string, bool> sameFolder)
-    {
-        if (prepared.Repos.Count == 0)
-        {
-            return (workstream, []);
-        }
-
-        List<string> added = [.. prepared.Folders.Where(folder => !workstream.AddDirectories.Any(existing => sameFolder(existing, folder)))];
-
-        return (workstream with
-        {
-            AddDirectories = [.. workstream.AddDirectories, .. added],
-            StartInstruction = string.IsNullOrWhiteSpace(workstream.StartInstruction)
-                ? prepared.Opening
-                : $"{workstream.StartInstruction}{Environment.NewLine}{Environment.NewLine}{prepared.Opening}",
-        }, added);
-    }
-
     /// <summary>Makes one card's worktrees in place.</summary>
     public WorktreePreparation Prepare(WorktreeRequest request) => new WorktreePreparer(git()).Prepare(request);
 
