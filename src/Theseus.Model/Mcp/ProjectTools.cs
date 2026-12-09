@@ -72,6 +72,11 @@ public sealed class ProjectTools
     public const string NotReadYet =
         "Theseus has not read {0} yet: it reads its projects as it starts. Nothing was done; try again in a few seconds.";
 
+    public const string StillReading =
+        "Theseus is still reading its projects: it reads them as it starts. Nothing was done; try again in a few seconds.";
+
+    public Func<bool>? ProjectsRead { get; init; }
+
     public ProjectToolOutcome Call(string name, McpSession session, JsonObject arguments)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -80,6 +85,11 @@ public sealed class ProjectTools
         if (_memberOf(session.WorkstreamKey) is { } unread && _readingOf(unread.Project) is null)
         {
             return ProjectToolOutcome.Refused(string.Format(CultureInfo.InvariantCulture, NotReadYet, unread.Project));
+        }
+
+        if (_memberOf(session.WorkstreamKey) is null && ProjectsRead?.Invoke() == false)
+        {
+            return ProjectToolOutcome.Refused(StillReading);
         }
 
         if (_memberOf(session.WorkstreamKey) is not { } member || _readingOf(member.Project) is not { IsReadable: true } reading)
