@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.Markdown;
@@ -110,6 +110,7 @@ public sealed class FrameModule(StartupState startup)
 
         shell.ReadOffThread = read => Task.Run(read);
         shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
+        shell.CardStarts.OffThread = open => Task.Run(open);
         SettingsStore startSettings = services.GetRequiredService<SettingsStore>();
         Theseus.Model.Launching.StartRecheck recheck = new(startSettings.Read);
         shell.WorktreeStarts.WhyNotNow = asked => shell.Board.Card(asked.Key) is { } card

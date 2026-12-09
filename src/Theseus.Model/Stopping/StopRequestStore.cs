@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Persistence;
@@ -195,6 +195,42 @@ public sealed class StopRequestStore : IStopRequestStore
         StopRequestPath.For(_root, sessionId, StopRequestPath.DeliveredFolder) is { } path
             ? Parse(path)
             : null;
+
+    /// <summary>
+    /// Withdraws the requests to stop a workstream that is being started again under <paramref name="sessionId"/>: one still
+    /// waiting, and one already handed over. A resumed session keeps its identifier, so either would otherwise reach the new
+    /// session and stop it before it had done anything.
+    /// </summary>
+    public void StartedAgain(string workstreamKey, string sessionId, Func<PendingStopRequest, bool> closed, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(closed);
+
+        PendingStopRequest? undelivered = Waiting(sessionId);
+
+        if (Cancel(sessionId))
+        {
+            TheseusLog.Information("Withdrew the stop request for {Workstream}, which is being started again", workstreamKey);
+
+            if (undelivered is not null)
+            {
+                StopTiming.ReportUnfinished(undelivered, delivered: false, StopRemoval.StartedAgain, nowUtc);
+            }
+        }
+
+        // A delivered request left on disk was found idle with a fresh handoff by the close step, which typed /exit into
+        // the restarted session.
+        PendingStopRequest? handed = Delivered(sessionId);
+
+        if (Retire(sessionId))
+        {
+            TheseusLog.Information("Retired the delivered stop request for {Workstream}, which is being started again", workstreamKey);
+
+            if (handed is not null && !closed(handed))
+            {
+                StopTiming.ReportUnfinished(handed, delivered: true, StopRemoval.StartedAgain, nowUtc);
+            }
+        }
+    }
 
     /// <inheritdoc />
     public bool Retire(string? sessionId)

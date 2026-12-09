@@ -795,6 +795,17 @@ classDiagram
         +StartRecheck(settings)
         +WhyNotNow(now, live) string
     }
+    class CardStarts {
+        +OffThread
+        +Run(starts, inPlace, said, started, finished)
+    }
+    class CardStart {
+        <<record>>
+        +Workstream Workstream
+        +Open() LaunchOutcome
+        +bool OnTheWindowsThread
+    }
+    CardStarts ..> CardStart
     WorktreeStarts --> IGit
     WorktreeStarts ..> WorktreePreparer
     WorktreeStarts ..> StartRecheck : WhyNotNow, wired
@@ -805,13 +816,21 @@ names the branch and the repos; `CloneLocator` finds each repo's clone in the cl
 fetches or pushes here, and never deletes a branch. `GitProcess`, the one `IGit`, sits in `Model/Worktrees` today.
 
 `WorktreeStarts`, in `App/ViewModels`, makes a start's worktrees before its sessions open. The app runs the git work off
-the window's thread, so the board answers while it runs, and the cards launch on the window's thread once it is done.
+the window's thread, so the board answers while it runs, and the cards are handed to `CardStarts` once it is done.
 A card whose worktrees are still being made is not started again meanwhile: a start that asks only for such cards is
 said, not launched. Once git is done each card is asked again whether it can still start (`WhyNotNow`, which
 `StartRecheck` in `Model/Launching` answers with the start's own checks): a card taken off the board, already running,
 archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched.
 `WorktreePreparation.Ready` turns each remaining card and its preparation into the card that opens in its worktrees. A
 start a session asks for is counted as soon as it returns, so it makes them in place.
+
+`CardStarts` then opens the cards one after another. On the window's thread the shell takes what each launch reads from
+the board (`LaunchCoordinator.Gather`: the related cards, a snapshot of the links, the branch rules, the projects, the
+run mode). The launch itself (`Open`: the transcript, the handoff, the run log, the folders trusted, the terminal
+started, the run recorded) runs on the thread pool. Each card's outcome comes back to the window's thread, which records
+its session or its refusal. The busy line says "Starting 2 of 5: <title>…" meanwhile. A headless card's run is opened
+on the window's thread. A start counted as soon as it returns opens every card in place. A card still waiting to
+open is not started again by a second press, which says it is already starting.
 
 ```mermaid
 sequenceDiagram
@@ -835,7 +854,13 @@ sequenceDiagram
         end
     end
     Starts->>Board: launch(cards still startable, preparations)
-    Board->>Board: WithWorktrees, Launch
+    Board->>Board: WithWorktrees, Gather per card
+    loop each card, one after another
+        Board->>Pool: CardStarts: OffThread(Open), busy line "Starting n of m"
+        Pool-->>Board: LaunchOutcome
+        Board->>Board: Started: session remembered, or refusal shown
+    end
+    Board->>Board: the start's notice, Refresh
 ```
 
 ### Snapshots
