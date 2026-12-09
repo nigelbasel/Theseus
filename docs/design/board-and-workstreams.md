@@ -1,4 +1,4 @@
-[How Theseus works](../how-theseus-works.md) · [Design pages](index.md)
+﻿[How Theseus works](../how-theseus-works.md) · [Design pages](index.md)
 
 # The board, workstreams and repos
 
@@ -298,7 +298,8 @@ classDiagram
 The board reaches its files only through the two ports, `ISessionPlanFiles` and `IBoardRepository`, so a test can hand
 it memory instead. `PlanStore` reads one JSON file per card from the plan folder; `BoardStore` keeps every card's entry
 in one `board.json`. Both, and `WorkItemBook`, write whole files through `AtomicFile`, so a crash leaves the old file or
-the new one, never half of each. The board's file opens `ReadOnly`: if it is there but cannot be read, the board opens
+the new one, never half of each. `JsonDocumentStore` writes outside the lock its loads take, so a load on the window's
+thread never waits for a slow disk: it is given the document as last written. The board's file opens `ReadOnly`: if it is there but cannot be read, the board opens
 empty and refuses every save, so it never overwrites the cards it could not read ([S3](#s3-the-boards-file-cannot-be-read-at-start-up)).
 `CardEventLog` is the card's History, appended to on each pause, resume, start and breaker.
 

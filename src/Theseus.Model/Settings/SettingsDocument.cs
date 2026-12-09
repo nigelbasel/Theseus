@@ -1,17 +1,19 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Theseus.Model.Persistence;
 
 namespace Theseus.Model.Settings;
 
 /// <summary>
 /// The one settings document: <c>settings.json</c>, parsed once per process and authoritative in memory from then on.
-/// Every change goes through <see cref="Update"/> under one lock, so two changes made at once both land. A file that is
-/// there but cannot be read leaves the defaults in force in memory and is never written over.
+/// Every change goes through <see cref="Update"/> one at a time, so two changes made at once both land, and a read never
+/// waits for one to reach the disk. A file that is there but cannot be read leaves the defaults in force in memory and is
+/// never written over.
 /// </summary>
 public sealed class SettingsDocument
 {
     private readonly JsonDocumentStore<TheseusSettings> _store;
     private readonly Lock _gate = new();
+    private readonly Lock _saving = new();
     private TheseusSettings? _current;
     private int _parses;
 
@@ -48,12 +50,17 @@ public sealed class SettingsDocument
 
         bool saved;
 
-        lock (_gate)
+        lock (_saving)
         {
-            TheseusSettings changed = change(Current);
+            TheseusSettings changed;
 
-            ArgumentNullException.ThrowIfNull(changed);
-            _current = Complete(changed);
+            lock (_gate)
+            {
+                changed = change(Current);
+                ArgumentNullException.ThrowIfNull(changed);
+                _current = Complete(changed);
+            }
+
             saved = _store.Save(changed);
         }
 

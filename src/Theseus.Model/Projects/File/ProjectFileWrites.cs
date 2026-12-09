@@ -1,12 +1,14 @@
-namespace Theseus.Model.Projects;
+﻿namespace Theseus.Model.Projects;
 
 /// <summary>
-/// Writes project files one at a time, on the caller's thread, so a tool's write never waits for the window's thread.
+/// Writes project files one at a time, on the caller's thread, so a tool's write never waits for the window's thread and a
+/// reader never waits for the disk.
 /// Until the board's reading of a project shows the last write, <see cref="Latest"/> gives the reading as written, so the
 /// next write and every reader see the file as it now is.
 /// </summary>
 public sealed class ProjectFileWrites(IProjectRepository projects)
 {
+    private readonly object _writing = new();
     private readonly object _gate = new();
     private readonly Dictionary<string, Ahead> _ahead = new(StringComparer.OrdinalIgnoreCase);
 
@@ -44,11 +46,18 @@ public sealed class ProjectFileWrites(IProjectRepository projects)
     {
         ArgumentNullException.ThrowIfNull(board);
 
-        lock (_gate)
+        lock (_writing)
         {
-            Ahead? before = _ahead.GetValueOrDefault(board.Name);
-            ProjectFileReading reading = Latest(board)!;
-            string? over = before is not null && ReferenceEquals(reading, before.Written) ? before.Over : board.Text;
+            ProjectFileReading reading;
+            string? over;
+
+            lock (_gate)
+            {
+                Ahead? before = _ahead.GetValueOrDefault(board.Name);
+                reading = Latest(board)!;
+                over = before is not null && ReferenceEquals(reading, before.Written) ? before.Over : board.Text;
+            }
+
             string written = projects.Apply(reading, edit);
             ProjectFileReading result = ProjectFileReader.Read(reading.Name, written) with
             {
@@ -56,7 +65,11 @@ public sealed class ProjectFileWrites(IProjectRepository projects)
                 Text = written,
                 Artefacts = reading.Artefacts,
             };
-            _ahead[board.Name] = new Ahead(over, result);
+
+            lock (_gate)
+            {
+                _ahead[board.Name] = new Ahead(over, result);
+            }
 
             return result;
         }
