@@ -106,7 +106,7 @@ public sealed partial class ShellViewModel
                 continue;
             }
 
-            if (StepsFor([card]).FirstOrDefault() is not { } step)
+            if (HasMoreUnderWay(card, sessionId) || StepsFor([card]).FirstOrDefault() is not { } step)
             {
                 continue;
             }
@@ -190,8 +190,10 @@ public sealed partial class ShellViewModel
             select (card, session)];
 
     private bool IsLeftAlone(WorkstreamCardViewModel card, string session) =>
-        MemberOf(card.Key) is null || ProjectLeadKeys().Contains(card.Key) || Headless?.Holds(card.Key) == true
-        || Questions.Read(session) is not null || _stores.StopRequests.Waiting(session) is not null || _stores.StopRequests.Delivered(session) is not null
+        MemberOf(card.Key) is null || IsHeld(card) || ProjectLeadKeys().Contains(card.Key) || Questions.Read(session) is not null
+        || _stores.StopRequests.Waiting(session) is not null || _stores.StopRequests.Delivered(session) is not null || HasMoreUnderWay(card, session);
+
+    private bool HasMoreUnderWay(WorkstreamCardViewModel card, string session) => Headless?.Holds(card.Key) == true
         || LockBook?.Snapshot().Any(ticket => ticket.SessionId == session && (ticket.EndsByItself || !ticket.IsHolder)) == true
         || Duties?.For(card.Key).Any(duty => !duty.IsEnded && !duty.IsPaused) == true
         || _stores.WorkflowActivity.Read(session)?.IsRunning(_clock.UtcNow) == true;
@@ -200,7 +202,7 @@ public sealed partial class ShellViewModel
     {
         Stores = _stores, Links = () => Chains?.AllLinks ?? [], Git = () => Git, Now = () => _clock.UtcNow, IsLeftAlone = IsLeftAlone,
         Tell = (card, session, text) => Tells.Queue(card.Key, card.Title, session, text, _clock.UtcNow),
-        StepOf = card => StepsFor([card]).FirstOrDefault(), AskToStop = Ask, Wake = (step, marker) => Wake(step, marker),
+        StepOf = card => StepsFor([card]).FirstOrDefault(), AskToStop = Ask, Wake = Wake,
         WorkOf = card => MemberOf(card.Key) is { } member && PrimaryBranchOf(member.Project) is { } primary
             && RowBranchOf(card.Workstream with { Project = member.Project, Slug = member.Slug }) is { } branch
             ? new MergedWork([card.Workstream.WorkingDirectory, .. card.Workstream.AddDirectories], branch, primary) : null,

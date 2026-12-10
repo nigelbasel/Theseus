@@ -115,11 +115,9 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
         }
     }
 
-    // What the owner held is not started by Theseus: paused, blocked, archived or stopped by him.
+    // What the owner held is not started by Theseus: paused, blocked, archived or stopped by him, or in a project he stopped.
     private bool IsHeld(WorkstreamCardViewModel card) =>
-        card.Workstream is { IsArchived: true } or { IsBlocked: true } or { IsPaused: true }
-        || card.Workstream.PausedBy is not null
-        || _settings.Read().CardsStoppedByOwner.Contains(card.Key, StringComparer.OrdinalIgnoreCase);
+        card.Workstream.PausedBy is not null || new HeldCard(_settings.Read()).HoldsWaitsOf(card.Workstream);
 
     /// <summary>
     /// Whether a verifier cannot run under today's rules: its brief predates Checks lines, or no scenario names its build.
@@ -162,7 +160,7 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     }
 
     // Whether a card's session is now starting, queued or running.
-    private bool Started(string key) =>
+    internal bool Started(string key) =>
         Board.Card(key) is { IsLive: true } || _launcher.InFlight.IsInFlight(key) || Headless?.Holds(key) == true;
 
     // The headless runs' and paused cards' waits, less a pause the owner chose to leave.

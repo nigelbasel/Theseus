@@ -70,7 +70,7 @@ public class WaitsCountTests
     public void AStoppedProject_ListsNoWaits_AndItsSentenceCountsNone()
     {
         ProjectViewModel running = _views.BuildYourMarket();
-        ProjectViewModel view = _views.BuildYourMarket(standing: Stopped());
+        ProjectViewModel view = _views.BuildYourMarket(card: new ProjectCardViewModel(ProjectViewFixtures.BuildYourMarket, "Build") { Standing = Stopped() });
 
         Assert.That(running.Waits, Is.Not.Empty);
         Assert.That(view.Waits, Is.Empty);

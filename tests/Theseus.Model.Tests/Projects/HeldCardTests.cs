@@ -55,5 +55,22 @@ public class HeldCardTests
         });
     }
 
+    [Test]
+    public void AProjectStoppingWhileItKeepsARunState_IsHeld_WhateverTheCaseOfItsName()
+    {
+        TheseusSettings settings = TheseusSettings.Default with { ProjectRunStates = new Dictionary<string, IReadOnlyList<string>> { ["Project"] = ["a"] } };
+
+        Assert.That((new HeldCard(settings).HoldsProject("project"), new HeldCard(settings).HoldsProject("other")), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void AStoppedProject_IsHeld_AndAResumedOneIsNot()
+    {
+        TheseusSettings stopped = ProjectStops.Stop(TheseusSettings.Default, "p", new ProjectStopping(Now));
+
+        Assert.That((new HeldCard(stopped).HoldsProject("p"), new HeldCard(ProjectStops.Resume(stopped, "p").Settings).HoldsProject("p")),
+            Is.EqualTo((true, false)));
+    }
+
     private static Workstream Card(string key, string project) => ProjectCards.Card(key) with { Project = project };
 }

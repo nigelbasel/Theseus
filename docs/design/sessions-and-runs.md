@@ -902,10 +902,12 @@ stateDiagram-v2
     FailedToStart --> Starting: Start again
     Running --> Stopping: Stop, or its project's stop
     Stopping --> Stopped: the session's process has gone
+    Running --> Stopped: the session ends by itself (finishes, exits or crashes)
 ```
 
 `CardRunState` folds the card's lifecycle, whether a launch is in flight, when a stop was asked and why a start failed
-into one state. Every place that offers Start or Stop for a card reads it: the card's buttons and words, its drawer,
+into one state. A board card holds these in its `CardRunFace`, which builds the state once per change at the time the
+shell's refresh last gave, so a stop that overruns is said on the next refresh. Every place that offers Start or Stop for a card reads it: the card's buttons and words, its drawer,
 Start and Stop on the selection, and the boxes of the project view and All projects (`PieceCard.CanStart`,
 `PieceCard.CanStop`). Only Stopped and Failed to start offer Start; only Running offers Stop. Stopping lasts until the
 process has gone, and past ten minutes names the card it waits on. A project's `ProjectStanding` does the same for the
@@ -914,7 +916,9 @@ to end) and Stopped since a date, with Let it run.
 
 While a card or its project is held (paused, blocked, archived, stopped by the user, or its project stopped or
 stopping), what it waits on the user for leaves Waits for you, Needs you, the counts and Active only, and comes back
-when it runs. Opening a card from any of them lifts the filter that hides it (`BoardViewModel.Uncover`).
+when it runs. Opening a card from any of them lifts whatever hides it (`BoardViewModel.Uncover`): Active only, the
+search's Hide the rest, Show, a folded row or column, and the folded project card that keeps it. The notice line says
+what was lifted, as "Active only, the folded Build column hid <card>, so they were lifted."
 
 ### A launch ticket
 

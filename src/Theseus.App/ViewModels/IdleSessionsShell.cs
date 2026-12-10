@@ -1,6 +1,7 @@
 using Theseus.Model.Links;
 using Theseus.Model.Reporting;
 using Theseus.Model.Stopping;
+using Theseus.Model.Terminal;
 using Theseus.Model.Worktrees;
 
 namespace Theseus.App.ViewModels;
@@ -15,7 +16,7 @@ internal sealed class IdleSessionsShell
 
     public required Action<StopStep> AskToStop { get; init; }
 
-    public required Action<StopStep, string> Wake { get; init; }
+    public required Func<StopStep, string, ConsoleTypingOutcome> Wake { get; init; }
 
     public required Func<WorkstreamCardViewModel, string, bool> IsLeftAlone { get; init; }
 

@@ -2,6 +2,7 @@ using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Reporting;
 using Theseus.Model.Stopping;
+using Theseus.Model.Terminal;
 using Theseus.Model.Worktrees;
 
 namespace Theseus.App.ViewModels;
@@ -9,6 +10,7 @@ namespace Theseus.App.ViewModels;
 internal sealed class IdleSessions(IdleSessionsShell shell)
 {
     private readonly HashSet<(string Session, DateTimeOffset IdleSince)> _checkedForMerge = [];
+    private readonly HashSet<(string Session, DateTimeOffset IdleSince)> _couldNotWake = [];
 
     public void Look(IReadOnlyList<(WorkstreamCardViewModel Card, LiveSessionViewModel Session)> idle, List<DateTimeOffset> recheck)
     {
@@ -16,7 +18,7 @@ internal sealed class IdleSessions(IdleSessionsShell shell)
 
         foreach ((WorkstreamCardViewModel card, LiveSessionViewModel session) in idle)
         {
-            if (session.StatusSinceUtc is not { } since || shell.IsLeftAlone(card, session.SessionId))
+            if (session.StatusSinceUtc is not { } since || _couldNotWake.Contains((session.SessionId, since)))
             {
                 continue;
             }
@@ -33,16 +35,28 @@ internal sealed class IdleSessions(IdleSessionsShell shell)
                 recheck.Add(since + IdleSpell.Patience);
             }
 
-            RemindIfMerged(card, session, since);
+            if (now - since < IdleSpell.Patience && _checkedForMerge.Contains((session.SessionId, since)))
+            {
+                continue;
+            }
+
+            if (shell.IsLeftAlone(card, session.SessionId))
+            {
+                continue;
+            }
+
             DateTimeOffset? woken = LastUtc(card, CardEventKind.WokenIdle);
 
             switch (new IdleSpell(since, session.StartedUtc, woken).Next(now))
             {
                 case IdleStep.Wake:
-                    Tell(card, session.SessionId, IdleSpell.WakeText, CardEventKind.WokenIdle, "Woken after 30 minutes idle, to say what blocks it");
+                    Tell(card, session.SessionId, since, IdleSpell.WakeText, CardEventKind.WokenIdle, "Woken after 30 minutes idle, to say what blocks it");
                     break;
                 case IdleStep.AskToStop:
                     AskToStop(card);
+                    break;
+                default:
+                    RemindIfMerged(card, session, since);
                     break;
             }
         }
@@ -52,7 +66,10 @@ internal sealed class IdleSessions(IdleSessionsShell shell)
     {
         if (card.Lifecycle == SessionLifecycle.Idle && shell.StepOf(card) is { } step)
         {
-            shell.Wake(step, StopRouting.HandInMarker);
+            if (shell.Wake(step, StopRouting.HandInMarker) != ConsoleTypingOutcome.Sent)
+            {
+                return $"{card.Title} could not be woken: press Enter in its tab and it is told.";
+            }
         }
 
         return $"{card.Title} is told with its next turn.";
@@ -70,14 +87,20 @@ internal sealed class IdleSessions(IdleSessionsShell shell)
         Record(card, CardEventKind.AskedToEnd, "Asked to hand over and stop: idle since it was woken");
     }
 
-    private void Tell(WorkstreamCardViewModel card, string sessionId, string text, CardEventKind kind, string said)
+    private void Tell(WorkstreamCardViewModel card, string sessionId, DateTimeOffset since, string text, CardEventKind kind, string said)
     {
         if (shell.StepOf(card) is not { } step || !shell.Tell(card, sessionId, text))
         {
             return;
         }
 
-        shell.Wake(step, StopRouting.HandInMarker);
+        if (shell.Wake(step, StopRouting.HandInMarker) != ConsoleTypingOutcome.Sent)
+        {
+            _couldNotWake.Add((sessionId, since));
+
+            return;
+        }
+
         Record(card, kind, said);
     }
 
@@ -112,7 +135,7 @@ internal sealed class IdleSessions(IdleSessionsShell shell)
             return;
         }
 
-        Tell(card, session.SessionId, MergedWork.RemindText, CardEventKind.RemindedToReport, "Reminded to report: its work is merged and not reported");
+        Tell(card, session.SessionId, since, MergedWork.RemindText, CardEventKind.RemindedToReport, "Reminded to report: its work is merged and not reported");
     }
 
     private DateTimeOffset? LastUtc(WorkstreamCardViewModel card, CardEventKind kind) =>
