@@ -129,7 +129,8 @@ internal sealed class ProjectViews
     /// <summary>BuildYourMarket MCP with its fifteen links and no session, unless cards or links are given.</summary>
     public ProjectViewModel BuildYourMarket(ProjectViewModel? previous = null, ProjectCommands? actions = null,
         IReadOnlyList<PieceCard>? cards = null, IReadOnlyList<Link>? links = null, string? clearUpNotice = null,
-        Func<IReadOnlyList<PieceOfWork>, IReadOnlyList<WaitItem>>? otherWaits = null, IReadOnlyList<string>? underway = null)
+        Func<IReadOnlyList<PieceOfWork>, IReadOnlyList<WaitItem>>? otherWaits = null, IReadOnlyList<string>? underway = null,
+        ProjectStanding? standing = null)
     {
         links ??= BuildYourMarketLinks();
         cards ??= BuildYourMarketBoard();
@@ -140,7 +141,12 @@ internal sealed class ProjectViews
             : ProjectOverview.For(reading.File!, pieces, links, [], 0, clearUpNotice: clearUpNotice, underway: underway,
                 otherWaits: otherWaits?.Invoke(pieces));
 
-        return ProjectViewModel.Build(reading, pieces, LinksOn(links, cards), Tabs(ProjectViewFixtures.BuildYourMarket), Settings,
+        IReadOnlyList<ProjectTabViewModel> tabs = standing is null
+            ? Tabs(ProjectViewFixtures.BuildYourMarket)
+            : ProjectTabViewModel.For([reading], ProjectViewFixtures.BuildYourMarket, _ => null,
+                cardFor: name => new ProjectCardViewModel(name, name) { Standing = standing });
+
+        return ProjectViewModel.Build(reading, pieces, LinksOn(links, cards), tabs, Settings,
             actions ?? Actions, null, Edits, previous, overview);
     }
 
