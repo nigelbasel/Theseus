@@ -81,7 +81,7 @@ public sealed class StartupState
         app.DispatcherUnhandledException += (_, args) =>
         {
             TheseusLog.Error(args.Exception, "An unhandled exception reached the dispatcher");
-            args.Handled = false;
+            args.Handled = new UnhandledError(args.Exception).IsInSelectingText;
         };
         Running = true;
     }
