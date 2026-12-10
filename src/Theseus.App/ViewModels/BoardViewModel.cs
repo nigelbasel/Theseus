@@ -616,7 +616,8 @@ public sealed class BoardViewModel : ObservableObject
 
             if (existing.TryGetValue(workstream.Key, out WorkstreamCardViewModel? card))
             {
-                card.Workstream = placed;
+                // The plans do not say a card's project, and the step that does can run seconds later.
+                card.Workstream = placed with { Project = card.Workstream.Project, Slug = card.Workstream.Slug };
             }
             else
             {

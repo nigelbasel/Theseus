@@ -77,6 +77,17 @@ public class SessionProposalInAProjectTests
         AssertMadeInTheProject(made);
     }
 
+    [Test]
+    public void CreateForSession_WhileTheBoardIsStillReading_MakesTheCardInTheProject_AndLeavesTheLeadInIt()
+    {
+        _fixture.Shell.ReadOffThread = _ => new TaskCompletionSource<Action>().Task;
+
+        ProposalApproval made = _fixture.Shell.CreateForSession(Propose(), startNow: false);
+
+        AssertMadeInTheProject(made);
+        Assert.That(_fixture.Shell.Board.Card("lead")?.Workstream.Project, Is.EqualTo(Project));
+    }
+
     private WorkstreamProposal Propose() =>
         _proposals.Propose("lead", "lead-session",
             new ProposalRequest("Follow on", _brief, false, null, "Done.", [], null) { Objective = "0.1", Slug = "follow-on" },

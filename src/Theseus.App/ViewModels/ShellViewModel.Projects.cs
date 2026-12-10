@@ -1048,6 +1048,7 @@ public sealed partial class ShellViewModel
         }
         catch (ProjectEditRefusedException refused)
         {
+            TheseusLog.Warning(refused, "The project file of {Project} was not edited", project);
             Warn($"{project}: {refused.Message}");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
