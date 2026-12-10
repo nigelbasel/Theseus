@@ -13,6 +13,7 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
     where T : class
 {
     private static readonly TimeSpan Coalescing = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(2);
 
     private readonly Func<string, T?> _parse;
     private readonly Func<T, string> _write;
@@ -96,9 +97,13 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
         {
             if (Durability == Durability.Deferred && !File.RefusesWrites)
             {
+                // Only the first change starts the wait: restarting it would let a stream of changes put the write off.
+                if (_pending is null)
+                {
+                    FlushAfter(Coalescing);
+                }
+
                 _pending = text;
-                _timer ??= new Timer(_ => Flush(), null, Timeout.Infinite, Timeout.Infinite);
-                _timer.Change(Coalescing, Timeout.InfiniteTimeSpan);
 
                 return true;
             }
@@ -131,18 +136,28 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
 
             lock (_gate)
             {
-                if (ReferenceEquals(_pending, text))
-                {
-                    _pending = null;
-                }
-
                 if (written)
                 {
                     _text = text;
                     _read = true;
                 }
+
+                if (written && ReferenceEquals(_pending, text))
+                {
+                    _pending = null;
+                }
+                else if (!File.RefusesWrites)
+                {
+                    FlushAfter(written ? Coalescing : RetryAfter);
+                }
             }
         }
+    }
+
+    private void FlushAfter(TimeSpan wait)
+    {
+        _timer ??= new Timer(_ => Flush(), null, Timeout.Infinite, Timeout.Infinite);
+        _timer.Change(wait, Timeout.InfiniteTimeSpan);
     }
 
     // The disk write runs outside _gate, so a load never waits for the disk; it is given the last document written.

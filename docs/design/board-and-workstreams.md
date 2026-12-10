@@ -242,7 +242,7 @@ classDiagram
         +PlanStore(directory)
     }
     class BoardStore {
-        +BoardStore(path, health)
+        +BoardStore(path, health, durability)
     }
     class WorkItemBook {
         +WorkItemBook(path, health)

@@ -104,6 +104,57 @@ public class JsonDocumentStoreTests
     }
 
     [Test]
+    public void ADeferredSave_IsWritten_WhileChangesKeepComing()
+    {
+        JsonDocumentStore<Note> store = Store(Durability.Deferred);
+
+        for (int change = 0; change < 20; change++)
+        {
+            store.Save(new Note("again", change));
+            Thread.Sleep(100);
+        }
+
+        Assert.That(File.Exists(_path), Is.True, "a stream of changes must not put the write off");
+    }
+
+    [Test]
+    public void ADeferredSave_IsGivenAtOnce_WhileAFlushWaitsOnTheDisk()
+    {
+        JsonDocumentStore<Note> store = Store(Durability.Deferred);
+        store.Save(new Note("first", 1));
+        store.Flush();
+        store.Save(new Note("held by the disk", 2));
+        Task flush;
+
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            flush = Task.Run(store.Flush);
+            Thread.Sleep(100);
+            Task<bool> save = Task.Run(() => store.Save(new Note("last", 3)));
+
+            Assert.That(save.Wait(TimeSpan.FromMilliseconds(500)), Is.True);
+            Assert.That(store.Load(), Is.EqualTo(new Note("last", 3)));
+        }
+
+        Assert.That(flush.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(() => Store().Load(), Is.EqualTo(new Note("last", 3)).After(8000, 50));
+    }
+
+    [Test]
+    public void ADeferredSave_ThatFails_IsKept_AndWrittenOnceItCanBe()
+    {
+        Directory.CreateDirectory(_path);
+        JsonDocumentStore<Note> store = Store(Durability.Deferred);
+
+        store.Save(new Note("kept", 1));
+        store.Flush();
+        Directory.Delete(_path);
+
+        Assert.That(store.Load(), Is.EqualTo(new Note("kept", 1)));
+        Assert.That(() => File.Exists(_path), Is.True.After(8000, 50));
+    }
+
+    [Test]
     public void Load_IsGivenAtOnce_WhileASaveWaitsOnTheDisk()
     {
         JsonDocumentStore<Note> store = Store();
