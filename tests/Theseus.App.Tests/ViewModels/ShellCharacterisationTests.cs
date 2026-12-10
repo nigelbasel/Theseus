@@ -82,7 +82,7 @@ public sealed class ShellCharacterisationTests
         Assert.Multiple(() =>
         {
             Assert.That(_fixture.Shell.Board.Card("alpha")!.Workstream.LastSessionId, Is.EqualTo("00000000-0000-0000-0000-000000000001"));
-            Assert.That(_fixture.Shell.Board.Card("alpha")!.StartFailure, Is.Null.Or.Empty);
+            Assert.That(_fixture.Shell.Board.Card("alpha")!.Run.StartFailure, Is.Null.Or.Empty);
             Assert.That(_fixture.Shell.Notice, Does.StartWith("Started Card alpha.").And.Contain("plan"));
         });
     }

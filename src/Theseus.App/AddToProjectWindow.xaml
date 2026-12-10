@@ -30,8 +30,19 @@
             </ComboBox.ItemContainerStyle>
         </ComboBox>
 
-        <Label x:Name="ObjectiveLabel" Content="O_bjective" Target="{Binding ElementName=ObjectiveBox}" Style="{StaticResource Field}" />
-        <ComboBox x:Name="ObjectiveBox" SelectionChanged="OnChanged" AutomationProperties.LabeledBy="{x:Reference ObjectiveLabel}" />
+        <Label x:Name="ObjectiveLabel" Content="O_bjective" Target="{Binding ElementName=SearchBox}" Style="{StaticResource Field}" />
+        <TextBox x:Name="SearchBox" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown" AutomationProperties.LabeledBy="{x:Reference ObjectiveLabel}" />
+        <TextBlock Margin="0,4,0,8" Style="{DynamicResource ExplanationText}" Text="Type its number or any words of its title." />
+        <ListBox x:Name="ObjectiveBox" Height="200" SelectionChanged="OnChanged" DisplayMemberPath="Line" AutomationProperties.Name="Objectives"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Line}" />
+                    <Setter Property="ToolTip" Value="{Binding Line}" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+        </ListBox>
+        <CheckBox x:Name="ShowDoneBox" Content="Show _done objectives" Margin="0,8,0,0" Checked="OnSearchChanged" Unchecked="OnSearchChanged" />
 
         <Label x:Name="SlugLabel" Content="_Name of its records folder" Target="{Binding ElementName=SlugBox}" Style="{StaticResource Field}" />
         <TextBox x:Name="SlugBox" TextChanged="OnChanged" AutomationProperties.LabeledBy="{x:Reference SlugLabel}" />

@@ -71,7 +71,7 @@ public sealed class ProjectViewModel : ObservableObject
 
     public ProjectOverview Overview { get; internal set; } = null!;
 
-    public string Sentence => Overview.Sentence;
+    public string Sentence => Overview.SentenceFor([.. Waits.Select(wait => wait.Item)]);
 
     public string? ClearUpNotice => Overview.ClearUpNotice;
 

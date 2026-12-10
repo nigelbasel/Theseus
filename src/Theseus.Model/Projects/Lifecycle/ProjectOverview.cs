@@ -14,10 +14,14 @@ public sealed class ProjectOverview
 {
     private static readonly string[] Numbers = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
-    private ProjectOverview(string sentence, IReadOnlyDictionary<int, string> roundLines, IReadOnlyList<PhaseCell> phases,
-        IReadOnlyList<string> tallies, IReadOnlyList<WaitItem> waits, IReadOnlyList<string> underway)
+    private readonly Func<IReadOnlyList<WaitItem>, string> _sentenceFor;
+
+    private ProjectOverview(IReadOnlyDictionary<int, string> roundLines, IReadOnlyList<PhaseCell> phases,
+        IReadOnlyList<string> tallies, IReadOnlyList<WaitItem> waits, IReadOnlyList<string> underway,
+        Func<IReadOnlyList<WaitItem>, string> sentenceFor)
     {
-        Sentence = sentence;
+        _sentenceFor = sentenceFor;
+        Sentence = sentenceFor(waits);
         RoundLines = roundLines;
         Phases = phases;
         Tallies = tallies;
@@ -27,6 +31,8 @@ public sealed class ProjectOverview
 
     /// <summary>The summary sentence under the project's name (G33).</summary>
     public string Sentence { get; }
+
+    public string SentenceFor(IReadOnlyList<WaitItem> shownWaits) => _sentenceFor(shownWaits);
 
     /// <summary>Each round's one line, by its number (C10).</summary>
     public IReadOnlyDictionary<int, string> RoundLines { get; }
@@ -117,13 +123,12 @@ public sealed class ProjectOverview
         // An answer on its way asks nothing of him, so it is said with what Theseus is doing itself, not among the waits (1.6b).
         List<string> delivering = waits.Where(wait => wait.Kind == WaitKind.Delivering).Select(wait => $"{wait.Text}: your answer is on its way.").ToList();
         waits = [.. waits.Where(wait => wait.Kind != WaitKind.Delivering)];
-        string sentence = SentenceOf(file, pieces, waits);
         Dictionary<int, string> roundLines = file.Rounds.ToDictionary(round => round.Number, round => RoundLine(pieces.Where(piece => piece.Round == round.Number).ToList()));
 
         int unplanned = file.Objectives.Count(objective => !objective.IsDone && objective.Workstreams.Count == 0);
 
-        return new ProjectOverview(sentence, roundLines, [.. file.Phases.Select(phase => Cell(phase, pieces))],
-            TalliesOf(file, pieces, accepted), waits, [.. underway ?? [], .. delivering])
+        return new ProjectOverview(roundLines, [.. file.Phases.Select(phase => Cell(phase, pieces))],
+            TalliesOf(file, pieces, accepted), waits, [.. underway ?? [], .. delivering], shownWaits => SentenceOf(file, pieces, shownWaits))
         {
             ClearUpNotice = clearUpNotice,
             Others = [.. asks.Where(ask => ask.Phase is null && ask.Item.Who is not null).Select(ask => ask.Item)],
@@ -359,7 +364,7 @@ public sealed class ProjectOverview
         };
     }
 
-    private static string SentenceOf(ProjectFile file, IReadOnlyList<PieceOfWork> pieces, List<WaitItem> waits)
+    private static string SentenceOf(ProjectFile file, IReadOnlyList<PieceOfWork> pieces, IReadOnlyList<WaitItem> waits)
     {
         IReadOnlyList<ProjectRound> rounds = file.Rounds;
         ProjectRound latest = rounds[^1];

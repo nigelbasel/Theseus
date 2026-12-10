@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Theseus.Model.Projects;
 
 namespace Theseus.Infrastructure.Platform.Edge;
@@ -6,7 +9,7 @@ namespace Theseus.Infrastructure.Platform.Edge;
 /// Prints a page to PDF in Microsoft Edge, headless and offline, as the diagrams are drawn. The page is written to a
 /// folder of Theseus's own and removed once printed, so nothing but the PDF lands beside the report.
 /// </summary>
-public sealed class EdgePdfPrinting : IPdfPrinting
+public sealed partial class EdgePdfPrinting : IPdfPrinting
 {
     private readonly string _folder;
     private readonly Func<string?> _edge;
@@ -40,7 +43,8 @@ public sealed class EdgePdfPrinting : IPdfPrinting
         {
             Directory.CreateDirectory(run);
             await File.WriteAllTextAsync(page, html, cancellation).ConfigureAwait(false);
-            await _run.RunAsync(edge, ArgumentsFor(page, Path.Combine(run, "profile"), printed), cancellation).ConfigureAwait(false);
+            await _run.RunAsync(edge, ArgumentsFor(page, Path.Combine(run, "profile"), printed),
+                (stream, line) => stream == EdgeStream.Errors && IsWhole(printed, line), cancellation).ConfigureAwait(false);
 
             if (!File.Exists(printed) || new FileInfo(printed).Length == 0)
             {
@@ -60,8 +64,8 @@ public sealed class EdgePdfPrinting : IPdfPrinting
         }
         finally
         {
+            await RemoveAsync(run).ConfigureAwait(false);
             _oneAtATime.Release();
-            Remove(run);
         }
     }
 
@@ -70,20 +74,32 @@ public sealed class EdgePdfPrinting : IPdfPrinting
         [.. _run.LockedDown(profile), "--no-pdf-header-footer", "--print-to-pdf-no-header", "--virtual-time-budget=10000",
             $"--print-to-pdf={pdf}", new Uri(page).AbsoluteUri];
 
-    private static void Remove(string folder)
+    private static bool IsWhole(string pdf, string line) =>
+        BytesWritten().Match(line) is { Success: true } said
+        && new FileInfo(pdf) is { Exists: true } file
+        && file.Length == long.Parse(said.Groups[1].Value, CultureInfo.InvariantCulture);
+
+    [GeneratedRegex(@"^(\d+) bytes written to file ")]
+    private static partial Regex BytesWritten();
+
+    // Windows can hold the files of an Edge just ended for a moment after it has gone.
+    private static async Task RemoveAsync(string folder)
     {
-        try
+        for (Stopwatch waited = Stopwatch.StartNew(); waited.Elapsed < TimeSpan.FromMinutes(1);)
         {
-            if (Directory.Exists(folder))
+            try
             {
-                Directory.Delete(folder, recursive: true);
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+
+                return;
             }
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
+            catch (Exception held) when (held is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(100).ConfigureAwait(false);
+            }
         }
     }
 }

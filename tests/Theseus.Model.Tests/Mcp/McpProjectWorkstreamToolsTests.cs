@@ -562,6 +562,24 @@ public class McpProjectWorkstreamToolsTests
         });
     }
 
+    [Test]
+    public void ProposeFromACardNoProjectPlacesYet_BeforeAnyProjectIsRead_IsRefused_AndMakesNoAdHocCard()
+    {
+        _cards = [Card("lead", null)];
+        _handler.MemberOf = _ => null;
+        _handler.ProjectsRead = () => false;
+
+        JsonNode result = Propose("New piece", objective: "1.6", slug: "new-piece");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(IsError(result), Is.True);
+            Assert.That(Text(result), Does.StartWith(ProjectTools.StillReading));
+            Assert.That(_proposals.Pending, Is.Empty, "nothing waits on the main board for the user");
+            Assert.That(_created, Is.Empty);
+        });
+    }
+
     private JsonNode Propose(string title, string? objective, string? slug, bool startNow = false, string session = "lead-session")
     {
         string brief = Path.Combine(_directory, "work", slug ?? "ad-hoc", "BRIEF.md");
