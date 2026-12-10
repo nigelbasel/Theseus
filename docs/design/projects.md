@@ -1446,7 +1446,7 @@ sequenceDiagram
     User->>Window: Accept
     Window->>Shell: Confirm(link)
     Shell->>Desk: Confirmed(link)
-    Desk->>Desk: ReportGate.IsFinished(link, objective)
+    Desk->>Desk: accepted by the user, not between steps
     Desk->>Accept: Accepted(project, objective, report, text, day)
     Accept->>Ticks: tick what the Delivers line names
     Ticks->>Shell: WriteProjectFile, tick each, the report as evidence
@@ -1462,9 +1462,9 @@ sequenceDiagram
     end
 ```
 
-The finished report's first line names what it delivered, as `Delivers:` followed by criteria numbers. Accepting it
-ticks exactly those, each with the report as its evidence. A criterion already ticked keeps its own evidence, a number
-the file does not have is reported, never guessed, and the objective is marked Done only when every criterion is ticked.
+The report's opening names what it delivered, as `Delivers:` followed by criteria numbers. The user's acceptance of a
+report ticks exactly those, each with the report as its evidence. A criterion already ticked keeps its own evidence, a number
+the file does not have is reported, never guessed, a line that cannot be read is said on the board, and the objective is marked Done only when every criterion is ticked.
 
 ### Sending a report back
 

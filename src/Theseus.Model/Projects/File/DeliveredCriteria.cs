@@ -1,32 +1,90 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Theseus.Model.Projects;
 
-/// <summary>
-/// The criteria a report says it delivered, from its <c>Delivers:</c> line, each named by its objective and its place:
-/// <c>Delivers: 4.1.1, 4.1.3</c> is criteria 1 and 3 of objective 4.1. A report with no such line delivers nothing.
-/// </summary>
 public sealed partial class DeliveredCriteria
 {
-    /// <summary>Reads a report's text.</summary>
     public DeliveredCriteria(string report)
     {
         ArgumentNullException.ThrowIfNull(report);
 
-        string? line = report.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
-            .Select(each => each.Trim().Replace("**", string.Empty, StringComparison.Ordinal))
-            .FirstOrDefault(each => each.StartsWith("Delivers:", StringComparison.OrdinalIgnoreCase));
-
-        Criteria = line is null
-            ? []
-            : [.. Named().Matches(line["Delivers:".Length..]).Select(match => new DeliveredCriterion(
-                $"{match.Groups[1].Value}.{match.Groups[2].Value}",
-                int.Parse(match.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture))).Distinct()];
+        string? named = Statement(report);
+        Criteria = named is null ? [] : [.. Named().Matches(named).SelectMany(Each).Distinct()];
+        IsUnreadable = Criteria.Count == 0 && named?.StartsWith("none", StringComparison.OrdinalIgnoreCase) != true;
     }
 
-    /// <summary>Each criterion named, in the order written, once.</summary>
     public IReadOnlyList<DeliveredCriterion> Criteria { get; }
 
-    [GeneratedRegex(@"(?<![\d.])(\d+)\.(\d+)\.(\d+)(?![\d.])")]
+    public bool IsUnreadable { get; }
+
+    private static string? Statement(string report)
+    {
+        List<string> lines = Unfenced(report);
+        int at = lines.FindIndex(line => Opening().IsMatch(line));
+
+        if (at < 0)
+        {
+            return null;
+        }
+
+        string statement = Opening().Match(lines[at]).Groups["rest"].Value.Trim();
+        bool hasItsOwnBlock = statement.Length == 0;
+
+        foreach (string line in lines.Skip(at + 1))
+        {
+            bool isBlank = line.Trim().Length == 0;
+
+            if (isBlank && hasItsOwnBlock && statement.Length == 0)
+            {
+                continue;
+            }
+
+            if (isBlank || line.TrimStart().StartsWith('#') || (!hasItsOwnBlock && !statement.EndsWith(',')))
+            {
+                break;
+            }
+
+            statement = $"{statement}, {line.Trim().TrimStart('-', '*', ' ')}".TrimStart(',', ' ');
+        }
+
+        return statement;
+    }
+
+    private static List<string> Unfenced(string report)
+    {
+        List<string> lines = [];
+        bool fenced = false;
+
+        foreach (string line in report.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        {
+            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
+            {
+                fenced = !fenced;
+            }
+            else if (!fenced)
+            {
+                lines.Add(line);
+            }
+        }
+
+        return lines;
+    }
+
+    private static IEnumerable<DeliveredCriterion> Each(Match match)
+    {
+        string objective = match.Groups["objective"].Value;
+        int first = Number(match.Groups["first"].Value);
+        int last = match.Groups["last"].Success ? Number(match.Groups["last"].Value) : first;
+
+        return Enumerable.Range(first, Math.Clamp(last - first + 1, 1, 100)).Select(place => new DeliveredCriterion(objective, place));
+    }
+
+    private static int Number(string digits) => int.Parse(digits, CultureInfo.InvariantCulture);
+
+    [GeneratedRegex(@"^[\s>#*_-]*Delivers(?:[*_]*\s*:[*_]*(?<rest>.*)|(?<=#+\s+[*_]*Delivers)[*_]*(?<rest>)\s*)$", RegexOptions.IgnoreCase)]
+    private static partial Regex Opening();
+
+    [GeneratedRegex(@"(?<![\d.])(?<objective>\d+\.\d+)\.(?<first>\d{1,4})(?!\d|\.\d)(?:(?:[-\u2013]|\s*(?:[-\u2013]|\bto\b)\s*\k<objective>\.)(?<last>\d{1,4})(?!\w|\.\d))?")]
     private static partial Regex Named();
 }

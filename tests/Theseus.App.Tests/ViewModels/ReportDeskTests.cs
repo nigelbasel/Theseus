@@ -29,6 +29,7 @@ public class ReportDeskTests
     private readonly List<string> _notices = [];
     private Func<string, Task<IReadOnlyList<DiagramFault>>>? _diagramFaults;
     private string _folder = string.Empty;
+    private string _plan = Plan();
 
     [SetUp]
     public void SetUp()
@@ -43,6 +44,7 @@ public class ReportDeskTests
         _running.Clear();
         _role = WorkstreamRole.None;
         _reading = Reading();
+        _plan = Plan();
         _notices.Clear();
         _diagramFaults = null;
     }
@@ -50,9 +52,11 @@ public class ReportDeskTests
     [TearDown]
     public void TearDown() => Directory.Delete(_folder, recursive: true);
 
-    private static ProjectFileReading Reading(string criterion = "- [ ] One.") => ProjectFileReader.Read("p", TestProjectsFolder.ProjectText("P", body:
+    private static ProjectFileReading Reading(string criterion = "- [ ] One.") => ProjectFileReader.Read("p", Plan(criterion));
+
+    private static string Plan(string criterion = "- [ ] One.") => TestProjectsFolder.ProjectText("P", body:
         $"## Phase 1: Easy (Under way)\n\n### Objective 1.1: Plan (Under way)\n{criterion}\n\n**Pipeline:** freeform\n" + Table
-        + "| first | first | nigel/first | Theseus |\n| second | second | nigel/second | Theseus |\n"));
+        + "| first | first | nigel/first | Theseus |\n| second | second | nigel/second | Theseus |\n");
 
     private static Link Report(string from) =>
         new($"lk-{from}", LinkKind.ReportsBack, from, "lead", Nine, "board",
@@ -73,7 +77,7 @@ public class ReportDeskTests
         },
         Confirm = _ => null,
         Reject = (_, _) => null,
-        WriteProjectFile = (_, edit) => edit(string.Empty),
+        WriteProjectFile = (_, edit) => _plan = edit(_plan),
         PieceEvents = () => null,
         Now = () => Nine,
         CardOfPiece = (_, slug) => slug,
@@ -207,6 +211,55 @@ public class ReportDeskTests
         Desk().Confirmed(AcceptedByTheUser());
 
         Assert.That(_delivered, Is.Empty, "its job ends with its report");
+    }
+
+    [TestCase("Delivers: all of the brief")]
+    [TestCase("# Report")]
+    public void AnAcceptedReport_WhoseDeliversLineCannotBeRead_SaysSo(string report)
+    {
+        Link link = AcceptedWith(report);
+
+        Desk().Confirmed(link);
+
+        Assert.That(_notices.Single(), Does.Contain("First step's report was accepted, but its Delivers line cannot be read"));
+    }
+
+    [Test]
+    public void AnAcceptedReport_NamingACriterionThePlanDoesNotHave_SaysSo()
+    {
+        Link link = AcceptedWith("Delivers: 1.1.9");
+
+        Desk().Confirmed(link);
+
+        Assert.That(_notices.Single(), Does.Contain("project.md has no criterion 1.1.9"));
+    }
+
+    [Test]
+    public void AReportTheUserAccepts_TicksWhatItNames_ThoughAnotherStepHasNotReported()
+    {
+        Link link = AcceptedWith("# Report\n\n**Delivers:** 1.1.1");
+
+        Desk().Confirmed(link);
+
+        Assert.That(_plan, Does.Contain("- [x] One."));
+    }
+
+    [Test]
+    public void AReportTheseusAcceptedBetweenSteps_TicksNothing()
+    {
+        Link link = AcceptedWith("Delivers: 1.1.1") with { SatisfiedBy = LinkBook.AcceptedBetweenSteps };
+
+        Desk().Confirmed(link);
+
+        Assert.That(_plan, Does.Contain("- [ ] One."), "only the user's acceptance ticks");
+    }
+
+    private Link AcceptedWith(string report)
+    {
+        string document = Path.Combine(_folder, "first-REPORT.md");
+        File.WriteAllText(document, report);
+
+        return AcceptedByTheUser() with { LatestReport = AcceptedByTheUser().LatestReport! with { Document = document } };
     }
 
     private static Link AcceptedByTheUser() => Report("first") with { SatisfiedUtc = Nine, SatisfiedBy = "board" };

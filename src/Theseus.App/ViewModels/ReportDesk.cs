@@ -145,8 +145,13 @@ public sealed class ReportDesk
         int left = objective.Criteria.Count - objective.TickedCount;
         List<string> said = [];
 
-        if (_gate.IsFinished(link, objective, _shell.Links()) && Read(report.Document) is { } text)
+        if (link.SatisfiedBy != LinkBook.AcceptedBetweenSteps && Read(report.Document) is { } text)
         {
+            if (new DeliveredCriteria(text).IsUnreadable)
+            {
+                said.Add($"{_shell.TitleOf(link.From)}'s report was accepted, but its Delivers line cannot be read, so nothing was ticked: {report.Document}");
+            }
+
             (string ticked, int? notTicked) = TickFinished(place.Project, objective, report.Document, text);
             said.Add(ticked);
             left = notTicked ?? left;
@@ -171,10 +176,13 @@ public sealed class ReportDesk
             FinishedReportOutcome outcome = new AcceptFinishedReport(_shell.WriteProjectFile, _shell.PieceEvents())
                 .Accepted(project, objective.Number, document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime));
             string ticked = outcome.Ticks.Ticked.Count.ToString(CultureInfo.InvariantCulture);
+            string missing = outcome.Ticks.NotFound.Count == 0
+                ? string.Empty
+                : $" project.md has no criterion {string.Join(", ", outcome.Ticks.NotFound)}, which the report names.";
 
-            return (outcome.IsDone
+            return ((outcome.IsDone
                 ? $"Objective {objective.Number} is Done; {ticked} of its criteria ticked from the report."
-                : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.",
+                : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.") + missing,
                 outcome.NotTicked);
         }
         catch (ProjectEditRefusedException refused)
