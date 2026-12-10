@@ -568,6 +568,7 @@ classDiagram
         bool IsUnreadable
     }
     class JsonLinesLog~T~ {
+        JsonLinesLog(path, onlyWriter)
         Append(records) bool
         Read() records
     }
@@ -617,7 +618,9 @@ stores can never hold two copies of one file. `JsonDocumentStore<T>` reads its f
 is the truth for a file only Theseus writes. `GuardedFile` never reads an unreadable file as empty: its failure mode
 says whether the store refuses writes, uses defaults, or opens in its safest state, and the problem shows in the
 store-health bar. `JsonLinesLog<T>` appends to a line log such as the run log or the piece event log, and re-reads only
-when the file's stamp changes. `DataSnapshots` copies the data folder and restores a copy at the next start;
+when the file's stamp changes. A log only Theseus writes, the run log and the work log, is made with `onlyWriter`: it
+is read once and then kept in memory with each append, so a tool call that reads it, such as `whoami` or a session's
+lookup, never waits for the disk. `DataSnapshots` copies the data folder and restores a copy at the next start;
 `MigrationRunner` brings the folder up to the build's data version.
 
 ### Adapters in Infrastructure
