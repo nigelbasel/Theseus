@@ -1211,9 +1211,9 @@ Figure 28. Stopping a session with its handover. Requests expire after four hour
 interrupt the next morning.
 
 Some sessions end by themselves once idle for half a minute with no question of their own open: a verifier once it has
-filed its report, a scenario writer once it has written its scenarios, a card that reports back once its report is
-accepted, and, in an unattended project, a card that has filed its report and written its handoff. A project's lead
-never ends by itself.
+filed its report, a scenario writer once it has written its scenarios, and any other card once it has filed every report
+and handover it owes. A project's lead never ends by itself. When you accept a project card's report while its objective
+still has unticked criteria and no other card of that objective is running, the card is started again to carry on.
 
 ## Projects and the project view
 

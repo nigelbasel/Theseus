@@ -115,6 +115,8 @@ public sealed class LinksModule(StartupState startup)
                                  && shell.CheckRecords.Of(step.RecordsFolder).Read().IsConverged,
         MemberOf = shell.MemberOf,
         ReadingOf = shell.ProjectReadingOf,
+        IsRunning = key => shell.Board.Card(key)?.IsLive == true,
+        RoleOf = key => shell.Board.Card(key)?.Workstream.Role ?? WorkstreamRole.None,
     };
 
     private static void NotAQuestion(ShellViewModel shell, string key)

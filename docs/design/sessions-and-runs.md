@@ -1364,8 +1364,7 @@ sequenceDiagram
 
 A card that has delivered what it was for is asked to hand over and close like any stopped card, so finished sessions
 do not sit idle holding a slot: a verifier once it has filed its report, a scenario writer once its scenarios are
-written, an ordinary card once its report is accepted, and, in an unattended project, once its report is filed and its
-handoff written. Nothing ends a project's lead, or a card with a stop or a tell waiting or an open question.
+written, and an ordinary card once it has filed every report and handover it owes, or its report is accepted. Nothing ends a project's lead, or a card with a stop or a tell waiting or an open question.
 
 ### Carrying on after a network error
 

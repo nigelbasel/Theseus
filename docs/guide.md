@@ -339,8 +339,9 @@ stateDiagram-v2
 The diagram shows a card's life. Paused and Blocked are marks that can sit on any card with no session.
 
 Some sessions end by themselves once they have been idle for half a minute with nothing left to ask: a verifier once
-it has filed its report, a scenario writer once it has written its scenarios, and a card that reports back once you have
-accepted its report. A project's lead never ends by itself.
+it has filed its report, a scenario writer once it has written its scenarios, and any other card once it has filed
+every report and handover it owes. A project's lead never ends by itself. Accepting a project card's report starts it
+again when its objective still has unticked criteria and no other card of that objective is running.
 
 **To run a card without a tab**, set its menu's **Headless > Run mode** to **Headless**. To run all of an objective's
 cards without a tab, right-click its heading in the project view and choose **Run its cards headless**, or tick that box

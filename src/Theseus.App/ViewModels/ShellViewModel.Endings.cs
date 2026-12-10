@@ -91,7 +91,6 @@ public sealed partial class ShellViewModel
 
         IReadOnlyList<Link> links = Chains?.AllLinks ?? [];
         HashSet<string> leads = ProjectLeadKeys();
-        IReadOnlyList<string> unattended = _settings.Read().UnattendedProjects;
 
         foreach (WorkstreamCardViewModel card in Board.Cards)
         {
@@ -113,8 +112,6 @@ public sealed partial class ShellViewModel
                 QuestionOpen = Questions.Read(sessionId) is not null,
                 IsLead = leads.Contains(card.Key),
                 ScenariosWrittenUtc = card.Workstream.Role == WorkstreamRole.ScenarioWriter ? ScenariosWritten(card.Workstream.WorkingDirectory) : null,
-                Unattended = UnattendedProjects.IsOn(card.Workstream.Project, unattended),
-                HandoffWrittenUtc = WrittenUtc(HandoffPath.For(card.Workstream)),
             };
 
             if (CardEnding.Decide(facts, now) is not { } reason)
@@ -207,18 +204,6 @@ public sealed partial class ShellViewModel
                 : $"Told to carry on after a network error, try {tries + 1} of {TransportResume.Cap}";
             _stores.CardEvents.Append(new CardEvent(now, card.Key, said) { Kind = CardEventKind.ToldToCarryOn });
             TheseusLog.Information("{Workstream}: {Resume}", card.Key, said);
-        }
-    }
-
-    private static DateTimeOffset? WrittenUtc(string path)
-    {
-        try
-        {
-            return File.Exists(path) ? new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero) : null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return null;
         }
     }
 

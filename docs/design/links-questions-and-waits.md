@@ -541,6 +541,9 @@ sequenceDiagram
     else satisfied
         Chains->>Shell: ReportConfirmed(link)
         Shell->>Desk: Confirmed(link), ticks the objective when it finishes it
+        opt criteria left, and no other card of the objective running
+            Desk->>Shell: Deliver(writer, carry on)
+        end
         Shell->>Tells: Tell(reader, OwnerEvents.Confirmed)
         alt reader running
             Tells-->>Shell: queued for its next turn
@@ -555,7 +558,9 @@ sequenceDiagram
 
 Only the user confirms an owner-gated report. Accepting a report back to a stopped parent in a project starts the parent
 with the news, resuming its pause first; if the start is refused the pause is put back and a warning shown. Accepting a
-hand-over never starts anything, it only tells the card. A verifier's job ends with its accepted report, so it is
+hand-over never starts anything, it only tells the card. A writer whose objective still has unticked criteria is told
+to carry on, or started again, unless another card of the objective runs, Theseus accepted the report between steps, or
+the writer is a verifier or scenario writer. A verifier's job ends with its accepted report, so it is
 stopped.
 
 ### The user sends a report back

@@ -89,8 +89,11 @@ it has been idle for half a minute with no question of its own unanswered. Its c
 | Card | Ends once |
 |---|---|
 | A verifier | It has filed its report. |
-| A card that reports back | You have accepted its report, and no work has been handed to it since. |
+| Any other card | It has filed every report and handover it owes, and no work has been handed to it since. Its report waits on the board for you. |
 | A scenario writer | It has written its scenarios. |
+
+When you accept a project card's report while its objective still has unticked criteria, and no other card
+of that objective is running, the card is started again to carry on from its handover.
 
 A project's lead never ends by itself. A project's sessions can also stop its verifiers and scenario
 writers themselves, as they can stop any other card of the project.
