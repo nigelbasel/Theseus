@@ -129,9 +129,26 @@ public class RunLogTests
         _log.Append(run);
         _ = _log.Read();
 
-        new RunLog(_path).AppendEnd(new RunEnd(run.Id, DateTimeOffset.UtcNow, 0, SessionExitReason.ClosedCleanly));
+        _log.AppendEnd(new RunEnd(run.Id, DateTimeOffset.UtcNow, 0, SessionExitReason.ClosedCleanly));
 
         Assert.That(_log.Read().Single().ExitReason, Is.EqualTo(SessionExitReason.ClosedCleanly));
+    }
+
+    [Test]
+    public void OnceRead_TheLogAnswersFromMemory_WithWhatItAppendedSince_AndReadsNoFile()
+    {
+        SessionRun first = Run();
+        _log.Append(first);
+        _ = _log.Read();
+        SessionRun second = Run();
+        _log.Append(second);
+        _log.AppendEnd(new RunEnd(first.Id, DateTimeOffset.UtcNow, 0, SessionExitReason.ClosedCleanly));
+        File.Delete(_path);
+
+        IReadOnlyList<SessionRun> runs = _log.Read();
+
+        Assert.That(runs.Select(run => (run.Id, run.ExitReason)),
+            Is.EqualTo(new[] { (first.Id, SessionExitReason.ClosedCleanly), (second.Id, SessionExitReason.Unknown) }));
     }
 
     [Test]

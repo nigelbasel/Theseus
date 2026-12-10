@@ -12,7 +12,7 @@ public sealed class WorkLog
     private readonly JsonLinesLog<WorkMark> _log;
 
     /// <summary>Creates a log over a file.</summary>
-    public WorkLog(string filePath) => _log = new JsonLinesLog<WorkMark>(filePath);
+    public WorkLog(string filePath) => _log = new JsonLinesLog<WorkMark>(filePath, onlyWriter: true);
 
     /// <summary>Where the log is.</summary>
     public string FilePath => _log.FilePath;
