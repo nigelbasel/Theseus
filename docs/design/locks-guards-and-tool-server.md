@@ -653,7 +653,8 @@ The planner lets a small request pass a large one, so one long test run does not
 stop a large request waiting for ever, a waiter passed twice has what it needs held back as if already granted. A
 reservation that would itself close a cycle is not made. The planner runs on every change and every sweep.
 
-`MemoryBudget` governs process holds that need SQL containers, a build slot or a docker build. It starts from free memory,
+`MemoryBudget` governs process holds that need SQL containers, a build slot, a docker build or the `memory` resource,
+which clashes with nothing: Theseus's own suites claim only that, so they wait for memory and for nothing else. It starts from free memory,
 less the floor, less what each run already granted is still expected to take: its expected size, less how far free memory
 has fallen since it was granted. Each admitted run takes its size from what is left. Once one run does not fit, no later
 run is admitted in that pass, so memory goes in queue order. A run granted by memory records free memory at its grant
@@ -1739,12 +1740,14 @@ sequenceDiagram
         G->>H: GET /locks/
         H-->>G: the listing
         G-->>C: allow, saying who holds the lock if another session does
+    else a Theseus suite outside the script
+        G-->>C: deny, saying it waits for free memory and takes no lock
     else a unit test run or an exempt command
         G-->>C: allow
     end
 ```
 
-The guard sees only the command line. It refuses any segment that matches a command class and does not itself run the
+The guard sees only the command line and the folder it runs in. It refuses any segment that matches a command class and does not itself run the
 lock script, so mentioning the script in a commit message neither refuses a harmless command nor excuses an unlocked
 one. In PowerShell it also refuses a bare `bash`, which is WSL's and would see a different process table.
 

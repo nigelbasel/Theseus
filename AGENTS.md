@@ -51,7 +51,8 @@ dotnet test Theseus.slnx
 
 - `global.json` pins the SDK (a .NET 11 release candidate). Do not change it to make a build pass.
 - `Directory.Build.props` sets `TreatWarningsAsErrors`. A warning is a failure; fix it, do not suppress it.
-- The tests start no containers and need no lock.
+- The tests start no containers and take no lock, but the tests-lock guard, where it is installed, has them start through
+  `ndc-test-lock.sh`, so that they wait for free memory.
 - CI (`.github/workflows/ci.yml`) builds and tests every pull request, and every push to `main` or to the project's
   primary branch, on `windows-latest`. A push to `main` that passes is published as a release with the MSI; a push to
   the primary branch that passes is published as a pre-release. A pull request is never published.

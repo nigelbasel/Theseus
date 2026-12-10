@@ -2,7 +2,7 @@
 // solution-wide builds that do not go through ~/.claude/bin/ndc-test-lock.sh. Many Claude sessions
 // share this machine; two such runs at once starve each other and fail like real defects. A rule in
 // CLAUDE.md only reaches sessions started after it was written; this hook reaches every session.
-// Theseus.slnx is exempt: its suites start no containers and touch no shared stack.
+// Theseus's own suites take no lock, but start through the script so that they wait for free memory.
 // Override for one command by setting NDC_TEST_LOCK_BYPASS=1 in that command (for the lock's own holder).
 //
 // Source of truth: C:\dev\git\Theseus\tools\locks\ndc-test-lock-guard.js, installed to ~/.claude/bin by the
@@ -147,8 +147,10 @@ function viaGitBash(segment) {
 // The command classes Theseus reads too (command-classes.json beside this file), so the two agree on what needs a
 // lock. Without the file the guard still refuses what it always has.
 const BUILT_IN_CLASSES = {
-  exempt: ['Api\\.Mcp\\.Tests', '\\bTheseus\\.slnx\\b'],
+  exempt: ['Api\\.Mcp\\.Tests'],
   classes: [
+    { name: 'theseus-suite', describe: 'a Theseus test suite',
+      pattern: 'dotnet(\\.exe)?\\s+(test|vstest)\\b[^\\n;&|]*\\bTheseus\\.([^\\s;&|"\']*Tests|slnx)\\b' },
     { name: 'container-suite', describe: 'a container-backed test suite (or a whole-solution test run)',
       pattern: 'dotnet(\\.exe)?\\s+test\\b[^\\n;&|]*(Api\\.Tests|Api\\.[A-Za-z]+\\.Tests|Persistence\\.?Tests|IntegrationTests|Content\\.Service\\.UnitTests|\\.slnf?\\b)' },
     { name: 'compose-build', describe: 'a docker compose build',
@@ -175,6 +177,36 @@ function classify(command) {
   return file.classes.filter(entry => new RegExp(entry.pattern, 'i').test(text));
 }
 
+function inTheseusTree(folder) {
+  const path = require('path');
+  let current = path.resolve(folder);
+  while (!require('fs').existsSync(path.join(current, 'Theseus.slnx'))) {
+    if (path.dirname(current) === current) {
+      return false;
+    }
+    current = path.dirname(current);
+  }
+  return true;
+}
+
+// Whether a segment runs tests without naming what, such as "dotnet test" alone or over a shell variable, from a
+// folder of the Theseus source.
+function runsUnnamedTheseusSuite(segments, startFolder) {
+  const path = require('path');
+  let folder = startFolder;
+  for (const segment of segments) {
+    const change = /^\s*(?:cd|pushd|Set-Location)\s+(?:"([^"]+)"|'([^']+)'|(\S+))/i.exec(segment);
+    if (change) {
+      const target = (change[1] ?? change[2] ?? change[3]).replace(/^\/([a-z])\//i, '$1:/');
+      folder = path.resolve(folder || '.', target);
+    } else if (folder && /\bdotnet(\.exe)?\s+test\b/i.test(segment)
+        && !/Tests\b|\.(sln[xf]?|csproj|dll)\b/i.test(segment) && inTheseusTree(folder)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 let raw = '';
 process.stdin.on('data', chunk => { raw += chunk; });
 process.stdin.on('end', () => {
@@ -185,10 +217,12 @@ process.stdin.on('end', () => {
 
   let command = '';
   let toolName = '';
+  let folder = '';
   try {
     const input = JSON.parse(raw);
     toolName = String(input.tool_name || '');
     command = String((input.tool_input || {}).command || '');
+    folder = String(input.cwd || '');
   } catch {
     process.exit(0);
   }
@@ -209,7 +243,8 @@ process.stdin.on('end', () => {
   // it is still checked: mentioning the script must neither refuse a harmless command nor excuse an unlocked one.
   const segments = quotingIsSimple(command) ? splitOutsideQuotes(command) : command.split(/\r?\n|&&|\|\||;|\|/);
   const lockRuns = segments.filter(runsLockScript);
-  const rest = segments.filter(segment => !runsLockScript(segment)).join('\n');
+  const unlocked = segments.filter(segment => !runsLockScript(segment));
+  const rest = unlocked.join('\n');
 
   if (lockRuns.length > 0 && toolName === 'PowerShell' && !lockRuns.every(viaGitBash)) {
     deny(
@@ -227,9 +262,11 @@ process.stdin.on('end', () => {
     : process.exit(0);
 
   const matched = classify(rest);
+  const unnamed = runsUnnamedTheseusSuite(unlocked, folder);
+  const theseusOnly = matched.every(entry => entry.name === 'theseus-suite') && (matched.length > 0 || unnamed);
   const what = matched.length > 0 ? matched[0].describe : null;
 
-  if (!what) {
+  if (!what && !unnamed) {
     lockedOrNothing();
     return;
   }
@@ -237,6 +274,17 @@ process.stdin.on('end', () => {
   const runner = toolName === 'PowerShell'
     ? '& "C:\\Program Files\\Git\\bin\\bash.exe" "$HOME/.claude/bin/ndc-test-lock.sh"'
     : 'bash ~/.claude/bin/ndc-test-lock.sh';
+
+  if (theseusOnly) {
+    deny(
+      'Blocked: a Theseus test suite starts only when the machine has enough free memory, because Claude Code stops ' +
+      'background commands when memory runs low. It takes no lock, so it runs beside other suites.\n' +
+      'Run it as, naming the project or Theseus.slnx:\n' +
+      `  ${runner} run "<your session name>" "<suite>" -- dotnet test <project> --no-build\n` +
+      `If there is not enough memory yet, ${runner} queue "<your session name>" "<suite>" -- <the same command> ` +
+      'returns at once from a session Theseus launched, and Theseus tells you when to start it with run --token. ' +
+      'Tell the user you are waiting.');
+  }
 
   deny(
     `Blocked: ${what} must run through the machine-wide lock, because other Claude sessions share ` +

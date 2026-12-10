@@ -257,6 +257,38 @@ public class LockScriptTests
     }
 
     [Test]
+    public void Wait_FromASessionTheseusLaunched_QueuesInstead_AndLeavesNothingWaiting()
+    {
+        HoldTestsLock();
+
+        (int code, string output) = Script("wait \"KITE-1190\" \"Api.Contacts.Tests\" --wait 5400 -- bash -c 'exit 0'", LaunchedSession());
+
+        Assert.That(code, Is.EqualTo(1), "not granted, so a chained run does not start: " + output);
+        Assert.That(output, Does.Contain("queued instead of waiting"));
+        Assert.That(_book.Snapshot().Single(ticket => ticket.Who == "KITE-1190").Told, Is.True);
+    }
+
+    [Test]
+    public void Wait_FromASessionTheseusLaunched_IsGrantedAtOnce_WhenNothingIsInTheWay()
+    {
+        (int code, string output) = Script("wait \"KITE-1190\" \"Api.Contacts.Tests\"", LaunchedSession());
+
+        Assert.That(code, Is.Zero, output);
+        Assert.That(output, Does.Contain($"Token: {_book.Snapshot().Single().Token}"));
+    }
+
+    [Test]
+    public void ATheseusSuite_RunsBesideTheTestsLock()
+    {
+        HoldTestsLock();
+
+        (int code, string output) = Script("run \"Board card\" \"App tests\" -- bash -c 'exit 4; dotnet test tests/Theseus.App.Tests'");
+
+        Assert.That(code, Is.EqualTo(4), output);
+        Assert.That(output, Does.Contain("LOCK HELD (memory)"));
+    }
+
+    [Test]
     public void Queue_AskedAgainOnceGranted_SaysSoWithoutAnEmptyToken()
     {
         Directory.CreateDirectory(_directory);
@@ -348,6 +380,9 @@ public class LockScriptTests
         Assert.That(_book.RecentRuns().Select(run => run.ExitCode), Is.EqualTo(new[] { 0, 3 }));
         Assert.That(_book.Snapshot(), Is.Empty);
     }
+
+    private static Dictionary<string, string> LaunchedSession() =>
+        new() { ["THESEUS_SESSION_ID"] = "5b0c9d2e-session", ["THESEUS_CARD"] = "contacts-card" };
 
     private string LegacyLockDirectory => Path.Combine(_directory, "kite-test.lock");
 

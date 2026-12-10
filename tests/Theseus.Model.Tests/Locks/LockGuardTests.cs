@@ -11,11 +11,48 @@ namespace Theseus.Tests.Locks;
 public class LockGuardTests
 {
     [TestCase("dotnet build Theseus.slnx -c Debug")]
-    [TestCase("cd /c/dev/git/Theseus && dotnet test Theseus.slnx --no-build --logger \"console;verbosity=detailed\"")]
     [TestCase("dotnet build C:/dev/git/Theseus/Theseus.slnx")]
-    public void TheseusSolution_IsAllowedWithoutTheLock(string command)
+    [TestCase("dotnet build tests/Theseus.App.Tests")]
+    public void ATheseusBuild_IsAllowedWithoutTheScript(string command)
     {
         Assert.That(Guard(command), Does.Not.Contain("\"deny\""));
+    }
+
+    [TestCase("cd /c/dev/git/Theseus && dotnet test Theseus.slnx --no-build --logger \"console;verbosity=detailed\"")]
+    [TestCase("dotnet test tests/Theseus.App.Tests --no-build --filter FullyQualifiedName~Locks")]
+    [TestCase("dotnet vstest bin/Theseus.Model.Tests.dll")]
+    public void ATheseusSuite_IsRefused_SayingItWaitsForMemoryAndTakesNoLock(string command)
+    {
+        Assert.That(Guard(command), Does.Contain("\"deny\"").And.Contain("free memory").And.Contain("takes no lock"));
+    }
+
+    [TestCase("bash ~/.claude/bin/ndc-test-lock.sh run \"me\" \"App\" -- dotnet test tests/Theseus.App.Tests --no-build")]
+    [TestCase("bash ~/.claude/bin/ndc-test-lock.sh queue \"me\" \"App\" -- dotnet test Theseus.slnx --no-build")]
+    public void ATheseusSuite_ThroughTheScript_IsAllowed(string command)
+    {
+        Assert.That(Guard(command), Does.Not.Contain("\"deny\""));
+    }
+
+    [TestCase("dotnet test --no-build")]
+    [TestCase("for p in tests/*; do dotnet test $p --no-build; done")]
+    public void AnUnnamedTestRun_InATheseusTree_IsRefused(string command)
+    {
+        Assert.That(Guard(command, folder: new SourceTree().Root), Does.Contain("\"deny\"").And.Contain("free memory"));
+    }
+
+    [Test]
+    public void AnUnnamedTestRun_AfterChangingToATheseusTree_IsRefused()
+    {
+        string tests = Path.Combine(new SourceTree().Root, "tests", "Theseus.Model.Tests").Replace('\\', '/');
+
+        Assert.That(Guard($"cd \"{tests}\" && dotnet test --no-build"), Does.Contain("\"deny\""));
+    }
+
+    [TestCase("dotnet test --no-build")]
+    [TestCase("dotnet test Fabrikam.Contacts.UnitTests")]
+    public void ATestRunElsewhere_IsStillAllowed(string command)
+    {
+        Assert.That(Guard(command, folder: Path.GetTempPath()), Does.Not.Contain("\"deny\""));
     }
 
     [TestCase("dotnet build Fabrikam.Messaging.sln")]
@@ -55,7 +92,7 @@ public class LockGuardTests
         Assert.That(Guard(command), Does.Contain("\"deny\""));
     }
 
-    private static string Guard(string command, string tool = "Bash")
+    private static string Guard(string command, string tool = "Bash", string? folder = null)
     {
         string? node = FindNode();
         if (node is null)
@@ -73,7 +110,7 @@ public class LockGuardTests
         start.Environment["THESEUS_LOCKS_URL"] = "http://localhost:1/locks";
 
         using Process process = Process.Start(start)!;
-        process.StandardInput.Write(JsonSerializer.Serialize(new { tool_name = tool, tool_input = new { command } }));
+        process.StandardInput.Write(JsonSerializer.Serialize(new { tool_name = tool, tool_input = new { command }, cwd = folder }));
         process.StandardInput.Close();
         string output = process.StandardOutput.ReadToEnd();
         process.WaitForExit(30_000);

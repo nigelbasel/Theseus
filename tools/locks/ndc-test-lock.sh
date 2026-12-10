@@ -19,6 +19,7 @@
 #       Queue until granted, then print a token. Give the command you will run so Theseus can hold just
 #       what it needs; without it, or a scope, the wait is for the old tests lock. Waiting is separate
 #       from running, so a long wait does not eat the time limit of the background task that runs it.
+#       From a session Theseus launched it queues instead, as "queue" does, and exits 1 unless granted at once.
 #   ndc-test-lock.sh queue "<who>" "<label>" [--scope ...] [--lock <name>] -- <command...>
 #       For a session Theseus launched: join the queue and return at once with a token. No process waits:
 #       Theseus keeps the place for as long as the session lives, and tells the session with its next turn
@@ -262,6 +263,50 @@ take_options() {
   done
 }
 
+# Joins the queue as a session that is told when it is granted, and returns at once.
+queue_told() {
+  local body
+  if [ -z "$lock_name" ] && [ -z "$scope_option" ] && [ -z "$command_text" ]; then
+    lock_name="tests"
+  fi
+  body=$(json lock="$lock_name" who="$who" purpose="$label" cwd="$(pwd -W 2>/dev/null || pwd)" \
+    reason="${NDC_TEST_LOCK_REASON:-}" scope="$scope_option" command="$command_text" again="$again" \
+    root="$(git rev-parse --show-toplevel 2>/dev/null)" commit="$(git rev-parse HEAD 2>/dev/null)" \
+    owner="$THESEUS_SESSION_ID" card="$THESEUS_CARD")
+  call_waiting queue "$body" 0 || return 1
+  TOKEN=$(field token)
+  case "$(field status)" in
+    granted)
+      if [ -z "$TOKEN" ]; then
+        echo "ALREADY GRANTED: a request with this name and label from this folder holds the lock. Theseus tells its session the token with its next turn, if it has not already. $(field detail)"
+        return 0
+      fi
+      echo "LOCK GRANTED at once. Token: $TOKEN"
+      echo "$(field detail)"
+      echo "Start it now, in a fresh background call:"
+      echo "  ndc-test-lock.sh run --token $TOKEN -- ${command_text:-<command...>}"
+      ;;
+    waiting)
+      if [ -z "$TOKEN" ]; then
+        echo "ALREADY QUEUED: a request with this name and label from this folder is already in the queue. $(field detail)"
+        return 0
+      fi
+      echo "QUEUED for the $(field lock) lock. Token: $TOKEN"
+      echo "$(field detail)"
+      echo "Nothing is left waiting: Theseus keeps your place and tells you, with your next turn, when it is granted."
+      echo "You then have 10 minutes to start: ndc-test-lock.sh run --token $TOKEN -- ${command_text:-<command...>}"
+      echo "Tell the user you are queued; never ask the holder to give way. To leave the queue: ndc-test-lock.sh release $TOKEN"
+      ;;
+    ended) echo "LOCK TICKET ENDED: $(field detail)" >&2; return 4 ;;
+    *) echo "LOCK REFUSED: $(field detail)" >&2; return 2 ;;
+  esac
+}
+
+# Whether this session is one Theseus launched, which it can tell when a lock is granted.
+theseus_session() {
+  [ -n "${THESEUS_SESSION_ID:-}" ] && [ -n "${THESEUS_CARD:-}" ]
+}
+
 trap "" PIPE
 
 case "${1:-status}" in
@@ -311,6 +356,12 @@ case "${1:-status}" in
     budget="${NDC_TEST_LOCK_WAIT:-5400}"
     take_options "$@"
     command_text="${ARGS[*]}"
+    if theseus_session; then
+      echo "Theseus launched this session and can tell it when it is granted, so this request is queued instead of waiting. Use 'queue' next time."
+      queue_told || exit $?
+      [ "$(field status)" = "granted" ] && exit 0
+      exit 1
+    fi
     queue "$lock_name" "$who" "$label" "$budget"
     result=$?
     if [ "$result" -eq 0 ]; then
@@ -328,44 +379,11 @@ case "${1:-status}" in
     shift 2 2>/dev/null || true
     take_options "$@"
     command_text="${ARGS[*]}"
-    if [ -z "${THESEUS_SESSION_ID:-}" ] || [ -z "${THESEUS_CARD:-}" ]; then
+    if ! theseus_session; then
       echo "queue needs a session Theseus launched, which it can tell when the lock is granted. Use 'wait', then 'run --token', instead." >&2
       exit 2
     fi
-    if [ -z "$lock_name" ] && [ -z "$scope_option" ] && [ -z "$command_text" ]; then
-      lock_name="tests"
-    fi
-    body=$(json lock="$lock_name" who="$who" purpose="$label" cwd="$(pwd -W 2>/dev/null || pwd)" \
-      reason="${NDC_TEST_LOCK_REASON:-}" scope="$scope_option" command="$command_text" again="$again" \
-      root="$(git rev-parse --show-toplevel 2>/dev/null)" commit="$(git rev-parse HEAD 2>/dev/null)" \
-      owner="$THESEUS_SESSION_ID" card="$THESEUS_CARD")
-    call_waiting queue "$body" 0 || exit 1
-    TOKEN=$(field token)
-    case "$(field status)" in
-      granted)
-        if [ -z "$TOKEN" ]; then
-          echo "ALREADY GRANTED: a request with this name and label from this folder holds the lock. Theseus tells its session the token with its next turn, if it has not already. $(field detail)"
-          exit 0
-        fi
-        echo "LOCK GRANTED at once. Token: $TOKEN"
-        echo "$(field detail)"
-        echo "Start it now, in a fresh background call:"
-        echo "  ndc-test-lock.sh run --token $TOKEN -- ${command_text:-<command...>}"
-        ;;
-      waiting)
-        if [ -z "$TOKEN" ]; then
-          echo "ALREADY QUEUED: a request with this name and label from this folder is already in the queue. $(field detail)"
-          exit 0
-        fi
-        echo "QUEUED for the $(field lock) lock. Token: $TOKEN"
-        echo "$(field detail)"
-        echo "Nothing is left waiting: Theseus keeps your place and tells you, with your next turn, when it is granted."
-        echo "You then have 10 minutes to start: ndc-test-lock.sh run --token $TOKEN -- ${command_text:-<command...>}"
-        echo "Tell the user you are queued; never ask the holder to give way. To leave the queue: ndc-test-lock.sh release $TOKEN"
-        ;;
-      ended) echo "LOCK TICKET ENDED: $(field detail)" >&2; exit 4 ;;
-      *) echo "LOCK REFUSED: $(field detail)" >&2; exit 2 ;;
-    esac
+    queue_told
     ;;
   status)
     listing=$(curl -s -m 10 "$URL/" 2>/dev/null)

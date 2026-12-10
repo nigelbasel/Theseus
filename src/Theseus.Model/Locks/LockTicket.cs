@@ -90,9 +90,9 @@ public sealed record LockTicket(
     /// <summary>How far free memory fell while it held, which is what the run is taken to have used.</summary>
     public long? PeakBytes => FreeAtGrantBytes is { } atGrant && LowestFreeBytes is { } lowest ? Math.Max(0, atGrant - lowest) : null;
 
-    /// <summary>Whether it is granted only while memory allows: a command that starts containers or compiles.</summary>
+    /// <summary>Whether it is granted only while memory allows: a command that starts containers or compiles, or a suite that waits only for memory.</summary>
     public bool GrantedByMemory =>
-        Mode == HoldMode.Process && (Needs(ResourceTable.SqlContainers) || Needs(ResourceTable.CpuBuild) || Needs(ResourceTable.DockerBuild));
+        Mode == HoldMode.Process && (Needs(ResourceTable.SqlContainers) || Needs(ResourceTable.CpuBuild) || Needs(ResourceTable.DockerBuild) || Needs(ResourceTable.Memory));
 
     public bool Needs(string resource) =>
         Claims.Any(claim => string.Equals(claim.Resource, resource, StringComparison.Ordinal));
