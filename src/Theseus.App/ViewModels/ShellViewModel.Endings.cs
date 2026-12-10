@@ -1,4 +1,3 @@
-using System.IO;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
@@ -93,7 +92,8 @@ public sealed partial class ShellViewModel
                                  || Tells.Waiting.Waiting(sessionId) is not null,
                 QuestionOpen = Questions.Read(sessionId) is not null,
                 IsLead = leads.Contains(card.Key),
-                ScenariosWrittenUtc = card.Workstream.Role == WorkstreamRole.ScenarioWriter ? ScenariosWritten(card.Workstream.WorkingDirectory) : null,
+                ScenariosWrittenUtc = card.Workstream.Role == WorkstreamRole.ScenarioWriter ? new ScenarioFolder(card.Workstream.WorkingDirectory,
+                    unreadable => TheseusLog.Debug("Could not read the scenarios of {Card}: {Reason}", card.Key, unreadable.Message)).LastWrittenUtc() : null,
             };
 
             if (CardEnding.Decide(facts, now) is not { } reason)
@@ -218,32 +218,5 @@ public sealed partial class ShellViewModel
             .. _projectReads.Current.Select(reading => reading.File).OfType<ProjectFile>()
                 .Select(file => ProjectLead.KeyOf(file, chosen)).OfType<string>(),
         ];
-    }
-
-    // The newest scenario a writer has written: the files of its holdout folder, leaving out verifiers' results and git's own.
-    private static DateTimeOffset? ScenariosWritten(string folder)
-    {
-        try
-        {
-            if (!Directory.Exists(folder))
-            {
-                return null;
-            }
-
-            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-                .Select(file => Path.GetRelativePath(folder, file))
-                .Where(relative => relative.Split(Path.DirectorySeparatorChar)[0] is var top
-                                   && !string.Equals(top, VerifierCard.ResultsFolder, StringComparison.OrdinalIgnoreCase)
-                                   && !string.Equals(top, ".git", StringComparison.OrdinalIgnoreCase))
-                .Select(relative => Path.Combine(folder, relative))
-                .Select(file => (DateTimeOffset?)new DateTimeOffset(File.GetLastWriteTimeUtc(file), TimeSpan.Zero))
-                .Max();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            TheseusLog.Debug("Could not read the scenarios in {Folder}: {Reason}", folder, exception.Message);
-
-            return null;
-        }
     }
 }
