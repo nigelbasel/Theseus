@@ -1380,10 +1380,10 @@ public sealed partial class ShellViewModel
                     ? kept.Failure ?? $"Trusted {string.Join(", ", kept.Trusted)} in Claude Code."
                     : null;
 
-                LaunchOutcome opened = _launcher.Open(workstream, inputs, planPath, startMode, RunReason.Owner, chosenOnTheCard) with { Note = trusted };
-                new ResumePoint(_plans).Remember(workstream.Key, opened.SessionId);
+                LaunchOutcome opened = _launcher.Open(workstream, inputs, planPath, startMode, RunReason.Owner, chosenOnTheCard);
+                string? unsaved = opened.SessionId is { } session ? new ResumePoint(_plans).Remember(workstream.Key, session) : null;
 
-                return opened;
+                return opened with { Note = trusted is null ? unsaved : $"{trusted} {unsaved}".TrimEnd() };
             }, inputs.RunMode == RunMode.Headless));
         }
 

@@ -31,10 +31,10 @@ public class ResumePointTests
     }
 
     [Test]
-    public void NoSession_LeavesThePlanAsItWas()
+    public void APlanThatCannotBeWritten_IsSaid_NotThrown()
     {
-        new ResumePoint(_plans).Remember("job-queue", null);
+        using FileStream held = new(_plans.PathFor("job-queue"), FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        Assert.That(_plans.TryRead("job-queue")!.ResumeSessionId, Is.Null);
+        Assert.That(new ResumePoint(_plans).Remember("job-queue", "session-2"), Does.Contain("plan file could not be updated"));
     }
 }

@@ -60,10 +60,7 @@ public sealed partial class ShellViewModel
 
         if (added.Count > 0)
         {
-            if (_plans.TryRead(workstream.Key) is { } plan)
-            {
-                _plans.Write(workstream.Key, plan with { AddDirs = [.. plan.AddDirs, .. added.Where(folder => !plan.AddDirs.Any(existing => SameFolder(existing, folder)))] });
-            }
+            _plans.Update(workstream.Key, plan => plan with { AddDirs = [.. plan.AddDirs, .. added.Where(folder => !plan.AddDirs.Any(existing => SameFolder(existing, folder)))] });
 
             if (Board.Card(workstream.Key) is { } card)
             {

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Diagnostics;
@@ -11,6 +12,7 @@ public sealed class PlanStore : ISessionPlanFiles
     private readonly string _directory;
     private readonly Dictionary<string, SessionPlan> _lastGood = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _rejected = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Lock> _writing = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _gate = new();
 
     /// <summary>Creates a store over a directory of plan files.</summary>
@@ -77,7 +79,34 @@ public sealed class PlanStore : ISessionPlanFiles
     public void Write(string key, SessionPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        AtomicFile.WriteAllText(PathFor(key), JsonSerializer.Serialize(plan, TheseusJson.Readable));
+
+        lock (WritingTo(key))
+        {
+            try
+            {
+                AtomicFile.WriteAllText(PathFor(key), JsonSerializer.Serialize(plan, TheseusJson.Readable));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                TheseusLog.Warning(exception, "Plan {Key} could not be saved", key);
+
+                throw;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void Update(string key, Func<SessionPlan, SessionPlan> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        lock (WritingTo(key))
+        {
+            if (TryRead(key) is { } plan && change(plan) is { } changed && !ReferenceEquals(changed, plan))
+            {
+                Write(key, changed);
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -92,6 +121,8 @@ public sealed class PlanStore : ISessionPlanFiles
             TheseusLog.Warning(exception, "Plan {Key} could not be deleted", key);
         }
     }
+
+    private Lock WritingTo(string key) => _writing.GetOrAdd(key, _ => new Lock());
 
     private static bool IsUsable(SessionPlan plan) =>
         !string.IsNullOrWhiteSpace(plan.Prompt)

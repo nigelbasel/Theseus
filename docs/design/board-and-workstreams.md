@@ -223,6 +223,7 @@ classDiagram
         +PathFor(key) string
         +TryRead(key) SessionPlan
         +Write(key, plan)
+        +Update(key, change)
         +Delete(key)
         +NextOrder() int
     }
@@ -243,6 +244,13 @@ classDiagram
     }
     class BoardStore {
         +BoardStore(path, health, durability)
+    }
+    class BoardWrittenAtOnce {
+        +BoardWrittenAtOnce(board)
+    }
+    class IDeferredWrite {
+        <<interface>>
+        +Flush()
     }
     class WorkItemBook {
         +WorkItemBook(path, health)
@@ -286,6 +294,9 @@ classDiagram
     }
     PlanStore ..|> ISessionPlanFiles
     BoardStore ..|> IBoardRepository
+    BoardStore ..|> IDeferredWrite
+    BoardWrittenAtOnce ..|> IBoardRepository
+    BoardWrittenAtOnce --> BoardStore : writes, then flushes
     WorkItemBook ..|> IWorkItemBook
     BoardStore *-- JsonDocumentStore~T~ : board.json
     WorkItemBook *-- JsonDocumentStore~T~ : work-items.json
@@ -1052,7 +1063,7 @@ sequenceDiagram
     participant File as GuardedFile
     participant Health as StoreHealth
     participant Board as BoardViewModel
-    Mod->>Store: new BoardStore(board.json, health)
+    Mod->>Store: new BoardStore(board.json, health, Deferred)
     Board->>Store: Read()
     Store->>Doc: Load()
     Doc->>File: Open(parse)

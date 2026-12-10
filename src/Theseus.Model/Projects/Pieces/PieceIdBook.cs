@@ -50,6 +50,15 @@ public sealed class PieceIdBook
     /// <summary>Gives an id to every piece the projects name that has none, following renames; saves when anything changed.</summary>
     public void Update(IReadOnlyList<ProjectFileReading> readings)
     {
+        if (GiveIds(readings))
+        {
+            Save();
+        }
+    }
+
+    /// <summary>As <see cref="Update"/> in memory alone; whether anything changed, which <see cref="Save"/> then writes.</summary>
+    public bool GiveIds(IReadOnlyList<ProjectFileReading> readings)
+    {
         ArgumentNullException.ThrowIfNull(readings);
 
         lock (_gate)
@@ -93,13 +102,8 @@ public sealed class PieceIdBook
                 }
             }
 
-            if (!changed)
-            {
-                return;
-            }
+            return changed;
         }
-
-        Save();
     }
 
     /// <summary>The id of a piece by its project and slug, or null.</summary>
@@ -204,10 +208,10 @@ public sealed class PieceIdBook
 
     private void Replace(PieceIdEntry old, PieceIdEntry updated) => _pieces[_pieces.IndexOf(old)] = updated;
 
-    // Saved outside _gate, so finding an id never waits for the disk; the copy is taken under _saving, so the last save
-    // writes the latest pieces.
-    private void Save()
+    /// <summary>Writes the pieces as they are now. Finding an id never waits for it.</summary>
+    public void Save()
     {
+        // Copied under _saving, so the last save writes the latest pieces.
         lock (_saving)
         {
             List<PieceIdEntry> pieces;

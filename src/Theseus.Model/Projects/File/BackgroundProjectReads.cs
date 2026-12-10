@@ -20,6 +20,7 @@ public sealed class BackgroundProjectReads
     private ProjectMembers? _rememberedMembers;
     private bool _hasRequested;
     private bool _stale;
+    private Task _cleared = Task.CompletedTask;
     private readonly HashSet<string> _staleProjects = new(StringComparer.OrdinalIgnoreCase);
     private bool _hasPending;
     private string? _pending;
@@ -118,7 +119,12 @@ public sealed class BackgroundProjectReads
         }
 
         Current = [.. Current.Select(each => string.Equals(each.Name, reading.Name, StringComparison.OrdinalIgnoreCase) ? reading : each)];
-        _pieceIds?.Update(Current);
+
+        if (_pieceIds?.GiveIds(Current) == true)
+        {
+            Task.Run(_pieceIds.Save);
+        }
+
         _members = WithIds(ProjectMembers.From(Current));
         History.Remember(_members);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -152,8 +158,9 @@ public sealed class BackgroundProjectReads
         if (key is null)
         {
             _staleProjects.Clear();
-            (IReadOnlyList<ProjectFileReading> none, ProjectMembers nobody) = Kept([]);
-            Landed(none, nobody);
+            // A later read is kept after this, so what is remembered is always the latest.
+            _cleared = _cleared.ContinueWith(_ => Kept([]), TaskScheduler.Default);
+            Landed([], ProjectMembers.From([]));
 
             return;
         }
@@ -163,7 +170,7 @@ public sealed class BackgroundProjectReads
         string[] only = due ? [] : [.. _staleProjects];
         _staleProjects.Clear();
 
-        Task.Run(() => Kept(only.Length == 0 ? ReadSafely(key) : ReadSafely(key, only, before))).ContinueWith(task => _post(() =>
+        _cleared.ContinueWith(_ => Kept(only.Length == 0 ? ReadSafely(key) : ReadSafely(key, only, before)), TaskScheduler.Default).ContinueWith(task => _post(() =>
         {
             Landed(task.Result.Readings, task.Result.Members);
             IsReading = false;

@@ -250,7 +250,8 @@ if the file on disk still has the exact text that was read, and writes atomicall
 `ProjectEditRefusedException`, so a session's hand edit is never overwritten. `BackgroundProjectReads` keeps the
 current readings and which cards each project names, reads off the UI thread, and remembers members while a file is
 broken so its cards do not fall out of their project. The piece ids and the remembered members are saved on the read's
-worker thread, so a read lands on the UI thread without touching the disk.
+worker thread, so a read lands on the UI thread without touching the disk. An edit made in Theseus, and the folder being
+cleared, show at once, and are saved on the pool.
 
 ### The Project aggregate
 

@@ -1,4 +1,5 @@
-﻿using Theseus.Model.Projects;
+﻿using System.Diagnostics;
+using Theseus.Model.Projects;
 
 namespace Theseus.Tests.Projects;
 
@@ -245,6 +246,83 @@ public class BackgroundProjectReadsTests
 
             Assert.That(savedBeforePosting, Is.EqualTo(new[] { true }));
             Assert.That(reads.HasLanded, Is.True);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TheFolderCleared_IsShownAtOnce_WhileTheMembersWaitOnTheDisk()
+    {
+        InAFolder(folder =>
+        {
+            RememberedProjects remembered = new(Path.Combine(folder, "members.json"));
+            BackgroundProjectReads reads = ReadsKept(_ => [OneCard("old-card", "a-slug")], remembered, null);
+            reads.Request(@"C:\projects");
+            WaitForTheResult();
+
+            using (Held(remembered.FilePath))
+            {
+                Assert.That(Took(() => reads.Request(string.Empty)), Is.LessThan(500));
+                Assert.That(reads.Current, Is.Empty);
+            }
+
+            Assert.That(() => new RememberedProjects(remembered.FilePath).Load().ByCard, Is.Empty.After(5000, 50));
+        });
+    }
+
+    [Test]
+    public void AProjectJustWritten_IsShownAtOnceWithItsIds_WhileTheyWaitOnTheDisk()
+    {
+        InAFolder(folder =>
+        {
+            string file = Path.Combine(folder, "piece-ids.json");
+            BackgroundProjectReads reads = ReadsKept(_ => [OneCard("a-card", "a-slug")], null, new PieceIdBook(file));
+            reads.Request(@"C:\projects");
+            WaitForTheResult();
+
+            using (Held(file))
+            {
+                Assert.That(Took(() => reads.Replace(OneCard("new-card", "new-slug"))), Is.LessThan(500));
+                Assert.That(reads.Members.Of("new-card")?.PieceId, Is.Not.Null);
+            }
+
+            Assert.That(() => new PieceIdBook(file).IdFor("P", "new-slug"), Is.EqualTo(reads.Members.Of("new-card")!.PieceId).After(5000, 50));
+        });
+    }
+
+    private BackgroundProjectReads ReadsKept(Func<string, IReadOnlyList<ProjectFileReading>> read, RememberedProjects? remembered, PieceIdBook? ids) =>
+        new(new FakeProjectRepository(read), action =>
+        {
+            action();
+            _posted.Release();
+        }, remembered, ids);
+
+    private static ProjectFileReading OneCard(string card, string slug) =>
+        ProjectFileReader.Read("P", TestProjectsFolder.ProjectText("P", body: TestProjectsFolder.OneObjective(slug))
+            .Replace("| A workstream |", $"| {card} |", StringComparison.Ordinal));
+
+    private static double Took(Action action)
+    {
+        Stopwatch watch = Stopwatch.StartNew();
+        action();
+
+        return watch.Elapsed.TotalMilliseconds;
+    }
+
+    // Readable but not replaceable, as a file a scanner holds is.
+    private static FileStream Held(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+    private static void InAFolder(Action<string> test)
+    {
+        string folder = Path.Combine(Path.GetTempPath(), $"theseus-reads-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+
+        try
+        {
+            test(folder);
         }
         finally
         {

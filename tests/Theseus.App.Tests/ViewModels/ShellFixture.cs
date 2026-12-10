@@ -115,6 +115,9 @@ internal sealed class ShellFixture : IDisposable
     /// <summary>Work the shell queued for the UI thread, run only when a test says.</summary>
     public QueuedDispatcher Dispatcher { get; } = new();
 
+    /// <summary>The plan files the shell reads and writes.</summary>
+    public PlanStore Plans => new(Settings.Settings.PlanDirectory);
+
     /// <summary>Every process the launcher asked to start; none is started.</summary>
     public RecordingProcesses Processes { get; } = new();
 

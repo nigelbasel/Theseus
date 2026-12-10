@@ -56,6 +56,38 @@ public sealed class ShellCharacterisationTests
     }
 
     [Test]
+    public void Start_RecordsTheNewSession_AsTheOneTheCardsPlanResumes()
+    {
+        _fixture.Card("alpha");
+        _fixture.Shell.Refresh();
+        WorkstreamCardViewModel card = _fixture.Shell.Board.Card("alpha")!;
+
+        _fixture.Shell.StartCardCommand.Execute(card);
+
+        Assert.That(_fixture.Plans.TryRead("alpha")?.ResumeSessionId, Is.EqualTo("00000000-0000-0000-0000-000000000001"));
+    }
+
+    [Test]
+    public void Start_OfACardWhosePlanCannotBeWritten_IsStillAStart_AndSaysSo()
+    {
+        _fixture.Card("alpha");
+        _fixture.Shell.Refresh();
+        WorkstreamCardViewModel card = _fixture.Shell.Board.Card("alpha")!;
+
+        using (new FileStream(_fixture.Plans.PathFor("alpha"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            _fixture.Shell.StartCardCommand.Execute(card);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_fixture.Shell.Board.Card("alpha")!.Workstream.LastSessionId, Is.EqualTo("00000000-0000-0000-0000-000000000001"));
+            Assert.That(_fixture.Shell.Board.Card("alpha")!.StartFailure, Is.Null.Or.Empty);
+            Assert.That(_fixture.Shell.Notice, Does.StartWith("Started Card alpha.").And.Contain("plan"));
+        });
+    }
+
+    [Test]
     public void Stop_OfABusySession_LeavesAStopRequestForItsNextTurn_AndSaysSo()
     {
         _fixture.InstallHook();

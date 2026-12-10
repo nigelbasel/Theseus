@@ -699,6 +699,7 @@ classDiagram
     }
     namespace Model_adapters {
         class BoardStore
+        class BoardWrittenAtOnce
         class RunLog
         class SystemClock
         class ProcessLauncher
@@ -706,6 +707,7 @@ classDiagram
         class SessionRegistryReader
     }
     IBoardRepository <|.. BoardStore
+    IBoardRepository <|.. BoardWrittenAtOnce
     IRunLog <|.. RunLog
     IClock <|.. SystemClock
     IProcessRunner <|.. ProcessLauncher
