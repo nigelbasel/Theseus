@@ -9,4 +9,7 @@ public sealed record HeadlessLimitSetting(
     string Label,
     string Explanation,
     Func<TheseusSettings, string> Show,
-    Func<TheseusSettings, string, TheseusSettings?> Apply);
+    Func<TheseusSettings, string, TheseusSettings?> Apply)
+{
+    public string Refusal { get; init; } = "Type a number above 0.";
+}

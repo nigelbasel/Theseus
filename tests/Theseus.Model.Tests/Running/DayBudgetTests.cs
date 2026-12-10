@@ -51,6 +51,24 @@ public class DayBudgetTests
     }
 
     [Test]
+    public void ACardWithLessLeftTodayThanARunCanKeepTo_IsRefused()
+    {
+        BudgetVerdict verdict = Check(Run(cost: 19.6m));
+
+        Assert.That(verdict.Reached, Is.EqualTo(BudgetLimit.CardDay));
+        Assert.That(verdict.Detail, Does.Contain("$0.40").And.Contain("$20.00").And.Contain("$0.50"));
+    }
+
+    [Test]
+    public void ALimitPerRunWrittenBelowTheSmallest_RefusesTheRun_SayingTheSmallest()
+    {
+        BudgetVerdict verdict = DayBudget.Check(new BudgetSettings(RunCostLimitUsd: 0.2m), [], "card", "proj", Noon, TimeZoneInfo.Utc);
+
+        Assert.That(verdict.Reached, Is.EqualTo(BudgetLimit.RunCost));
+        Assert.That(verdict.Detail, Does.Contain("$0.20").And.Contain("$0.50"));
+    }
+
+    [Test]
     public void YesterdaysSpend_DoesNotCountToday()
     {
         BudgetVerdict verdict = Check(Run(cost: 19m, ended: Noon.AddDays(-1)));

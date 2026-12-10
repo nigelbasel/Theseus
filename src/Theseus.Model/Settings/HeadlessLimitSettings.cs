@@ -51,9 +51,12 @@ public static class HeadlessLimitSettings
         new(label, explanation, settings => get(settings) is { } limit ? Money.Usd(limit) : "Off",
             (settings, text) => text.Trim() is var typed && (typed.Length == 0 || typed.Equals("off", StringComparison.OrdinalIgnoreCase))
                 ? set(settings, null)
-                : decimal.TryParse(typed.TrimStart('$'), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value) && value > 0
+                : decimal.TryParse(typed.TrimStart('$'), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value) && value >= BudgetSettings.SmallestCostLimitUsd
                     ? set(settings, value)
-                    : null);
+                    : null)
+        {
+            Refusal = $"The smallest limit a run can keep to is {Money.Usd(BudgetSettings.SmallestCostLimitUsd)}.",
+        };
 
     private static HeadlessLimitSetting OptionalWhole(string label, string explanation, Func<TheseusSettings, long?> get, Func<TheseusSettings, long?, TheseusSettings> set) =>
         new(label, explanation, settings => get(settings) is { } limit ? limit.ToString("N0", CultureInfo.InvariantCulture) : "Off",
