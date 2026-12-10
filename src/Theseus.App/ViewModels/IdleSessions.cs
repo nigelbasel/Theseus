@@ -96,7 +96,10 @@ internal sealed class IdleSessions(IdleSessionsShell shell)
 
         if (shell.Wake(step, StopRouting.HandInMarker) != ConsoleTypingOutcome.Sent)
         {
-            _couldNotWake.Add((sessionId, since));
+            if (kind == CardEventKind.WokenIdle)
+            {
+                _couldNotWake.Add((sessionId, since));
+            }
 
             return;
         }
@@ -109,7 +112,7 @@ internal sealed class IdleSessions(IdleSessionsShell shell)
         List<Link> owed = [.. shell.Links().Where(link => link is { IsActive: true, Kind: LinkKind.ReportsBack }
             && string.Equals(link.From, card.Key, StringComparison.OrdinalIgnoreCase))];
 
-        if (owed.Count == 0 || shell.WorkOf(card) is not { } work || !_checkedForMerge.Add((session.SessionId, since)))
+        if (!_checkedForMerge.Add((session.SessionId, since)) || owed.Count == 0 || shell.WorkOf(card) is not { } work)
         {
             return;
         }

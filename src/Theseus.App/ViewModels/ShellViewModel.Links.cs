@@ -27,7 +27,7 @@ public sealed partial class ShellViewModel
     // Work given to a session Theseus is closing keeps it open, and starts its finish again.
     private bool GiveNext(WorkstreamCardViewModel card, string text)
     {
-        if (card.Workstream.LastSessionId is { } session && !IsHeld(card))
+        if (card.Workstream.LastSessionId is { } session && !IsHeld(card) && _stores.TheseusAskedToStop(card.Key, session))
         {
             _endedByThemselves.RemoveWhere(ended => ended.Session == session);
             _stores.StopRequests.Cancel(session);

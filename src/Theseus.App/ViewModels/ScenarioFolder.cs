@@ -1,5 +1,5 @@
 using System.IO;
-using Theseus.Model.Projects;
+using Theseus.Model.Links;
 
 namespace Theseus.App.ViewModels;
 

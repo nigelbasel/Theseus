@@ -97,7 +97,7 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     // Told, and started with it when it is stopped and nobody holds it, so it acts on what it is told.
     private void TellStep(WorkstreamCardViewModel card, string text, bool start)
     {
-        bool running = Tell(card, text);
+        bool running = start ? GiveNext(card, text) : Tell(card, text);
 
         if (start && !running && !card.IsLive && !IsHeld(card) && RunsChecksItself)
         {

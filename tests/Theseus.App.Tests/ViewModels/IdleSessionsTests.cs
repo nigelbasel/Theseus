@@ -90,20 +90,20 @@ public sealed class IdleSessionsTests
     public void AnInstruction_WithdrawsTheStopOfTheSessionItIsFor_AndCountsAsWorkHandedIn()
     {
         Idle("piece", TimeSpan.FromMinutes(1));
+        _fixture.Stores.CardEvents.Append(new CardEvent(Nine, "piece", "Ended") { Kind = CardEventKind.AskedToEnd });
         _fixture.Stores.StopRequests.Write(new PendingStopRequest(Session, "piece", "Piece", "Stop.", Nine, Nine.AddHours(1)));
 
         _fixture.Shell.Deliver("piece", "Carry on.");
 
         Assert.That(_fixture.Stores.StopRequests.Waiting(Session), Is.Null);
         Assert.That(Told(), Does.Contain("Carry on."));
-        Assert.That(_fixture.Stores.CardEvents.For("piece").Select(each => each.Instruction), Is.EqualTo(new[] { "Carry on." }));
+        Assert.That(_fixture.Stores.CardEvents.For("piece").Select(each => each.Instruction), Is.EqualTo(new[] { null, "Carry on." }));
     }
 
     [Test]
-    public void AnInstruction_LeavesTheStopTheOwnerAskedFor()
+    public void AnInstruction_LeavesAStopTheseusDidNotAskFor()
     {
         Idle("piece", TimeSpan.FromMinutes(1));
-        _fixture.Settings.Settings = _fixture.Settings.Settings with { CardsStoppedByOwner = ["piece"] };
         _fixture.Stores.StopRequests.Write(new PendingStopRequest(Session, "piece", "Piece", "Stop.", Nine, Nine.AddHours(1)));
 
         _fixture.Shell.Deliver("piece", "Carry on.");
