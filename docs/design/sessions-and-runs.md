@@ -1366,6 +1366,40 @@ A card that has delivered what it was for is asked to hand over and close like a
 do not sit idle holding a slot: a verifier once it has filed its report, a scenario writer once its scenarios are
 written, and an ordinary card once it has filed every report and handover it owes, or its report is accepted. Nothing ends a project's lead, or a card with a stop or a tell waiting or an open question.
 
+### An idle session is woken, then asked to stop
+
+```mermaid
+sequenceDiagram
+    participant Shell as ShellViewModel
+    participant Idle as IdleSessions
+    participant Spell as IdleSpell
+    participant Work as MergedWork
+    participant Tab as the session's console
+    participant Store as StopRequestStore
+    loop each refresh, for idle cards not left alone
+        Shell->>Idle: Look(idle cards)
+        opt idle 5 minutes, and owes a report
+            Idle->>Work: LastCommitUtc(git), off the window's thread
+            alt merged since its last report
+                Idle->>Tab: reminded to report
+            end
+        end
+        Idle->>Spell: Next(now)
+        alt idle 30 minutes, not woken in this spell
+            Spell-->>Idle: Wake
+            Idle->>Tab: say what blocks you, or carry on
+        else still idle 30 minutes after the wake
+            Spell-->>Idle: AskToStop
+            Idle->>Store: Write(stop request)
+            Idle->>Tab: type the marker line
+        end
+    end
+```
+
+Only a project's cards are looked at. A lead, and a session with a question open, a lock wait, a stop or tell under way,
+a live duty or a workflow running, is left alone; a session running a command does not count as idle. The wake and the
+reminder are kept in the card's history, so a restart of Theseus does not repeat them.
+
 ### Carrying on after a network error
 
 ```mermaid

@@ -554,7 +554,7 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
         get => _lifecycleSinceUtc;
         set
         {
-            if (Set(ref _lifecycleSinceUtc, value))
+            if (Set(ref _lifecycleSinceUtc, value) || StatusLine != _shownStatusLine)
             {
                 RaiseStatus();
             }
@@ -1094,9 +1094,13 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
 
     private void RaiseStatus()
     {
+        _shownStatusLine = StatusLine;
         Raise(nameof(StatusLine));
         Raise(nameof(StatusToolTip));
     }
+
+    // Its age grows with nothing else changing, so a refresh says it again when its words have.
+    private string? _shownStatusLine;
 
     private void RaiseRunState()
     {

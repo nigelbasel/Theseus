@@ -939,6 +939,7 @@ public sealed partial class ShellViewModel
 
         EndFinishedCards(now, waiting);
         ResumeAfterTransportErrors(now, waiting);
+        Idle.Look(IdleOnTheBoard(), waiting);
 
         foreach (WorkstreamCardViewModel card in Board.Cards)
         {

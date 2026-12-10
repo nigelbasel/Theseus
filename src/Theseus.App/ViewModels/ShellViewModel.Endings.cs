@@ -4,6 +4,7 @@ using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
+using Theseus.Model.Reporting;
 using Theseus.App.Services;
 using Theseus.Model.Stopping;
 using Theseus.Model.Terminal;
@@ -22,15 +23,12 @@ public sealed partial class ShellViewModel
 
     // Each session is ended by itself once: a session resumed later under the same id is a new run, judged again.
     private readonly HashSet<(string Session, DateTimeOffset Started)> _endedByThemselves = [];
+    private IdleSessions? _idle;
 
     // Each unattended session's tries after a transport error: the error last tried for, and how many tries in a row. Kept
     // for this run of Theseus only, so a restart begins counting again.
     private readonly Dictionary<string, (DateTimeOffset TriedForUtc, int Tries)> _transportTries = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Types a marker into an idle session's console to start its turn. Nothing is raised and focus does not move, so this
-    /// is what Theseus does when nobody pressed anything.
-    /// </summary>
     private ConsoleTypingOutcome Wake(StopStep step, string marker)
     {
         ConsoleTypingOutcome outcome = ConsoleTyping.TypeLine(step.Pid, marker);
@@ -47,10 +45,6 @@ public sealed partial class ShellViewModel
     private static bool NothingTyped(ConsoleTypingOutcome outcome) =>
         outcome is ConsoleTypingOutcome.NotAttached or ConsoleTypingOutcome.NoInput;
 
-    /// <summary>
-    /// A session's start or resume of a card whose session is open and idle: the instruction waits in the tells folder,
-    /// and the session is woken to take it as its next turn.
-    /// </summary>
     private string? HandInForSession(WorkstreamCardViewModel card, string instruction, string caller)
     {
         if (!HookInstallation.IsInstalled(SettingsFile()))
@@ -78,28 +72,16 @@ public sealed partial class ShellViewModel
         return null;
     }
 
-    /// <summary>
-    /// Asks each finished card to hand over and exit, and says why on its card. A card that would be finished once its
-    /// quiet ends gives the time to look again.
-    /// </summary>
     private void EndFinishedCards(DateTimeOffset now, List<DateTimeOffset> waiting)
     {
-        if (!RunsChecksItself || !HookInstallation.IsInstalled(SettingsFile()))
-        {
-            return;
-        }
-
         IReadOnlyList<Link> links = Chains?.AllLinks ?? [];
         HashSet<string> leads = ProjectLeadKeys();
 
-        foreach (WorkstreamCardViewModel card in Board.Cards)
+        foreach ((WorkstreamCardViewModel card, LiveSessionViewModel session) in IdleOnTheBoard())
         {
-            if (card.Lifecycle != SessionLifecycle.Idle
-                || card.Workstream.LastSessionId is not { } sessionId
-                || Sessions.Find(sessionId) is not { } session
-                || !string.Equals(session.Status, "idle", StringComparison.OrdinalIgnoreCase)
-                || _unconfirmed.Contains(sessionId)
-                || _endedByThemselves.Contains((sessionId, session.StartedUtc)))
+            string sessionId = session.SessionId;
+
+            if (_endedByThemselves.Contains((sessionId, session.StartedUtc)))
             {
                 continue;
             }
@@ -146,21 +128,13 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void ResumeAfterTransportErrors(DateTimeOffset now, List<DateTimeOffset> waiting)
     {
-        if (!RunsChecksItself || !HookInstallation.IsInstalled(SettingsFile()))
-        {
-            return;
-        }
-
         IReadOnlyList<string> unattended = _settings.Read().UnattendedProjects;
 
-        foreach (WorkstreamCardViewModel card in Board.Cards)
+        foreach ((WorkstreamCardViewModel card, LiveSessionViewModel session) in IdleOnTheBoard())
         {
+            string sessionId = session.SessionId;
+
             if (!UnattendedProjects.IsOn(card.Workstream.Project, unattended)
-                || card.Lifecycle != SessionLifecycle.Idle
-                || card.Workstream.LastSessionId is not { } sessionId
-                || Sessions.Find(sessionId) is not { } session
-                || !string.Equals(session.Status, "idle", StringComparison.OrdinalIgnoreCase)
-                || _unconfirmed.Contains(sessionId)
                 || Headless?.Holds(card.Key) == true
                 || _stores.StopRequests.Waiting(sessionId) is not null || _stores.StopRequests.Delivered(sessionId) is not null
                 || Tells.Waiting.Waiting(sessionId) is not null)
@@ -206,6 +180,32 @@ public sealed partial class ShellViewModel
             TheseusLog.Information("{Workstream}: {Resume}", card.Key, said);
         }
     }
+
+    private List<(WorkstreamCardViewModel Card, LiveSessionViewModel Session)> IdleOnTheBoard() =>
+        !RunsChecksItself || !HookInstallation.IsInstalled(SettingsFile()) ? []
+        : [.. from card in Board.Cards
+            where card.Lifecycle == SessionLifecycle.Idle
+            let session = Sessions.Find(card.Workstream.LastSessionId)
+            where string.Equals(session?.Status, "idle", StringComparison.OrdinalIgnoreCase) && !_unconfirmed.Contains(session.SessionId)
+            select (card, session)];
+
+    private bool IsLeftAlone(WorkstreamCardViewModel card, string session) =>
+        MemberOf(card.Key) is null || ProjectLeadKeys().Contains(card.Key) || Headless?.Holds(card.Key) == true
+        || Questions.Read(session) is not null || _stores.StopRequests.Waiting(session) is not null || _stores.StopRequests.Delivered(session) is not null
+        || LockBook?.Snapshot().Any(ticket => ticket.SessionId == session && (ticket.EndsByItself || !ticket.IsHolder)) == true
+        || Duties?.For(card.Key).Any(duty => !duty.IsEnded && !duty.IsPaused) == true
+        || _stores.WorkflowActivity.Read(session)?.IsRunning(_clock.UtcNow) == true;
+
+    private IdleSessions Idle => _idle ??= new IdleSessions(new IdleSessionsShell
+    {
+        Stores = _stores, Links = () => Chains?.AllLinks ?? [], Git = () => Git, Now = () => _clock.UtcNow, IsLeftAlone = IsLeftAlone,
+        Tell = (card, session, text) => Tells.Queue(card.Key, card.Title, session, text, _clock.UtcNow),
+        StepOf = card => StepsFor([card]).FirstOrDefault(), AskToStop = Ask, Wake = (step, marker) => Wake(step, marker),
+        WorkOf = card => MemberOf(card.Key) is { } member && PrimaryBranchOf(member.Project) is { } primary
+            && RowBranchOf(card.Workstream with { Project = member.Project, Slug = member.Slug }) is { } branch
+            ? new MergedWork([card.Workstream.WorkingDirectory, .. card.Workstream.AddDirectories], branch, primary) : null,
+        OffThread = read => ReadOffThread?.Invoke(read) ?? Task.FromResult(read()),
+    });
 
     private HashSet<string> ProjectLeadKeys()
     {

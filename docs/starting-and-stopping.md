@@ -95,6 +95,13 @@ it has been idle for half a minute with no question of its own unanswered. Its c
 When you accept a project card's report while its objective still has unticked criteria, and no other card
 of that objective is running, the card is started again to carry on from its handover.
 
+A project's session left idle for half an hour with its work unfinished is woken once, to carry on or say what blocks
+it. If it stays idle for another half hour, it is asked to hand over and exit. Nothing is done to a project's lead, to a
+card in no project, or to a session that has asked you something, waits for a lock, has a duty, or has a command
+running. Each idle card on the board says how long it has been idle.
+
+A session that has merged its work but not reported it is reminded to report after five idle minutes.
+
 A project's lead never ends by itself. A project's sessions can also stop its verifiers and scenario
 writers themselves, as they can stop any other card of the project.
 
