@@ -41,7 +41,8 @@ internal sealed class ProjectViewBuilder
     {
         ProjectFile file = source.File;
         PieceTree tree = PieceTree.Build(source.Pieces, source.Links, file.Rounds);
-        _changed = _view.Overview is null || _view.Overview.Sentence != source.Overview.Sentence;
+        string? shown = _view.Overview is null ? null : _view.Sentence;
+        _changed = false;
         _view.Overview = source.Overview;
         _view.Title = file.Title;
         _view.Summary = ProjectSummary.For(source.Pieces);
@@ -68,6 +69,7 @@ internal sealed class ProjectViewBuilder
             : [.. source.Overview.Waits.Select(item => _waitLines.Line(item, source.Reading.Name)).OfType<WaitItemViewModel>()]);
         _view.OtherWaits = Lines(_view.OtherWaits,
             [.. source.Overview.Others.Select(item => _waitLines.Line(item, source.Reading.Name, answerable: false)).OfType<WaitItemViewModel>()]);
+        _changed |= shown != _view.Sentence;
         FillCounts();
         _view.Phases = Kept(_view.Phases, [.. ObjectiveGrouping.Phases(file, source.Pieces).Select(group => PhaseFor(group, byPiece))],
             phase => phase.Number, (old, fresh) => old.Refresh(fresh));

@@ -541,6 +541,9 @@ sequenceDiagram
     else satisfied
         Chains->>Shell: ReportConfirmed(link)
         Shell->>Desk: Confirmed(link), ticks the objective when it finishes it
+        opt criteria left, and no other card of the objective running
+            Desk->>Shell: Deliver(writer, carry on)
+        end
         Shell->>Tells: Tell(reader, OwnerEvents.Confirmed)
         alt reader running
             Tells-->>Shell: queued for its next turn
@@ -555,7 +558,9 @@ sequenceDiagram
 
 Only the user confirms an owner-gated report. Accepting a report back to a stopped parent in a project starts the parent
 with the news, resuming its pause first; if the start is refused the pause is put back and a warning shown. Accepting a
-hand-over never starts anything, it only tells the card. A verifier's job ends with its accepted report, so it is
+hand-over never starts anything, it only tells the card. A writer whose objective still has unticked criteria is told
+to carry on, or started again, unless another card of the objective runs, Theseus accepted the report between steps, or
+the writer is a verifier or scenario writer. A verifier's job ends with its accepted report, so it is
 stopped.
 
 ### The user sends a report back
@@ -1006,6 +1011,8 @@ sequenceDiagram
     H->>H: the card's project: MemberOf, else the board snapshot
     alt the project is not read yet
         H-->>S: "Theseus has not read ... yet", nothing made
+    else no project known, and no project read since Theseus started
+        H-->>S: "Theseus is still reading its projects", nothing made
     end
     H->>H: ProposalCheck.Check with ProposalProjectOf(project)
     alt no objective or no slug
@@ -1030,8 +1037,9 @@ sequenceDiagram
 
 In a project the session runs the project, so its proposal makes the card at once under an objective, with no cap, and
 is recorded as made by its session (`MadeBySession`). The card's project comes from the project files' membership
-(`MemberOf`), the same lookup the project tools use, so the two always agree; before Theseus has read that project, both
-refuse and say so rather than treat the card as ad hoc. The card event says who made it, and nothing is told back,
+(`MemberOf`), the same lookup the project tools use and the shell's `ProposersProject` asks first, so all three agree
+even while the board is still placing the proposer's card. Before Theseus has read that project, or before it has read
+any project when no project is known for the card, both refuse and say so rather than treat the card as ad hoc. The card event says who made it, and nothing is told back,
 because the session already has the answer. A card that cannot be made leaves nothing behind: the proposal is
 withdrawn, unless it was an earlier proposal this call only repeated.
 

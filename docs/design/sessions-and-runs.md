@@ -902,10 +902,12 @@ stateDiagram-v2
     FailedToStart --> Starting: Start again
     Running --> Stopping: Stop, or its project's stop
     Stopping --> Stopped: the session's process has gone
+    Running --> Stopped: the session ends by itself (finishes, exits or crashes)
 ```
 
 `CardRunState` folds the card's lifecycle, whether a launch is in flight, when a stop was asked and why a start failed
-into one state. Every place that offers Start or Stop for a card reads it: the card's buttons and words, its drawer,
+into one state. A board card holds these in its `CardRunFace`, which builds the state once per change at the time the
+shell's refresh last gave, so a stop that overruns is said on the next refresh. Every place that offers Start or Stop for a card reads it: the card's buttons and words, its drawer,
 Start and Stop on the selection, and the boxes of the project view and All projects (`PieceCard.CanStart`,
 `PieceCard.CanStop`). Only Stopped and Failed to start offer Start; only Running offers Stop. Stopping lasts until the
 process has gone, and past ten minutes names the card it waits on. A project's `ProjectStanding` does the same for the
@@ -914,7 +916,9 @@ to end) and Stopped since a date, with Let it run.
 
 While a card or its project is held (paused, blocked, archived, stopped by the user, or its project stopped or
 stopping), what it waits on the user for leaves Waits for you, Needs you, the counts and Active only, and comes back
-when it runs. Opening a card from any of them lifts the filter that hides it (`BoardViewModel.Uncover`).
+when it runs. Opening a card from any of them lifts whatever hides it (`BoardViewModel.Uncover`): Active only, the
+search's Hide the rest, Show, a folded row or column, and the folded project card that keeps it. The notice line says
+what was lifted, as "Active only, the folded Build column hid <card>, so they were lifted."
 
 ### A launch ticket
 
@@ -1364,8 +1368,41 @@ sequenceDiagram
 
 A card that has delivered what it was for is asked to hand over and close like any stopped card, so finished sessions
 do not sit idle holding a slot: a verifier once it has filed its report, a scenario writer once its scenarios are
-written, an ordinary card once its report is accepted, and, in an unattended project, once its report is filed and its
-handoff written. Nothing ends a project's lead, or a card with a stop or a tell waiting or an open question.
+written, and an ordinary card once it has filed every report and handover it owes, or its report is accepted. Nothing ends a project's lead, or a card with a stop or a tell waiting or an open question.
+
+### An idle session is woken, then asked to stop
+
+```mermaid
+sequenceDiagram
+    participant Shell as ShellViewModel
+    participant Idle as IdleSessions
+    participant Spell as IdleSpell
+    participant Work as MergedWork
+    participant Tab as the session's console
+    participant Store as StopRequestStore
+    loop each refresh, for idle cards not left alone
+        Shell->>Idle: Look(idle cards)
+        opt idle 5 minutes, and owes a report
+            Idle->>Work: LastCommitUtc(git), off the window's thread
+            alt merged since its last report
+                Idle->>Tab: reminded to report
+            end
+        end
+        Idle->>Spell: Next(now)
+        alt idle 30 minutes, not woken in this spell
+            Spell-->>Idle: Wake
+            Idle->>Tab: say what blocks you, or carry on
+        else still idle 30 minutes after the wake
+            Spell-->>Idle: AskToStop
+            Idle->>Store: Write(stop request)
+            Idle->>Tab: type the marker line
+        end
+    end
+```
+
+Only a project's cards are looked at. A lead, and a session with a question open, a lock wait, a stop or tell under way,
+a live duty or a workflow running, is left alone; a session running a command does not count as idle. The wake and the
+reminder are kept in the card's history, so a restart of Theseus does not repeat them.
 
 ### Carrying on after a network error
 

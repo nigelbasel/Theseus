@@ -1099,13 +1099,13 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="-4,4,0,0">
                             <Button Style="{StaticResource CardIcon}" Content="&#xE768;" Margin="0,0,4,0"
                                     ToolTip="{Binding PlayTooltip}" AutomationProperties.Name="{Binding PrimaryAction}"
-                                    Visibility="{Binding ShowStart, Converter={StaticResource BoolToVisibility}}"
+                                    Visibility="{Binding Run.ShowStart, Converter={StaticResource BoolToVisibility}}"
                                     Command="{Binding DataContext.StartCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     CommandParameter="{Binding}" />
                             <Button Style="{StaticResource CardIcon}" Content="&#xE71A;" Margin="0,0,4,0"
                                     ToolTip="Stop: ask this session to write a handoff and exit when its turn ends."
                                     AutomationProperties.Name="Stop"
-                                    Visibility="{Binding ShowStop, Converter={StaticResource BoolToVisibility}}"
+                                    Visibility="{Binding Run.ShowStop, Converter={StaticResource BoolToVisibility}}"
                                     Command="{Binding DataContext.StopCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     CommandParameter="{Binding}" />
                             <!--
@@ -1114,13 +1114,13 @@
                             -->
                             <TextBlock Text="&#xE71A;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16" Foreground="{DynamicResource CautionTextBrush}"
                                        Width="32" Height="32" Margin="0,0,4,0" TextAlignment="Center" Padding="0,8,0,0" Background="Transparent"
-                                       ToolTip="{Binding StopTooltip}" AutomationProperties.Name="Stopping"
-                                       Visibility="{Binding ShowStopping, Converter={StaticResource BoolToVisibility}}" />
+                                       ToolTip="{Binding Run.StopTooltip}" AutomationProperties.Name="Stopping"
+                                       Visibility="{Binding Run.ShowStopping, Converter={StaticResource BoolToVisibility}}" />
                             <!-- Starting…, Stopping… or Failed to start, while the card changes: the one run state every Start and Stop reads. -->
-                            <TextBox x:Name="CardRunState" Text="{Binding RunStateLine, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0"
+                            <TextBox x:Name="CardRunState" Text="{Binding Run.Line, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0"
                                        Foreground="{DynamicResource CautionTextBrush}" TextWrapping="Wrap" MaxWidth="220"
-                                       ToolTip="{Binding RunStateLine}"
-                                       Visibility="{Binding ShowsRunState, Converter={StaticResource BoolToVisibility}}" />
+                                       ToolTip="{Binding Run.Line}"
+                                       Visibility="{Binding Run.ShowsLine, Converter={StaticResource BoolToVisibility}}" />
                             <Button Content="Exit session" Style="{StaticResource CommandButton}" Margin="0,0,4,0"
                                     ToolTip="Type /exit into this session once more. Brings its terminal to the front."
                                     Visibility="{Binding CanCloseNow, Converter={StaticResource BoolToVisibility}}"
@@ -4092,17 +4092,17 @@
                                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                             <Button Style="{StaticResource CommandButton}" Content="{Binding Drawer.StartLabel}" Margin="0,0,8,0"
                                                     ToolTip="{Binding Drawer.Card.RestartCost}"
-                                                    Visibility="{Binding Drawer.Card.ShowStart, Converter={StaticResource BoolToVisibility}}"
+                                                    Visibility="{Binding Drawer.Card.Run.ShowStart, Converter={StaticResource BoolToVisibility}}"
                                                     Command="{Binding StartCardCommand}"
                                                     CommandParameter="{Binding Drawer.Card}" />
                                             <Button Style="{StaticResource CommandButton}" Content="_Stop" Margin="0,0,8,0"
                                                     ToolTip="Ask this session to write a handoff and exit when its turn ends."
-                                                    Visibility="{Binding Drawer.Card.ShowStop, Converter={StaticResource BoolToVisibility}}"
+                                                    Visibility="{Binding Drawer.Card.Run.ShowStop, Converter={StaticResource BoolToVisibility}}"
                                                     Command="{Binding StopCardCommand}"
                                                     CommandParameter="{Binding Drawer.Card}" />
-                                            <TextBox x:Name="DrawerRunState" Text="{Binding Drawer.Card.RunStateLine, Mode=OneWay}" Style="{StaticResource ReadText}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                            <TextBox x:Name="DrawerRunState" Text="{Binding Drawer.Card.Run.Line, Mode=OneWay}" Style="{StaticResource ReadText}" VerticalAlignment="Center" Margin="0,0,8,0"
                                                        Foreground="{DynamicResource CautionTextBrush}" TextWrapping="Wrap"
-                                                       Visibility="{Binding Drawer.Card.ShowsRunState, Converter={StaticResource BoolToVisibility}}" />
+                                                       Visibility="{Binding Drawer.Card.Run.ShowsLine, Converter={StaticResource BoolToVisibility}}" />
                                             <Button Style="{StaticResource FocusCardButton}" Content="Focus" Margin="0,0,8,0"
                                                     Command="{Binding FocusCardCommand}"
                                                     CommandParameter="{Binding Drawer.Card}" />

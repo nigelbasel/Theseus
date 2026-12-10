@@ -44,10 +44,8 @@ public static class CardEnding
             WorkstreamRole.None when ReportsBack(facts).Any(link => link.SatisfiedUtc is { } accepted && accepted >= since
                     && idle <= accepted + FinishWindow)
                 => CardEndingReason.ReportAccepted,
-            // Unattended, nobody will talk to it after its report, so it ends once it has reported and written its handoff;
-            // the report waits on the board.
-            WorkstreamRole.None when facts.Unattended && facts.HandoffWrittenUtc >= since
-                    && ReportsBack(facts).Any(link => !link.ReportIsRejected && link.LatestReport?.AtUtc is { } reported
+            WorkstreamRole.None when !OwesADocument(facts)
+                    && Documents(facts).Any(link => !link.ReportIsRejected && link.LatestReport?.AtUtc is { } reported
                         && reported >= since && idle <= reported + FinishWindow)
                 => CardEndingReason.ReportFiled,
             _ => null,
@@ -63,6 +61,12 @@ public static class CardEnding
     };
 
     private static IEnumerable<Link> ReportsBack(CardEndingFacts facts) =>
-        facts.Links.Where(link => link.IsActive && link.Kind == LinkKind.ReportsBack
+        Documents(facts).Where(link => link.Kind == LinkKind.ReportsBack);
+
+    private static bool OwesADocument(CardEndingFacts facts) =>
+        Documents(facts).Any(link => link.SatisfiedUtc is null && (link.LatestReport is null || link.ReportIsRejected));
+
+    private static IEnumerable<Link> Documents(CardEndingFacts facts) =>
+        facts.Links.Where(link => link.IsActive && (link.Kind == LinkKind.ReportsBack || link.Output is not null)
                                   && string.Equals(link.From, facts.Key, StringComparison.OrdinalIgnoreCase));
 }

@@ -20,9 +20,29 @@ public sealed partial class ShellViewModel
 
     /// <summary>A card's next instruction from the user: told when it runs, started with it when it may be; what was done.</summary>
     public string Deliver(string cardKey, string text) => Board.Card(cardKey) is not { } card ? $"{cardKey} is not on the board, so no session is told."
-        : Tell(card, text) ? $"{card.Title} is told with its next turn."
+        : GiveNext(card, text) ? Idle.WakeToRead(card)
         : !card.IsLive && !IsHeld(card) && _projectReads.Members.Of(card.Key) is not null && StartForSession([card.Workstream with { StartInstruction = text }], "SentBack") is null ? $"{card.Title} is started with it."
         : $"{card.Title} is not running; it reads it in events() when it next starts.";
+
+    // Work given to a session Theseus is closing keeps it open, and starts its finish again.
+    private bool GiveNext(WorkstreamCardViewModel card, string text)
+    {
+        if (card.Workstream.LastSessionId is { } session && !IsHeld(card) && _stores.TheseusAskedToStop(card.Key, session))
+        {
+            _endedByThemselves.RemoveWhere(ended => ended.Session == session);
+            _stores.StopRequests.Cancel(session);
+            _stores.StopRequests.Retire(session);
+        }
+
+        if (!Tell(card, text))
+        {
+            return false;
+        }
+
+        _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, card.Key, "Given its next instruction") { Instruction = text, Kind = CardEventKind.HandedIn });
+
+        return true;
+    }
 
     /// <summary>Logs a line for a card's events() without telling or starting its session.</summary>
     public void LogFor(string key, string text) => Tells.Tell(key, Board.Card(key)?.Title ?? key, false, null, text, _clock.UtcNow);

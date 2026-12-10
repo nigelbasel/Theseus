@@ -110,6 +110,20 @@ public class ProjectToolsTests
     }
 
     [Test]
+    public void AToolFromACardNoProjectPlacesYet_BeforeAnyProjectIsRead_SaysTheseusIsStillReading()
+    {
+        ProjectTools tools = new ProjectTools(_ => null, _ => null, _book, () => Now, TimeZoneInfo.Utc,
+            (_, _) => throw new InvalidOperationException("nothing is written"))
+        {
+            ProjectsRead = () => false,
+        };
+
+        ProjectToolOutcome outcome = tools.Call("now_at", _session, new JsonObject());
+
+        Assert.That((outcome.IsError, outcome.Text), Is.EqualTo((true, ProjectTools.StillReading)));
+    }
+
+    [Test]
     public void TheToolsWrite_ThroughTheWriterTheyAreGiven()
     {
         List<string> written = new List<string>();

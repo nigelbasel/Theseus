@@ -40,7 +40,8 @@ public static class AddToProjectFlow
         List<ProjectFileReading> readable = readings.Where(reading => reading.IsReadable).ToList();
         List<ProjectOption> options = readable
             .Select(reading => new ProjectOption(reading.Name, $"{reading.File!.Title} ({reading.Name})",
-                [.. reading.File.Objectives.Select(objective => (objective.Number, objective.Title))]))
+                [.. reading.File.Objectives.Select(objective =>
+                    new ObjectiveOption(objective.Number, objective.Title, objective.IsMarkedDone ? PlanState.Done : objective.State))]))
             .ToList();
 
         if (options.Count == 0)
