@@ -23,4 +23,7 @@ public enum RunOutcome
 
     /// <summary>The owner opened it in a tab, which interrupted it.</summary>
     Interrupted,
+
+    /// <summary>Theseus closed while it was going, so how it would have ended is not known.</summary>
+    CutShort,
 }

@@ -4,6 +4,7 @@ using Theseus.Model.Budgets;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Launching;
+using Theseus.Model.Persistence;
 using Theseus.Model.Settings;
 
 namespace Theseus.Model.Running;
@@ -22,6 +23,8 @@ public sealed class HeadlessRunner
     private readonly IClock _clock;
     private readonly Func<ProcessStartRequest, Action<string>, Action<int>, IHeadlessProcess> _start;
     private readonly string _logFolder;
+    private readonly JsonLinesLog<RunUnderWay> _begun;
+    private readonly Lazy<int> _cutShort;
     private readonly TimeZoneInfo _zone;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Active> _active = new(StringComparer.OrdinalIgnoreCase);
@@ -55,6 +58,8 @@ public sealed class HeadlessRunner
         _clock = clock;
         _start = start;
         _logFolder = logFolder;
+        _begun = new JsonLinesLog<RunUnderWay>(Path.Combine(logFolder, "begun.jsonl"));
+        _cutShort = new Lazy<int>(RecordCutShort);
         _zone = zone ?? TimeZoneInfo.Local;
         _queue = new HeadlessQueue(settings().MaxHeadlessRuns);
 
@@ -78,6 +83,10 @@ public sealed class HeadlessRunner
 
     /// <summary>Reads a card's repositories' HEAD commits, before and after a run, to see whether it committed.</summary>
     public Func<IEnumerable<string>, IReadOnlyDictionary<string, string>> Heads { get; set; } = RunProgress.Heads;
+
+    public Func<int, string?> StartOf { get; init; } = _ => null;
+
+    public Action<int> EndLeftBehind { get; init; } = _ => { };
 
     /// <summary>
     /// Runs a run's process start and each write to its stdin away from the caller, so a child slow to start or to read
@@ -326,6 +335,84 @@ public sealed class HeadlessRunner
         }
     }
 
+    public void RecordRunsCutShort() => _ = _cutShort.Value;
+
+    private int RecordCutShort()
+    {
+        HashSet<Guid> recorded = [.. _ledger.Read().Select(run => run.RunId)];
+        List<RunUnderWay> left = [.. _begun.Read().Where(run => !recorded.Contains(run.Start.RunId))];
+
+        foreach (RunUnderWay run in left)
+        {
+            EndIfStillGoing(run);
+            Record(run);
+        }
+
+        return left.Count;
+    }
+
+    private void EndIfStillGoing(RunUnderWay run)
+    {
+        if (run.ProcessStart is null || StartOf(run.ProcessId) != run.ProcessStart)
+        {
+            return;
+        }
+
+        try
+        {
+            TheseusLog.Information("Ending process {Process}, the headless run of {Workstream} that Theseus left behind when it closed",
+                run.ProcessId, run.Start.Workstream);
+            EndLeftBehind(run.ProcessId);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception or AggregateException)
+        {
+            TheseusLog.Warning(exception, "Could not end process {Process}", run.ProcessId);
+        }
+    }
+
+    private void Record(RunUnderWay run)
+    {
+        string log = LogOf(run.Start.RunId);
+        HeadlessRun replayed = new(run.Start, new NoInput(), run.StartedUtc);
+        RunRecord record;
+
+        try
+        {
+            bool hasOutput = File.Exists(log);
+
+            foreach (string line in hasOutput ? File.ReadLines(log, Utf8) : [])
+            {
+                replayed.Observe(line);
+            }
+
+            record = replayed.CutShort(hasOutput ? File.GetLastWriteTimeUtc(log) : run.StartedUtc);
+            _ledger.Append(record);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            TheseusLog.Error(exception, "Could not record the headless run of {Workstream} that was going when Theseus closed", run.Start.Workstream);
+
+            return;
+        }
+
+        lock (_gate)
+        {
+            _lastLogs[record.Workstream] = log;
+
+            if (!record.IsHandoffRun)
+            {
+                _last[record.Workstream] = record;
+            }
+        }
+
+        TheseusLog.Information("Recorded the headless run of {Workstream} that was going when Theseus closed: cost {Cost}, {Tokens} tokens",
+            record.Workstream, record.CostUsd is { } cost ? Money.Usd(cost) : "not reported", record.Tokens.Counted);
+        Ended?.Invoke(record);
+        Raise();
+    }
+
+    private string LogOf(Guid runId) => Path.Combine(_logFolder, $"{runId:N}.jsonl");
+
     private BudgetVerdict Budget(Workstream workstream) =>
         DayBudget.Check(_settings().BudgetsFor(workstream.Project), _ledger.Read(), workstream.Key, workstream.Project,
             _clock.UtcNow, _zone);
@@ -341,6 +428,8 @@ public sealed class HeadlessRunner
 
         Active? active;
         ProcessStartRequest? request;
+
+        RecordRunsCutShort();
 
         try
         {
@@ -384,6 +473,7 @@ public sealed class HeadlessRunner
             IHeadlessProcess process = _start(request, line => Line(active, line), code => Exited(active, code));
             active.Process = process;
             active.Input.Attach(process);
+            _begun.Append(new RunUnderWay(active.Run.Start, active.Run.StartedUtc, process.ProcessId, StartOf(process.ProcessId)));
 
             TheseusLog.Information(
                 "Started {Workstream} headless as {Mode}: run {Run}, session {Session}, process {Process}, cost cap {Cap}, log {Log}",
@@ -450,7 +540,7 @@ public sealed class HeadlessRunner
         Directory.CreateDirectory(_logFolder);
         List<string> folders = new[] { workstream.WorkingDirectory }.Concat(workstream.AddDirectories).ToList();
         BufferedInput input = new BufferedInput(InBackground);
-        Active active = new Active(submission, Path.Combine(_logFolder, $"{start.RunId:N}.jsonl"), Heads(folders), folders,
+        Active active = new Active(submission, LogOf(start.RunId), Heads(folders), folders,
             new HeadlessRun(start, input, _clock.UtcNow), input, spec.Prompt, spec.Mode);
 
         ProcessStartRequest request = new ProcessStartRequest(spec.ClaudeExecutablePath, ClaudeArgumentBuilder.Build(spec), spec.WorkingDirectory)

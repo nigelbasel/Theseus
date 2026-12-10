@@ -71,6 +71,7 @@ hook are separate programs that reference only Model and Contracts.
 | [Carrying on after a network error](#carrying-on-after-a-network-error) | an unattended card told to go on, with back-off |
 | [Handing work to a running session](#handing-work-to-a-running-session) | a tell queued and the session woken |
 | [A headless run](#a-headless-run) | start, stream, record |
+| [A headless run cut short when Theseus closes](#a-headless-run-cut-short-when-theseus-closes) | recorded at the next start |
 | [A headless run waits in the queue](#a-headless-run-waits-in-the-queue) | all slots taken |
 | [A headless run is refused](#a-headless-run-is-refused) | budget spent or breaker tripped |
 | [A headless run reaches its cost limit](#a-headless-run-reaches-its-cost-limit) | asked to stop, then a hand-off run |
@@ -1493,6 +1494,29 @@ sequenceDiagram
 A headless run is planned exactly as a tab's launch, so it keeps the Theseus tools, its folders, its resume and its
 handoff; only the process differs. Progress is judged by whether the folders' git heads moved or the session recorded
 anything, so a run that spent money and changed nothing counts towards the breaker.
+
+### A headless run cut short when Theseus closes
+
+```mermaid
+sequenceDiagram
+    participant HR as HeadlessRunner
+    participant Begun as begun.jsonl
+    participant Ledger as RunLedger
+    participant OS as Windows
+    Note over HR,Begun: while a run goes
+    HR->>Begun: Append(RunUnderWay), its process and when that started
+    Note over HR,OS: Theseus closes, then starts again
+    HR->>Begun: Read, every run begun
+    HR->>Ledger: Read, every run ended
+    loop each begun run the ledger has no end for
+        HR->>OS: end its process, if it is still that one
+        HR->>HR: replay its kept output for its cost and tokens
+        HR->>Ledger: Append(RunRecord), outcome CutShort
+    end
+```
+
+A run cut short is recorded before any new run starts, so one card never has two processes in one session. The breakers
+do not count it: how it would have ended is not known.
 
 ### A headless run waits in the queue
 
