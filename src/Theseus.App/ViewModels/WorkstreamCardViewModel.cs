@@ -118,6 +118,8 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
         set => Set(ref _repos, value);
     }
 
+    public CardRepo? WorkingRepo { get; set; }
+
     /// <summary>The card's repos as its pull request and CI status needs them: name, branch and origin (pr-ci-status).</summary>
     public IReadOnlyList<Theseus.Model.CiStatus.CardStatusRepo> StatusRepos { get; set; } = [];
 
@@ -161,7 +163,9 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     /// <summary>What the search reads of the card (item 2): title, key, project, area, Jira keys, tags, branches, repos.</summary>
     public Theseus.Model.Board.SearchableCard Searchable => new(
         Key, Title, _workstream.Project ?? string.Empty, Area, JiraKeys, Tags,
-        [.. _repos.Select(repo => repo.Branch).OfType<string>()], [.. _repos.Select(repo => repo.Name)]);
+        [.. SearchedRepos.Select(repo => repo.Branch).OfType<string>()], [.. SearchedRepos.Select(repo => repo.Name)]);
+
+    private IEnumerable<CardRepo> SearchedRepos => WorkingRepo is { } working ? _repos.Append(working) : _repos;
 
     /// <summary>Whether a search is on that the card does not match, so it is dimmed (item 3, decision 1).</summary>
     public bool IsSearchDimmed
