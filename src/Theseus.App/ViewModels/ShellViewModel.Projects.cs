@@ -1092,15 +1092,15 @@ public sealed partial class ShellViewModel
     /// </summary>
     private string? JoinProposersProject(WorkstreamCardViewModel card, Theseus.Model.Proposals.WorkstreamProposal proposal)
     {
-        if (ProposersProject(proposal.RequesterKey) is not { } project || Readable(project)?.File is not { } file)
+        if (ProposersProject(proposal.RequesterKey) is not { } project)
         {
             return null;
         }
 
-        if (ProposalRow.For(file, proposal.Request, card.Key) is not { } placed)
+        if (Readable(project)?.File is not { } file || ProposalRow.For(file, proposal.Request, card.Key) is not { } placed)
         {
             return $"Created {card.Title}, not in {project}: "
-                   + (ProposalRow.WhyNot(file, proposal.Request) ?? "it has no records folder name; add it with Add to project….");
+                   + (WhyCannotApprove(proposal) ?? "it has no records folder name; add it with Add to project….");
         }
 
         if (!EditProject(project, text => ProjectFileEditor.AddRow(text, placed.Objective, placed.Row),
