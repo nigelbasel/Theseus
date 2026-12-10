@@ -342,10 +342,10 @@ Some sessions end by themselves once they have been idle for half a minute with 
 it has filed its report, a scenario writer once it has written its scenarios, and a card that reports back once you have
 accepted its report. A project's lead never ends by itself.
 
-**To run a card without a tab**, set its menu's **Headless > Run mode** to **Headless**. To run all of an
-objective's cards without a tab, right-click its heading in the project view and choose **Run its cards headless**. It runs inside its budget, its
-latest output shows on the card, and **Open in a tab** carries on the same conversation in a terminal whenever you want
-to watch.
+**To run a card without a tab**, set its menu's **Headless > Run mode** to **Headless**. To run all of an objective's
+cards without a tab, right-click its heading in the project view and choose **Run its cards headless**, or tick that box
+in its Properties. It runs inside its budget, its latest output shows on the card, and **Open in a tab** carries on the
+same conversation in a terminal whenever you want to watch.
 
 **When a start does nothing**, look at the status bar and at **Did not start** in Waiting for you. Common causes are a
 repository with no clone in your clones folder, a worktree on the wrong branch, or a folder Claude Code wants you to

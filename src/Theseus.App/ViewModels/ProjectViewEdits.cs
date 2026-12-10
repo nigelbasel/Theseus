@@ -22,9 +22,7 @@ public sealed record ProjectViewEdits(
     /// <summary>Asks a line of text: title, label and starting value; null when cancelled.</summary>
     public Func<string, string, string, string?>? AskText { get; init; }
 
-    /// <summary>Whether an objective runs its cards headless; null where the view offers no switch.</summary>
     public Func<ProjectObjective, bool>? RunsHeadless { get; init; }
 
-    /// <summary>Switches an objective between running its cards headless and as their project says; null where not offered.</summary>
     public Action<ProjectObjective>? ToggleHeadless { get; init; }
 }

@@ -1958,6 +1958,12 @@
                 <MenuItem Header="_New workstream in this project…" Command="{Binding ProjectNewWorkstreamCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Make a workstream, then add it to this project under an objective."
                           controls:OffReason.Text="{Binding ProjectNewWorkstreamCommand.WhyNot}" />
+                <MenuItem Header="Run the objective's cards _headless" Style="{StaticResource ExplainsWhenOff}"
+                          Command="{Binding ProjectView.SelectedObjective.ToggleHeadlessCommand}"
+                          IsChecked="{Binding ProjectView.SelectedObjective.RunsHeadless, Mode=OneWay, FallbackValue=False}"
+                          IsEnabled="{Binding ProjectView.SelectedObjective.CanSwitchHeadless, FallbackValue=False}"
+                          Tag="Every card of the selected objective runs headless from its next start, unless a card has a run mode of its own. Ticked: switch back."
+                          controls:OffReason.Text="Select an objective's heading in the project view, grouped by objectives" />
                 <Separator />
                 <MenuItem Header="_Close project…" Command="{Binding ProjectCloseCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Stop its cards after their handover, pause its duties and queue, and put it under Archived until you reopen it."
