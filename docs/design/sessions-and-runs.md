@@ -152,6 +152,16 @@ classDiagram
         +HeadlessRunner Headless
         +string LastRefusal
         +StartBlock LastBlock
+        +ObjectiveRunModes RunModes
+        +RunModeOf(workstream) RunMode
+    }
+    class ObjectiveRunModes {
+        +For(workstream) RunMode
+        +RunsHeadless(project, objective) bool
+        +Toggle(project, objective) bool
+    }
+    class RunModeChoice {
+        +For(workstream, projectModes, objectiveRunsHeadless) RunMode
     }
     class StartModeChoice {
         +For(requested, hasTranscript, role, chosenOnTheCard) LaunchMode
@@ -206,6 +216,8 @@ classDiagram
     LaunchCoordinator ..> WorkstreamLaunchPlanner
     LaunchCoordinator --> ITerminalResolver
     LaunchCoordinator --> IRunLog
+    LaunchCoordinator --> ObjectiveRunModes
+    ObjectiveRunModes ..> RunModeChoice
     WorkstreamLaunchPlanner --> WorkstreamLaunchPlan
     WorkstreamLaunchPlan --> LaunchTicket
     LaunchTicket --> LaunchSpec
