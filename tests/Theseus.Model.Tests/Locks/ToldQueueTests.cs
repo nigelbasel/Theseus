@@ -134,7 +134,7 @@ public class ToldQueueTests
     {
         string holder = HoldWithProcess();
         LockAnswer queued = Queue();
-        LockAnswer behind = _book.Request(new LockRequest(LockNames.Tests, "KITE-1201", "Api.Media.Tests", HoldMode.Process, @"C:\work	hree"));
+        LockAnswer behind = _book.Request(new LockRequest(LockNames.Tests, "KITE-1201", "Api.Media.Tests", HoldMode.Process, @"C:\work\three"));
         _book.Release(holder);
 
         _book.Told(_told.Single(), new LockGrantTold(false, "The notice could not be left for the session that queued it."));

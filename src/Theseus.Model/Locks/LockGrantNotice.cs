@@ -22,11 +22,11 @@ public sealed record LockGrantNotice(
         get
         {
             int minutes = (int)Math.Round((ReservedUntilUtc - GrantedUtc).TotalMinutes);
-            string by = ReservedUntilUtc.ToString("HH:mm 'UTC'", CultureInfo.InvariantCulture);
+            string by = ReservedUntilUtc.ToString("d MMM HH:mm 'UTC'", CultureInfo.InvariantCulture);
 
             return $"Theseus has granted your queued request for the {Lock} lock ({Purpose}). Start it now, in a background call: " +
                    $"ndc-test-lock.sh run --token {Token} -- {Command ?? "<the command you queued for>"}. " +
-                   $"You have {minutes} minutes, until {by}; after that the grant passes to the next in line and you must queue again.";
+                   $"You have {minutes} minutes, until {by}; after that the grant passes to the next in line and you must queue again, so ignore this if that time is past.";
         }
     }
 }

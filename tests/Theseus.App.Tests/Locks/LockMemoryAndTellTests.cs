@@ -150,7 +150,7 @@ public class LockMemoryAndTellTests
     private static LockGrantNotice Notice(string sessionId) =>
         new("token-1", "contacts-card", sessionId, "tests", "Contacts suite", "the suite's command", Nine, Nine + LockBook.ToldReservation);
 
-    private static LiveSession Live(string status) => new(4242, Session, @"C:\work	wo", "contacts", status, "cli", Nine);
+    private static LiveSession Live(string status) => new(4242, Session, @"C:\work\two", "contacts", status, "cli", Nine);
 
     private sealed class Sessions(LiveSession[] live) : IClaudeSessionRegistry
     {
