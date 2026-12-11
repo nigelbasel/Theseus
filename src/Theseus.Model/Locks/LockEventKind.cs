@@ -38,4 +38,7 @@ public enum LockEventKind
     Ruled,
 
     Overturned,
+
+    /// <summary>A queued request's session was told it was granted, or could not be.</summary>
+    Told,
 }

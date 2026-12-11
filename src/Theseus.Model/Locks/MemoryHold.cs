@@ -1,8 +1,6 @@
 namespace Theseus.Model.Locks;
 
 /// <summary>A run that could have been granted but for memory, with what the board says about it.</summary>
-/// <param name="Who">Who asked.</param>
-/// <param name="Purpose">The suite.</param>
 /// <param name="Reading">Free and total memory when it was held back.</param>
 /// <param name="FloorBytes">The free memory kept for everything else.</param>
 /// <param name="SuiteBytes">What the run is expected to take.</param>

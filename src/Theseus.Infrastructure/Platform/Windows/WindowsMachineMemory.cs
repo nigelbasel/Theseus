@@ -11,7 +11,6 @@ namespace Theseus.Infrastructure.Platform.Windows;
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsMachineMemory : IMachineMemory
-
 {
     private const int StatusSize = 64;
     private const int TotalPhysicalOffset = 8;
@@ -36,9 +35,8 @@ public sealed class WindowsMachineMemory : IMachineMemory
     }
 
     public IReadOnlyList<MemoryConsumer> Biggest(int count) =>
-        [.. SystemProcessTable.Capture().Processes
-            .GroupBy(process => process.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new MemoryConsumer(group.Count() == 1 ? group.Key : $"{group.Key} ×{group.Count()}", group.Sum(process => process.PrivateBytes)))
+        [.. new ProcessesByName(SystemProcessTable.Capture().Processes).Groups
+            .Select(group => new MemoryConsumer(group.Label, group.PrivateBytes))
             .OrderByDescending(consumer => consumer.Bytes)
             .Take(count)];
 

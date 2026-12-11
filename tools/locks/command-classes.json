@@ -1,9 +1,14 @@
 {
   "exempt": [
-    "Api\\.Mcp\\.Tests",
-    "\\bTheseus\\.slnx\\b"
+    "Api\\.Mcp\\.Tests"
   ],
   "classes": [
+    {
+      "name": "theseus-suite",
+      "describe": "a Theseus test suite",
+      "pattern": "dotnet(\\.exe)?\\s+(test|vstest)\\b[^\\n;&|]*\\bTheseus\\.([^\\s;&|\"']*Tests|slnx)\\b",
+      "scope": ["memory"]
+    },
     {
       "name": "container-suite",
       "describe": "a container-backed test suite (or a whole-solution test run)",

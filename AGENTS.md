@@ -51,7 +51,8 @@ dotnet test Theseus.slnx
 
 - `global.json` pins the SDK (a .NET 11 release candidate). Do not change it to make a build pass.
 - `Directory.Build.props` sets `TreatWarningsAsErrors`. A warning is a failure; fix it, do not suppress it.
-- The tests start no containers and need no lock.
+- The tests start no containers and take no lock, but the tests-lock guard, where it is installed, has them start through
+  `ndc-test-lock.sh`, so that they wait for free memory.
 - CI (`.github/workflows/ci.yml`) builds and tests every pull request, and every push to `main` or to the project's
   primary branch, on `windows-latest`. A push to `main` that passes is published as a release with the MSI; a push to
   the primary branch that passes is published as a pre-release. A pull request is never published.
@@ -88,8 +89,9 @@ so it is not part of the generic kit in `method/`.
 - Nothing starts a session on its own. Ready is shown, never acted on. The few exceptions are each a decision of the
   user's, recorded in the rubric. Among them: a start a session asks for with `start_workstream`, which passes the
   user in the tab; a duty's run, because the user set it or a session set it on a card it could start itself; the
-  overnight queue, off until the user switches it on for a project, which only ever wakes an open, idle card; and the
-  Review and Tests cards Theseus makes for each coding step in a project.
+  overnight queue, off until the user switches it on for a project, which only ever wakes an open, idle card; the
+  Review and Tests cards Theseus makes for each coding step in a project; and a lock grant, which wakes the open, idle
+  session that queued for it with `queue` to hand it its token, and never starts a stopped one.
 - Theseus reads trackers and never writes to them. Sessions never report durations.
 - Only the user reorders, cancels or releases a lock, from the board. Clean-up touches only what can be proved to
   belong to the run being cleaned up.

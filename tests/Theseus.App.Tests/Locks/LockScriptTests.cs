@@ -38,7 +38,8 @@ public class LockScriptTests
             new LockStateStore(Path.Combine(_directory, "locks.json")),
             new LockHistory(Path.Combine(_directory, "locks-history.jsonl")),
             new RegistryLockLiveness(new ProcessProbe(), new NoSessions(), new SystemClock()),
-            new SystemClock());
+            new SystemClock(),
+            memory: new PlentyOfMemory());
 
         int port = FreePort();
         McpHandler handler = new McpHandler(new WorkLog(Path.Combine(_directory, "work.jsonl")), () => [], _ => null, () => DateTimeOffset.UtcNow);
@@ -256,6 +257,62 @@ public class LockScriptTests
     }
 
     [Test]
+    public void Wait_FromASessionTheseusLaunched_QueuesInstead_AndLeavesNothingWaiting()
+    {
+        HoldTestsLock();
+
+        (int code, string output) = Script("wait \"KITE-1190\" \"Api.Contacts.Tests\" --wait 5400 -- bash -c 'exit 0'", LaunchedSession());
+
+        Assert.That(code, Is.EqualTo(1), "not granted, so a chained run does not start: " + output);
+        Assert.That(output, Does.Contain("queued instead of waiting"));
+        Assert.That(_book.Snapshot().Single(ticket => ticket.Who == "KITE-1190").Told, Is.True);
+    }
+
+    [Test]
+    public void Wait_FromASessionTheseusLaunched_IsGrantedAtOnce_WhenNothingIsInTheWay()
+    {
+        (int code, string output) = Script("wait \"KITE-1190\" \"Api.Contacts.Tests\"", LaunchedSession());
+
+        Assert.That(code, Is.Zero, output);
+        Assert.That(output, Does.Contain($"Token: {_book.Snapshot().Single().Token}"));
+    }
+
+    [Test]
+    public void ATheseusSuite_RunsBesideTheTestsLock()
+    {
+        HoldTestsLock();
+
+        (int code, string output) = Script("run \"Board card\" \"App tests\" -- bash -c 'exit 4; dotnet test tests/Theseus.App.Tests'");
+
+        Assert.That(code, Is.EqualTo(4), output);
+        Assert.That(output, Does.Contain("LOCK HELD (memory)"));
+    }
+
+    [Test]
+    public void Queue_AskedAgainOnceGranted_SaysSoWithoutAnEmptyToken()
+    {
+        Directory.CreateDirectory(_directory);
+        Dictionary<string, string> session = new Dictionary<string, string> { ["THESEUS_SESSION_ID"] = "5b0c9d2e-session", ["THESEUS_CARD"] = "contacts-card" };
+        Script("queue \"KITE-1190\" \"Api.Contacts.Tests\" -- bash -c 'exit 0'", session);
+
+        (int code, string output) = Script("queue \"KITE-1190\" \"Api.Contacts.Tests\" -- bash -c 'exit 0'", session);
+
+        Assert.That(code, Is.Zero, output);
+        Assert.That(output, Does.Contain("ALREADY GRANTED"));
+        Assert.That(output, Does.Not.Contain("LOCK GRANTED at once").And.Not.Contain("--token  --"));
+    }
+
+    [Test]
+    public void Status_ShowsFreeMemory()
+    {
+        _book.Sweep();
+
+        (int _, string output) = Script("status");
+
+        Assert.That(output, Does.Contain("Memory: 60.0 GB free of 64.0 GB"), output);
+    }
+
+    [Test]
     public void Queue_FromASessionTheseusDidNotLaunch_SaysToUseWait()
     {
         (int code, string output) = Script("queue \"KITE-1190\" \"Api.Contacts.Tests\" -- bash -c 'exit 0'");
@@ -324,6 +381,9 @@ public class LockScriptTests
         Assert.That(_book.Snapshot(), Is.Empty);
     }
 
+    private static Dictionary<string, string> LaunchedSession() =>
+        new() { ["THESEUS_SESSION_ID"] = "5b0c9d2e-session", ["THESEUS_CARD"] = "contacts-card" };
+
     private string LegacyLockDirectory => Path.Combine(_directory, "kite-test.lock");
 
     private void HoldTestsLock()
@@ -369,6 +429,13 @@ public class LockScriptTests
         Assert.That(process.WaitForExit(TimeSpan.FromSeconds(60)), Is.True, "the script did not finish");
 
         return (process.ExitCode, output.Result + error.Result);
+    }
+
+    private sealed class PlentyOfMemory : IMachineMemory
+    {
+        public MemoryReading? Read() => new(60 * MemorySize.Gigabyte, 64 * MemorySize.Gigabyte);
+
+        public IReadOnlyList<MemoryConsumer> Biggest(int count) => [];
     }
 
     private static int FreePort()
