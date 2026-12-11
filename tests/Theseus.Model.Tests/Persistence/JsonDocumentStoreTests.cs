@@ -114,7 +114,10 @@ public class JsonDocumentStoreTests
             Thread.Sleep(100);
         }
 
-        Assert.That(File.Exists(_path), Is.True, "a stream of changes must not put the write off");
+        bool written = File.Exists(_path);
+        store.Flush();
+
+        Assert.That(written, Is.True, "a stream of changes must not put the write off");
     }
 
     [Test]

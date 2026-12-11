@@ -1511,17 +1511,13 @@ public sealed partial class ShellViewModel
         return new[] { arranged.WorkingDirectory }.Concat(arranged.AddDirectories);
     }
 
-    private void Remember(Workstream workstream, string sessionId)
+    private string? Remember(Workstream workstream, string sessionId)
     {
         Board.RememberSession(workstream.Key, sessionId);
-        new ResumePoint(_plans).Remember(workstream.Key, sessionId);
+
+        return new ResumePoint(_plans).Remember(workstream.Key, sessionId);
     }
 
-    /// <summary>
-    /// Offers every workstream as an adoption target on every live session. Building the commands
-    /// here means a target already knows both halves of the pairing, so the menu item is one click
-    /// with nothing selected beforehand.
-    /// </summary>
     /// <summary>
     /// Offers back a session running for a workstream the board stopped following. Restarting a
     /// session outside Theseus gives it a new identifier, and the card then reads as finished
@@ -1616,8 +1612,8 @@ public sealed partial class ShellViewModel
 
     private void Adopt(LiveSessionViewModel session, WorkstreamCardViewModel card)
     {
-        Remember(card.Workstream, session.SessionId);
-        Notice = $"{card.Title} now follows {session.Name} (pid {session.Pid}).";
+        string? unsaved = Remember(card.Workstream, session.SessionId);
+        Notice = $"{card.Title} now follows {session.Name} (pid {session.Pid}). {unsaved}".TrimEnd();
         Refresh();
     }
 

@@ -6,20 +6,11 @@ namespace Theseus.Model.Sessions;
 public sealed class ResumePoint(ISessionPlanFiles plans)
 {
     /// <summary>
-    /// Records <paramref name="sessionId"/> in the card's plan; why it could not be, or null. It never throws for the file: by
-    /// then the session is running, and a start is not undone by a plan that cannot be written.
+    /// Records <paramref name="sessionId"/> in the card's plan; why its file could not be written, or null. The card resumes
+    /// that session either way: it is already running.
     /// </summary>
-    public string? Remember(string key, string sessionId)
-    {
-        try
-        {
-            plans.Update(key, plan => plan with { ResumeSessionId = sessionId });
-
-            return null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return $"Its plan file could not be updated with its new session: {exception.Message}";
-        }
-    }
+    public string? Remember(string key, string sessionId) =>
+        plans.UpdateOrKeep(key, plan => plan with { ResumeSessionId = sessionId }) is { } unwritten
+            ? $"Its plan file could not be updated with its new session, so Theseus will try again: {unwritten.Message}"
+            : null;
 }

@@ -33,6 +33,17 @@ public interface ISessionPlanFiles
         }
     }
 
+    /// <summary>
+    /// Changes a plan as <see cref="Update"/> does; when its file cannot be written, says why, and keeps the change in every
+    /// plan read until it is written.
+    /// </summary>
+    Exception? UpdateOrKeep(string key, Func<SessionPlan, SessionPlan> change)
+    {
+        Update(key, change);
+
+        return null;
+    }
+
     /// <summary>Removes a plan file for good. Silent when there was nothing there to remove.</summary>
     void Delete(string key);
 

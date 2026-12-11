@@ -131,10 +131,10 @@ internal sealed class ShellFixture : IDisposable
     public IReadOnlyList<SessionRun> Runs => _runs.Read();
 
     /// <summary>Puts a card on the board, in a working folder that exists, as the board's own files would hold it.</summary>
-    public string Card(string key, string? lastSessionId = null)
+    public string Card(string key, string? lastSessionId = null, string? resumes = null)
     {
         string work = Folder(Path.Combine("work", key));
-        _plans.Write(key, new SessionPlan(1, $"Card {key}", "#208DD7", work, [], null, Clock.UtcNow.ToString("O"), "Carry on."));
+        _plans.Write(key, new SessionPlan(1, $"Card {key}", "#208DD7", work, [], resumes, Clock.UtcNow.ToString("O"), "Carry on."));
         _board.Write([.. _board.Read(), new WorkstreamSidecar(key, "New", false, false, false, true, [], null, lastSessionId,
             Clock.UtcNow, Clock.UtcNow) { Area = string.Empty }]);
 
@@ -297,6 +297,10 @@ internal sealed class ShellFixture : IDisposable
         public SessionPlan? TryRead(string key) => Count(() => inner.TryRead(key));
 
         public void Write(string key, SessionPlan plan) => Count(() => inner.Write(key, plan));
+
+        public void Update(string key, Func<SessionPlan, SessionPlan> change) => Count(() => inner.Update(key, change));
+
+        public Exception? UpdateOrKeep(string key, Func<SessionPlan, SessionPlan> change) => Count(() => inner.UpdateOrKeep(key, change));
 
         public void Delete(string key) => Count(() => inner.Delete(key));
 
