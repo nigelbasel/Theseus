@@ -1,4 +1,5 @@
 using Theseus.App.ViewModels;
+using Theseus.Model.Board;
 using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.ViewModels;
@@ -62,6 +63,22 @@ public class ProjectViewSearchTests
             Assert.That(view.Rounds.Where(round => round.Boxes.Contains(target)).All(round => round.IsOpen), Is.True);
             Assert.That(view.AllObjectives.Where(heading => heading.Pieces.Contains(target)).All(heading => heading.IsOpen), Is.True);
         });
+    }
+
+    [TestCase("privacy-site")]
+    [TestCase("consent-banner")]
+    public void ABox_IsFoundByItsCardsRepoAndBranch(string typed)
+    {
+        ProjectViewModel view = new ProjectViews(_folder).Theseus();
+        PieceNodeViewModel target = view.AllNodes.First(node => node.Piece.Card is not null);
+        FilterableCard card = new(new SearchableCard(target.Piece.Card!.Key, "", "", "", [], [], ["owner/consent-banner"], ["privacy-site"]),
+            IsLive: false, WaitsOnOwner: false, SinceLastSession: null);
+        SearchCarry carry = new(CardFilter.None with { Query = SearchQuery.Parse(typed) }, key => key == card.Text.Key ? card : null);
+
+        view.ShowSearch(carry.Highlights);
+
+        Assert.That(view.SearchHits, Does.Contain(target).And.All.Matches<PieceNodeViewModel>(node => node.Piece.Card?.Key == card.Text.Key
+            || node.Piece.CheckCards.Any(check => check.Key == card.Text.Key)));
     }
 
     [Test]
