@@ -4,7 +4,7 @@ using Theseus.Model.Persistence;
 namespace Theseus.App.ViewModels;
 
 /// <summary>
-/// The board's notice for a store whose file could not be read or saved, with the owner's ways out: read it again,
+/// The board's notice of problems with stores' files. One that could not be read has the owner's ways out: read it again,
 /// restore the last good version, or start it empty keeping the bad file. Each takes effect when Theseus restarts, before
 /// any store opens. A lock state that could not be read is cleared from Locks instead.
 /// </summary>
