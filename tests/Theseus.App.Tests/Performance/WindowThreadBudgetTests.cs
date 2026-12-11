@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Theseus.Model.Diagnostics;
+using Theseus.Model.Questions;
 
 namespace Theseus.Tests.Performance;
 
@@ -28,6 +29,7 @@ public class WindowThreadBudgetTests
         _fixture = SyntheticDataFolder.CreateWithVerifiers();
         _shell = new StagedShell(_fixture.Paths);
         _shell.Shell.ReadOffThread = read => Task.Run(read);
+        RunASessionOnEachLiveCard();
         _allowed = Allowed();
     }
 
@@ -92,6 +94,23 @@ public class WindowThreadBudgetTests
         }
 
         Assert.That(appliedOn, Is.Not.Empty.And.All.EqualTo(Environment.CurrentManagedThreadId));
+    }
+
+    // As on a board in use: most cards' sessions run, and some have a question open.
+    private void RunASessionOnEachLiveCard()
+    {
+        bool asks = false;
+
+        foreach (string session in _fixture.LiveKeys.Select(SyntheticDataFolder.SessionOf))
+        {
+            _shell.Fixture.Live(session, "idle", _shell.Fixture.Clock.UtcNow.AddMinutes(-5));
+            asks = !asks;
+
+            if (asks)
+            {
+                _shell.Fixture.Stores.Questions.Ask(new OwnerQuestion(session, "Which one?", IsGuess: false, _shell.Fixture.Clock.UtcNow));
+            }
+        }
     }
 
     private void RunABackgroundPass()

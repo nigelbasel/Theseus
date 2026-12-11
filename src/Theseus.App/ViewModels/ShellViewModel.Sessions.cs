@@ -726,13 +726,14 @@ public sealed partial class ShellViewModel
     {
         List<(string Key, Workstream Workstream)> cards = [.. Board.Cards.Select(card => (card.Key, card.Workstream))];
         List<string> live = [.. Board.Cards.Where(card => Sessions.Find(card.Workstream.LastSessionId) is not null).Select(card => card.Workstream.LastSessionId!)];
+        List<string> onCards = [.. Board.Cards.Select(card => card.Workstream.LastSessionId).OfType<string>()];
         IReadOnlyList<LiveSession> sessions = Sessions.Snapshot.Live;
         DateTimeOffset now = _clock.UtcNow;
 
         return () =>
         {
             IReadOnlyList<SessionRun> runs = _endings.Reconcile(_runs, sessions, now);
-            LifecycleReading reading = new(cards, live, Doing) { Runs = runs, ByCard = new CardRuns(runs) };
+            LifecycleReading reading = new(cards, live, Doing) { Runs = runs, ByCard = new CardRuns(runs), Files = new SessionFiles(_stores).SweptAndRead(onCards, sessions, now) };
 
             return () => SyncLifecycles(reading);
         };
@@ -743,6 +744,7 @@ public sealed partial class ShellViewModel
         DateTimeOffset now = _clock.UtcNow.ToLocalTime();
         IReadOnlyList<SessionRun> runs = reading?.Runs ?? _endings.Reconcile(_runs, Sessions.Snapshot.Live, _clock.UtcNow);
         CardRuns byCard = reading?.ByCard ?? new CardRuns(runs);
+        SessionFiles files = reading?.Files ?? new SessionFiles(_stores);
         _refreshRuns = runs;
         StartMode preferred = _settings.Read().DefaultStartMode;
         string? lastStage = Board.Stages.LastOrDefault();
@@ -754,11 +756,6 @@ public sealed partial class ShellViewModel
         {
             RefreshHoldouts([.. Board.Cards.Select(card => card.Workstream)]);
         }
-        Questions.RemoveExcept(Sessions.Snapshot.Live.Select(session => session.SessionId), _clock.UtcNow.AddMinutes(-10),
-            keepAsked: Board.Cards.Select(card => card.Workstream.LastSessionId).OfType<string>());
-        Prompts.RemoveExcept(Sessions.Snapshot.Live
-            .Where(session => string.Equals(session.Status, "waiting", StringComparison.OrdinalIgnoreCase))
-            .Select(session => session.SessionId), _clock.UtcNow);
 
         foreach (WorkstreamCardViewModel card in Board.Cards)
         {
@@ -766,12 +763,12 @@ public sealed partial class ShellViewModel
             bool live = session is not null;
             // A question asked outright stays with its card once the session ends, so it can be answered on the board; a
             // guess is only ever of a running session (2.4e).
-            OwnerQuestion? question = Questions.Read(card.Workstream.LastSessionId) is { } read && (live || !read.IsGuess) ? read : null;
+            OwnerQuestion? question = files.QuestionOf(card.Workstream.LastSessionId) is { } read && (live || !read.IsGuess) ? read : null;
             IReadOnlyList<SessionRun> ownRuns = byCard.For(card.Key);
             CardState state = CardLifecycle.For(card.Key, session?.Status, live, ownRuns, now, hasOpenQuestion: question is { IsOpen: true });
 
             card.Question = question;
-            card.Prompt = live ? Theseus.Model.Questions.PermissionPrompt.Showing(Prompts.Read(card.Workstream.LastSessionId), session?.Status, question) : null;
+            card.Prompt = live ? Theseus.Model.Questions.PermissionPrompt.Showing(files.PromptOf(card.Workstream.LastSessionId), session?.Status, question) : null;
 
             if (live && card.Workstream.LastSessionId is { } registered)
             {
@@ -801,9 +798,7 @@ public sealed partial class ShellViewModel
             // A request that has been written but not yet collected is otherwise invisible, and the
             // wait can be several minutes on a long turn. Without this the board looks identical
             // whether Stop was pressed or not, which reads as the button having done nothing.
-            card.StopPending = live
-                               && card.Workstream.LastSessionId is { } pendingFor
-                               && _stores.StopRequests.Waiting(pendingFor) is not null;
+            card.StopPending = live && files.StopWaitsFor(card.Workstream.LastSessionId);
             card.RunningAs = live ? RunningAs.For(card.Title, session?.Name) : string.Empty;
 
             ApplyTranscript(card, live, preferred);

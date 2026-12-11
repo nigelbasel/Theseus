@@ -101,6 +101,9 @@ public sealed partial class ShellViewModel
         _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, card.Key, outcome.Said) { Kind = CardEventKind.Answered });
         Notice = outcome.Said;
         SyncLifecycles();
+
+        // A refresh under way may have read the question before it was answered.
+        _ = Reconcile.RunInBackground(afterAChange: true);
     }
 
     // A headless run going or queued first: it has no tab, though the registry may list its session.
