@@ -80,6 +80,8 @@ public class RememberedProjectsTests
 
         Assert.That((reads.Members.ByCard.Count, reads.ReadableNames.Count), Is.EqualTo((0, 0)),
             "the first refresh with no projects folder lands at once (1.1b AC 13)");
+        Assert.That(SpinWait.SpinUntil(() => Store().Load().ByCard.Count == 0 && Directory.GetFiles(_directory, "*.tmp").Length == 0, TimeSpan.FromSeconds(10)), Is.True,
+            "it is saved in the background, and the folder goes when this test ends");
     }
 
     [Test]

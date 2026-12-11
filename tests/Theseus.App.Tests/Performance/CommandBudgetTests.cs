@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows.Input;
 using Theseus.App.ViewModels;
 
@@ -17,7 +16,7 @@ public class CommandBudgetTests
 
     private SyntheticDataFolder _fixture = null!;
     private StagedShell _shell = null!;
-    private double _allowed;
+    private WindowThreadAllowance _allowance = null!;
 
     public static IEnumerable<string> Measured() =>
         new CommandBudgetList().Entries.Where(entry => entry.Value != CommandBudgetList.NotMeasured).Select(entry => entry.Key);
@@ -30,7 +29,7 @@ public class CommandBudgetTests
         _shell.Shell.ReadOffThread = read => Task.Run(read);
         _shell.Shell.CardStarts.OffThread = open => Task.Run(open);
         _shell.Shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
-        _allowed = WindowThreadBudgetTests.Allowed();
+        _allowance = new WindowThreadAllowance();
     }
 
     [OneTimeTearDown]
@@ -60,21 +59,20 @@ public class CommandBudgetTests
     [TestCaseSource(nameof(Measured))]
     public void ACommand_GivesTheWindowBack_WithinTheBudget(string name)
     {
-        double fastest = double.MaxValue;
+        List<HeldPress> presses = [];
 
         for (int press = 0; press < Presses; press++)
         {
             Prepare(new CommandBudgetList().Entries[name]);
             (ICommand command, object? parameter) = Pressable(name);
 
-            Stopwatch held = Stopwatch.StartNew();
-            _shell.Window.Run(() => command.Execute(parameter));
-            fastest = Math.Min(fastest, held.Elapsed.TotalMilliseconds);
+            presses.Add(_allowance.Time(() => _shell.Window.Run(() => command.Execute(parameter))));
             _shell.Window.Settle(TimeSpan.FromMilliseconds(100));
         }
 
-        TestContext.Out.WriteLine($"{name}: {fastest:0} ms, allowed {_allowed:0}");
-        Assert.That(fastest, Is.LessThanOrEqualTo(_allowed));
+        string said = $"{name}: {string.Join("; ", presses)}";
+        TestContext.Out.WriteLine(said);
+        Assert.That(presses.Any(press => press.IsWithinBudget), Is.True, said);
     }
 
     private ShellViewModel Shell => _shell.Shell;
