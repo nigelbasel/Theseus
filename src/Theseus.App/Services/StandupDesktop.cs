@@ -11,19 +11,7 @@ namespace Theseus.App.Services;
 public static class StandupDesktop
 {
     /// <summary>The actions.</summary>
-    public static StandupActions Actions { get; } = new(Copy, Choose, Write, Reveal, Open);
-
-    private static void Copy(string text)
-    {
-        try
-        {
-            Clipboard.SetText(text);
-        }
-        catch (System.Runtime.InteropServices.ExternalException exception)
-        {
-            TheseusLog.Warning(exception, "The standup could not be put on the clipboard");
-        }
-    }
+    public static StandupActions Actions { get; } = new(ClipboardText.TryCopy, Choose, Write, Reveal, Open);
 
     private static string? Choose(string suggested)
     {

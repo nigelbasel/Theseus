@@ -102,8 +102,8 @@ public sealed class TimeViewModel : ObservableObject
     /// <summary>Asks where to save a file: the suggested name and the dialog's filter; null when cancelled. Set by the window.</summary>
     public Func<string, string, string?>? AskSavePath { get; set; }
 
-    /// <summary>Puts text on the clipboard. Set by the window.</summary>
-    public Action<string>? SetClipboard { get; set; }
+    /// <summary>Puts text on the clipboard; whether it took it. Set by the window.</summary>
+    public Func<string, bool>? SetClipboard { get; set; }
 
     /// <summary>Shows a card on the board, by key. Set by the shell.</summary>
     public Action<string>? ShowCard { get; set; }
@@ -702,8 +702,7 @@ public sealed class TimeViewModel : ObservableObject
             return;
         }
 
-        SetClipboard(text);
-        Notice = $"Copied {what}.";
+        Notice = SetClipboard(text) ? $"Copied {what}." : ClipboardText.CouldNot;
     }
 
     private void CopyWorklog(AttentionKind kind) =>

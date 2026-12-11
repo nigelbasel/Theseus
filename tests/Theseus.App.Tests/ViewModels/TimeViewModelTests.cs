@@ -59,12 +59,29 @@ public class TimeViewModelTests
     {
         TimeViewModel model = SecondaryWindows.Time();
         string? copied = null;
-        model.SetClipboard = text => copied = text;
+        model.SetClipboard = text =>
+        {
+            copied = text;
+
+            return true;
+        };
         model.Rows.First(row => row.Label == "Cache spike").IsTicked = true;
 
         model.CopyWorklogMachineCommand.Execute(null);
 
         Assert.That(copied, Does.StartWith("KITE-1\t2026-11-28\t3h\tmachine time"));
+    }
+
+    [Test]
+    public void ACopyTheClipboardRefuses_IsSaid()
+    {
+        TimeViewModel model = SecondaryWindows.Time();
+        model.SetClipboard = _ => false;
+        model.Rows.First(row => row.Label == "Cache spike").IsTicked = true;
+
+        model.CopyWorklogMachineCommand.Execute(null);
+
+        Assert.That(model.Notice, Does.StartWith("Not copied"));
     }
 
     [Test]

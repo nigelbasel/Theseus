@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Xml.Linq;
+using Theseus.App.Services;
 
 namespace Theseus.Tests.Conventions;
 
@@ -74,22 +75,43 @@ public class BannerTests
         Border banner = Banner(out _, "Theseus 1.4.2 is available.", "Downloading, 40%.");
         Button copy = (Button)((DockPanel)banner.Child).Children[0];
         Window window = SelectableTextTests.Host(banner, SelectableTextTests.Shared(), null);
-        string? before = Clipboard.ContainsText() ? Clipboard.GetText() : null;
+        string? copied = null;
+        copy.SetValue(Theseus.App.Controls.Banner.ClipboardProperty, (Func<string, bool>)(text =>
+        {
+            copied = text;
+
+            return true;
+        }));
 
         try
         {
             copy.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
-            Assert.That(Clipboard.GetText(), Is.EqualTo("Theseus 1.4.2 is available." + Environment.NewLine + "Downloading, 40%."));
+            Assert.That(copied, Is.EqualTo("Theseus 1.4.2 is available." + Environment.NewLine + "Downloading, 40%."));
         }
         finally
         {
             window.Close();
+        }
+    }
 
-            if (before is not null)
-            {
-                Clipboard.SetText(before);
-            }
+    [Test]
+    public void PressingCopy_WhileAnotherProgramHoldsTheClipboard_SaysSo()
+    {
+        Border banner = Banner(out _, "Theseus 1.4.2 is available.");
+        Button copy = (Button)((DockPanel)banner.Child).Children[0];
+        Window window = SelectableTextTests.Host(banner, SelectableTextTests.Shared(), null);
+        copy.SetValue(Theseus.App.Controls.Banner.ClipboardProperty, (Func<string, bool>)(_ => false));
+
+        try
+        {
+            copy.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+            Assert.That((copy.ToolTip as ToolTip)?.Content, Is.EqualTo(ClipboardText.CouldNot));
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

@@ -13,6 +13,9 @@ namespace Theseus.App.Controls;
 /// </summary>
 public static class Banner
 {
+    internal static readonly DependencyProperty ClipboardProperty = DependencyProperty.RegisterAttached(
+        "Clipboard", typeof(Func<string, bool>), typeof(Banner), new PropertyMetadata((Func<string, bool>)ClipboardText.TryCopy));
+
     /// <summary>Marks the element whose text a Copy button inside it copies.</summary>
     public static readonly DependencyProperty IsBannerProperty = DependencyProperty.RegisterAttached(
         "IsBanner", typeof(bool), typeof(Banner), new PropertyMetadata(false));
@@ -75,9 +78,10 @@ public static class Banner
 
     private static void OnCopyClick(object sender, RoutedEventArgs e)
     {
-        if (Around((DependencyObject)sender) is { } banner)
+        if (Around((DependencyObject)sender) is { } banner && sender is ButtonBase button
+            && !((Func<string, bool>)button.GetValue(ClipboardProperty))(TextOf(banner)))
         {
-            ClipboardText.TryCopy(TextOf(banner));
+            _ = new NotCopiedTip(button);
         }
     }
 

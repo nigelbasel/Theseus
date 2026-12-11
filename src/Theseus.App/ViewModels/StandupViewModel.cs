@@ -221,13 +221,13 @@ public sealed class StandupViewModel : ObservableObject
         }
 
         StandupTab? tab = Tabs.FirstOrDefault(each => each.IsSelected);
-        _actions.Copy(tab switch
+        bool copied = _actions.Copy(tab switch
         {
             { IsSummary: true } => StandupText.OfSummary(_report),
             { Project: { } project } => StandupText.OfProject(_report, project),
             _ => StandupText.Of(_report),
         });
-        Status = "Copied as text.";
+        Status = copied ? "Copied as text." : ClipboardText.CouldNot;
     }
 
     private void Export()

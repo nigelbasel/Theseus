@@ -3,6 +3,8 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Theseus.App.Controls;
+using Theseus.App.Services;
 using Theseus.App.Text;
 using Theseus.Model.Markdown;
 
@@ -72,7 +74,7 @@ public sealed class DiagramView : StackPanel
 
         _showCode = Action("Show code", ToggleCode);
         _showCode.Visibility = Visibility.Collapsed;
-        Button copy = Action("Copy Mermaid", () => Clipboard.SetText(Text));
+        Button copy = Action("Copy Mermaid", Copy);
         _actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
         _actions.Children.Add(_showCode);
         _actions.Children.Add(copy);
@@ -85,6 +87,14 @@ public sealed class DiagramView : StackPanel
 
         SetResourceReference(ThemeTextBrushProperty, "TextFillColorPrimaryBrush");
         Loaded += (_, _) => Draw();
+    }
+
+    private void Copy()
+    {
+        if (!ClipboardText.TryCopy(Text))
+        {
+            _ = new NotCopiedTip(this);
+        }
     }
 
     /// <summary>Raised once, when the diagram is first drawn or shown as code.</summary>

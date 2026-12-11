@@ -13,6 +13,7 @@ public class StandupViewModelTests
     private static readonly DateTimeOffset Friday = new(2026, 11, 27, 9, 0, 0, TimeSpan.Zero);
 
     private List<DateOnly> _built = [];
+    private bool _clipboardHeld;
     private List<string> _copied = [];
     private List<(string Path, string Text)> _written = [];
     private List<string> _revealed = [];
@@ -24,6 +25,7 @@ public class StandupViewModelTests
     public void SetUp()
     {
         _built = [];
+        _clipboardHeld = false;
         _copied = [];
         _written = [];
         _revealed = [];
@@ -179,7 +181,7 @@ public class StandupViewModelTests
     {
         bool failing = false;
         StandupViewModel model = new StandupViewModel(day => () => failing ? throw new IOException("the log is locked") : Report(day),
-            new StandupActions(_ => { }, _ => null, (_, _) => { }, _ => { }, _ => { }), () => Friday, TimeZoneInfo.Utc);
+            new StandupActions(_ => true, _ => null, (_, _) => { }, _ => { }, _ => { }), () => Friday, TimeZoneInfo.Utc);
         await model.OpenAsync();
         failing = true;
 
@@ -218,6 +220,18 @@ public class StandupViewModelTests
         Assert.That(_revealed.Single(), Does.EndWith(Path.Combine("Theseus", "Reports")));
     }
 
+    [Test]
+    public async Task ACopyTheClipboardRefuses_IsSaid()
+    {
+        _clipboardHeld = true;
+        StandupViewModel model = Model();
+        await model.OpenAsync();
+
+        model.CopyCommand.Execute(null);
+
+        Assert.That(model.Status, Does.StartWith("Not copied"));
+    }
+
     private StandupViewModel Model() =>
         new(day => () =>
             {
@@ -225,7 +239,12 @@ public class StandupViewModelTests
 
                 return Report(day);
             },
-            new StandupActions(_copied.Add, suggested =>
+            new StandupActions(text =>
+                {
+                    _copied.Add(text);
+
+                    return !_clipboardHeld;
+                }, suggested =>
                 {
                     _suggested = suggested;
 

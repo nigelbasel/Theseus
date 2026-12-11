@@ -106,6 +106,10 @@ public sealed class PaneSelection
                 AutomationNotificationProcessing.ImportantMostRecent,
                 copied.LineCount == 1 ? "Copied, 1 line" : $"Copied, {copied.LineCount} lines", "TextCopied");
         }
+        else
+        {
+            _ = new NotCopiedTip(_pane);
+        }
     }
 
     private static void OnIsPaneChanged(DependencyObject element, DependencyPropertyChangedEventArgs change)

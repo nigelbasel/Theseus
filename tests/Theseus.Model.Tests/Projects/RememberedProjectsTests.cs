@@ -74,14 +74,27 @@ public class RememberedProjectsTests
         RememberedProjects store = Store();
         store.Remember(ProjectMembers.From([Naming("theseus", "git-22", "a-slug")]));
         using SemaphoreSlim posted = new SemaphoreSlim(0);
-        BackgroundProjectReads reads = Reads(store, [], posted);
+        int? savedBeforeTheNextRead = null;
+        BackgroundProjectReads reads = new(new FakeProjectRepository(_ =>
+        {
+            savedBeforeTheNextRead = Store().Load().ByCard.Count;
+
+            return [];
+        }), action =>
+        {
+            action();
+            posted.Release();
+        }, store);
 
         reads.Request(null);
 
         Assert.That((reads.Members.ByCard.Count, reads.ReadableNames.Count), Is.EqualTo((0, 0)),
             "the first refresh with no projects folder lands at once (1.1b AC 13)");
-        Assert.That(SpinWait.SpinUntil(() => Store().Load().ByCard.Count == 0 && Directory.GetFiles(_directory, "*.tmp").Length == 0, TimeSpan.FromSeconds(10)), Is.True,
-            "it is saved in the background, and the folder goes when this test ends");
+
+        // The next read starts once the save in the background has finished, so nothing is written after this test ends.
+        reads.Request(Folder);
+        Assert.That(posted.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(savedBeforeTheNextRead, Is.Zero);
     }
 
     [Test]
