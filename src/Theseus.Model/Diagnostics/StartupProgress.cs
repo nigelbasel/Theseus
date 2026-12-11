@@ -6,6 +6,8 @@ namespace Theseus.Model.Diagnostics;
 /// </summary>
 public sealed class StartupProgress
 {
+    private const double TimesUsual = 1.5;
+
     private static readonly TimeSpan Grace = TimeSpan.FromSeconds(2);
 
     private readonly TimeProvider _clock;
@@ -42,7 +44,7 @@ public sealed class StartupProgress
             Step step = _step;
             TimeSpan so = _clock.GetUtcNow() - step.Since;
 
-            return _usual.TryGetValue(step.Doing, out TimeSpan usual) && so > usual * 1.5 + Grace
+            return _usual.TryGetValue(step.Doing, out TimeSpan usual) && so > usual * TimesUsual + Grace
                 ? $"{step.Doing.TrimEnd('…')} is taking longer than usual: {Seconds(so)} so far, usually {Seconds(usual)}."
                 : string.Empty;
         }

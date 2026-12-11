@@ -113,6 +113,11 @@ public sealed class FrameModule(StartupState startup)
         services.GetRequiredService<ProposalsViewModel>().Update();
     }
 
+    public BusyScope Busy(IServiceProvider services, string doing) => services.GetRequiredService<ShellViewModel>().BusyLine.Begin(doing);
+
+    // What is wired after the window is bound raises no change of its own.
+    public void ShowWhatWasWired(IServiceProvider services) => services.GetRequiredService<ShellViewModel>().RaiseEverything();
+
     private void PrepareDraw(IServiceProvider services)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
@@ -131,7 +136,7 @@ public sealed class FrameModule(StartupState startup)
         shell.ApplyTheme();
     }
 
-    /// <summary>Opens the main window with what its dialogs need. It takes no commands until <see cref="Ready"/>.</summary>
+    /// <summary>Opens the main window with what its dialogs need. It takes no commands until it is ready.</summary>
     public void ShowWindow(IServiceProvider services)
     {
         PrepareDraw(services);
@@ -223,13 +228,11 @@ public sealed class FrameModule(StartupState startup)
         startup.Steps.Mark("window shown", StartupState.StartUp);
     }
 
-    /// <summary>The cards are read and everything is wired: the window takes commands, and first-run setup is offered.</summary>
     public void Ready(IServiceProvider services)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
         Window window = startup.MainWindow!;
 
-        shell.RaiseEverything();
         window.IsEnabled = true;
 
         if (window.IsActive)

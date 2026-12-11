@@ -24,7 +24,6 @@ public static class LauncherKit
     /// Where launchers are running from, so their kits are left alone. The running processes when
     /// nothing else is said.
     /// </param>
-    /// <param name="clearUp">Runs the clearing away of old kits; in place when nothing else is said.</param>
     public static string Prepare(
         string installedLauncherPath,
         string root,

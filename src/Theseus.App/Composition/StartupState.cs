@@ -98,7 +98,7 @@ public sealed class StartupState
     /// <summary>What start-up is doing, as the splash screen says it.</summary>
     public StartupProgress Progress { get; } = new(TimeProvider.System, [PreparingLauncher, ReadingSettings, BuildingBoard, OpeningBoard]);
 
-    /// <summary>Shows the splash screen, once this copy knows it is the one that starts; it stays until the board is first drawn.</summary>
+    /// <summary>Shows the splash screen, once this copy knows it is the one that starts; it stays until the window is first drawn.</summary>
     public void ShowSplash()
     {
         StartupHistory history = new(new JsonLinesLog<StartupTimes>(Files.Claim("start-times.jsonl")));
@@ -107,21 +107,20 @@ public sealed class StartupState
         _splash = new StartupSplash(Progress);
     }
 
-    /// <summary>Says on the splash screen what start-up does next, and logs it.</summary>
+    /// <summary>Says on the splash screen, while it shows, what start-up does next, and logs it.</summary>
     public void Doing(string what)
     {
         Progress.Doing(what);
         TheseusLog.Debug("Start-up: {Doing}", what);
     }
 
-    /// <summary>Closes the splash screen, once the board is drawn or the start has failed.</summary>
+    /// <summary>Closes the splash screen, once the window is drawn or the start has failed.</summary>
     public void CloseSplash()
     {
         _splash?.Close();
         _splash = null;
     }
 
-    /// <summary>The window is drawn: closes the splash screen, and records how long each step it named took.</summary>
     public void Drawn()
     {
         CloseSplash();

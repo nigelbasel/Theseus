@@ -18,6 +18,8 @@ namespace Theseus.App.Composition;
 /// </summary>
 public sealed class TimeModule(StartupState startup, ProjectsModule projects)
 {
+    private IReadOnlyList<MethodBreak> _breaks = [];
+
     /// <summary>Registers time's objects.</summary>
     public void Register(IServiceCollection services)
     {
@@ -33,6 +35,12 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
             startup.Files.Claim("attention-methods.jsonl")));
     }
 
+    public void ReadStores(IServiceProvider services)
+    {
+        services.GetRequiredService<Theseus.Model.Running.RunLedger>();
+        _breaks = MethodBreaks.Ensure(services.GetRequiredService<JsonLinesLog<MethodBreak>>(), DateTimeOffset.UtcNow);
+    }
+
     /// <summary>Machine time as reported: the sampled intervals with the ledger's headless runs merged in, overlaps removed (7.3).</summary>
     public IReadOnlyList<Theseus.Model.Attention.AttentionInterval> Measured(IServiceProvider services) =>
         Theseus.Model.Reporting.Time.MachineTime.Merge(services.GetRequiredService<Theseus.Model.Attention.AttentionLog>().Read(),
@@ -43,7 +51,6 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
     {
         services.GetRequiredService<ShellViewModel>().UseStandupRecords(services.GetRequiredService<LinkBook>(),
             services.GetRequiredService<Theseus.Model.Attention.WorkLog>());
-        services.GetRequiredService<Theseus.Model.Running.RunLedger>();
     }
 
     /// <summary>
@@ -62,10 +69,7 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
         Theseus.Model.Attention.WorkLog workLog = services.GetRequiredService<Theseus.Model.Attention.WorkLog>();
         LockHistory lockHistory = services.GetRequiredService<LockHistory>();
 
-        IReadOnlyList<MethodBreak> breaks = Theseus.Model.Attention.MethodBreaks.Ensure(
-            services.GetRequiredService<JsonLinesLog<Theseus.Model.Attention.MethodBreak>>(),
-            DateTimeOffset.UtcNow);
-        mcp.MethodBreaksRecorded = () => breaks;
+        mcp.MethodBreaksRecorded = () => _breaks;
         mcp.LockWaits = () => Theseus.Model.Attention.LockWaits.From(lockHistory.Read(), [.. (shell.Snapshots?.Current.Cards ?? []).Select(card => card.Workstream)]);
 
         Theseus.Model.Attention.AttentionStamp StampOf(Workstream card) =>

@@ -47,7 +47,7 @@ public sealed class SessionsModule(StartupState startup)
     }
 
     /// <summary>Copies the launcher into the data folder; copies no tab still runs are cleared away once the board is interactive.</summary>
-    public void ClearUpLauncher()
+    public void PrepareLauncher()
     {
         startup.LauncherPath = LauncherKit.Prepare(
             Path.Combine(AppContext.BaseDirectory, "Theseus.Launcher.exe"),

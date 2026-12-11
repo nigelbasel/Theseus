@@ -897,7 +897,7 @@ sequenceDiagram
     App->>State: ShowSplash()
     App->>Root: Start()
     Root->>Frame: RestoreAndSnapshot()
-    Root->>Mods: Sessions.ClearUpLauncher()
+    Root->>Mods: Sessions.PrepareLauncher()
     Root->>DI: Services().BuildServiceProvider(validate on build)
     Root->>Board: Migrate(services)
     Root->>Frame: BuildShell(services)
@@ -908,6 +908,8 @@ sequenceDiagram
     Note over Frame,App: first render closes the splash
     Root->>Frame: FirstDraw(services)
     Frame->>Shell: Reconcile.RunInBackground(), awaited
+    Root->>Mods: lock, project, duty and time stores read, off the window's thread
+    Note over Root,App: from here the window draws between steps, and its busy line names each
     Root->>Mods: WatchRegistry, machine, locks, projects, duties, standup
     Root->>Mods: Server.WireHandler, Runs.Wire, time recording
     Root->>Mods: Server.Serve()
@@ -917,12 +919,13 @@ sequenceDiagram
     Note over Frame,App: idle runs WhenInteractive
 ```
 
-The order is fixed in `TheseusComposition.Start` and each step is there for a reason. A snapshot restore happens before
+The order is fixed in `TheseusComposition.Start` and, once the window shows, `Finish`, and each step is there for a reason. A snapshot restore happens before
 any store opens. The launcher is copied into the data folder before anything can start a tab. The board's migration runs
 before the board is built, because it may rewrite what the board reads. The window shows before the first refresh, which
 can be slow on a full board, and says it is reading; it takes no commands until everything a command needs is wired. What
-acts on the cards, such as the sweep of the locks, starts only once they are read. The server starts after the shell is wired, so the first tool call finds
-a board to answer from. Each step is marked on the start-up timer and named on the splash screen.
+acts on the cards, such as the sweep of the locks, starts only once they are read. The server starts after the shell is
+wired, so the first tool call finds a board to answer from. Each step is named on the splash screen, or on the window's
+busy line once the window shows.
 
 ### A second copy starts
 

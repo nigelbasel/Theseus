@@ -23,7 +23,6 @@ public abstract class ObservableObject : INotifyPropertyChanged
         return true;
     }
 
-    /// <summary>Has everything shown read again.</summary>
     public void RaiseEverything() => Raise(string.Empty);
 
     /// <summary>Raises a change notification for a property computed from others.</summary>

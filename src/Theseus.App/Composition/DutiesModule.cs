@@ -18,6 +18,8 @@ public sealed class DutiesModule(StartupState startup)
             provider.GetRequiredService<SystemClock>()));
     }
 
+    public void ReadStores(IServiceProvider services) => services.GetRequiredService<Theseus.Model.Duties.DutyBook>();
+
     /// <summary>Gives the shell the duties and the windows it asks about them in.</summary>
     public void Wire(IServiceProvider services)
     {

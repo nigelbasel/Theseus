@@ -8,7 +8,7 @@ internal sealed class RunsCutShort(
     Func<Guid, RunOutput> outputOf,
     Func<int, string?> startOf,
     Func<int, bool> end,
-    Action<Exception, string> warn)
+    Action<Exception?, string> warn)
 {
     private readonly Lock _gate = new();
     private readonly HashSet<Guid> _ours = [];
@@ -20,13 +20,9 @@ internal sealed class RunsCutShort(
         {
             _ours.Add(run.Start.RunId);
 
-            try
+            if (!begun.Append(new RunUnderWay(run.Start, run.StartedUtc, processId, startOf(processId))))
             {
-                begun.Append(new RunUnderWay(run.Start, run.StartedUtc, processId, startOf(processId)));
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                warn(exception, $"Should Theseus close, the headless run of {run.Start.Workstream} will not be recorded");
+                warn(null, $"Should Theseus close, the headless run of {run.Start.Workstream} will not be recorded");
             }
         }
     }

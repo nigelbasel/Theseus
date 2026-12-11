@@ -30,7 +30,7 @@ public static class AddToProjectFlow
     /// <param name="repos">Its Repos cell.</param>
     /// <param name="chosen">The project it was asked from, or null from the board.</param>
     /// <param name="ask">The window: the options, the name to start with and the project chosen.</param>
-    /// <param name="notice">Why nothing is asked, or null.</param>
+    /// <param name="notice">Why nothing is asked or written, or null.</param>
     public static ProjectRowAddition? Ask(IReadOnlyList<ProjectFileReading> readings, string key, string title, string repos,
         string? chosen, Func<IReadOnlyList<ProjectOption>, string, string?, AddToProjectChoice?>? ask, out string? notice)
     {
@@ -55,12 +55,16 @@ public static class AddToProjectFlow
 
         AddToProjectChoice? choice = ask?.Invoke(options, name, chosen);
 
-        if (choice is null
-            || readable.FirstOrDefault(reading => string.Equals(reading.Name, choice.Project, StringComparison.OrdinalIgnoreCase))?.File is not { } file)
+        if (choice is null)
         {
-            notice = (choice?.Project ?? chosen) is { } project
-                ? $"{title} is not in {project}: no row was written to its project.md."
-                : null;
+            notice = chosen is null ? null : $"{title} was not added to {chosen}: adding it was cancelled.";
+
+            return null;
+        }
+
+        if (readable.FirstOrDefault(reading => string.Equals(reading.Name, choice.Project, StringComparison.OrdinalIgnoreCase))?.File is not { } file)
+        {
+            notice = $"{title} was not added to {choice.Project}: its project.md cannot be read.";
 
             return null;
         }

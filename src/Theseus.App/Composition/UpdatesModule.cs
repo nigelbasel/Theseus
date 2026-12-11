@@ -21,7 +21,7 @@ public sealed class UpdatesModule(StartupState startup)
 
         startup.Releases = new GitHubReleaseFeed(AppVersion.Current, () => settings.Read().IncludePreReleases);
         string logs = Path.Combine(startup.DataDirectory, "logs");
-        SayLastInstall(shell, logs);
+        Task.Run(() => SayLastInstall(shell, logs));
 
         UpdateViewModel? updates = null;
         updates = new UpdateViewModel(startup.Releases, AppVersion.Current, Path.Combine(startup.DataDirectory, "updates"), msi =>
@@ -78,7 +78,7 @@ public sealed class UpdatesModule(StartupState startup)
 
             if (result.Failure is { } failure)
             {
-                shell.Warn(failure);
+                startup.Dispatcher.BeginInvoke(() => shell.Warn(failure));
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

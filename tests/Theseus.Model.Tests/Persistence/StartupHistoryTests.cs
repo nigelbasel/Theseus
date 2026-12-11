@@ -1,7 +1,7 @@
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Persistence;
 
-namespace Theseus.Tests.Diagnostics;
+namespace Theseus.Tests.Persistence;
 
 [TestFixture]
 public class StartupHistoryTests

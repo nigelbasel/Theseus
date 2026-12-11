@@ -53,7 +53,7 @@ public class AddToProjectFlowTests
 
         AddToProjectFlow.Ask([reading], "a-card", "A card", "repo", reading.Name, (_, _, _) => null, out string? notice);
 
-        Assert.That(notice, Is.EqualTo($"A card is not in {reading.Name}: no row was written to its project.md."));
+        Assert.That(notice, Is.EqualTo($"A card was not added to {reading.Name}: adding it was cancelled."));
     }
 
     [Test]
@@ -63,7 +63,7 @@ public class AddToProjectFlowTests
 
         AddToProjectFlow.Ask([reading], "a-card", "A card", "repo", null, (_, _, _) => new AddToProjectChoice("gone", "1.1", "a-card"), out string? notice);
 
-        Assert.That(notice, Is.EqualTo("A card is not in gone: no row was written to its project.md."));
+        Assert.That(notice, Is.EqualTo("A card was not added to gone: its project.md cannot be read."));
     }
 
     [Test]

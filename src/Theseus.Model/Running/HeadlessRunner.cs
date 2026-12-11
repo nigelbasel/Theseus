@@ -59,7 +59,17 @@ public sealed class HeadlessRunner
         _logFolder = logFolder;
         _cutShort = new RunsCutShort(ledger, new JsonLinesLog<RunUnderWay>(Path.Combine(logFolder, "begun.jsonl")), OutputOf,
             process => StartOf(process), process => EndLeftBehind(process),
-            (failed, said) => TheseusLog.Warning(failed, "{Said}", said));
+            (failed, said) =>
+            {
+                if (failed is null)
+                {
+                    TheseusLog.Warning("{Said}", said);
+                }
+                else
+                {
+                    TheseusLog.Warning(failed, "{Said}", said);
+                }
+            });
         _zone = zone ?? TimeZoneInfo.Local;
         _queue = new HeadlessQueue(settings().MaxHeadlessRuns);
 
