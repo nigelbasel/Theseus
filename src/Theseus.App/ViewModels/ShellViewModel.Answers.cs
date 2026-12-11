@@ -102,7 +102,7 @@ public sealed partial class ShellViewModel
         Notice = outcome.Said;
         SyncLifecycles();
 
-        // A refresh under way may have read the question before it was answered.
+        ShowProjects();
         _ = Reconcile.RunInBackground(afterAChange: true);
     }
 

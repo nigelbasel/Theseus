@@ -168,7 +168,11 @@ public sealed partial class ShellViewModel
     /// <summary>Re-reads the plans, the board and the live sessions in the background, after a command has changed them.</summary>
     public void Refresh() => Refreshes.Request();
 
-    internal Theseus.App.Services.RefreshBatch Refreshes => _refreshes ??= new Theseus.App.Services.RefreshBatch(async () => await Reconcile.RunInBackground(afterAChange: true));
+    internal Theseus.App.Services.RefreshBatch Refreshes => _refreshes ??= new Theseus.App.Services.RefreshBatch(async () =>
+    {
+        ShowProjects();
+        await Reconcile.RunInBackground(afterAChange: true);
+    });
 
     /// <summary>Re-reads as Refresh does, with the reading off the window's thread, for a trigger that does not read the board next.</summary>
     public async void RefreshInBackground() => await Reconcile.RunInBackground();

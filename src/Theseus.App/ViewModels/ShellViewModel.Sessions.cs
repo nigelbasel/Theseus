@@ -319,6 +319,7 @@ public sealed partial class ShellViewModel
             StartRequests.Decide(request.Id, StartRequestStatus.Refused, note);
             TellKey(request.RequesterKey, OwnerEvents.StartRefused(card.Title, note));
             Notice = $"Refused {by}'s start of {card.Title}; it stays paused.";
+            ShowProjects();
 
             return;
         }
@@ -344,6 +345,7 @@ public sealed partial class ShellViewModel
             Instruction = string.IsNullOrWhiteSpace(request.Instruction) ? null : request.Instruction.Trim(),
         });
         TellKey(request.RequesterKey, OwnerEvents.StartAllowed(card.Title));
+        ShowProjects();
     }
 
     /// <summary>

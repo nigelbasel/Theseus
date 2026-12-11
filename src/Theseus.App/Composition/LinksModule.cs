@@ -67,6 +67,7 @@ public sealed class LinksModule(StartupState startup)
         reports.Show = model => new ReportWindow(model) { Owner = startup.MainWindow }.Show();
         reports.Overviews = OverviewDeskFor(services, shell);
         reports.Overviews.Busy = shell.BusyLine.Begin;
+        reports.Overviews.MakingChanged += () => shell.ProjectView?.OverviewMakingChanged();
         shell.Reports = reports;
         chains.OpenReport = reports.Open;
         chains.IsOwnersToAccept = reports.IsOwnersToAccept;

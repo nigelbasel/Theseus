@@ -10,14 +10,15 @@ public sealed class LockWaiterViewModel : ObservableObject
     private string _reason = string.Empty;
     private string _waitingFor = string.Empty;
     private string _colorHex = string.Empty;
+    private bool _isUnderWay;
 
     /// <summary>Creates the entry for a ticket, with what the owner can do to it.</summary>
     public LockWaiterViewModel(string token, Action<LockWaiterViewModel> moveUp, Action<LockWaiterViewModel> moveDown, Action<LockWaiterViewModel> cancel)
     {
         Token = token;
-        MoveUpCommand = new Command(_ => moveUp(this), _ => Position > 1, this);
-        MoveDownCommand = new Command(_ => moveDown(this), _ => !IsLast, this);
-        CancelCommand = new Command(_ => cancel(this));
+        MoveUpCommand = new Command(_ => moveUp(this), _ => Position > 1 && !IsUnderWay, this);
+        MoveDownCommand = new Command(_ => moveDown(this), _ => !IsLast && !IsUnderWay, this);
+        CancelCommand = new Command(_ => cancel(this), _ => !IsUnderWay, this);
     }
 
     /// <summary>The ticket, which the board never shows.</summary>
@@ -41,6 +42,13 @@ public sealed class LockWaiterViewModel : ObservableObject
     {
         get => _isLast;
         set => Set(ref _isLast, value);
+    }
+
+    /// <summary>Whether what was pressed on it is still being done.</summary>
+    public bool IsUnderWay
+    {
+        get => _isUnderWay;
+        set => Set(ref _isUnderWay, value);
     }
 
     /// <summary>Who asked.</summary>
