@@ -26,7 +26,7 @@ internal sealed class IdleSessionsShell
 
     public required Func<IGit> Git { get; init; }
 
-    public required Func<Func<Action>, Task<Action>> OffThread { get; init; }
+    public required Func<Func<Action>, Task> OffThread { get; init; }
 
     public required Func<DateTimeOffset> Now { get; init; }
 }

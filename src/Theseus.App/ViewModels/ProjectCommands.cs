@@ -222,6 +222,8 @@ public sealed record ProjectCommands(
     /// <summary>Makes and shows overview reports, and writes the brief for their prose; null where the view cannot.</summary>
     public OverviewDesk? Overviews { get; init; }
 
+    bool IProjectCommands.IsMakingOverview(string projectTitle) => Overviews?.IsMaking(projectTitle) == true;
+
     void IProjectCommands.MakeOverview(OverviewRequest request) => _ = Overviews?.OpenAsync(request);
 
     void IProjectCommands.AskOverviewProse(OverviewRequest request, string lead)

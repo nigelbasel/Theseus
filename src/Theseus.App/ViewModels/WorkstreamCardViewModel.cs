@@ -120,7 +120,7 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     public IReadOnlyList<CardRepo> Repos
     {
         get => _repos;
-        set => Set(ref _repos, value);
+        set => Set(ref _repos, _repos.SequenceEqual(value) ? _repos : value);
     }
 
     public CardRepo? WorkingRepo { get; set; }
@@ -280,7 +280,7 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     public IReadOnlyList<PullRequestLink> PullRequests
     {
         get => _pullRequests;
-        set => Set(ref _pullRequests, value);
+        set => Set(ref _pullRequests, _pullRequests.SequenceEqual(value) ? _pullRequests : value);
     }
 
     /// <summary>The card's Jira issues, with titles where a session reported them, for its drop-down.</summary>

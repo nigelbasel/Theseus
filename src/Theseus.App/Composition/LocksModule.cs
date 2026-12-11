@@ -76,6 +76,7 @@ public sealed class LocksModule(StartupState startup)
         startup.LockSweep = new Timer(_ => locks.Sweep(), null, TimeSpan.Zero, TimeSpan.FromSeconds(15));
         LocksViewModel strip = services.GetRequiredService<LocksViewModel>();
         startup.Locks = strip;
+        strip.ShowBusy = shell.BusyLine.Begin;
         shell.Locks = strip;
         shell.LockBook = locks;
 

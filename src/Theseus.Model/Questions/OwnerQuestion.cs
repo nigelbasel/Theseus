@@ -31,4 +31,12 @@ public sealed record OwnerQuestion(string SessionId, string Text, bool IsGuess, 
 
     /// <summary>Whether it still waits on the owner: asked or guessed, and not yet answered on the board.</summary>
     public bool IsOpen => AnsweredUtc is null;
+
+    // A record compares a list by reference, so a question read again would never equal the one shown.
+    public bool Equals(OwnerQuestion? other) => other is not null
+        && (SessionId, Text, IsGuess, AskedUtc, FormatVersion, Why, Answer, AnsweredUtc)
+            == (other.SessionId, other.Text, other.IsGuess, other.AskedUtc, other.FormatVersion, other.Why, other.Answer, other.AnsweredUtc)
+        && Options.SequenceEqual(other.Options);
+
+    public override int GetHashCode() => HashCode.Combine(SessionId, Text, AskedUtc, AnsweredUtc);
 }
