@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Theseus.Model.Primitives;
 using Theseus.Model.Projects;
 
@@ -9,9 +10,10 @@ namespace Theseus.Infrastructure.Formats.Projects;
 /// </summary>
 /// <param name="original">The original file's text.</param>
 /// <param name="project">The project brought in from it.</param>
-public sealed class ImportCheck(string original, Project project)
+public sealed partial class ImportCheck(string original, Project project)
 {
-    private static readonly string[] _rewritten = ["**Kit:**", "**Primary branch:**", "**Before method-v0.2:**", "**Round:**", "| Workstream "];
+    private static readonly string[] _rewritten = ["**Round:**", "| Workstream "];
+    private static readonly string[] _header = ["**Kit:**", "**Primary branch:**", "**Before method-v0.2:**"];
 
     private readonly ProjectMarkdown _markdown = new(new ProjectStates());
 
@@ -49,15 +51,38 @@ public sealed class ImportCheck(string original, Project project)
         }
     }
 
-    // Headings and criteria are compared as facts; a label a line was joined under is no part of what it says.
+    // A line must be there as often as it was. Only its spacing, a state word and a label it was joined under may differ.
     private string? LostLine(string written)
     {
-        string kept = Bare(written);
+        string[] before = [.. Lines(original)];
+        string[] after = [.. Lines(written)];
+        string kept = Bare(string.Join('\n', after));
 
-        return original.Split('\n').Select(line => line.Trim())
-            .FirstOrDefault(line => !line.StartsWith('#') && !_rewritten.Any(label => line.StartsWith(label, StringComparison.Ordinal))
-                                    && !kept.Contains(Bare(line).TrimEnd('|'), StringComparison.OrdinalIgnoreCase)
-                                    && !line.All(letter => letter is '|' or '-' or ':' or ' '));
+        return _header.FirstOrDefault(label => before.Count(line => Starts(line, label)) > after.Count(line => Starts(line, label)))
+               ?? before.Where(line => !_header.Concat(_rewritten).Any(label => Starts(line, label))
+                                       && !line.All(letter => letter is '|' or '-' or ':' or ' '))
+                   .GroupBy(line => Bare(line).TrimEnd('|'), StringComparer.OrdinalIgnoreCase)
+                   .Where(group => Times(group.Key, kept) < group.Count())
+                   .Select(group => group.First())
+                   .FirstOrDefault();
+    }
+
+    private static IEnumerable<string> Lines(string text) => text.Split('\n').Select(line => line.Trim())
+        .Select(line => line.StartsWith('#') ? StateWord().Replace(line, match => match.Groups["rest"].Success ? $" ({match.Groups["rest"].Value})" : string.Empty) : line);
+
+    private static bool Starts(string line, string label) => line.StartsWith(label, StringComparison.Ordinal);
+
+    private static int Times(string part, string whole)
+    {
+        int times = 0;
+
+        for (int at = whole.IndexOf(part, StringComparison.OrdinalIgnoreCase); at >= 0 && part.Length > 0;
+             at = whole.IndexOf(part, at + part.Length, StringComparison.OrdinalIgnoreCase))
+        {
+            times++;
+        }
+
+        return times;
     }
 
     private static string Bare(string text) => string.Concat(
@@ -80,4 +105,7 @@ public sealed class ImportCheck(string original, Project project)
     ];
 
     private static string IsLater(PlanState? state) => state == PlanState.Later ? "later" : string.Empty;
+
+    [GeneratedRegex(@"\s*\((Done|Under way|Next|Later)(,\s*(?<rest>[^()]*))?\)\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex StateWord();
 }

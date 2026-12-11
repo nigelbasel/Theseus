@@ -34,6 +34,8 @@ public sealed class ProjectIntake(IProjectRepository projects, IProjectImport im
 
     private ListedProject BringIn(ListedProject project)
     {
+        // Listed first, so a move that is stopped part way is taken up again under the same id.
+        PutIf(projects.List().All(each => each.Id != project.Id), project with { NotMoved = "it was being brought in" });
         ImportedProject imported = import.Import(project.Home, project.Id);
 
         if (imported.Project is { } brought && !projects.Save(brought))
@@ -43,12 +45,17 @@ public sealed class ProjectIntake(IProjectRepository projects, IProjectImport im
 
         ListedProject result = project with { NotMoved = imported.Reason };
 
-        if (!projects.List().Contains(result) && !projects.Put(result))
+        PutIf(!projects.List().Contains(result), result);
+
+        return result;
+    }
+
+    private void PutIf(bool isWanted, ListedProject project)
+    {
+        if (isWanted && !projects.Put(project))
         {
             throw new ProjectEditRefusedException("the list of projects could not be saved");
         }
-
-        return result;
     }
 
     // A home folder that was moved or renamed, or whose list was lost, is the project its file names.

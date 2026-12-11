@@ -1,3 +1,4 @@
+using System.Text;
 using Theseus.Infrastructure.Formats.Projects;
 using Theseus.Model.Primitives;
 using Theseus.Model.Projects;
@@ -17,7 +18,9 @@ public sealed class ProjectFileImport(string copies, Func<DateTimeOffset> now) :
         try
         {
             string path = Path.Combine(home, ProjectFile.FileName);
-            string text = new ExportedProjectFile(File.ReadAllText(path)).Body;
+            byte[] bytes = File.ReadAllBytes(path);
+            ExportedProjectFile found = new(Text(bytes));
+            string text = found.Body;
             ProjectMarkdownImport import = new(Path.GetFileName(Path.TrimEndingDirectorySeparator(home)), text);
             Project project = import.As(id);
 
@@ -26,12 +29,9 @@ public sealed class ProjectFileImport(string copies, Func<DateTimeOffset> now) :
                 return new ImportedProject(problem);
             }
 
-            string original = Path.Combine(copies, $"{id}.imported.md");
-            Directory.CreateDirectory(copies);
-
-            if (!File.Exists(original))
+            if (found.Id is null)
             {
-                File.Copy(path, original);
+                Keep(id, bytes);
             }
 
             project.Begin(Project.Owner, now());
@@ -45,5 +45,32 @@ public sealed class ProjectFileImport(string copies, Func<DateTimeOffset> now) :
         {
             return new ImportedProject(exception.Message);
         }
+        catch (DecoderFallbackException)
+        {
+            return new ImportedProject($"{ProjectFile.FileName} is not plain UTF-8 text");
+        }
+    }
+
+    private static string Text(byte[] bytes)
+    {
+        using StreamReader reader = new(new MemoryStream(bytes), new UTF8Encoding(false, throwOnInvalidBytes: true));
+
+        return reader.ReadToEnd();
+    }
+
+    // Every file a project was brought in from is kept as it was, the first under the plain name.
+    private void Keep(ProjectId id, byte[] bytes)
+    {
+        string[] kept = Directory.Exists(copies) ? Directory.GetFiles(copies, $"{id}.imported*.md") : [];
+
+        if (kept.Any(file => File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes)))
+        {
+            return;
+        }
+
+        string path = Path.Combine(copies, kept.Length == 0 ? $"{id}.imported.md" : $"{id}.imported-{kept.Length + 1}.md");
+        Directory.CreateDirectory(copies);
+        File.WriteAllBytes($"{path}.new", bytes);
+        File.Move($"{path}.new", path, overwrite: true);
     }
 }

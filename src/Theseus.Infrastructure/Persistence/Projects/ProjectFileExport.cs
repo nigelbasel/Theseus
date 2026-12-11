@@ -47,9 +47,8 @@ public sealed class ProjectFileExport(string copies, Func<DateTimeOffset> now) :
 
     private bool IsTheOriginal(ProjectId id, string found)
     {
-        string original = Path.Combine(copies, $"{id}.imported.md");
-
-        return File.Exists(original) && string.Equals(File.ReadAllText(original), found, StringComparison.Ordinal);
+        return Directory.Exists(copies)
+               && Directory.GetFiles(copies, $"{id}.imported*.md").Any(original => string.Equals(File.ReadAllText(original), found, StringComparison.Ordinal));
     }
 
     private void Keep(ProjectId id, string found)

@@ -31,7 +31,8 @@ public sealed class CopiedProjectFilesTests
                 read++;
                 string? problem = new ImportCheck(text, project).Problem;
                 TestContext.Out.WriteLine($"{name}: {problem ?? "whole"}; done with open criteria: {string.Join(", ", import.MarkedDoneWithOpenCriteria)}");
-                File.WriteAllText(Path.Combine(home, "written.md"), new ProjectMarkdown(new ProjectStates()).Render(project.State));
+                File.WriteAllText(Path.Combine(home, "written.md"),
+                    new ExportedProjectFile(new ProjectMarkdown(new ProjectStates()).Render(project.State)).For(project.Id));
 
                 if (problem is not null)
                 {

@@ -371,22 +371,61 @@ public sealed class StoredProjectsTests
         Assert.That(Data(), Is.EqualTo(before));
     }
 
+    // Each number stops the move at the next thing it writes, before or after writing it; the last lets it finish.
     [Test]
-    public void TheMigration_StoppedPartWay_IsFinishedByTheNext()
+    public void TheMigration_StoppedAnywhere_IsFinishedByTheNext([Range(0, 12)] int step)
     {
         _projects.Write("another/project.md", Text());
-        IProjectRepository real = Repository();
+        Dictionary<string, string> homes = Homes();
+        IProjectRepository stopping = new StopsAt(Repository(), step);
 
-        Assert.Throws<InvalidOperationException>(() => new ProjectsIntoStore(Intake(new StopsAfter(real, 1))).Move(_projects.Folder));
-        Dictionary<string, string> originals = Data().Where(file => file.Key.EndsWith(".imported.md", StringComparison.Ordinal)).ToDictionary();
+        try
+        {
+            new ProjectsIntoStore(Intake(stopping)).Move(_projects.Folder);
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        Dictionary<string, string> originals = Data().Where(file => file.Key.Contains(".imported", StringComparison.Ordinal)).ToDictionary();
         new ProjectsIntoStore(Intake(Repository())).Move(_projects.Folder);
 
         Assert.Multiple(() =>
         {
+            Assert.That(Homes(), Is.EqualTo(homes), "no home is touched");
             Assert.That(Repository().List().Select(project => Path.GetFileName(project.Home)), Is.EquivalentTo(new[] { "another", Shop }));
             Assert.That(Repository().List(), Has.All.Matches<ListedProject>(project => project.NotMoved is null));
+            Assert.That(Data().Keys.Count(file => file.EndsWith(".json", StringComparison.Ordinal)), Is.EqualTo(3), "the list and two plans, none doubled");
+            Assert.That(Data().Keys.Count(file => file.EndsWith(".imported.md", StringComparison.Ordinal)), Is.EqualTo(2));
             Assert.That(originals, Is.SubsetOf(Data()));
+            Assert.That(Projects().ReadAll(_projects.Folder), Has.All.Matches<ProjectFileReading>(reading => reading.IsReadable));
+            Assert.That(Directory.GetFiles(Copies, "*.outside-*"), Is.Empty);
         });
+    }
+
+    [Test]
+    public void AFileChangedBetweenTwoTriesAtMovingIt_IsMovedAsItNowIs_AndBothAreKept()
+    {
+        Assert.Throws<InvalidOperationException>(() => new ProjectsIntoStore(Intake(new StopsAt(Repository(), 3))).Move(_projects.Folder));
+        string first = OnDisk;
+        File.WriteAllText(FilePath, first.Replace("It sells", "It sells well", StringComparison.Ordinal));
+        string second = OnDisk;
+
+        Assert.That(Read(Projects()).File!.Objectives[0].Criteria[0].Text, Is.EqualTo("It sells well"));
+        Assert.That(Data().Where(file => file.Key.Contains(".imported", StringComparison.Ordinal)).Select(file => file.Value), Is.EquivalentTo(new[] { first, second }));
+        Assert.That(Directory.GetFiles(Copies, "*.outside-*"), Is.Empty);
+    }
+
+    [Test]
+    public void AFileThatIsNotUtf8_IsNotMoved_AndIsLeftAlone()
+    {
+        byte[] bytes = [.. System.Text.Encoding.ASCII.GetBytes(Text()), 0xA3, (byte)'\n'];
+        File.WriteAllBytes(FilePath, bytes);
+
+        ProjectFileReading reading = Read(Projects());
+
+        Assert.That((reading.Condition, reading.Reason), Is.EqualTo((ProjectCondition.NotMoved, "not brought into Theseus: project.md is not plain UTF-8 text")));
+        Assert.That(File.ReadAllBytes(FilePath), Is.EqualTo(bytes));
     }
 
     [Test]
@@ -447,25 +486,45 @@ public sealed class StoredProjectsTests
     private Dictionary<string, string> Data() => Directory.GetFiles(_data, "*", SearchOption.AllDirectories)
         .ToDictionary(file => Path.GetRelativePath(_data, file), File.ReadAllText);
 
-    // A store that stops dead between saving a project's plan and listing it, once it has listed some.
-    private sealed class StopsAfter(IProjectRepository real, int lists) : IProjectRepository
+    private Dictionary<string, string> Homes() => Directory.GetFiles(_projects.Folder, "*", SearchOption.AllDirectories)
+        .ToDictionary(file => file, File.ReadAllText);
+
+    // A store that stops dead at its nth step: each write is two, before it is made and after.
+    private sealed class StopsAt(IProjectRepository real, int step) : IProjectRepository
     {
-        private int _listed;
+        private int _steps;
 
         public string? Problem => real.Problem;
 
         public IReadOnlyList<ListedProject> List() => real.List();
 
-        public bool Put(ListedProject project) => _listed++ < lists ? real.Put(project) : throw new InvalidOperationException("stopped");
+        public bool Put(ListedProject project) => Around(() => real.Put(project));
 
         public Project? Load(ProjectId id) => real.Load(id);
 
-        public bool Save(Project project) => real.Save(project);
+        public bool Save(Project project) => Around(() => real.Save(project));
 
         public void Reopen(ProjectId id) => real.Reopen(id);
 
         public bool HasBackup(ProjectId id) => real.HasBackup(id);
 
         public bool RestoreBackup(ProjectId id) => real.RestoreBackup(id);
+
+        private bool Around(Func<bool> write)
+        {
+            Step();
+            bool written = write();
+            Step();
+
+            return written;
+        }
+
+        private void Step()
+        {
+            if (_steps++ == step)
+            {
+                throw new InvalidOperationException("stopped");
+            }
+        }
     }
 }

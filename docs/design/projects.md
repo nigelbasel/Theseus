@@ -1312,7 +1312,8 @@ sequenceDiagram
     end
 ```
 
-A home already listed is left alone, so a start that dies part way carries on at the next. A project that was not moved
+A home is listed before it is brought in and marked when it has been, so a start that dies part way carries on at the
+next under the same id, and one already in is left alone. A project that was not moved
 is tried again whenever it is read, and its `project.md` is left as it is. `project.md` is first written out when the
 board reads the project, not by the migration.
 
