@@ -209,16 +209,19 @@ const TEST_OPTIONS_WITH_A_VALUE = new Set(['--filter', '-c', '--configuration', 
   '--blame-crash-dump-type']);
 
 // What each test run in a segment is pointed at: a path, or null when it names none or names it by a shell variable or
-// wildcard. A test run inside the script given to a shell is found too; one only mentioned in a quoted text is not.
+// wildcard. A test run inside $(...) or the script given to a shell is found too; one only mentioned in a quoted text, or
+// in a message written with $(cat <<EOF), is not.
 function testTargets(segment) {
   const words = wordsOf(segment);
   const targets = [];
+  const inScript = script => script.split(/\r?\n|&&|\|\||;|\|/).forEach(part => targets.push(...testTargets(part)));
+  [...segment.matchAll(/\$\((?!\s*cat\b)([^)]*)/g)].forEach(substitution => inScript(substitution[1]));
   words.forEach((word, index) => {
     if (/(^|[\\/])dotnet(\.exe)?$/i.test(word) && /^(vs)?test$/i.test((words[index + 1] || '').replace(/[)}]+$/, ''))) {
       targets.push(targetAmong(words.slice(index + 2)));
     } else if (/(^|[\\/])(bash|sh|pwsh|powershell|cmd|eval)(\.exe)?$/i.test(word)) {
       words.slice(index + 1).filter(argument => /\s/.test(argument))
-        .forEach(script => script.split(/\r?\n|&&|\|\||;|\|/).forEach(part => targets.push(...testTargets(part))));
+        .forEach(inScript);
     }
   });
   return targets;

@@ -39,6 +39,8 @@ public class LockGuardTests
     [TestCase("dotnet test --no-build --filter FullyQualifiedName~LockGuardTests")]
     [TestCase("dotnet test -c Debug --logger \"trx;LogFileName=Tests.dll\" > Tests.log 2>&1")]
     [TestCase("dotnet test .")]
+    [TestCase("out=$(dotnet test --no-build 2>&1)")]
+    [TestCase("echo \"$(cd tests; dotnet test --no-build)\"")]
     [TestCase("(cd tests && dotnet test)")]
     [TestCase("bash -c \"cd tests && dotnet test\"")]
     [TestCase("MSBUILDDISABLENODEREUSE=1 timeout 600 dotnet test")]
@@ -49,6 +51,7 @@ public class LockGuardTests
 
     [TestCase("grep -rn \"dotnet test\" docs")]
     [TestCase("git commit -m \"Say dotnet test once\"")]
+    [TestCase("git commit -m \"$(cat <<'EOF'\nSay dotnet test once\nEOF\n)\"")]
     [TestCase("cd ~ && dotnet test")]
     [TestCase("dotnet test ../../Fabrikam/Fabrikam.Specs")]
     public void ACommandInATheseusTree_ThatRunsNoneOfItsTests_IsAllowed(string command)
