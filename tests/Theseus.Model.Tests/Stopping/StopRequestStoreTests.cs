@@ -54,6 +54,19 @@ public class StopRequestStoreTests
     }
 
     [Test]
+    public void HasExpired_FindsARequestPastItsTime_WaitingOrHandedOver()
+    {
+        PendingStopRequest request = Request();
+        _store.Write(request);
+        Assert.That(_store.HasExpired(request.ExpiresUtc.AddSeconds(-1)), Is.False);
+        Assert.That(_store.HasExpired(request.ExpiresUtc), Is.True);
+
+        _store.Claim(SessionId);
+
+        Assert.That(_store.HasExpired(request.ExpiresUtc), Is.True);
+    }
+
+    [Test]
     public void Claim_ReturnsWhatWasAskedFor()
     {
         _store.Write(Request());

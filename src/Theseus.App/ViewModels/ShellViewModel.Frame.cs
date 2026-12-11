@@ -217,12 +217,7 @@ public sealed partial class ShellViewModel
         // changes both. Without this it would still name a session that had gone.
         new ReconcileStep("stops", "Sessions", StopsChanged, isProjection: true),
         new ReconcileStep("account", "Frame", () => SyncAccount()),
-        new ReconcileStep("sweeps", "Sessions", () =>
-        {
-            _stores.StopRequests.Sweep(_clock.UtcNow, _closed.IsFinished);
-            Tells.Waiting.Sweep(_clock.UtcNow, _ => true);
-            LapseStartRequests();
-        }),
+        new ReadingStep("sweeps", "Sessions", () => new ExpirySweep(_stores, _closed.IsFinished, LapseStartRequests).Reading(_clock.UtcNow)),
 
         // Last, once lifecycles and the projects' running state are set, which its words read.
         new ReconcileStep("drawer", "Workstreams", Drawer.RefreshStart, isProjection: true),

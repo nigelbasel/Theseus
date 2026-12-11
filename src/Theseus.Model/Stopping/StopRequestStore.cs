@@ -263,6 +263,9 @@ public sealed class StopRequestStore : IStopRequestStore
         }
     }
 
+    /// <summary>Whether a sweep would find anything to remove; safe on any thread, where a sweep is not.</summary>
+    public bool HasExpired(DateTimeOffset now) => Pending().Concat(Handed()).Any(request => request.ExpiresUtc <= now);
+
     /// <inheritdoc />
     public int Sweep(DateTimeOffset now, Func<PendingStopRequest, bool>? finished = null)
     {
