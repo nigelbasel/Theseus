@@ -94,6 +94,7 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | `src/Theseus.Model/Projects/Changes` | the changes a project makes to itself, what it decided about each, and its typed refusals in words |
 | `src/Theseus.Model/Projects/UseCases` | accepting a finished report, ticking delivered criteria, starting and stopping a project, step checks |
 | `src/Theseus.Model/Projects/OverviewReports` | the overview report, in Markdown and PDF |
+| `src/Theseus.Model/Projects/Plan` | the plan as Theseus keeps it: phases, objectives, criteria, cards, rounds, decisions and history |
 | `src/Theseus.Model/Projects/Holdouts` | which cards may write to a holdout folder |
 | `src/Theseus.Model/Duties/UseCases/ProjectClosing.cs` | closing and reopening a project, which pauses and resumes its duties |
 | `src/Theseus.Model/Kanban` | the columns and filter of the All projects view |
