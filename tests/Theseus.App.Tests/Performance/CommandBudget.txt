@@ -109,6 +109,7 @@ LocksViewModel.CollapseAllCommand = not measured
 LocksViewModel.ExpandAllCommand = not measured
 LocksViewModel.OpenCommand = not measured
 LocksViewModel.ToggleCommand = not measured
+MeasuresViewModel.ExportCommand = not measured
 MenuEntryViewModel.Command = not measured
 MethodViewModel.ChooseFolderCommand = not measured
 MethodViewModel.CloseCommand = not measured
