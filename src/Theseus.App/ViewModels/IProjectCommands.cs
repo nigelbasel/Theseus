@@ -13,6 +13,8 @@ public interface IProjectCommands
 
     ICommand? GoForward { get; }
 
+    Theseus.Model.Reporting.Time.TimeTotals Times { get; }
+
     /// <summary>Why a command cannot run here, or null when it can.</summary>
     string? WhyNot(ProjectCommand command);
 

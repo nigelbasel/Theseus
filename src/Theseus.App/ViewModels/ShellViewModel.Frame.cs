@@ -229,6 +229,7 @@ public sealed partial class ShellViewModel
 
         // A turn that ends is what lets a waiting duty go, so it is looked at on every refresh, not only by its timer.
         new ReconcileStep("duties", "Duties", TickDuties),
+        new ReconcileStep("time", "Time", () => Figures.Show(Board), isProjection: true),
         new ReconcileStep("waiting", "Board", () => Chains?.WaitingForYou.Show(Board.Cards, ProjectTabs), isProjection: true),
     ], () => Steps, read => ReadOffThread is { } offThread ? offThread(read) : Task.FromResult(read()));
 

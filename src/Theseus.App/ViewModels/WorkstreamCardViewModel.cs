@@ -25,6 +25,7 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     private string _headlessDetail = string.Empty;
     private string _resources = string.Empty;
     private string _resourcesTooltip = string.Empty;
+    private Theseus.Model.Reporting.Time.TimeSpent _time = Theseus.Model.Reporting.Time.TimeSpent.None;
     private bool _stopPending;
     private bool _canCloseNow;
     private string _handoffRenameTo = string.Empty;
@@ -627,6 +628,12 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     {
         get => _resources;
         set => Set(ref _resources, value);
+    }
+
+    public Theseus.Model.Reporting.Time.TimeSpent Time
+    {
+        get => _time;
+        set => Set(ref _time, value);
     }
 
     /// <summary>The processes behind <see cref="Resources"/>, busiest first.</summary>

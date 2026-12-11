@@ -359,7 +359,7 @@ public sealed partial class ShellViewModel : ObservableObject
             sessionId => Sessions.Snapshot.WithSessionId(sessionId).Count > 0);
         MakeStandup();
 
-        Time = new TimeViewModel(range => TimeSource?.Invoke(range) ?? Theseus.Model.Reporting.Time.TimeData.Empty,
+        Time = new TimeViewModel(range => Figures.Records(range),
             () => DateOnly.FromDateTime(_clock.UtcNow.LocalDateTime))
         {
             ShowCard = key => Board.Select(Board.Cards.FirstOrDefault(card => string.Equals(card.Key, key, StringComparison.OrdinalIgnoreCase))),

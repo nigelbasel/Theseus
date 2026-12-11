@@ -118,4 +118,39 @@ public class TimeViewModelTests
             File.Delete(path);
         }
     }
+
+    [Test]
+    public void TheRecords_AreReadAwayFromTheWindowsThread_AndItSaysSoMeanwhile()
+    {
+        TaskCompletionSource<Action> reading = new();
+        TimeViewModel model = new(_ => TimeData.Empty, () => Reporting.Time.TimeFixtures.Day) { OffThread = _ => reading.Task };
+
+        model.Refresh();
+
+        Assert.That(model.Status, Is.EqualTo("Reading the time records…"));
+        Assert.That(model.Rows, Is.Empty);
+    }
+
+    [Test]
+    public void AReadingOvertakenByANewerOne_IsNotShown()
+    {
+        List<TaskCompletionSource<Action>> readings = [];
+        TimeViewModel model = new(_ => TimeData.Empty, () => Reporting.Time.TimeFixtures.Day)
+        {
+            OffThread = _ =>
+            {
+                readings.Add(new TaskCompletionSource<Action>());
+
+                return readings[^1].Task;
+            },
+        };
+        List<string> shown = [];
+
+        model.Refresh();
+        model.Refresh();
+        readings[1].SetResult(() => shown.Add("newer"));
+        readings[0].SetResult(() => shown.Add("older"));
+
+        Assert.That(shown, Is.EqualTo(new[] { "newer" }));
+    }
 }

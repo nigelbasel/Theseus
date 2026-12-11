@@ -739,6 +739,9 @@
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             <TextBlock Text="{Binding ObjectivesText}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock x:Name="ProjectCardTime" Text="{Binding Time.Text}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Time.ToolTip}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Visibility="{Binding Time.Text, Converter={StaticResource NotEmptyToVisibility}}" />
                             <!-- Where it is, on one line: the view's sentence, whole in its tooltip (1.1d AC 39). -->
                             <TextBlock x:Name="ProjectSentence" Text="{Binding Sentence}" FontSize="12" Margin="0,4,0,0"
                                        TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Sentence}" behaviors:TrimmedToolTip.IsEnabled="True"
@@ -1263,6 +1266,12 @@
                                    ToolTip="{Binding ResourcesTooltip}"
                                    Text="{Binding Resources}"
                                    Visibility="{Binding Resources, Converter={StaticResource NotEmptyToVisibility}}" />
+
+                        <TextBlock x:Name="CardTime" FontSize="12" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   ToolTip="{Binding Time.ToolTip}"
+                                   Text="{Binding Time.Text}"
+                                   Visibility="{Binding Time.Text, Converter={StaticResource NotEmptyToVisibility}}" />
 
                         <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusToolTip}"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"

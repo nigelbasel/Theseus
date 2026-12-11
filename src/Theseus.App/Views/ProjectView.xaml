@@ -412,6 +412,9 @@
                                            Style="{StaticResource StateForeground}" FontSize="14" FontWeight="Medium" TextWrapping="Wrap" />
                                 <TextBlock x:Name="WhoActs" Text="{Binding WhoActs}" FontSize="14" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="PieceTime" Text="{Binding Time.Text}" ToolTip="{Binding Time.ToolTip}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Visibility="{Binding Time.Text, Converter={StaticResource NotEmpty}}" />
                                 <!-- Work another card of the project gave it, all of it in Properties (git-22, 2026-11-24). -->
                                 <TextBlock x:Name="HandIn" Text="{Binding HandInText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
                                            TextTrimming="CharacterEllipsis" MaxHeight="40" ToolTip="{Binding HandInText}"
@@ -1000,6 +1003,9 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <TextBlock x:Name="ObjectiveTime" Text="{Binding Time.Text}" ToolTip="{Binding Time.ToolTip}" FontSize="12" TextWrapping="Wrap" Margin="0,0,12,4" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Visibility="{Binding Time.Text, Converter={StaticResource NotEmpty}}" />
                                     <TextBlock x:Name="NothingYet" Text="No work started yet" FontSize="12" Margin="0,0,0,4"
                                                VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
@@ -1078,6 +1084,9 @@
                                            FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                            Visibility="{Binding RollupText, Converter={StaticResource NotEmpty}}" />
+                                <TextBlock x:Name="PhaseTime" Text="{Binding Time.Text}" ToolTip="{Binding Time.ToolTip}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Visibility="{Binding Time.Text, Converter={StaticResource NotEmpty}}" />
                                 <!-- Where project.md's state and what Theseus sees disagree, said in words, copied whole with its Copy. -->
                                 <Border x:Name="PhaseWarningsBlock" controls:Banner.IsBanner="True" Margin="0,4,0,0"
                                         Visibility="{Binding HasWarnings, Converter={StaticResource Visible}}">
@@ -1278,6 +1287,14 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+                <WrapPanel x:Name="ProjectTimes" Margin="0,2,0,0" Visibility="{Binding Time.Text, Converter={StaticResource NotEmpty}}">
+                    <TextBlock x:Name="ProjectTime" Text="{Binding Time.Text}" ToolTip="{Binding Time.ToolTip}" FontSize="12" Margin="0,0,16,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="TimeOnNoPiece" Text="{Binding TimeOnNoPiece.Text, StringFormat=Not on any piece: {0}}" FontSize="12" Margin="0,0,0,4"
+                               ToolTip="Time in this project on no piece of work its plan lists: at the project's own view, or on a card or piece no longer in it"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Visibility="{Binding TimeOnNoPiece.Text, Converter={StaticResource NotEmpty}}" />
+                </WrapPanel>
                 <ItemsControl x:Name="Tallies" ItemsSource="{Binding Tallies}" Margin="0,2,0,0" Focusable="False" AutomationProperties.Name="Tallies">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>

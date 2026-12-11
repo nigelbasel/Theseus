@@ -37,6 +37,8 @@ public sealed class ProjectViewModel : ObservableObject
     private PropertiesViewModel _properties = PropertiesViewModel.Empty;
     private ProjectViewGrouping _grouping;
     private readonly ProjectViewPane _pane;
+    private Theseus.Model.Reporting.Time.TimeSpent _time = Theseus.Model.Reporting.Time.TimeSpent.None;
+    private Theseus.Model.Reporting.Time.TimeSpent _timeOnNoPiece = Theseus.Model.Reporting.Time.TimeSpent.None;
 
     private ProjectViewModel(string name, ISettingsStore settings, IProjectCommands actions, bool isPaneDocked)
     {
@@ -100,6 +102,18 @@ public sealed class ProjectViewModel : ObservableObject
                 ? CommandFor(ProjectCommand.AskOverviewProse, () => Actions.AskOverviewProse(asked, lead))
                 : new UnavailableCommand(NoLeadToAsk);
         }
+    }
+
+    public Theseus.Model.Reporting.Time.TimeSpent Time
+    {
+        get => _time;
+        internal set => Set(ref _time, value);
+    }
+
+    public Theseus.Model.Reporting.Time.TimeSpent TimeOnNoPiece
+    {
+        get => _timeOnNoPiece;
+        internal set => Set(ref _timeOnNoPiece, value);
     }
 
     public string LeadText { get; internal set; } = string.Empty;
@@ -335,6 +349,8 @@ public sealed class ProjectViewModel : ObservableObject
         AllWaitsRequested?.Invoke(this, WaitsWindow(openLater: asked.Count > 0 && asked.All(item => item.LaterPhase is not null)));
     }
 
+    public void ShowTimes() => new ProjectViewTimes(this).Show(Actions.Times);
+
     public void Select(object? item) => _navigation.Select(item, reveal: true);
 
     public void Toggle(PieceNodeViewModel node) => _folds.Toggle(node ?? throw new ArgumentNullException(nameof(node)));
@@ -427,6 +443,7 @@ public sealed class ProjectViewModel : ObservableObject
             _navigation.Select(selection, reveal: false);
         }
 
+        ShowTimes();
         redraw.Tell();
     }
 

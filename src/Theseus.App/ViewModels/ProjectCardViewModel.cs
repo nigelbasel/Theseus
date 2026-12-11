@@ -19,6 +19,7 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
     private bool _isCollapsed;
     private string _phaseText = string.Empty;
     private string _objectivesText = string.Empty;
+    private Theseus.Model.Reporting.Time.TimeSpent _time = Theseus.Model.Reporting.Time.TimeSpent.None;
     private IReadOnlyList<string> _waiting = [];
     private bool _isDimmed;
     private string? _problem;
@@ -48,6 +49,12 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
     {
         Name = name;
         _title = title;
+    }
+
+    public Theseus.Model.Reporting.Time.TimeSpent Time
+    {
+        get => _time;
+        set => Set(ref _time, value);
     }
 
     /// <summary>The project's name, which keys its place on the board, its colour and its view.</summary>
