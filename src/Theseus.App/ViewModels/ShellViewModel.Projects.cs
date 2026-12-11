@@ -540,7 +540,7 @@ public sealed partial class ShellViewModel
         _conventions.Remember(conventions);
         _holdouts.Apply(reading, project => _conventions.Of(conventions, project));
 
-        if (!reading.IsListed && HoldoutFolderFile.Write(_folders.HoldoutList, _holdouts.GuardedEntries))
+        if (!reading.IsListed && HoldoutFolderFile.Write(_folders.HoldoutList, _holdouts.GuardedEntries, _holdouts.LastListed, _stores.HoldoutListWasDamaged))
         {
             TheseusLog.Information("Wrote the holdout folders in force: {Folders}",
                 string.Join("; ", _holdouts.Entries.Select(entry => $"{entry.Project}: {entry.Folder} ({entry.HowFound})")));

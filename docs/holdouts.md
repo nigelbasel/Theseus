@@ -31,7 +31,8 @@ folder only if you understand what the guard then protects; a whole drive or a r
 that project's **Project properties**.
 
 Theseus writes the folders to `%LOCALAPPDATA%\Theseus\holdout-folders.json`, which the guard reads. A folder once listed
-stays listed, so a change of convention never leaves its scenarios unguarded. The guard also treats any folder named
+stays listed, so a change of convention never leaves its scenarios unguarded. If the file is damaged, Theseus makes it
+again from its backup and the folders it knows, keeps the damaged copy beside it, and says so on the board. The guard also treats any folder named
 `<something>-holdout` as a holdout, however a session names it.
 
 To keep a project's scenarios in a private repository of your own, clone it beside the project's home repo as

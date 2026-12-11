@@ -85,6 +85,7 @@ public sealed class HoldoutChecks
         ArgumentNullException.ThrowIfNull(reading);
 
         _read = reading;
+        LastListed = reading.Listed is { Count: > 0 } ? reading.Listed : LastListed;
         _convention = convention;
     }
 
@@ -213,13 +214,16 @@ public sealed class HoldoutChecks
     private (HoldoutLocation Location, bool HasScenarios) Known(Workstream card) =>
         _read.ByProject.TryGetValue(card.Project ?? string.Empty, out (HoldoutLocation Location, bool HasScenarios) known) ? known : (Locate(card.Project), false);
 
+    /// <summary>What the guard's list held when it last read well.</summary>
+    public IReadOnlyList<HoldoutFolderEntry> LastListed { get; private set; } = [];
+
     /// <summary>The folders in force, one per project on the board and one for ad hoc cards, as the guard is to cover them.</summary>
     public IReadOnlyList<HoldoutFolderEntry> Entries =>
         _read.Entries;
 
     /// <summary>
     /// The folders the holdout guard is to cover: each in force that has a place, and also a <c>&lt;repo&gt;-holdout</c> folder
-    /// beside the home repo when another folder took precedence, since scenarios may still be in it (review, finding 1).
+    /// beside the home repo when another folder took precedence, since scenarios may still be in it.
     /// </summary>
     public IReadOnlyList<HoldoutFolderEntry> GuardedEntries =>
         _read.GuardedEntries;

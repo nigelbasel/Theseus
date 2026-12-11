@@ -24,7 +24,7 @@ public class HoldoutFolderFileTests
     public void TearDown() => Directory.Delete(_folder, recursive: true);
 
     [Test]
-    public void AListInUseForAMoment_KeepsTheFoldersItHeld()
+    public void AListInUse_KeepsTheFoldersItHeld()
     {
         HoldoutFolderFile.Write(_path, [Before]);
         Task<bool> written;
@@ -40,7 +40,7 @@ public class HoldoutFolderFileTests
     }
 
     [Test]
-    public void AListLeftAlone_TakesTheNewFolderOnTheNextTry()
+    public void AListThatWasInUse_TakesTheNewFolderOnTheNextTry()
     {
         HoldoutFolderFile.Write(_path, [Before]);
 
@@ -57,17 +57,84 @@ public class HoldoutFolderFileTests
     [TestCase("null")]
     [TestCase("{}")]
     [TestCase("{\"folders\": [{\"project\": \"one\", \"fol")]
-    public void AListThatDoesNotRead_IsLeftAsItIs(string text)
+    public void ADamagedList_IsMadeAgain_WithTheFoldersOfTheVersionBeforeIt(string damaged)
     {
-        File.WriteAllText(_path, text);
+        HoldoutFolderFile.Write(_path, [Before]);
+        File.Copy(_path, _path + ".bak");
+        File.WriteAllText(_path, damaged);
+        int told = 0;
 
-        Assert.That(HoldoutFolderFile.Read(_path), Is.Null);
-        Assert.That(HoldoutFolderFile.Write(_path, [Now]), Is.False);
-        Assert.That(File.ReadAllText(_path), Is.EqualTo(text));
+        Assert.That(HoldoutFolderFile.Write(_path, [Now], wasDamaged: () => told++), Is.True);
+        Assert.That(HoldoutFolderFile.Read(_path), Is.EqualTo(new[] { Now, Before }));
+        Assert.That(HoldoutFolderFile.Read(_path + ".bak"), Is.EqualTo(new[] { Before }), "the good version is still the backup");
+        Assert.That(File.ReadAllText(_path + HoldoutFolderFile.DamagedCopy), Is.EqualTo(damaged));
+        Assert.That(told, Is.EqualTo(1));
+    }
+
+    [TestCase(true, "{ not json")]
+    [TestCase(true, null)]
+    [TestCase(false, "{ not json")]
+    public void AListWithNothingLeftToMakeItFrom_HoldsTheFoldersInForce_AndSaysSo(bool isDamaged, string? backup)
+    {
+        if (isDamaged)
+        {
+            File.WriteAllText(_path, "{ not json");
+        }
+
+        if (backup is not null)
+        {
+            File.WriteAllText(_path + ".bak", backup);
+        }
+
+        int told = 0;
+        HoldoutFolderFile.Write(_path, [Now], wasDamaged: () => told++);
+        HoldoutFolderFile.Write(_path, [Now], wasDamaged: () => told++);
+
+        Assert.That(HoldoutFolderFile.Read(_path), Is.EqualTo(new[] { Now }));
+        Assert.That(told, Is.EqualTo(1));
     }
 
     [Test]
-    public void AListGonePartWayThroughASave_IsMadeAgainWithTheFoldersItHeld()
+    public void ARepairStoppedPartWay_IsMadeInFullTheNextTime()
+    {
+        HoldoutFolderFile.Write(_path, [Before]);
+        File.Copy(_path, _path + ".bak");
+        File.WriteAllText(_path, "{ not json");
+        File.WriteAllText(_path + HoldoutFolderFile.DamagedCopy, "{ not");
+        File.WriteAllText(_path + ".left.tmp", "{ not");
+
+        Assert.That(HoldoutFolderFile.Write(_path, [Now]), Is.True);
+        Assert.That(HoldoutFolderFile.Read(_path), Is.EqualTo(new[] { Now, Before }));
+    }
+
+    [Test]
+    public void ADamagedList_IsMadeAgain_WithTheFoldersLastReadFromIt()
+    {
+        File.WriteAllText(_path, "{ not json");
+
+        HoldoutFolderFile.Write(_path, [Now], [Before]);
+
+        Assert.That(HoldoutFolderFile.Read(_path), Is.EqualTo(new[] { Now, Before }));
+    }
+
+    [Test]
+    public void ADamagedList_WithTheVersionBeforeItInUse_WaitsForIt()
+    {
+        HoldoutFolderFile.Write(_path, [Before]);
+        File.Copy(_path, _path + ".bak");
+        File.WriteAllText(_path, "{ not json");
+
+        using (new FileStream(_path + ".bak", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.That(HoldoutFolderFile.Write(_path, [Now]), Is.False);
+        }
+
+        Assert.That(HoldoutFolderFile.Write(_path, [Now]), Is.True);
+        Assert.That(HoldoutFolderFile.Read(_path), Is.EqualTo(new[] { Now, Before }));
+    }
+
+    [Test]
+    public void AMissingList_IsMadeAgain_WithTheFoldersOfTheVersionBeforeIt()
     {
         HoldoutFolderFile.Write(_path, [Before]);
         File.Move(_path, _path + ".bak");
@@ -77,16 +144,7 @@ public class HoldoutFolderFileTests
     }
 
     [Test]
-    public void AListGone_WithTheVersionBeforeItUnreadable_IsNotMade()
-    {
-        File.WriteAllText(_path + ".bak", "{ not json");
-
-        Assert.That(HoldoutFolderFile.Write(_path, [Now]), Is.False);
-        Assert.That(File.Exists(_path), Is.False);
-    }
-
-    [Test]
-    public void AListGone_WithNoFolderNewSinceTheVersionBeforeIt_IsMadeAgain()
+    public void AMissingList_WithNoFolderNew_IsMadeAgain()
     {
         HoldoutFolderFile.Write(_path, [Before]);
         File.Move(_path, _path + ".bak");

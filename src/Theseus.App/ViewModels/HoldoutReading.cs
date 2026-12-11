@@ -25,8 +25,9 @@ public sealed record HoldoutReading(
         new Dictionary<string, string>(), new Dictionary<string, (HoldoutLocation, bool)>(), new Dictionary<string, IReadOnlySet<string>>(),
         new HashSet<string>(), new HashSet<string>(), new Dictionary<string, string?>());
 
-    /// <summary>Whether the guard's list already held these folders when this was read.</summary>
-    public bool IsListed { get; private init; }
+    public IReadOnlyList<HoldoutFolderEntry>? Listed { get; private init; }
+
+    public bool IsListed => Listed is not null && GuardedEntries is { } guarded && Listed.Take(guarded.Count).SequenceEqual(guarded);
 
     public IReadOnlyList<HoldoutFolderEntry> Entries =>
         [.. ByProject.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
@@ -40,11 +41,5 @@ public sealed record HoldoutReading(
                 .OrderBy(each => each.Key, StringComparer.OrdinalIgnoreCase)
                 .Select(each => new HoldoutFolderEntry(each.Key, each.Value!, HoldoutSource.BesideRepo))];
 
-    /// <summary>The same reading, compared with the guard's list in this file.</summary>
-    public HoldoutReading ComparedWith(string list)
-    {
-        IReadOnlyList<HoldoutFolderEntry> guarded = GuardedEntries;
-
-        return this with { IsListed = HoldoutFolderFile.Read(list) is { } listed && listed.Take(guarded.Count).SequenceEqual(guarded) };
-    }
+    public HoldoutReading ComparedWith(string list) => this with { Listed = HoldoutFolderFile.Read(list) };
 }
