@@ -261,4 +261,26 @@ public class ReportDeskTests
 
         Assert.That(desk.SentBackLine("second"), Is.Null);
     }
+
+    [Test]
+    public void WhatIsSentBack_KeepsItsProjectAndStep_AfterTheCardAnswers()
+    {
+        _links = [Report("second")];
+        ReportDesk desk = Desk();
+        ReportWindowViewModel? window = null;
+        desk.Show = shown => window = shown;
+        desk.SendBackSpec(new SpecAtGate("p", "first", "abcdef1234", "spec text", new WorkstreamSource(null)), "split criterion 2");
+        desk.Open("lk-second");
+        window!.AskSendBackCommand.Execute(null);
+        window.Reason = "redo the scenarios";
+        window.SendBackCommand.Execute(null);
+
+        desk.SpecAccepted("first");
+        desk.Reported("second");
+
+        Assert.That(desk.SentBackHistory().Select(sent => (sent.Project, sent.Step, sent.What, sent.Reason)), Is.EquivalentTo(new[]
+        {
+            ("p", "first", "spec", "split criterion 2"), ("p", "second", "report", "redo the scenarios"),
+        }));
+    }
 }
