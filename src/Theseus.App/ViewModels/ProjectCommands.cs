@@ -226,6 +226,8 @@ public sealed record ProjectCommands(
 
     IReadOnlyList<SentBack> IProjectCommands.SentBack() => Reports?.SentBackHistory() ?? [];
 
+    bool IProjectCommands.IsMakingOverview(string projectTitle) => Overviews?.IsMaking(projectTitle) == true;
+
     void IProjectCommands.MakeOverview(OverviewRequest request) => _ = Overviews?.OpenAsync(request);
 
     void IProjectCommands.AskOverviewProse(OverviewRequest request, string lead)

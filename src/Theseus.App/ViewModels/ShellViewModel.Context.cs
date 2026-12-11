@@ -191,7 +191,7 @@ public sealed partial class ShellViewModel
     /// <summary>The strip's tabs: the project tabs just built.</summary>
     private void SetProjectTabs(IReadOnlyList<ProjectTabViewModel> projects)
     {
-        ProjectTabs = projects;
+        ProjectTabs = ProjectTabs.SequenceEqual(projects) ? ProjectTabs : projects;
         Chains?.WaitingForYou.Show(Board.Cards, ProjectTabs);
     }
 

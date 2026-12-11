@@ -361,7 +361,8 @@ classDiagram
 Theseus does not ask a session what it is doing; it reads the files Claude Code keeps. The registry has one entry per
 live session, and `SessionRegistryReader` counts an entry only if its process is running. A watcher on that folder asks
 the shell to refresh. On each refresh the lifecycles step settles the run log with `RunEndings` and groups it by card
-with `CardRuns`, off the window's thread; back on it, it asks `CardLifecycle` for each card's state from that card's
+with `CardRuns`, and reads each session's question, prompt and stop request and how each idle session's turn ended, with `SessionFiles`, off the window's thread;
+back on it, it asks `CardLifecycle` for each card's state from that card's
 own runs, using `SessionActivity` to map the registry's `busy`, `idle` and `waiting`. No card's state scans every run.
 `LostSessions` finds live sessions that belong to a card but are not followed by it.
 

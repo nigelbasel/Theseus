@@ -78,6 +78,9 @@ public sealed class BackgroundProjectReads
         ? Current.Where(reading => reading.IsReadable).Select(reading => reading.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)
         : Members.ByCard.Values.Select(member => member.Project).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
     /// <summary>Whether a read is under way.</summary>
     public bool IsReading { get; private set; }
 
@@ -166,12 +169,14 @@ public sealed class BackgroundProjectReads
         }
 
         IsReading = true;
+        IDisposable? busy = Busy?.Invoke("Reading the projects…");
         IReadOnlyList<ProjectFileReading> before = Current;
         string[] only = due ? [] : [.. _staleProjects];
         _staleProjects.Clear();
 
         _cleared.ContinueWith(_ => Kept(only.Length == 0 ? ReadSafely(key) : ReadSafely(key, only, before)), TaskScheduler.Default).ContinueWith(task => _post(() =>
         {
+            busy?.Dispose();
             Landed(task.Result.Readings, task.Result.Members);
             IsReading = false;
 

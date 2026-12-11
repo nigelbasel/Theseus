@@ -29,6 +29,9 @@ public sealed record LifecycleReading(
     /// <summary>The same runs grouped by card; null when they were not read.</summary>
     public CardRuns? ByCard { get; init; }
 
+    /// <summary>What the cards' sessions' files say; null when they were not read.</summary>
+    public SessionFiles? Files { get; init; }
+
     /// <summary>What the session was read as doing, or null when it was not read.</summary>
     public string? DoingOf(string? sessionId) => sessionId is not null && Doing.TryGetValue(sessionId, out string? doing) ? doing : null;
 

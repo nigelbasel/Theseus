@@ -1173,6 +1173,8 @@
                             <controls:GlyphText Text="&#xE8A5;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16" Margin="0,0,8,0"
                                                 VerticalAlignment="Center" />
                             <AccessText Text="_Overview report" VerticalAlignment="Center" />
+                            <TextBlock Text=" (being made…)" VerticalAlignment="Center"
+                                       Visibility="{Binding IsMakingOverview, Converter={StaticResource Visible}}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="AskOverviewProse" Command="{Binding AskOverviewProseCommand}" Style="{StaticResource CommandButton}"
