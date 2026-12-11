@@ -199,6 +199,9 @@ public sealed class DutyBook
         };
     });
 
+    /// <summary>The book's own time, which every run and skip it records is stamped with.</summary>
+    public DateTimeOffset Now => _clock.UtcNow;
+
     /// <summary>Records a skip, with why; the next due time moves on from now.</summary>
     public Duty? Skipped(string id, string reason) => Change(id, duty => duty with
     {

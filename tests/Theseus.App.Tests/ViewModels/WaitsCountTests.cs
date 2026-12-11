@@ -1,5 +1,6 @@
 using Theseus.App.ViewModels;
 using Theseus.Model.Projects;
+using Theseus.Model.Settings;
 using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.ViewModels;
@@ -54,6 +55,31 @@ public class WaitsCountTests
         Assert.That(view.Sentence, Does.Contain(count == 1 ? "one thing waits for you" : " things wait for you"));
         Assert.That(view.Overview.Waits, Has.Count.EqualTo(count));
     }
+
+    [Test]
+    public void AWaitThisViewCannotAnswer_IsCountedInNeitherTheHeadingNorTheSentence()
+    {
+        ProjectViewModel view = _views.BuildYourMarket(otherWaits: _ =>
+            [new WaitItem(WaitKind.AcceptSpec, "Accept the plan.", ["no-such-piece"]) { Subject = "A plan not yet readable" }]);
+
+        Assert.That(view.WaitsHeading, Is.EqualTo("◆ Waits for you (2)"));
+        Assert.That(view.Sentence, Does.EndWith("Two things wait for you."));
+    }
+
+    [Test]
+    public void AStoppedProject_ListsNoWaits_AndItsSentenceCountsNone()
+    {
+        ProjectViewModel running = _views.BuildYourMarket();
+        ProjectViewModel view = _views.BuildYourMarket(card: new ProjectCardViewModel(ProjectViewFixtures.BuildYourMarket, "Build") { Standing = Stopped() });
+
+        Assert.That(running.Waits, Is.Not.Empty);
+        Assert.That(view.Waits, Is.Empty);
+        Assert.That(view.Sentence, Does.Contain("nothing waits for you").IgnoreCase.And.Not.EqualTo(running.Sentence));
+    }
+
+    private static ProjectStanding Stopped() => new ProjectStanding(
+        TheseusSettings.Default with { ProjectRunStates = new Dictionary<string, IReadOnlyList<string>> { [ProjectViewFixtures.BuildYourMarket] = [] } },
+        ProjectViewFixtures.BuildYourMarket, "Build", _ => false, DateTimeOffset.UtcNow);
 
     [Test]
     public void TheWaitingChip_ShowsTheBoxesAWaitNames_WhateverTheirState()

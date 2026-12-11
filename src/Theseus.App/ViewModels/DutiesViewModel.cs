@@ -107,6 +107,8 @@ public sealed class DutiesViewModel : ObservableObject
 
     private void RunNow()
     {
+        DateTimeOffset pressed = _actions.Book.Now;
+
         foreach (DutyRowViewModel row in Ticked)
         {
             _actions.Book.RunNow(row.Duty.Id);
@@ -115,9 +117,9 @@ public sealed class DutiesViewModel : ObservableObject
 
         _actions.RunNow();
         Notice = "Run now: " + string.Join("; ", Ticked.Select(row => _actions.Book.Get(row.Duty.Id) is { } duty
-            ? duty.State.DeliveredUtc is not null && duty.State.LastRunUtc >= DateTimeOffset.UtcNow.AddMinutes(-1)
+            ? duty.State.DeliveredUtc is not null && duty.State.LastRunUtc >= pressed
                 ? $"{duty.Name} was given to {_actions.TitleOf(duty.Card)}"
-                : duty.State is { RunNowRequested: false, LastSkipReason: { } skipped } && duty.State.LastSkipUtc >= DateTimeOffset.UtcNow.AddMinutes(-1)
+                : duty.State is { RunNowRequested: false, LastSkipReason: { } skipped } && duty.State.LastSkipUtc >= pressed
                 ? $"{duty.Name} was not run: {skipped}"
                 : $"{duty.Name} runs as soon as {_actions.TitleOf(duty.Card)} allows{(duty.State.Waiting is { } why ? $"; it waits: {why}" : string.Empty)}"
             : row.Duty.Name)) + ".";

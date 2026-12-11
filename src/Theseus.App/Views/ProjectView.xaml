@@ -1578,6 +1578,10 @@
                             <Button x:Name="EditObjective" Content="Re_name objective…" Command="{Binding EditObjectiveCommand}" HorizontalAlignment="Left"
                                     Style="{StaticResource CommandButton}" Margin="0,4,0,0" ToolTip="{x:Static vm:ObjectiveHeadingViewModel.EditObjectiveToolTip}"
                                     Visibility="{Binding CanEditObjective, Converter={StaticResource Visible}}" />
+                            <CheckBox x:Name="RunsHeadless" Content="Run its cards head_less" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                      IsChecked="{Binding HeadlessSwitch.RunsHeadless, Mode=OneWay}" Command="{Binding HeadlessSwitch.ToggleHeadlessCommand}"
+                                      ToolTip="Every card of this objective runs headless from its next start, with no tab, unless a card has a run mode of its own"
+                                      Visibility="{Binding HasHeadlessSwitch, Converter={StaticResource Visible}}" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>

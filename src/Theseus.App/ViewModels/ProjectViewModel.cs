@@ -71,7 +71,7 @@ public sealed class ProjectViewModel : ObservableObject
 
     public ProjectOverview Overview { get; internal set; } = null!;
 
-    public string Sentence => Overview.Sentence;
+    public string Sentence => Overview.SentenceFor([.. Waits.Select(wait => wait.Item)]);
 
     public string? ClearUpNotice => Overview.ClearUpNotice;
 
@@ -251,6 +251,8 @@ public sealed class ProjectViewModel : ObservableObject
 
     public object? Selection => _position.Selection;
 
+    public ObjectiveHeadingViewModel? SelectedObjective => Selection as ObjectiveHeadingViewModel;
+
     public string? SelectedCardKey => (Selection as PieceNodeViewModel ?? (Selection as StageNodeViewModel)?.Piece)?.Piece.Card?.Key;
 
     public PropertiesViewModel Properties
@@ -382,7 +384,7 @@ public sealed class ProjectViewModel : ObservableObject
             _ => PropertiesViewModel.Empty,
         };
         SetOverlay(selection is not null && !IsPaneDocked);
-        Raise(nameof(Selection));
+        RaiseEach(nameof(Selection), nameof(SelectedObjective));
     }
 
     internal void FilterApplied()

@@ -13,7 +13,12 @@ public sealed class HeldCard(TheseusSettings settings)
     public bool HoldsWaitsOf(Workstream workstream) =>
         workstream is { IsPaused: true } or { IsBlocked: true } or { IsArchived: true }
         || settings.CardsStoppedByOwner.Contains(workstream.Key, StringComparer.OrdinalIgnoreCase)
-        || (workstream.Project is { } project && (settings.ProjectRunStates.ContainsKey(project) || ProjectStops.IsStopped(settings, project)));
+        || HoldsProject(workstream.Project);
+
+    /// <summary>Whether a project holds what would start its cards: it is stopped, or stopping while it keeps a run state.</summary>
+    public bool HoldsProject(string? project) =>
+        ProjectStops.IsStopped(settings, project)
+        || (project is not null && settings.ProjectRunStates.Keys.Contains(project, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
     /// When the stop of a live session was asked: kept once known, its own stop's time, or its project's stop's time when

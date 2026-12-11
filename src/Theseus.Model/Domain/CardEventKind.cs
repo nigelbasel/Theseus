@@ -16,4 +16,10 @@ public enum CardEventKind
     ToldToCarryOn,
     BreakerTripped,
     BreakerReset,
+
+    /// <summary>Theseus woke its idle session, to say what blocks it.</summary>
+    WokenIdle,
+
+    /// <summary>Theseus reminded it to report work it had merged.</summary>
+    RemindedToReport,
 }

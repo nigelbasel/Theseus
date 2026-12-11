@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Theseus.Model.Diagnostics;
 
@@ -58,13 +59,45 @@ public class WindowThreadBudgetTests
         for (int press = 0; press < 3; press++)
         {
             Stopwatch held = Stopwatch.StartNew();
-            _shell.Shell.Refresh();
+            _shell.Window.Run(_shell.Shell.Refresh);
             fastest = Math.Min(fastest, held.Elapsed.TotalMilliseconds);
-            _shell.Shell.Reconcile.RunInBackground().GetAwaiter().GetResult();
-            _shell.Settle();
+            RunABackgroundPass();
         }
 
         Assert.That(fastest, Is.LessThanOrEqualTo(_allowed), "a command's refresh reads in the background, after the command has returned");
+    }
+
+    [Test]
+    public void WhatABackgroundRefreshRead_IsAppliedOnTheThreadThatRunsTheWindow()
+    {
+        ConcurrentBag<int> appliedOn = [];
+        _shell.Shell.ReadOffThread = read => Task.Run(() =>
+        {
+            Action apply = read();
+
+            return (Action)(() =>
+            {
+                appliedOn.Add(Environment.CurrentManagedThreadId);
+                apply();
+            });
+        });
+
+        try
+        {
+            RunABackgroundPass();
+        }
+        finally
+        {
+            _shell.Shell.ReadOffThread = read => Task.Run(read);
+        }
+
+        Assert.That(appliedOn, Is.Not.Empty.And.All.EqualTo(Environment.CurrentManagedThreadId));
+    }
+
+    private void RunABackgroundPass()
+    {
+        _shell.Window.RunToEnd(() => _shell.Shell.Reconcile.RunInBackground());
+        _shell.Settle();
     }
 
     // Each step at its fastest of three passes, so a pass a busy machine disturbed does not fail it.
@@ -75,8 +108,7 @@ public class WindowThreadBudgetTests
 
         for (int pass = 0; pass < 3; pass++)
         {
-            _shell.Shell.Reconcile.RunInBackground().GetAwaiter().GetResult();
-            _shell.Settle();
+            RunABackgroundPass();
         }
 
         _nested = log.Nested;

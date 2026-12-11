@@ -119,42 +119,51 @@ public class CardEndingTests
     }
 
     [Test]
-    public void AnUnattendedCard_EndsOnceItHasReportedBack_WithItsHandoffWritten()
+    public void ACard_EndsOnceItHasReportedBack_WithoutWaitingForTheReportToBeAccepted()
     {
-        CardEndingFacts facts = Facts(WorkstreamRole.None, Reported(Now.AddMinutes(-5))) with
-        {
-            Unattended = true,
-            HandoffWrittenUtc = Now.AddMinutes(-4),
-        };
-
-        Assert.That(CardEnding.Decide(facts, Now), Is.EqualTo(CardEndingReason.ReportFiled), "the report waits on the board");
+        Assert.That(CardEnding.Decide(Facts(WorkstreamRole.None, Reported(Now.AddMinutes(-5))), Now),
+            Is.EqualTo(CardEndingReason.ReportFiled), "the report waits on the board");
     }
 
     [Test]
-    public void AnUnattendedCard_StaysOpen_WithoutAHandoffWrittenThisRun_OrWithItsQuestionOpen()
+    public void ACard_EndsOnceItHasFiledTheHandoverItOwes()
     {
-        CardEndingFacts reported = Facts(WorkstreamRole.None, Reported(Now.AddMinutes(-5))) with { Unattended = true };
+        Link handover = Reported(Now.AddMinutes(-5)) with { Kind = LinkKind.HandsOver };
+
+        Assert.That(CardEnding.Decide(Facts(WorkstreamRole.None, handover), Now), Is.EqualTo(CardEndingReason.ReportFiled));
+    }
+
+    [Test]
+    public void ACardThatHasReported_StaysOpen_WhenItsReportIsFromAnEarlierRun_WasRejected_OrItOwesAnother()
+    {
+        Link reported = Reported(Now.AddMinutes(-5));
+        Link owed = reported with { Id = "lk-2", LatestReport = null };
 
         Assert.Multiple(() =>
         {
-            Assert.That(CardEnding.Decide(reported, Now), Is.Null, "no handoff");
-            Assert.That(CardEnding.Decide(reported with { HandoffWrittenUtc = Started.AddMinutes(-1) }, Now), Is.Null,
-                "a handoff from an earlier run");
-            Assert.That(CardEnding.Decide(reported with { HandoffWrittenUtc = Now.AddMinutes(-4), QuestionOpen = true }, Now), Is.Null);
-            Assert.That(CardEnding.Decide(Facts(WorkstreamRole.None, Reported(Started.AddMinutes(-5))) with
+            Assert.That(CardEnding.Decide(Facts(WorkstreamRole.None, Reported(Started.AddMinutes(-5))), Now), Is.Null, "an earlier run");
+            Assert.That(CardEnding.Decide(Facts(WorkstreamRole.None, reported with
             {
-                Unattended = true,
-                HandoffWrittenUtc = Now.AddMinutes(-4),
-            }, Now), Is.Null, "a report from an earlier run");
+                Rejection = new LinkRejection(Now.AddMinutes(-4), "not this", null),
+            }), Now), Is.Null, "sent back");
+            Assert.That(CardEnding.Decide(Facts(WorkstreamRole.None, reported, owed), Now), Is.Null, "another report owed");
+            Assert.That(CardEnding.Decide(Facts(WorkstreamRole.None, reported, owed with { Kind = LinkKind.HandsOver }), Now), Is.Null,
+                "a handover owed");
+            Assert.That(CardEnding.Decide(Facts(WorkstreamRole.None, reported, owed with { Kind = LinkKind.HandsOver, Output = null }), Now),
+                Is.EqualTo(CardEndingReason.ReportFiled), "a handover that asks for no document owes nothing");
         });
     }
 
     [Test]
-    public void AnAttendedCard_ThatHasOnlyReported_StaysOpen_UntilTheReportIsAccepted()
+    public void ACardHandedWork_OrSpokenTo_AfterReporting_StaysOpen()
     {
-        CardEndingFacts facts = Facts(WorkstreamRole.None, Reported(Now.AddMinutes(-5))) with { HandoffWrittenUtc = Now.AddMinutes(-4) };
+        CardEndingFacts reported = Facts(WorkstreamRole.None, Reported(Now.AddMinutes(-40)));
 
-        Assert.That(CardEnding.Decide(facts, Now), Is.Null, "the owner may still be talking to it");
+        Assert.Multiple(() =>
+        {
+            Assert.That(CardEnding.Decide(reported with { LastHandInUtc = Now.AddMinutes(-39) }, Now), Is.Null);
+            Assert.That(CardEnding.Decide(reported, Now), Is.Null, "a turn that ended well after the report was somebody talking to it");
+        });
     }
 
     [Test]
