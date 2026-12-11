@@ -1,4 +1,4 @@
-using Theseus.Model.Domain;
+﻿using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Projects;
 
@@ -32,6 +32,26 @@ public class PieceIdBookTests
 
         Assert.That((restarted.IdFor("p", "slug-a"), restarted.IdFor("p", "slug-b")), Is.EqualTo(("id-1", "id-2")));
         Assert.That(restarted.Pieces, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void AnId_IsFoundAtOnce_WhileAnUpdateWaitsOnTheDisk()
+    {
+        PieceIdBook book = Book();
+        book.Update([Reading(("card-a", "slug-a"))]);
+        Task stalled;
+
+        using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            stalled = Task.Run(() => book.Update([Reading(("card-a", "slug-a"), ("card-b", "slug-b"))]));
+            Thread.Sleep(100);
+            Task<string?> found = Task.Run(() => book.IdFor("p", "slug-b"));
+
+            Assert.That(found.Wait(TimeSpan.FromMilliseconds(500)), Is.True);
+            Assert.That(found.Result, Is.EqualTo("id-2"));
+        }
+
+        Assert.That(stalled.Wait(TimeSpan.FromSeconds(10)), Is.True);
     }
 
     [Test]

@@ -29,6 +29,7 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
     private int _checking;
     private int _readingMemory;
     private bool _isOpen;
+    private readonly HashSet<string> _underWay = new(StringComparer.Ordinal);
 
     /// <summary>Creates the view over a lock book, refreshed on every change and twice a minute for the times.</summary>
     /// <param name="colourOf">
@@ -65,6 +66,9 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         CheckContainers();
     }
 
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? ShowBusy { get; set; }
+
     /// <summary>One row per lock, always in the same order.</summary>
     public ObservableCollection<LockRowViewModel> Rows { get; }
 
@@ -92,6 +96,9 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
 
     /// <summary>The run held back because free memory is short, with the free figure and what holds the most; empty when none.</summary>
     public string MemoryHold { get; private set; } = string.Empty;
+
+    /// <summary>Free and total memory at the lock book's last reading; empty when the machine will not say.</summary>
+    public string MemoryFree { get; private set; } = string.Empty;
 
     /// <summary>Where the panel's folds are kept between runs; without one, they last as long as the panel.</summary>
     public Theseus.Model.Settings.ISettingsStore? Settings
@@ -166,6 +173,7 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
                 deadlocks.Count(stopped => stopped.Resources.Contains(row.Name, StringComparer.Ordinal)));
         }
 
+        ShowUnderWay();
         Busy = tickets.Count;
         Replace(StoppedDeadlocks, [.. deadlocks
             .Select(stopped => $"{stopped.WhenUtc.ToLocalTime():HH:mm}  {stopped.Detail}")]);
@@ -173,7 +181,6 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         NeedsRuling = string.Join(", ", _book.NeedsRuling());
         Raise(nameof(NeedsRuling));
         ReadMemoryHold();
-
 
         UpdateUnowned(UnownedContainers.From(_lastContainers, tickets), tickets, now);
 
@@ -268,7 +275,7 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Overturn(string name) => OffTheUiThread(() => _book.Overturn(name), $"overturn the ruling on {name}");
+    private void Overturn(string name) => OffTheUiThread(name, () => _book.Overturn(name), $"Overturning the ruling on {name}…", $"overturn the ruling on {name}");
 
     private void UpdateUnowned(IReadOnlyList<TestContainer> unowned, IReadOnlyList<LockTicket> tickets, DateTimeOffset now)
     {
@@ -314,10 +321,13 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         {
             try
             {
+                string free = _book.MemoryNow()?.Text ?? string.Empty;
                 string hold = _book.MemoryHeldBack()?.Text ?? string.Empty;
                 _dispatcher.BeginInvoke(() =>
                 {
+                    MemoryFree = free;
                     MemoryHold = hold;
+                    Raise(nameof(MemoryFree));
                     Raise(nameof(MemoryHold));
                     Raise(nameof(Summary));
                 });
@@ -361,10 +371,12 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
 
     private void Remove(UnownedContainerViewModel container)
     {
-        if (_containers is null)
+        if (_containers is null || !Begin(container.Id))
         {
             return;
         }
+
+        IDisposable? busy = ShowBusy?.Invoke($"Removing the container {container.Name}…");
 
         Task.Run(() =>
         {
@@ -377,26 +389,84 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
             {
                 TheseusLog.Warning(exception, "Could not remove container {Id}", container.Id);
             }
-        }).ContinueWith(_ => _dispatcher.BeginInvoke(CheckContainers));
+        }).ContinueWith(_ => _dispatcher.BeginInvoke(() =>
+        {
+            busy?.Dispose();
+            End(container.Id);
+            CheckContainers();
+        }));
     }
 
-    private void Release(string token) => OffTheUiThread(() => _book.ForceReleaseTicket(token), "release a hold");
+    private void Release(string token) => OffTheUiThread(token, () => _book.ForceReleaseTicket(token), "Releasing a hold…", "release a hold");
 
     private void MoveUp(LockWaiterViewModel waiter) =>
-        OffTheUiThread(() => waiter.Previous is { } previous && _book.MoveNextTo(waiter.Token, previous, after: false), $"move {waiter.Who} up");
+        OffTheUiThread(waiter.Token, () => waiter.Previous is { } previous && _book.MoveNextTo(waiter.Token, previous, after: false), $"Moving {waiter.Who} up…", $"move {waiter.Who} up");
 
     private void MoveDown(LockWaiterViewModel waiter) =>
-        OffTheUiThread(() => waiter.Next is { } next && _book.MoveNextTo(waiter.Token, next, after: true), $"move {waiter.Who} down");
+        OffTheUiThread(waiter.Token, () => waiter.Next is { } next && _book.MoveNextTo(waiter.Token, next, after: true), $"Moving {waiter.Who} down…", $"move {waiter.Who} down");
 
     private void Cancel(LockWaiterViewModel waiter) =>
-        OffTheUiThread(() => _book.Cancel(waiter.Token), $"cancel {waiter.Who}'s request");
+        OffTheUiThread(waiter.Token, () => _book.Cancel(waiter.Token), $"Cancelling {waiter.Who}'s request…", $"cancel {waiter.Who}'s request");
 
-    private static void OffTheUiThread(Func<bool> change, string what) =>
+    private void OffTheUiThread(string pressed, Func<bool> change, string doing, string what)
+    {
+        if (!Begin(pressed))
+        {
+            return;
+        }
+
+        IDisposable? busy = ShowBusy?.Invoke(doing);
+
         Task.Run(() =>
         {
             if (!change())
             {
                 TheseusLog.Information("Could not {What}: it had already changed", what);
             }
-        });
+        }).ContinueWith(_ => _dispatcher.BeginInvoke(() =>
+        {
+            busy?.Dispose();
+            End(pressed);
+        }));
+    }
+
+    private bool Begin(string pressed)
+    {
+        bool first = _underWay.Add(pressed);
+        ShowUnderWay();
+
+        return first;
+    }
+
+    private void End(string pressed)
+    {
+        _underWay.Remove(pressed);
+        ShowUnderWay();
+    }
+
+    private void ShowUnderWay()
+    {
+        foreach (LockRowViewModel row in Rows)
+        {
+            foreach (LockWaiterViewModel waiter in row.Waiting)
+            {
+                waiter.IsUnderWay = _underWay.Contains(waiter.Token);
+            }
+
+            foreach (LockHolderViewModel holder in row.Holders)
+            {
+                holder.IsUnderWay = _underWay.Contains(holder.Token);
+            }
+        }
+
+        foreach (LockRulingViewModel ruling in Rulings)
+        {
+            ruling.IsUnderWay = _underWay.Contains(ruling.Name);
+        }
+
+        foreach (UnownedContainerViewModel container in Unowned)
+        {
+            container.IsUnderWay = _underWay.Contains(container.Id);
+        }
+    }
 }

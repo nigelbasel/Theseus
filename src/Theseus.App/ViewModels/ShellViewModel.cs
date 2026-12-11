@@ -89,15 +89,14 @@ public sealed partial class ShellViewModel : ObservableObject
         _projectReads = new BackgroundProjectReads(
             _stores.Projects,
             _dispatcher.Post,
-            _stores.RememberedProjects, PieceIds);
+            _stores.RememberedProjects, PieceIds) { Busy = BusyLine.Begin };
         _stores.ProjectFolder.Changed += (_, change) => _dispatcher.Post(() =>
         {
             _projectReads.MarkStale(change);
             WireProjects();
         });
         CloseProjectCommand = _commands.Track(new Command(_ => CloseProject(), _ => IsProjectViewShown, this));
-        // With no projects folder, New project opens the setup's folder step rather than sitting greyed out (first-run-setup),
-        // and goes on to New project once the setup closes with a folder chosen.
+        // With no projects folder, New project opens the setup's folder step first.
         NewProjectCommand = new Command(_ =>
         {
             if (!FirstRun!.OpenForNewProject() || !string.IsNullOrWhiteSpace(_settings.Read().ProjectsFolder))
@@ -108,9 +107,7 @@ public sealed partial class ShellViewModel : ObservableObject
         BringProjectWindowForwardCommand = _commands.Track(new Command(_ => BringProjectWindowForward(),
             _ => IsProjectOpen && _projectWindow.SessionId is not null && Sessions.Find(_projectWindow.SessionId) is not null, this));
         launcher.ReadableProjects = () => _projectReads.ReadableNames;
-        // Asked at each start, from the settings as they are then; the card's own branch is named after its records folder
-        // (review of PR 2c, finding 1). A card with a role of its own, or whose row's branch is none, gets none: Theseus
-        // wrote it no branch to make (review of 1.1e PR 6, finding 7).
+        // A card with a role of its own, or whose row's branch is none, gets none: it has no branch to make.
         launcher.BranchRulesFor = workstream =>
             workstream.Role == WorkstreamRole.None
             && !string.Equals(RowBranchOf(workstream), ProposalRow.NoBranch, StringComparison.OrdinalIgnoreCase)
@@ -128,6 +125,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Board.RefreshRest = Refresh;
         Board.WaitsOnOwner = key => Chains?.NeedsYou.Any(row => string.Equals(row.Link.From, key, StringComparison.OrdinalIgnoreCase)) == true;
         _transcripts.Changed += (_, _) => ApplyTranscripts();
+        _transcripts.Busy = BusyLine.Begin;
 
         Refreshing = new RefreshRun(() =>
             {

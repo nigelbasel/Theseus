@@ -87,6 +87,10 @@ public sealed class ProjectViewModel : ObservableObject
 
     public ICommand MakeOverviewCommand => _makeOverview;
 
+    public bool IsMakingOverview => _overviewRequest is { } request && Actions.IsMakingOverview(request.File.Title);
+
+    public void OverviewMakingChanged() => RaiseEach(nameof(IsMakingOverview));
+
     public ICommand AskOverviewProseCommand => _askOverviewProse;
 
     internal OverviewRequest? OverviewRequest

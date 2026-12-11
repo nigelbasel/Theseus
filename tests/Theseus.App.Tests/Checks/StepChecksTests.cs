@@ -1,4 +1,5 @@
 using Theseus.App.Services;
+using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Projects;
 using Theseus.Model.Worktrees;
@@ -49,6 +50,25 @@ public class StepChecksTests
             Assert.That(cards.CalledOffTheWindow, Is.False);
             Assert.That(_log.Failures, Is.Empty);
         });
+    }
+
+    [Test]
+    public void TheScratchWorktree_IsOnTheBusyLine_WhileItIsMade()
+    {
+        BusyLineViewModel busy = new BusyLineViewModel();
+        List<string> said = [];
+        StepChecks checks = Checks(new WindowOnlyCards(_window));
+        checks.Busy = what =>
+        {
+            said.Add(what);
+
+            return busy.Begin(what);
+        };
+
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+
+        Assert.That(said, Is.EqualTo(new[] { "Making the scratch worktree for Login's tests…" }));
+        Assert.That(() => busy.IsBusy, Is.False.After(5000, 20));
     }
 
     [Test]

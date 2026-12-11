@@ -7,6 +7,7 @@ public sealed class UnownedContainerViewModel : ObservableObject
     private string _status = string.Empty;
     private string _startedDuring = string.Empty;
     private bool _isConfirmingRemove;
+    private bool _isUnderWay;
 
     /// <summary>Creates the entry, with the owner's way of removing it.</summary>
     public UnownedContainerViewModel(string id, string name, string image, Action<UnownedContainerViewModel> remove)
@@ -14,13 +15,20 @@ public sealed class UnownedContainerViewModel : ObservableObject
         Id = id;
         Name = name;
         Image = image;
-        AskRemoveCommand = new Command(_ => IsConfirmingRemove = true);
+        AskRemoveCommand = new Command(_ => IsConfirmingRemove = true, _ => !IsUnderWay, this);
         ConfirmRemoveCommand = new Command(_ =>
         {
             IsConfirmingRemove = false;
             remove(this);
         });
         KeepCommand = new Command(_ => IsConfirmingRemove = false);
+    }
+
+    /// <summary>Whether what was pressed on it is still being done.</summary>
+    public bool IsUnderWay
+    {
+        get => _isUnderWay;
+        set => Set(ref _isUnderWay, value);
     }
 
     /// <summary>Docker's id.</summary>

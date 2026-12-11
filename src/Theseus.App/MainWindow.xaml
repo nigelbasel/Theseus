@@ -3307,6 +3307,7 @@
                                                                             ToolTip="Take this hold from its holder. Its run keeps going."
                                                                             Command="{Binding AskReleaseCommand}"
                                                                             Visibility="{Binding CanAskRelease, Converter={StaticResource BoolToVisibility}}" />
+                                                                    <TextBlock Text="Working…" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="{Binding IsUnderWay, Converter={StaticResource BoolToVisibility}}" />
                                                                     <StackPanel Visibility="{Binding IsConfirmingRelease, Converter={StaticResource BoolToVisibility}}">
                                                                         <TextBlock Text="Its run keeps going, and the next in line may start beside it." FontSize="12"
                                                                                    TextWrapping="Wrap" Margin="0,0,0,8"
@@ -3370,6 +3371,7 @@
                                                                             <Button Style="{StaticResource CommandButton}" Content="Cancel request"
                                                                                     ToolTip="Take it out of the queue. Its script is told it was cancelled."
                                                                                     Command="{Binding CancelCommand}" />
+                                                                            <TextBlock Text="Working…" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="{Binding IsUnderWay, Converter={StaticResource BoolToVisibility}}" />
                                                                         </WrapPanel>
                                                                     </StackPanel>
                                                                 </Border>
@@ -3383,6 +3385,9 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <TextBox Style="{StaticResource ReadText}" Text="{Binding Locks.MemoryFree, Mode=OneWay, StringFormat='Memory: {0}'}" FontSize="12" Margin="0,0,0,4"
+                                 AutomationProperties.Name="Free memory"
+                                 Visibility="{Binding Locks.MemoryFree, Converter={StaticResource NotEmptyToVisibility}}" />
                         <Border Margin="0,0,0,4" Padding="4" CornerRadius="4"
                                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
@@ -3390,14 +3395,12 @@
                             <StackPanel>
                                 <TextBlock Text="Held back for memory" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 <TextBox Style="{StaticResource ReadText}" Text="{Binding Locks.MemoryHold, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
-
                             </StackPanel>
                         </Border>
                         <Border Margin="0,0,0,4" Padding="4" CornerRadius="4"
                                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                                 Visibility="{Binding Locks.NeedsRuling, Converter={StaticResource NotEmptyToVisibility}}">
-
                             <StackPanel>
                                 <controls:FoldToggle Style="{StaticResource LockFold}" IsChecked="{Binding Locks.NeedsRulingFold.IsExpanded, Mode=TwoWay}"
                                                      AutomationProperties.Name="Not ruled on yet">
@@ -3431,6 +3434,7 @@
                                                     <Button Style="{StaticResource CommandButton}" Content="Overturn" HorizontalAlignment="Left" Margin="0,4,0,0"
                                                             ToolTip="Take this ruling out: the resource is held alone again until it is ruled on."
                                                             Command="{Binding OverturnCommand}" />
+                                                    <TextBlock Text="Working…" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="{Binding IsUnderWay, Converter={StaticResource BoolToVisibility}}" />
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -3512,6 +3516,7 @@
                                                                 ToolTip="Stop and delete this container."
                                                                 Command="{Binding AskRemoveCommand}"
                                                                 Visibility="{Binding CanAskRemove, Converter={StaticResource BoolToVisibility}}" />
+                                                        <TextBlock Text="Working…" FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="{Binding IsUnderWay, Converter={StaticResource BoolToVisibility}}" />
                                                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
                                                                     Visibility="{Binding IsConfirmingRemove, Converter={StaticResource BoolToVisibility}}">
                                                             <Button Style="{StaticResource CommandButton}" Content="Remove" Margin="0,0,8,0"

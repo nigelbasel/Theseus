@@ -50,6 +50,9 @@ public sealed class StepChecks
         _refreshes = refreshes;
     }
 
+    /// <summary>Shows the work named as under way until disposed, on the window's thread. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
     /// <summary>A building card said its change is ready: the next pass of its review and tests starts, in the background.</summary>
     /// <param name="builder">The building card's key.</param>
     /// <param name="onlyIfNeverChecked">Whether only a step never checked is started, as its report arriving asks.</param>
@@ -72,7 +75,7 @@ public sealed class StepChecks
 
         if (newPass || (before.IsUnderway && !_scratch.Exists(builder)))
         {
-            MakeScratch(builder);
+            await Shown($"Making the scratch worktree for {step.Title}'s tests…", () => MakeScratch(builder));
         }
 
         CheckStepFacts facts = step with { HoldoutFolder = _holdoutFolderOf(builder), Worktree = _codeOf(builder) ?? string.Empty };
@@ -83,7 +86,7 @@ public sealed class StepChecks
     /// <summary>Both halves of a pass are in: the building card is told to finish, what to fix, or is paused, in the background.</summary>
     public Task PassFinished(string builder) => Background(builder, async () =>
     {
-        _scratch.Remove(builder);
+        await Shown("Removing a scratch worktree…", () => _scratch.Remove(builder));
 
         if (_stepOf(builder) is not { } step)
         {
@@ -98,18 +101,40 @@ public sealed class StepChecks
     /// Removes, in the background, every scratch worktree whose step has no pass under way, and every one in
     /// <paramref name="retired"/>, a folder no session is given any more.
     /// </summary>
-    public Task RemoveEndedScratch(IScratchWorktrees retired) => Task.Run(() =>
+    public Task RemoveEndedScratch(IScratchWorktrees retired) => Task.Run(async () =>
     {
         try
         {
-            retired.RemoveAllBut(_ => false);
-            _scratch.RemoveAllBut(builder => _stepOf(builder) is { } step && _records.Of(step.RecordsFolder).Read().IsUnderway);
+            await Shown("Removing scratch worktrees no longer needed…", () =>
+            {
+                retired.RemoveAllBut(_ => false);
+                _scratch.RemoveAllBut(builder => _stepOf(builder) is { } step && _records.Of(step.RecordsFolder).Read().IsUnderway);
+            });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             _log.Failed("scratch worktrees", exception);
         }
     });
+
+    private async Task Shown(string what, Action work)
+    {
+        IDisposable? busy = await _window.Run(() => Busy?.Invoke(what));
+
+        try
+        {
+            work();
+        }
+        finally
+        {
+            _ = _window.Run(() =>
+            {
+                busy?.Dispose();
+
+                return true;
+            });
+        }
+    }
 
     private void MakeScratch(string builder)
     {

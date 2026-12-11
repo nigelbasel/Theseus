@@ -42,7 +42,6 @@ public sealed class SessionTells
     public bool Queue(string cardKey, string cardTitle, string? sessionId, string text, DateTimeOffset now) =>
         new NextTurnTells(_waiting).Queue(cardKey, cardTitle, sessionId, text, now, now + AcceptedTell.Waits);
 
-
     /// <summary>What waits for a session, taken for the start that resumes it, so its opening is told instead; null when none.</summary>
     public string? TakeForStart(string? sessionId, DateTimeOffset now)
     {

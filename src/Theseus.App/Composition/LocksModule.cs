@@ -1,8 +1,8 @@
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.Services;
-using Theseus.Infrastructure.Platform.Windows;
 using Theseus.App.ViewModels;
+using Theseus.Infrastructure.Platform.Windows;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
@@ -10,7 +10,9 @@ using Theseus.Model.Locks;
 using Theseus.Model.Persistence;
 using Theseus.Model.Sessions;
 using Theseus.Model.Settings;
+using Theseus.Model.Setup;
 using Theseus.Model.Stopping;
+using Theseus.Model.Terminal;
 
 namespace Theseus.App.Composition;
 
@@ -62,13 +64,15 @@ public sealed class LocksModule(StartupState startup)
         BoardSnapshotSource snapshots = services.GetRequiredService<BoardSnapshotSource>();
         LockGrantTells tells = new LockGrantTells(new NextTurnTells(new StopRequestStore(startup.Folders.Tells)),
             new SessionRegistryReader(SessionRegistryReader.DefaultDirectory, new ProcessProbe()),
-            key => snapshots.Current.Card(key)?.Title ?? key);
-        locks.ToldGranted += (_, notice) => tells.Tell(notice);
-
+            key => snapshots.Current.Card(key)?.Title ?? key,
+            () => new StopHookRegistration(startup.Folders.ClaudeConfig, Path.Combine(startup.Folders.Install, "Theseus.Hook.exe")).IsRegistered,
+            ConsoleTyping.TypeLine);
+        locks.ToldGranted += (_, notice) => Task.Run(() => locks.Told(notice, tells.Tell(notice)));
 
         startup.LockSweep = new Timer(_ => locks.Sweep(), null, TimeSpan.Zero, TimeSpan.FromSeconds(15));
         LocksViewModel strip = services.GetRequiredService<LocksViewModel>();
         startup.Locks = strip;
+        strip.ShowBusy = shell.BusyLine.Begin;
         shell.Locks = strip;
         shell.LockBook = locks;
 

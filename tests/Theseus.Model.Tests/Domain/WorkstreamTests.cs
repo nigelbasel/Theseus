@@ -5,6 +5,30 @@ namespace Theseus.Tests.Domain;
 /// <summary>What a card decides about itself: its pause, its breaker, its place and its archiving.</summary>
 public sealed class WorkstreamTests
 {
+    [Test]
+    public void AWorkstreamReadAgain_EqualsTheOneBefore_OnlyWhileItsListsHoldTheSame()
+    {
+        Workstream before = Read(["docs"], ["red"]);
+
+        Assert.That(Read(["docs"], ["red"]).KeepingListsOf(before), Is.EqualTo(before));
+        Assert.That(Read(["docs", "src"], ["red"]).KeepingListsOf(before).AddDirectories, Is.EqualTo(new[] { "docs", "src" }));
+        Assert.That(Read(["docs"], []).KeepingListsOf(before), Is.Not.EqualTo(before));
+    }
+
+    [Test]
+    public void EveryListAWorkstreamHolds_IsKept_WhenItHoldsTheSame()
+    {
+        Assert.That(typeof(Workstream).GetProperties().Count(property => property.PropertyType.IsGenericType
+            && property.PropertyType.GetGenericTypeDefinition() == typeof(IReadOnlyList<>)), Is.EqualTo(4),
+            "a list added to it must be kept by KeepingListsOf, or no card ever equals itself read again");
+    }
+
+    private static Workstream Read(string[] folders, string[] tags) =>
+        new("key", "Title", "#208DD7", false, "work", [.. folders], "Carry on.", 1, "New", false, false, false, null, [.. new[] { "AB-1" }], null, DateTimeOffset.UnixEpoch)
+        {
+            Tags = [.. tags], RemovedJiraKeys = [.. new[] { "AB-2" }],
+        };
+
     private static readonly DateTimeOffset Nine = new(2026, 12, 3, 9, 0, 0, TimeSpan.Zero);
 
     [Test]

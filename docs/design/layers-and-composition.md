@@ -26,7 +26,7 @@ Each scenario is one sequence diagram, naming the real classes and calls.
 | [A session reads the board](#a-session-reads-the-board) | a tool call answered from the published snapshot |
 | [A session asks the board to act](#a-session-asks-the-board-to-act) | a command run on the UI thread, and the board too busy to answer |
 | [A durable save fails](#a-durable-save-fails) | a write refused by the disk, shown in the store-health bar |
-| [A layout change is saved later](#a-layout-change-is-saved-later) | a deferred write, coalesced and flushed on close |
+| [A board change is saved in the background](#a-board-change-is-saved-in-the-background) | a deferred write, coalesced and flushed on close |
 | [A data file does not read at start](#a-data-file-does-not-read-at-start) | an unreadable file kept safe, and the user's three ways out |
 | [The tool server cannot listen](#the-tool-server-cannot-listen) | the port is taken, and sessions start without the tools |
 | [A session works while Theseus is down](#a-session-works-while-theseus-is-down) | the hook answers for the absent app |
@@ -699,6 +699,7 @@ classDiagram
     }
     namespace Model_adapters {
         class BoardStore
+        class BoardWrittenAtOnce
         class RunLog
         class SystemClock
         class ProcessLauncher
@@ -706,6 +707,7 @@ classDiagram
         class SessionRegistryReader
     }
     IBoardRepository <|.. BoardStore
+    IBoardRepository <|.. BoardWrittenAtOnce
     IRunLog <|.. RunLog
     IClock <|.. SystemClock
     IProcessRunner <|.. ProcessLauncher
@@ -1139,31 +1141,36 @@ sequenceDiagram
 A durable write is made before the save returns. When it fails, the change stays in memory and on screen, the bar
 says the file could not be saved, and the next save that works clears the problem.
 
-### A layout change is saved later
+### A board change is saved in the background
 
 ```mermaid
 sequenceDiagram
     participant VM as BoardViewModel
-    participant Store as JsonDocumentStore
+    participant Store as BoardStore
     participant Timer
     participant File as GuardedFile
     participant Files as DataFiles
     participant Win as MainWindow
 
-    VM->>Store: Save(layout)
-    Store->>Timer: start or restart, 500 ms
-    VM->>Store: Save(layout again)
-    Store->>Timer: restart, 500 ms
-    Timer->>Store: Flush()
+    VM->>Store: Write(cards)
+    Store->>Timer: start, 500 ms
+    VM->>Store: Write(cards again)
+    Note over Store,Timer: the wait already started is kept
+    Timer->>Store: Flush() on a pool thread
     Store->>File: Write(latest text)
+    alt the disk refuses
+        Store->>Timer: start, 2 s
+    end
     Note over VM,Win: on close, or when Windows ends the session
     Win->>Files: FlushDeferred()
     Files->>Store: Flush() any pending text
 ```
 
-Only layout (lanes, folds, window positions) is deferred. Dragging a card or a splitter would otherwise write the file
-dozens of times a second; instead only the last state in each half second is written, on a pool thread. Closing the
-window flushes what is pending, so nothing is lost on exit.
+Only `board.json` is deferred. Every board command saves it, and a slow disk would otherwise hold the window's thread
+for as long as the write takes. What is waiting is what is read, so the board never shows an older state; a crash loses
+at most the last half second of board changes. Closing the window, exit and the end of the Windows session each write
+what is waiting. The migrations write the board through `BoardWrittenAtOnce`, because the cards must reach the disk
+before the settings or the data version that describe them.
 
 ### A data file does not read at start
 

@@ -474,8 +474,12 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
         get => _startPlan;
         set
         {
-            if (Set(ref _startPlan, value))
+            string? said = _startPlan?.ToolTip;
+            _startPlan = value;
+
+            if (said != value?.ToolTip)
             {
+                Raise();
                 Raise(nameof(StartToolTip));
             }
         }
@@ -497,8 +501,12 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
         get => _stopPlan;
         set
         {
-            if (Set(ref _stopPlan, value))
+            string? said = _stopPlan?.ToolTip;
+            _stopPlan = value;
+
+            if (said != value?.ToolTip)
             {
+                Raise();
                 Raise(nameof(StopToolTip));
             }
         }
@@ -554,6 +562,21 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
         set => Set(ref _focusLeadToolTip, value);
     }
 
+    /// <summary>Focuses its lead by <paramref name="focus"/>, keeping the command while the lead card is the same.</summary>
+    public void FocusLeadBy(LeadFocus focus, WorkstreamCardViewModel? lead, CommandSet commands)
+    {
+        ArgumentNullException.ThrowIfNull(focus);
+        ArgumentNullException.ThrowIfNull(commands);
+        FocusLeadToolTip = focus.ToolTip;
+
+        if (FocusLeadCommand is null || !ReferenceEquals(_lead, lead))
+        {
+            _lead = lead;
+            FocusLeadCommand = commands.Track(focus.NewCommand(this));
+        }
+    }
+
+    private WorkstreamCardViewModel? _lead;
     private string? _leadKey;
     private ICommand? _focusLead;
     private string _focusLeadToolTip = string.Empty;
