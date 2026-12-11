@@ -81,7 +81,7 @@ internal sealed class ProjectViews
         EditFile = (edit, done) =>
         {
             string path = Path.Combine(_folder.Home(ScaleFixtures.Large), "project.md");
-            File.WriteAllText(path, edit(File.ReadAllText(path)));
+            File.WriteAllText(path, new PlanText(ScaleFixtures.Large, File.ReadAllText(path)).After(edit));
             Notices.Add(done);
         },
         AskText = (title, _, _) =>
@@ -186,7 +186,7 @@ internal sealed class ProjectViews
         _folder.Write("alpha/project.md", TestProjectsFolder.ProjectText("Alpha", body: "## Phase 0: Start\n\n### Objective 0.1: X\n"
             + "- [ ] A.\n\n**Pipeline:** feature\n| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n"
             + $"| {ACard} | alpha-piece | owner/x | a-repo |\n"));
-        IReadOnlyList<ProjectFileReading> readings = new ProjectFileRepository().ReadAll(_folder.Folder);
+        IReadOnlyList<ProjectFileReading> readings = new ProjectFilesOnDisk().ReadAll(_folder.Folder);
         IReadOnlyList<PieceCard> cards = [Card(ACard, SessionLifecycle.Idle)];
         BoardProject one = new ProjectSet(readings, ProjectMembers.From(readings), new ProjectBoardFacts([], [], cards, [], StageReports.None))
             .Named(OneProject)!;
@@ -199,5 +199,5 @@ internal sealed class ProjectViews
     /// <summary>One tab per project in the folder that reads, this one open.</summary>
     public IReadOnlyList<ProjectTabViewModel> Tabs(string open, Func<string, System.Windows.Input.ICommand?>? commands = null,
         Func<string, ProjectCardViewModel?>? cardFor = null) =>
-        ProjectTabViewModel.For(new ProjectFileRepository().ReadAll(_folder.Folder), open, commands ?? (_ => null), cardFor: cardFor);
+        ProjectTabViewModel.For(new ProjectFilesOnDisk().ReadAll(_folder.Folder), open, commands ?? (_ => null), cardFor: cardFor);
 }

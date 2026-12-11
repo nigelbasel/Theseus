@@ -14,6 +14,9 @@ public sealed class Project
     /// <summary>Who makes a change when no one says: the owner, on the board.</summary>
     public const string Owner = "owner";
 
+    /// <summary>How the decision that records an answer to an ask starts, so the same question is not set again.</summary>
+    public const string AnsweredPrefix = "Answered: ";
+
     private string _by = Owner;
     private DateTimeOffset _at;
 
@@ -53,6 +56,9 @@ public sealed class Project
     /// <summary>Adds an entry to its history.</summary>
     public void Record(ProjectChangeKind kind, string subject) =>
         State = State with { History = [.. State.History, new HistoryEntry(_at, _by, kind, subject)] };
+
+    /// <summary>Takes the name of the home folder it is in now.</summary>
+    public void MovedTo(string home) => State = State with { Name = home };
 
     /// <summary>Gives it a new title. Refused when its title is no longer the one shown.</summary>
     public void SetTitle(string shown, string title)
@@ -602,7 +608,7 @@ public sealed class Project
     // The owner's answer to a question, from the decision the answer on the board records, or null when it has none.
     private string? AnswerTo(string question)
     {
-        string answered = $"{WaitEdits.AnsweredPrefix}{question} → ";
+        string answered = $"{AnsweredPrefix}{question} → ";
 
         return Decisions.Select(decision => decision.AsWritten ?? decision.Text)
             .Select(text => text.IndexOf(answered, StringComparison.OrdinalIgnoreCase) is int at and >= 0 ? text[(at + answered.Length)..] : null)

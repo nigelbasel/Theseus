@@ -182,7 +182,7 @@ public sealed partial class ShellViewModel
             HoldoutByConvention = HoldoutLocation.Find(card.Name, null, HoldoutConventionOf(card.Name)),
             ChosenHoldout = chosenHoldout,
             // The title is written at OK, and a refusal is shown in the dialog (1.1e AC 12a).
-            WriteTitle = title => EditProject(card.Name, text => ProjectFileEditor.SetTitle(text, card.Title, title),
+            WriteTitle = title => EditProject(card.Name, plan => plan.SetTitle(card.Title, title),
                 $"{card.Title} is now called {title}.")
                 ? null
                 : Notice,
@@ -1003,20 +1003,18 @@ public sealed partial class ShellViewModel
     /// <summary>The project as last read, by name, when it reads.</summary>
     private ProjectFileReading? Readable(string project) => ProjectReadingOf(project) is { IsReadable: true } reading ? reading : null;
 
-    /// <summary>Applies an edit to a project's file and shows it at once. Throws <see cref="ProjectEditRefusedException"/> when it is refused.</summary>
-    public string WriteProjectFile(string project, Func<string, string> edit) => Write(project, edit, ShowProjectWritten);
+    /// <summary>Changes a project and shows it at once. Throws <see cref="ProjectEditRefusedException"/> when it is refused.</summary>
+    public void ChangeProject(string project, Action<Project> change) => Write(project, change, ShowProjectWritten);
 
-    /// <summary>Applies a project tool's edit on the tool's thread, so a slow disk holds the tool and not the window.</summary>
-    public string WriteProjectFileFromTool(string project, Func<string, string> edit) =>
-        Write(project, edit, name => _dispatcher.Post(() => ShowProjectWritten(name)));
+    /// <summary>Makes a project tool's change on the tool's thread, so a slow disk holds the tool and not the window.</summary>
+    public void ChangeProjectFromTool(string project, Action<Project> change) =>
+        Write(project, change, name => _dispatcher.Post(() => ShowProjectWritten(name)));
 
-    private string Write(string project, Func<string, string> edit, Action<string> show)
+    private void Write(string project, Action<Project> change, Action<string> show)
     {
         ProjectFileReading board = Readable(project) ?? throw new ProjectEditRefusedException($"{project} does not read");
-        string written = _projectWrites.Write(board, edit).Text!;
+        _projectWrites.Write(board, change);
         show(board.Name);
-
-        return written;
     }
 
     private void ShowProjectWritten(string project)
@@ -1029,26 +1027,26 @@ public sealed partial class ShellViewModel
         }
     }
 
-    private bool EditProject(string project, Func<string, string> edit, string done)
+    private bool EditProject(string project, Action<Project> change, string done)
     {
         if (Readable(project) is not { } reading)
         {
-            Warn($"{project} does not read, so Theseus cannot edit it; open its project.md instead.");
+            Warn($"{project} does not read, so Theseus cannot change it.");
 
             return false;
         }
 
         try
         {
-            Write(reading.Name, edit, ShowProjectWritten);
-            TheseusLog.Information("Edited the project file of {Project}: {Edit}", project, done);
+            Write(reading.Name, change, ShowProjectWritten);
+            TheseusLog.Information("Changed the project {Project}: {Change}", project, done);
             Notice = done;
 
             return true;
         }
         catch (ProjectEditRefusedException refused)
         {
-            TheseusLog.Warning(refused, "The project file of {Project} was not edited", project);
+            TheseusLog.Warning(refused, "The project {Project} was not changed", project);
             Warn($"{project}: {refused.Message}");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -1081,7 +1079,7 @@ public sealed partial class ShellViewModel
 
         if (addition is not null)
         {
-            EditProject(addition.Project, text => ProjectFileEditor.AddRow(text, addition.Objective, addition.Row), addition.Done);
+            EditProject(addition.Project, plan => plan.AddMember(addition.Objective, addition.Row), addition.Done);
         }
     }
 
@@ -1104,7 +1102,7 @@ public sealed partial class ShellViewModel
                    + (WhyCannotApprove(proposal) ?? "it has no records folder name; add it with Add to project….");
         }
 
-        if (!EditProject(project, text => ProjectFileEditor.AddRow(text, placed.Objective, placed.Row),
+        if (!EditProject(project, plan => plan.AddMember(placed.Objective, placed.Row),
                 $"Created {card.Title}, in {project} as {placed.Row.Slug} under objective {placed.Objective}."))
         {
             return $"Created {card.Title}, not in {project}: {Notice}";
@@ -1132,7 +1130,7 @@ public sealed partial class ShellViewModel
         ProjectWorkstreamRow row = ProposalRow.ForVerifier(file, slug, verifier.Key);
         string name = row.Slug;
 
-        if (EditProject(project, text => ProjectFileEditor.AddRow(text, objective.Number, row),
+        if (EditProject(project, plan => plan.AddMember(objective.Number, row),
                 $"Created {verifier.Title}, in {project} as {name} under objective {objective.Number}. Start it when you are ready."))
         {
             verifier.Workstream = verifier.Workstream with { Project = project, Slug = name };
@@ -1142,7 +1140,7 @@ public sealed partial class ShellViewModel
 
     /// <summary>Remove from project on a card (1.1c AC 7): removes its rows; its records stay.</summary>
     private void KeepInProject(string cardKey, string keep) => _projectReads.Members.LeftBy(cardKey, keep).ToList().ForEach(other => EditProject(other,
-        text => ProjectFileEditor.RemoveRows(text, cardKey), $"{Board.Card(cardKey)?.Title ?? cardKey} is kept in {keep}, and is no longer in {other}."));
+        plan => plan.RemoveMember(cardKey), $"{Board.Card(cardKey)?.Title ?? cardKey} is kept in {keep}, and is no longer in {other}."));
 
     private void RemoveFromProject(WorkstreamCardViewModel card)
     {
@@ -1151,7 +1149,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        EditProject(project, text => ProjectFileEditor.RemoveRows(text, card.Key),
+        EditProject(project, plan => plan.RemoveMember(card.Key),
             $"{card.Title} is no longer in {project}. Its records in the project's work folder are kept.");
     }
 

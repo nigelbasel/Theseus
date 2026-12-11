@@ -20,13 +20,13 @@ public class ProjectFileRepositoryTests
     [TearDown]
     public void TearDown() => _projects.Dispose();
 
-    private IReadOnlyList<ProjectFileReading> Read() => new ProjectFileRepository().ReadAll(_projects.Folder);
+    private IReadOnlyList<ProjectFileReading> Read() => new ProjectFilesOnDisk().ReadAll(_projects.Folder);
 
     [TestCase(null)]
     [TestCase("")]
     [TestCase("  ")]
     public void NoFolderSet_ReadsNothing(string? folder) =>
-        Assert.That(new ProjectFileRepository().ReadAll(folder), Is.Empty, "a board with no projects folder behaves exactly as today (AC 13)");
+        Assert.That(new ProjectFilesOnDisk().ReadAll(folder), Is.Empty, "a board with no projects folder behaves exactly as today (AC 13)");
 
     [Test]
     public void ASubfolderWithAProjectFile_IsAProject_NamedByTheFolder()
@@ -82,7 +82,7 @@ public class ProjectFileRepositoryTests
     {
         string missing = Path.Combine(_projects.Folder, "not-here");
 
-        ProjectFileReading reading = new ProjectFileRepository().ReadAll(missing).Single();
+        ProjectFileReading reading = new ProjectFilesOnDisk().ReadAll(missing).Single();
 
         Assert.That((reading.Name, reading.Status, reading.Reason),
             Is.EqualTo(("not-here", ProjectReadingStatus.Unreadable, "the projects folder does not exist")));

@@ -18,7 +18,7 @@ public class AcceptFinishedReportTests
     public void SetUp() => _text = TestProjectsFolder.ProjectText("P", body:
         "## Phase 1: Easy (Under way)\n\n### Objective 1.1: Plan (Under way)\n- [ ] One.\n- [ ] Two.\n\n" + Table);
 
-    private string Write(string project, Func<string, string> edit) => _text = edit(_text);
+    private void Write(string project, Action<Project> change) => _text = new PlanText(project, _text).After(change);
 
     [Test]
     public void AcceptingTheFinishedReport_TicksWhatItDelivers_AndMarksTheObjectiveDone()
@@ -47,7 +47,7 @@ public class AcceptFinishedReportTests
     }
 
     [Test]
-    public void AReportThatNamesNoCriteria_TicksNothing_AndLeavesTheObjectiveUnderWay()
+    public void AReportThatNamesNoCriteria_TicksNothing_AndLeavesTheObjectiveNext()
     {
         FinishedReportOutcome outcome = new AcceptFinishedReport(Write).Accepted("p", "1.1", "REPORT.md",
             "**Delivers:** the plan, read top to bottom", new DateOnly(2026, 12, 5));
@@ -55,7 +55,7 @@ public class AcceptFinishedReportTests
         Assert.That(outcome.Ticks.Ticked, Is.Empty);
         Assert.That(outcome.IsDone, Is.False);
         Assert.That(outcome.NotTicked, Is.EqualTo(2));
-        Assert.That(_text, Does.Contain("### Objective 1.1: Plan (Under way)"));
+        Assert.That(_text, Does.Contain("### Objective 1.1: Plan (Next)"));
     }
 
     [Test]

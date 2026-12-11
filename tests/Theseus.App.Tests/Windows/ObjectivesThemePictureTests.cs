@@ -40,7 +40,7 @@ public class ObjectivesThemePictureTests
 
         using TestProjectsFolder projects = TestProjectsFolder.Create();
         ProjectViews views = new ProjectViews(projects);
-        ProjectFileReading reading = new ProjectFileRepository().ReadAll(home).Single(each => each.Name == name);
+        ProjectFileReading reading = new ProjectFilesOnDisk().ReadAll(home).Single(each => each.Name == name);
         IReadOnlyList<PieceOfWork> pieces = PiecesOfWork.Build(reading, _ => null, [], []);
         Func<bool> original = ThemeApplier.IsHighContrast;
 

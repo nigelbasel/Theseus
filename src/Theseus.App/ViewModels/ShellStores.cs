@@ -18,7 +18,7 @@ namespace Theseus.App.ViewModels;
 public sealed class ShellStores
 {
     /// <summary>Opens every store under <paramref name="folders"/>, each data file claimed from <paramref name="files"/>.</summary>
-    public ShellStores(ShellFolders folders, DataFiles files, IClock clock, StoreHealth health, IProjectRepository projects,
+    public ShellStores(ShellFolders folders, DataFiles files, IClock clock, StoreHealth health, IProjectReadings projects,
         IProjectFolderEvents projectFolder)
     {
         Projects = projects;
@@ -42,7 +42,7 @@ public sealed class ShellStores
     }
 
     /// <summary>The projects in the projects folder.</summary>
-    public IProjectRepository Projects { get; }
+    public IProjectReadings Projects { get; }
 
     /// <summary>Says which projects' files changed.</summary>
     public IProjectFolderEvents ProjectFolder { get; }

@@ -1,4 +1,4 @@
-﻿namespace Theseus.Model.Projects;
+namespace Theseus.Model.Projects;
 
 /// <summary>
 /// Writes project files one at a time, on the caller's thread, so a tool's write never waits for the window's thread and a
@@ -6,7 +6,7 @@
 /// Until the board's reading of a project shows the last write, <see cref="Latest"/> gives the reading as written, so the
 /// next write and every reader see the file as it now is.
 /// </summary>
-public sealed class ProjectFileWrites(IProjectRepository projects)
+public sealed class ProjectFileWrites(IProjectReadings projects)
 {
     private readonly object _writing = new();
     private readonly object _gate = new();
@@ -42,7 +42,7 @@ public sealed class ProjectFileWrites(IProjectRepository projects)
     /// Applies an edit to the file as last written over <paramref name="board"/> and gives the reading as written.
     /// Throws <see cref="ProjectEditRefusedException"/> when the file changed under it.
     /// </summary>
-    public ProjectFileReading Write(ProjectFileReading board, Func<string, string> edit)
+    public ProjectFileReading Write(ProjectFileReading board, Action<Project> change)
     {
         ArgumentNullException.ThrowIfNull(board);
 
@@ -58,13 +58,7 @@ public sealed class ProjectFileWrites(IProjectRepository projects)
                 over = before is not null && ReferenceEquals(reading, before.Written) ? before.Over : board.Text;
             }
 
-            string written = projects.Apply(reading, edit);
-            ProjectFileReading result = ProjectFileReader.Read(reading.Name, written) with
-            {
-                Folder = reading.Folder,
-                Text = written,
-                Artefacts = reading.Artefacts,
-            };
+            ProjectFileReading result = projects.Change(reading, change);
 
             lock (_gate)
             {

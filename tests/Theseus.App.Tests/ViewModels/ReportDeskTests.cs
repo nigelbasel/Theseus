@@ -73,7 +73,7 @@ public class ReportDeskTests
         },
         Confirm = _ => null,
         Reject = (_, _) => null,
-        WriteProjectFile = (_, edit) => edit(string.Empty),
+        ChangeProject = (_, _) => { },
         PieceEvents = () => null,
         Now = () => Nine,
         CardOfPiece = (_, slug) => slug,

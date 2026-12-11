@@ -4,7 +4,7 @@ using Theseus.Model.Projects;
 namespace Theseus.App.ViewModels;
 
 /// <summary>Writes a card as the first row of a new project's first objective, and makes its records folder.</summary>
-public sealed class ProjectFirstRow(IProjectRepository projects)
+public sealed class ProjectFirstRow(IProjectReadings projects)
 {
     /// <summary>
     /// Adds the row with <paramref name="repos"/> and <paramref name="branch"/>, or the project's branch for it when none is
@@ -12,16 +12,15 @@ public sealed class ProjectFirstRow(IProjectRepository projects)
     /// </summary>
     public string Add(string home, string project, string key, string repos, string? branch)
     {
-        string text = File.ReadAllText(Path.Combine(home, ProjectFile.FileName));
-        ProjectFile file = ProjectFileReader.Read(project, text).File
-                   ?? throw new ProjectEditRefusedException("the new project.md does not read");
+        ProjectFileReading reading = projects.Read(Path.GetDirectoryName(home)!, Path.GetFileName(home))
+                                     ?? throw new ProjectEditRefusedException($"{project} has no project.md");
+        ProjectFile file = reading.File ?? throw new ProjectEditRefusedException($"the new project.md does not read: {reading.Reason}");
         ProjectObjective first = file.Objectives.FirstOrDefault()
                     ?? throw new ProjectEditRefusedException("the new project.md has no objective");
         string rowBranch = string.IsNullOrWhiteSpace(branch) ? AddToProjectFlow.BranchFor(file, project) : branch.Trim();
         ProjectWorkstreamRow row = new ProjectWorkstreamRow(key, project, rowBranch, repos, 0);
-        ProjectFileReading reading = ProjectFileReading.Read(file) with { Folder = home, Text = text };
 
-        projects.Apply(reading, current => ProjectFileEditor.AddRow(current, first.Number, row));
+        projects.Change(reading, plan => plan.AddMember(first.Number, row));
 
         string records = Path.Combine(home, WorkstreamArtefacts.WorkFolder, project);
         Directory.CreateDirectory(records);

@@ -17,6 +17,9 @@ public sealed record ProjectFileReading(string Name, ProjectReadingStatus Status
     public IReadOnlyDictionary<string, WorkstreamArtefacts> Artefacts { get; init; } =
         new Dictionary<string, WorkstreamArtefacts>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Whether Theseus has its plan.</summary>
+    public ProjectCondition Condition { get; init; }
+
     /// <summary>Whether it was read in the current shape.</summary>
     public bool IsReadable => Status == ProjectReadingStatus.Readable && File is not null;
 

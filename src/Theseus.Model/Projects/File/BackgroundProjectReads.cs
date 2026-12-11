@@ -10,7 +10,7 @@ namespace Theseus.Model.Projects;
 /// </summary>
 public sealed class BackgroundProjectReads
 {
-    private readonly IProjectRepository _projects;
+    private readonly IProjectReadings _projects;
     private readonly Action<Action> _post;
     private readonly RememberedProjects? _remembered;
     private readonly PieceIdBook? _pieceIds;
@@ -30,7 +30,7 @@ public sealed class BackgroundProjectReads
     /// <param name="post">Runs an action on the caller's thread, such as the dispatcher's BeginInvoke.</param>
     /// <param name="remembered">Where the readable projects' names are kept between runs; null keeps none.</param>
     /// <param name="pieceIds">Gives every piece the projects name a stable id as each read lands (7.3); null gives none.</param>
-    public BackgroundProjectReads(IProjectRepository projects, Action<Action> post,
+    public BackgroundProjectReads(IProjectReadings projects, Action<Action> post,
         RememberedProjects? remembered = null, PieceIdBook? pieceIds = null)
     {
         _projects = projects;

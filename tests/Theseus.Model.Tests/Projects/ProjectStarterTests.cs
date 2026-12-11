@@ -32,7 +32,7 @@ public class ProjectStarterTests
     {
         ProjectStarter.Start(_projects.Folder, "my-project");
 
-        Assert.That(new ProjectFileRepository().ReadAll(_projects.Folder).Single().File!.Phases[0].Name, Is.EqualTo("Specify"));
+        Assert.That(new ProjectFilesOnDisk().ReadAll(_projects.Folder).Single().File!.Phases[0].Name, Is.EqualTo("Specify"));
     }
 
     [Test]
@@ -43,7 +43,7 @@ public class ProjectStarterTests
         Assert.That(home, Is.EqualTo(_projects.Home("my-project")));
         Assert.That(Directory.EnumerateFileSystemEntries(Path.Combine(home, "work")), Is.Empty);
 
-        ProjectFileReading reading = new ProjectFileRepository().ReadAll(_projects.Folder).Single();
+        ProjectFileReading reading = new ProjectFilesOnDisk().ReadAll(_projects.Folder).Single();
 
         Assert.That((reading.Name, reading.Reason, reading.File!.Title, reading.File.Kit),
             Is.EqualTo(("my-project", (string?)null, "my-project", MethodKits.Current)));
@@ -54,7 +54,7 @@ public class ProjectStarterTests
     {
         string home = ProjectStarter.Start(_projects.Folder,
             new NewProjectDetails("shop", "The shop", "Customers pay\r\nwithout calling us.", "dana/shop"));
-        ProjectFile file = new ProjectFileRepository().ReadAll(_projects.Folder).Single().File!;
+        ProjectFile file = new ProjectFilesOnDisk().ReadAll(_projects.Folder).Single().File!;
         string text = File.ReadAllText(Path.Combine(home, "project.md"));
 
         Assert.That((file.Title, file.PrimaryBranch), Is.EqualTo(("The shop", "dana/shop")));

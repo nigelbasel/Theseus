@@ -31,7 +31,7 @@ public class OverviewReportTests
 
     private OverviewRequest Request(params Link[] links)
     {
-        ProjectFileReading reading = new ProjectFileRepository().Read(_folder.Folder, "widget")!;
+        ProjectFileReading reading = new ProjectFilesOnDisk().Read(_folder.Folder, "widget")!;
 
         return new OverviewRequest(reading, [], links, "The project is under way.", ["Accept the spec of build-it."])
         {

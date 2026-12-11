@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Infrastructure.Persistence.Migrations;
+using Theseus.Infrastructure.Persistence.Projects;
 using Theseus.Model.Domain;
 using Theseus.Model.Persistence;
 using Theseus.Model.Settings;
@@ -51,6 +52,8 @@ public sealed class BoardModule(StartupState startup)
                 new DataMigration(1, "split the board into stages and areas", () => board.Split()),
                 new DataMigration(2, "tidy the board's columns and rows", () => board.Tidy()),
                 new DataMigration(3, "keep card order on the board, not in plan files", () => board.OrderOutOfPlans()),
+                new DataMigration(4, "keep each project's plan in Theseus's own store",
+                    () => new ProjectsIntoStore(services.GetRequiredService<ProjectIntake>()).Move(startup.Current.ProjectsFolder)),
             ]);
         int reached = migrations.Run(migration =>
             startup.Information("Migrating the data folder to version {Number}: {Name}", migration.Number, migration.Name));

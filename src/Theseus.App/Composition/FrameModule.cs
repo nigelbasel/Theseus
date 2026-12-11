@@ -46,7 +46,7 @@ public sealed class FrameModule(StartupState startup)
                 new SessionTodoReader(SessionTodoReader.DefaultDirectory), new TabColourAllocator(),
                 new RunEndings(DateTimeOffset.UtcNow),
                 startup.Folders, new ShellStores(startup.Folders, startup.Files, shellClock, provider.GetRequiredService<StoreHealth>(),
-                    provider.GetRequiredService<IProjectRepository>(), provider.GetRequiredService<IProjectFolderEvents>()), shellClock,
+                    provider.GetRequiredService<IProjectReadings>(), provider.GetRequiredService<IProjectFolderEvents>()), shellClock,
                 new Theseus.App.Platform.Dispatching.WpfUiDispatcher(startup.Dispatcher))
             {
                 Steps = startup.Steps,

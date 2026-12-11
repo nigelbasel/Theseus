@@ -21,7 +21,7 @@ public static class ProjectViewFileEdits
     /// Draws the view again from the file as last read: after an edit was refused, since a criterion or objective that no
     /// longer reads as shown means the view is older than the file, and after a switch that changes no file.
     /// </param>
-    public static ProjectViewEdits For(string project, Func<string, Func<string, string>, string, bool> editProject,
+    public static ProjectViewEdits For(string project, Func<string, Action<Project>, string, bool> editProject,
         Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action redraw, ObjectiveRunModes? runModes = null)
     {
         ArgumentNullException.ThrowIfNull(editProject);
@@ -29,7 +29,7 @@ public static class ProjectViewFileEdits
         ArgumentNullException.ThrowIfNull(askText);
         ArgumentNullException.ThrowIfNull(redraw);
 
-        void Write(Func<string, string> edit, string done)
+        void Write(Action<Project> edit, string done)
         {
             if (!editProject(project, edit, done))
             {
@@ -42,7 +42,7 @@ public static class ProjectViewFileEdits
             {
                 if (askText("Rename objective", $"Objective {objective.Number}'s title", objective.Title) is { } title && title != objective.Title)
                 {
-                    Write(text => ProjectFileEditor.RenameObjective(text, objective.Number, objective.Title, title),
+                    Write(plan => plan.RenameObjective(objective.Number, objective.Title, title),
                         $"Objective {objective.Number} of {project} is now {title}.");
                 }
             },
@@ -50,12 +50,7 @@ public static class ProjectViewFileEdits
             {
                 if (askObjective() is { } objective)
                 {
-                    Write(text =>
-                        {
-                            ObjectiveAddition addition = new BoardProject(project, text).AddObjective(phase, objective.Title, objective.Criteria).OrRefuse();
-
-                            return new ProjectFileChanges(text).Write(addition).Text;
-                        },
+                    Write(plan => plan.AddObjective(phase, objective.Title, objective.Criteria).OrRefuse(),
                         $"Added objective {objective.Title} to phase {phase} of {project}.");
                 }
             })

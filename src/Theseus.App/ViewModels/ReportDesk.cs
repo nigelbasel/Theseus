@@ -168,7 +168,7 @@ public sealed class ReportDesk
     {
         try
         {
-            FinishedReportOutcome outcome = new AcceptFinishedReport(_shell.WriteProjectFile, _shell.PieceEvents())
+            FinishedReportOutcome outcome = new AcceptFinishedReport(_shell.ChangeProject, _shell.PieceEvents())
                 .Accepted(project, objective.Number, document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime));
             string ticked = outcome.Ticks.Ticked.Count.ToString(CultureInfo.InvariantCulture);
 

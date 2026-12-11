@@ -20,7 +20,7 @@ public class BoardProjectTests
 
     private ProjectSet ReadAll(ProjectBoardFacts board)
     {
-        IReadOnlyList<ProjectFileReading> readings = new ProjectFileRepository().ReadAll(_folder.Folder);
+        IReadOnlyList<ProjectFileReading> readings = new ProjectFilesOnDisk().ReadAll(_folder.Folder);
 
         return new ProjectSet(readings, ProjectMembers.From(readings), board);
     }

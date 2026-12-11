@@ -117,7 +117,7 @@ public class ProjectRoundsReaderTests
         string text = TestProjectsFolder.ProjectText("P", body: "## Phase 0: Start\n\n"
             + Objective("0.1", header: "| Workstream | Slug | Branch | Repos | What |", rows: "| a | one | b/one | r | One |\n"));
 
-        string edited = ProjectFileEditor.AddRow(text, "0.1", new ProjectWorkstreamRow("c", "two", "b/two", "r", 0) { What = "Two" });
+        string edited = new PlanText("p", text).After(plan => plan.AddMember("0.1", new ProjectWorkstreamRow("c", "two", "b/two", "r", 0) { What = "Two" }));
 
         Assert.That(ProjectFileReader.Read("p", edited).File!.Workstreams.Select(row => row.What), Is.EqualTo(new[] { "One", "Two" }));
     }

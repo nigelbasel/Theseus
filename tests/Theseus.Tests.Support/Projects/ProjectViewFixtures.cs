@@ -212,7 +212,7 @@ public static class ProjectViewFixtures
         new(Guid.NewGuid().ToString("N")[..8], kind, from, to, DateTimeOffset.UnixEpoch, Link.MadeOnTheBoard);
 
     public static ProjectFileReading Read(TestProjectsFolder folder, string project) =>
-        new ProjectFileRepository().ReadAll(folder.Folder).Single(reading => reading.Name == project);
+        new ProjectFilesOnDisk().ReadAll(folder.Folder).Single(reading => reading.Name == project);
 
     public static void Records(TestProjectsFolder folder, string project, string slug, params string[] files)
     {

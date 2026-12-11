@@ -42,15 +42,18 @@ public class ProjectToolWritesTests
     [Test]
     public void AToolsWrite_IsMadeWithoutTheWindowsThread_AndTheNextCallSeesIt()
     {
-        string written = Task.Run(() => _fixture.Shell.WriteProjectFileFromTool(Project, text => text + "Written by a tool.\n"))
-            .Wait(TimeSpan.FromSeconds(10)) ? File.ReadAllText(Path.Combine(_projects.Home(Project), ProjectFile.FileName)) : "the write waited";
+        string File() => System.IO.File.ReadAllText(Path.Combine(_projects.Home(Project), ProjectFile.FileName));
+        DateOnly today = new(2026, 12, 9);
+        bool isWritten = Task.Run(() => _fixture.Shell.ChangeProjectFromTool(Project, plan => plan.RecordDecision(today, "By a tool", "card")))
+            .Wait(TimeSpan.FromSeconds(10));
 
-        Assert.That(written, Does.EndWith("Written by a tool.\n"));
-        Assert.That(_fixture.Shell.ProjectReadingOf(Project)!.Text, Is.EqualTo(written));
+        Assert.That(isWritten, Is.True, "the write waited");
+        Assert.That(File(), Does.Contain("| 2026-12-09 | By a tool | card |"));
+        Assert.That(_fixture.Shell.ProjectReadingOf(Project)!.Text, Is.EqualTo(File()));
 
-        _fixture.Shell.WriteProjectFileFromTool(Project, text => text + "And again.\n");
-        string third = _fixture.Shell.WriteProjectFileFromTool(Project, text => text + "And a third time.\n");
+        _fixture.Shell.ChangeProjectFromTool(Project, plan => plan.RecordDecision(today, "And again", "card"));
+        _fixture.Shell.ChangeProjectFromTool(Project, plan => plan.RecordDecision(today, "And a third time", "card"));
 
-        Assert.That(third, Does.EndWith("Written by a tool.\nAnd again.\nAnd a third time.\n"));
+        Assert.That(File(), Does.Contain("| By a tool | card |\n| 2026-12-09 | And again | card |\n| 2026-12-09 | And a third time | card |"));
     }
 }

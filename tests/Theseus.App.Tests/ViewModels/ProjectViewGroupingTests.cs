@@ -448,7 +448,7 @@ public class ProjectViewGroupingTests
             {
                 try
                 {
-                    new ProjectFileRepository().Apply(Read(_folder, project), edit);
+                    new ProjectFilesOnDisk().Change(Read(_folder, project), edit);
                     notices.Add(done);
 
                     return true;

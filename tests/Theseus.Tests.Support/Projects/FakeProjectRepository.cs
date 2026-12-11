@@ -3,7 +3,7 @@ using Theseus.Model.Projects;
 namespace Theseus.Tests.Projects;
 
 /// <summary>A project repository whose reads come from a function and which counts them; it writes nothing.</summary>
-public sealed class FakeProjectRepository(Func<string, IReadOnlyList<ProjectFileReading>> readAll) : IProjectRepository
+public sealed class FakeProjectRepository(Func<string, IReadOnlyList<ProjectFileReading>> readAll) : IProjectReadings
 {
     private int _wholeReads;
     private int _singleReads;
@@ -34,6 +34,15 @@ public sealed class FakeProjectRepository(Func<string, IReadOnlyList<ProjectFile
     public bool IsCurrent(ProjectFileReading reading) => true;
 
     /// <inheritdoc />
-    public string Apply(ProjectFileReading reading, Func<string, string> edit) =>
+    public ProjectFileReading Change(ProjectFileReading reading, Action<Project> change) =>
         throw new NotSupportedException("the fake repository writes nothing");
+
+    /// <inheritdoc />
+    public IReadOnlySet<string> ActiveCards { get; set; } = new HashSet<string>();
+
+    /// <inheritdoc />
+    public void RestoreBackup(ProjectFileReading reading) => throw new NotSupportedException();
+
+    /// <inheritdoc />
+    public void ImportAgain(ProjectFileReading reading) => throw new NotSupportedException();
 }

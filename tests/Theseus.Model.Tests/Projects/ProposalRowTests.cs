@@ -46,7 +46,7 @@ public class ProposalRowTests
     }
 
     [Test]
-    public void TheRow_IsWrittenUnderThatObjective_AndTheEditRefusesAChangedFile()
+    public void TheRow_IsWrittenUnderThatObjective_AndNeverTwice()
     {
         string home = Path.Combine(Path.GetTempPath(), $"theseus-proposal-row-{Guid.NewGuid():N}");
         Directory.CreateDirectory(home);
@@ -59,14 +59,14 @@ public class ProposalRowTests
             ProjectFileReading reading = ProjectFileReader.Read("bym", text) with { Folder = home, Text = text };
             (string Objective, ProjectWorkstreamRow Row) placed = ProposalRow.For(reading.File!, Request("0.2"), "w9-card")!.Value;
 
-            Assert.That(new ProjectFileRepository().IsCurrent(reading), Is.True);
+            Assert.That(new ProjectFilesOnDisk().IsCurrent(reading), Is.True);
 
-            ProjectFile written = ProjectFileReader.Read("bym", new ProjectFileRepository().Apply(reading, file => ProjectFileEditor.AddRow(file, placed.Objective, placed.Row))).File!;
+            ProjectFile written = new ProjectFilesOnDisk().Change(reading, plan => plan.AddMember(placed.Objective, placed.Row)).File!;
 
             Assert.That(written.ObjectiveOf("w9")?.Number, Is.EqualTo("0.2"));
             Assert.That(written.Objectives[0].Workstreams.Select(row => row.Slug), Is.EqualTo(new[] { "w7" }), "never under the first objective");
-            Assert.That(new ProjectFileRepository().IsCurrent(reading), Is.False, "the file is now ahead of the reading");
-            Assert.Throws<ProjectEditRefusedException>(() => new ProjectFileRepository().Apply(reading, file => ProjectFileEditor.AddRow(file, placed.Objective, placed.Row)));
+            Assert.That(new ProjectFilesOnDisk().IsCurrent(reading), Is.False, "the file is now ahead of the reading");
+            Assert.Throws<ProjectEditRefusedException>(() => new ProjectFilesOnDisk().Change(reading, plan => plan.AddMember(placed.Objective, placed.Row)));
         }
         finally
         {

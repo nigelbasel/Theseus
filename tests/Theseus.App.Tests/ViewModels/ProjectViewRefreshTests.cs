@@ -138,7 +138,7 @@ public class ProjectViewRefreshTests
         ProjectRowAddition addition = AddToProjectFlow.Ask([reading], RedirectAnchoring, "Redirect anchoring", "Theseus",
             ProjectViewFixtures.BuildYourMarket, (options, name, _) => new AddToProjectChoice(options.Single().Name, "1.1", name), out _)!;
         string file = Path.Combine(reading.Folder!, ProjectFile.FileName);
-        File.WriteAllText(file, ProjectFileEditor.AddRow(File.ReadAllText(file), addition.Objective, addition.Row));
+        File.WriteAllText(file, new PlanText(reading.Name, File.ReadAllText(file)).After(plan => plan.AddMember(addition.Objective, addition.Row)));
 
         _views.Of(Read(_folder, ProjectViewFixtures.BuildYourMarket), BuildYourMarketBoard(), BuildYourMarketLinks(), previous: view);
 

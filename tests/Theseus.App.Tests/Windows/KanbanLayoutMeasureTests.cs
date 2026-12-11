@@ -6,6 +6,7 @@ using Theseus.Model.Links;
 using Theseus.Model.Projects;
 using Theseus.Tests.ViewModels;
 using Theseus.Infrastructure.Persistence.Projects;
+using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.Windows;
 
@@ -32,7 +33,7 @@ public class KanbanLayoutMeasureTests
         {
             MemorySettingsStore settings = new MemorySettingsStore();
             ProjectCommands actions = new ProjectCommands(_ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { });
-            List<ProjectFileReading> readings = new ProjectFileRepository().ReadAll(folder).Where(reading => reading.IsReadable).ToList();
+            List<ProjectFileReading> readings = new ProjectFilesOnDisk().ReadAll(folder).Where(reading => reading.IsReadable).ToList();
             FrameworkElement content = (FrameworkElement)window.Content;
             List<double> times = new List<double>();
             KanbanViewModel Build() => KanbanViewModel.Build(

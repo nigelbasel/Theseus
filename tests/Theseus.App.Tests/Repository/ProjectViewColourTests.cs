@@ -37,7 +37,7 @@ public class ProjectViewColourTests
         IReadOnlyList<PieceCard> cards = [Card(Git22, SessionLifecycle.Idle)];
         IReadOnlyList<PieceOfWork> pieces = PiecesOfWork.Build(reading, _ => null, cards, []);
         Dictionary<string, string> colours = new Dictionary<string, string> { [TheseusProject] = "#8674D6", [BuildYourMarket] = "#1D9F5E" };
-        IReadOnlyList<ProjectTabViewModel> tabs = ProjectTabViewModel.For(new ProjectFileRepository().ReadAll(_folder.Folder), TheseusProject, _ => null, name => colours[name]);
+        IReadOnlyList<ProjectTabViewModel> tabs = ProjectTabViewModel.For(new ProjectFilesOnDisk().ReadAll(_folder.Folder), TheseusProject, _ => null, name => colours[name]);
         ProjectViewModel view = ProjectViewModel.Build(reading, pieces, LinksOn([], cards), tabs, new MemorySettingsStore(),
             new ProjectViews(_folder).Actions);
         ProjectView control = new ProjectView { DataContext = view, Width = 1400, Height = 900 };

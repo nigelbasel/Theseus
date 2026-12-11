@@ -1,4 +1,5 @@
-﻿using Theseus.Model.Projects;
+using Theseus.Model.Primitives;
+using Theseus.Model.Projects;
 
 namespace Theseus.Tests.Projects;
 
@@ -17,8 +18,8 @@ public class ProjectFileWritesTests
         MemoryProjectFile file = new MemoryProjectFile("A");
         ProjectFileWrites writes = new ProjectFileWrites(file);
 
-        writes.Write(AsRead, text => text + "b");
-        ProjectFileReading second = writes.Write(AsRead, text => text + "c");
+        writes.Write(AsRead, Adds("b"));
+        ProjectFileReading second = writes.Write(AsRead, Adds("c"));
 
         Assert.That(second.Text, Is.EqualTo("Abc"));
         Assert.That(file.Text, Is.EqualTo("Abc"));
@@ -30,9 +31,9 @@ public class ProjectFileWritesTests
         MemoryProjectFile file = new MemoryProjectFile("A");
         ProjectFileWrites writes = new ProjectFileWrites(file);
 
-        writes.Write(AsRead, text => text + "b");
-        writes.Write(writes.Latest(AsRead)!, text => text + "c");
-        writes.Write(writes.Latest(AsRead)!, text => text + "d");
+        writes.Write(AsRead, Adds("b"));
+        writes.Write(writes.Latest(AsRead)!, Adds("c"));
+        writes.Write(writes.Latest(AsRead)!, Adds("d"));
 
         Assert.That(writes.Latest(AsRead)!.Text, Is.EqualTo("Abcd"));
         Assert.That(file.Text, Is.EqualTo("Abcd"));
@@ -42,7 +43,7 @@ public class ProjectFileWritesTests
     public void TheLatestReading_IsTheOneWritten_UntilTheBoardShowsIt()
     {
         ProjectFileWrites writes = new ProjectFileWrites(new MemoryProjectFile("A"));
-        ProjectFileReading written = writes.Write(AsRead, text => text + "b");
+        ProjectFileReading written = writes.Write(AsRead, Adds("b"));
         ProjectFileReading shown = Reading("Ab");
 
         Assert.That(writes.Latest(AsRead), Is.SameAs(written));
@@ -53,7 +54,7 @@ public class ProjectFileWritesTests
     public void ABoardReadingThatMovedOnWithoutTheWrite_IsTakenAsItIs_AndTheWriteIsForgotten()
     {
         ProjectFileWrites writes = new ProjectFileWrites(new MemoryProjectFile("A"));
-        writes.Write(AsRead, text => text + "b");
+        writes.Write(AsRead, Adds("b"));
         ProjectFileReading edited = Reading("edited by hand");
 
         Assert.That(writes.Latest(edited), Is.SameAs(edited));
@@ -66,9 +67,9 @@ public class ProjectFileWritesTests
         MemoryProjectFile file = new MemoryProjectFile("A") { Writing = new ManualResetEventSlim(false) };
         ProjectFileWrites writes = new ProjectFileWrites(file);
 
-        Task first = Task.Run(() => writes.Write(AsRead, text => text + "b"));
+        Task first = Task.Run(() => writes.Write(AsRead, Adds("b")));
         Assert.That(SpinWait.SpinUntil(() => file.Applying == 1, TimeSpan.FromSeconds(10)), Is.True);
-        Task second = Task.Run(() => writes.Write(AsRead, text => text + "c"));
+        Task second = Task.Run(() => writes.Write(AsRead, Adds("c")));
 
         Assert.That(second.Wait(TimeSpan.FromMilliseconds(200)), Is.False);
         file.Writing.Set();
@@ -83,10 +84,10 @@ public class ProjectFileWritesTests
     {
         MemoryProjectFile file = new MemoryProjectFile("A");
         ProjectFileWrites writes = new ProjectFileWrites(file);
-        ProjectFileReading written = writes.Write(AsRead, text => text + "b");
+        ProjectFileReading written = writes.Write(AsRead, Adds("b"));
         file.Writing = new ManualResetEventSlim(false);
 
-        Task stalled = Task.Run(() => writes.Write(AsRead, text => text + "c"));
+        Task stalled = Task.Run(() => writes.Write(AsRead, Adds("c")));
         Assert.That(SpinWait.SpinUntil(() => file.Applying == 1, TimeSpan.FromSeconds(10)), Is.True);
 
         Task<ProjectFileReading?> latest = Task.Run(() => writes.Latest(AsRead));
@@ -98,11 +99,13 @@ public class ProjectFileWritesTests
         Assert.That(stalled.Wait(TimeSpan.FromSeconds(10)), Is.True);
     }
 
+    private static Action<Project> Adds(string text) => project => project.SetTitle(project.State.Title, project.State.Title + text);
+
     private static ProjectFileReading Reading(string text) =>
         ProjectFileReading.Unreadable("a-project", "a stand-in reading") with { Folder = "home", Text = text };
 
     /// <summary>One project's file in memory, refusing an edit made on any text but its own, as the real file does.</summary>
-    private sealed class MemoryProjectFile(string text) : IProjectRepository
+    private sealed class MemoryProjectFile(string text) : IProjectReadings
     {
         private int _applying;
         private int _mostAtOnce;
@@ -121,7 +124,13 @@ public class ProjectFileWritesTests
 
         public bool IsCurrent(ProjectFileReading reading) => reading.Text == Text;
 
-        public string Apply(ProjectFileReading reading, Func<string, string> edit)
+        public IReadOnlySet<string> ActiveCards { get; set; } = new HashSet<string>();
+
+        public void RestoreBackup(ProjectFileReading reading) => throw new NotSupportedException();
+
+        public void ImportAgain(ProjectFileReading reading) => throw new NotSupportedException();
+
+        public ProjectFileReading Change(ProjectFileReading reading, Action<Project> change)
         {
             int now = Interlocked.Increment(ref _applying);
             _mostAtOnce = Math.Max(_mostAtOnce, now);
@@ -135,9 +144,11 @@ public class ProjectFileWritesTests
                     throw new ProjectEditRefusedException("changed since it was read");
                 }
 
-                Text = edit(Text);
+                Project project = new(new ProjectState(new ProjectId("p"), "p", Text));
+                change(project);
+                Text = project.State.Title;
 
-                return Text;
+                return Reading(Text);
             }
             finally
             {

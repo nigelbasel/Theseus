@@ -217,7 +217,7 @@ public class BackgroundProjectReadsTests
         Assert.That((projects.WholeReads, projects.SingleReads), Is.EqualTo((2, 0)));
     }
 
-    private BackgroundProjectReads ReadsThrough(IProjectRepository projects) =>
+    private BackgroundProjectReads ReadsThrough(IProjectReadings projects) =>
         new(projects, action =>
         {
             action();

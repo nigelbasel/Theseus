@@ -7,7 +7,7 @@ namespace Theseus.Model.Projects.UseCases;
 /// </summary>
 public sealed class TickDeliveredCriteria
 {
-    private readonly Func<string, Func<string, string>, string> _write;
+    private readonly Action<string, Action<Project>> _write;
     private readonly PieceEvents? _events;
 
     /// <summary>Creates the use case.</summary>
@@ -16,7 +16,7 @@ public sealed class TickDeliveredCriteria
     /// <see cref="ProjectEditRefusedException"/> when it is refused: the board's own edit path.
     /// </param>
     /// <param name="events">Where criterion ticks are kept, with their time and who made them; null keeps none.</param>
-    public TickDeliveredCriteria(Func<string, Func<string, string>, string> write, PieceEvents? events = null)
+    public TickDeliveredCriteria(Action<string, Action<Project>> write, PieceEvents? events = null)
     {
         _write = write;
         _events = events;
@@ -49,13 +49,10 @@ public sealed class TickDeliveredCriteria
             ticked.Clear();
             already.Clear();
             notFound.Clear();
-            BoardProject now = new BoardProject(project, current);
-            ProjectFile file = now.File;
-            string edited = current;
 
             foreach (DeliveredCriterion criterion in named)
             {
-                ProjectCriterion? found = file.Objectives.FirstOrDefault(objective => objective.Number == criterion.Objective)?
+                Criterion? found = current.Objectives.FirstOrDefault(objective => objective.Number == criterion.Objective)?
                     .Criteria.ElementAtOrDefault(criterion.Place - 1);
 
                 if (found is null)
@@ -65,18 +62,16 @@ public sealed class TickDeliveredCriteria
                     continue;
                 }
 
-                if (found.IsTicked)
+                if (found.IsMet)
                 {
                     already.Add(criterion);
 
                     continue;
                 }
 
-                edited = new ProjectFileChanges(edited).Write(now.TickCriterion(criterion.Objective, criterion.Place - 1, found.Text, true, evidence).OrRefuse());
+                current.TickCriterion(criterion.Objective, criterion.Place - 1, found.Text, true, evidence).OrRefuse();
                 ticked.Add(criterion);
             }
-
-            return edited;
         });
 
         foreach (DeliveredCriterion criterion in ticked)

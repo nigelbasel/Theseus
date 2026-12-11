@@ -27,6 +27,6 @@ public class ProjectsFolderPathTests
         using ProjectFolderWatcher watcher = new ProjectFolderWatcher(TimeSpan.FromMilliseconds(200), TimeSpan.FromSeconds(1));
 
         Assert.That(watcher.Watch(projects.Folder + "."), Is.EqualTo(ProjectFolderWatch.Started));
-        Assert.That(new ProjectFileRepository().ReadAll(projects.Folder + ".").Single().Folder, Is.EqualTo(projects.Home("a-project")));
+        Assert.That(new ProjectFilesOnDisk().ReadAll(projects.Folder + ".").Single().Folder, Is.EqualTo(projects.Home("a-project")));
     }
 }

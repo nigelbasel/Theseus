@@ -14,6 +14,7 @@ using Theseus.Model.Mcp;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Model.Settings;
+using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.Performance;
 
@@ -84,7 +85,7 @@ internal sealed class SoakRig : IAsyncDisposable
     {
         DataFolderPaths paths = data.Paths;
         IReadOnlyList<string> keys = data.Keys;
-        ProjectFileRepository repository = new();
+        ProjectFilesOnDisk repository = new();
         ConcurrentDictionary<string, ProjectFileReading> readings = new(
             repository.ReadAll(paths.Projects).ToDictionary(reading => reading.Name, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
         ProjectFileWrites writes = new(repository);
@@ -101,7 +102,7 @@ internal sealed class SoakRig : IAsyncDisposable
                 () => DateTimeOffset.UtcNow, null,
                 (project, edit) => Task.Run(() =>
                 {
-                    string written = writes.Write(readings[project], edit).Text!;
+                    writes.Write(readings[project], edit);
                     window.Dispatcher.BeginInvoke(() =>
                     {
                         if (writes.Latest(readings[project]) is { } latest)
@@ -109,8 +110,6 @@ internal sealed class SoakRig : IAsyncDisposable
                             readings[project] = latest;
                         }
                     });
-
-                    return written;
                 }))
             {
                 Patience = patience,

@@ -1,17 +1,15 @@
+using Theseus.Infrastructure.Persistence.Projects;
 using Theseus.Model.Diagnostics;
-using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 
-namespace Theseus.Infrastructure.Persistence.Projects;
+namespace Theseus.Tests.Projects;
 
 /// <summary>
-/// The projects folder as plain files: every subfolder that holds a project file is a project, named by the folder,
-/// with its slugs' records read from its work folder.
+/// Project files read and changed as they stand on disk, so a test of a view or a tool can write the plan it needs as
+/// text. The real store is tested by its own tests.
 /// </summary>
-public sealed class ProjectFileRepository : IProjectRepository
+public sealed class ProjectFilesOnDisk : IProjectReadings
 {
-    private static readonly byte[] ByteOrderMark = [0xEF, 0xBB, 0xBF];
-
     private readonly WorkstreamRecordsFolder _records = new();
 
     /// <inheritdoc />
@@ -68,46 +66,25 @@ public sealed class ProjectFileRepository : IProjectRepository
     }
 
     /// <inheritdoc />
-    public string Apply(ProjectFileReading reading, Func<string, string> edit)
+    public ProjectFileReading Change(ProjectFileReading reading, Action<Project> change)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        ArgumentNullException.ThrowIfNull(edit);
+        ArgumentNullException.ThrowIfNull(change);
+        string path = Path.Combine(reading.Folder!, ProjectFile.FileName);
+        string text = new PlanText(reading.Name, File.ReadAllText(path)).After(change);
+        File.WriteAllText(path, text);
 
-        if (reading.Folder is not { } home || reading.Text is not { } read)
-        {
-            throw new ProjectEditRefusedException($"{reading.Name} was not read from a project folder");
-        }
-
-        string path = Path.Combine(home, ProjectFile.FileName);
-        string now = TextIn(File.ReadAllBytes(path));
-
-        if (!string.Equals(now, read, StringComparison.Ordinal))
-        {
-            throw Changed(path);
-        }
-
-        string edited = edit(now);
-        byte[] before = File.ReadAllBytes(path);
-
-        if (!string.Equals(TextIn(before), now, StringComparison.Ordinal))
-        {
-            throw Changed(path);
-        }
-
-        // A file that had a byte order mark keeps it: the atomic write adds none.
-        AtomicFile.WriteAllText(path, HasMark(before) ? "﻿" + edited : edited);
-
-        return edited;
+        return ProjectFileReader.Read(reading.Name, text) with { Folder = reading.Folder, Text = text, Artefacts = reading.Artefacts };
     }
 
-    private static ProjectEditRefusedException Changed(string path) =>
-        new($"{path} changed since Theseus read it; try again once the board has caught up");
+    /// <inheritdoc />
+    public IReadOnlySet<string> ActiveCards { get; set; } = new HashSet<string>();
 
-    private static bool HasMark(byte[] bytes) => bytes.AsSpan().StartsWith(ByteOrderMark);
+    /// <inheritdoc />
+    public void RestoreBackup(ProjectFileReading reading) => throw new NotSupportedException();
 
-    private static string TextIn(byte[] bytes) =>
-        HasMark(bytes) ? System.Text.Encoding.UTF8.GetString(bytes, ByteOrderMark.Length, bytes.Length - ByteOrderMark.Length)
-            : System.Text.Encoding.UTF8.GetString(bytes);
+    /// <inheritdoc />
+    public void ImportAgain(ProjectFileReading reading) => throw new NotSupportedException();
 
     // Reading runs whenever the folder changes; nothing it meets in one project may take the board down with it.
     private ProjectFileReading ReadProjectSafely(string home)

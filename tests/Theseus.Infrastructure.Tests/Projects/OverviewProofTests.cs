@@ -26,7 +26,7 @@ public class OverviewProofTests
         IDiagramDrawing drawing = new KeptDiagramDrawing(new EdgeDiagramDrawing(Path.Combine(work, "page"), () => edge, TimeSpan.FromSeconds(120)),
             Path.Combine(work, "kept"), DiagramPage.MermaidVersion);
         OverviewPdf pdf = new(drawing, new EdgePdfPrinting(Path.Combine(work, "pdf"), () => edge, TimeSpan.FromSeconds(180)));
-        IReadOnlyList<ProjectFileReading> readings = new ProjectFileRepository().ReadAll(projects);
+        IReadOnlyList<ProjectFileReading> readings = new ProjectFilesOnDisk().ReadAll(projects);
         ProjectSet set = new(readings, ProjectMembers.From(readings), new ProjectBoardFacts([], [], [], links, StageReports.None));
 
         foreach (string name in Needed("THESEUS_PROOF_NAMES").Split(','))

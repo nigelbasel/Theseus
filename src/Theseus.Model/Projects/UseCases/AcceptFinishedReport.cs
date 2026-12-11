@@ -6,7 +6,7 @@ namespace Theseus.Model.Projects.UseCases;
 /// </summary>
 public sealed class AcceptFinishedReport
 {
-    private readonly Func<string, Func<string, string>, string> _write;
+    private readonly Action<string, Action<Project>> _write;
     private readonly TickDeliveredCriteria _ticks;
 
     /// <summary>Creates the use case.</summary>
@@ -15,7 +15,7 @@ public sealed class AcceptFinishedReport
     /// <see cref="ProjectEditRefusedException"/> when it is refused.
     /// </param>
     /// <param name="events">Where criterion ticks are kept; null keeps none.</param>
-    public AcceptFinishedReport(Func<string, Func<string, string>, string> write, PieceEvents? events = null)
+    public AcceptFinishedReport(Action<string, Action<Project>> write, PieceEvents? events = null)
     {
         _write = write;
         _ticks = new TickDeliveredCriteria(write, events);
@@ -36,39 +36,12 @@ public sealed class AcceptFinishedReport
         bool done = false;
         _write(project, current =>
         {
-            ProjectObjective found = Find(project, current, objective);
-            open = found.Criteria.Count - found.TickedCount;
+            Objective found = current.Objectives.FirstOrDefault(each => each.Number == objective)
+                              ?? throw new ProjectEditRefusedException($"there is no objective {objective}");
+            open = found.Criteria.Count(criterion => !criterion.IsMet);
             done = found.IsDone;
-
-            return done ? MarkedDone(current, found) : current;
         });
 
         return new FinishedReportOutcome(ticks, open, done);
-    }
-
-    private static ProjectObjective Find(string project, string text, string number) =>
-        ProjectFileReader.Read(project, text).File?.Objectives.FirstOrDefault(each => each.Number == number)
-        ?? throw new ProjectEditRefusedException($"project.md has no objective {number}");
-
-    private static string MarkedDone(string text, ProjectObjective objective)
-    {
-        if (objective.State == PlanState.Done)
-        {
-            return text;
-        }
-
-        string[] lines = text.Split('\n');
-        string heading = lines[objective.Line - 1];
-        bool carriageReturn = heading.EndsWith('\r');
-        string bare = heading.TrimEnd('\r').TrimEnd();
-
-        if (objective.State is { } state && bare.EndsWith(state.Suffix, StringComparison.Ordinal))
-        {
-            bare = bare[..^state.Suffix.Length];
-        }
-
-        lines[objective.Line - 1] = bare + PlanState.Done.Suffix + (carriageReturn ? "\r" : string.Empty);
-
-        return string.Join('\n', lines);
     }
 }

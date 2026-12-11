@@ -50,7 +50,7 @@ internal sealed class OverviewReportMeasure : IDisposable
         body.Append("## Decisions\n\n| Date | Decision | By |\n|---|---|---|\n")
             .Append(string.Concat(Enumerable.Range(0, 20).Select(index => $"| 2026-11-{index + 1:00} | Decision {index} | the user |\n")));
         _folder.Write("big/project.md", TestProjectsFolder.ProjectText("Big", body: body.ToString()));
-        ProjectFileReading reading = new ProjectFileRepository().Read(_folder.Folder, "big")!;
+        ProjectFileReading reading = new ProjectFilesOnDisk().Read(_folder.Folder, "big")!;
         _request = new OverviewRequest(reading, [], [], "Nothing is moving.", []);
     }
 

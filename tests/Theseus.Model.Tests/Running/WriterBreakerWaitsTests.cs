@@ -43,7 +43,7 @@ public class WriterBreakerWaitsTests
     {
         WriteOne(_folder, "feature");
 
-        return new ProjectFileRepository().ReadAll(_folder.Folder);
+        return new ProjectFilesOnDisk().ReadAll(_folder.Folder);
     }
 
     [Test]
