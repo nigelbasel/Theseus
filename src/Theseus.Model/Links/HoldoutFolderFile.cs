@@ -20,37 +20,57 @@ public static class HoldoutFolderFile
     public static string PathIn(string? localAppData = null) =>
         Path.Combine(localAppData ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Theseus", FileName);
 
-    /// <summary>The folders listed, or none when the file is missing or does not read.</summary>
-    public static IReadOnlyList<HoldoutFolderEntry> Read(string path)
+    /// <summary>The folders listed: none when there is no file, and null when there is one that cannot be read.</summary>
+    public static IReadOnlyList<HoldoutFolderEntry>? Read(string path)
     {
         try
         {
-            return AtomicFile.TryReadAllText(path) is { Length: > 0 } text
-                   && JsonSerializer.Deserialize<Listed>(text, TheseusJson.Readable) is { Folders: { } folders }
-                ? [.. folders.OfType<HoldoutFolderEntry>().Where(entry => !string.IsNullOrWhiteSpace(entry.Folder))]
-                : [];
+            IReadOnlyList<HoldoutFolderEntry> folders = JsonSerializer.Deserialize<Listed>(ReadText(path), TheseusJson.Readable)?.Folders
+                                                        ?? throw new JsonException("It lists no folders.");
+
+            return [.. folders.OfType<HoldoutFolderEntry>().Where(entry => !string.IsNullOrWhiteSpace(entry.Folder))];
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
             return [];
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            TheseusLog.Warning(exception, "The holdout folders in {Path} could not be read, so the file is left as it is", path);
+
+            return null;
+        }
+    }
+
+    private static string ReadText(string path)
+    {
+        using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using StreamReader reader = new(stream);
+
+        return reader.ReadToEnd();
     }
 
     /// <summary>
     /// Writes the folders in force, with every folder listed before kept (review of PR 7, finding 5): a folder leaves the
     /// guard's care only when the owner says, never because a convention changed, a card went or a project file was
-    /// edited. Whether it wrote.
+    /// edited. A file that cannot be read is left alone, for the next call to try again. Whether it wrote.
     /// </summary>
     public static bool Write(string path, IReadOnlyList<HoldoutFolderEntry> inForce)
     {
         ArgumentNullException.ThrowIfNull(inForce);
-        List<HoldoutFolderEntry> folders = inForce.Concat(Read(path).Where(before => !inForce.Any(now =>
+
+        // While a file is being replaced, or after a crash then, there is none: only the version before it, as .bak.
+        if (Read(path) is not { } listed || (listed.Count > 0 ? listed : Read(path + ".bak")) is not { } kept)
+        {
+            return false;
+        }
+
+        List<HoldoutFolderEntry> folders = inForce.Concat(kept.Where(before => !inForce.Any(now =>
                 string.Equals(Path.TrimEndingDirectorySeparator(now.Folder), Path.TrimEndingDirectorySeparator(before.Folder),
                     StringComparison.OrdinalIgnoreCase))))
             .ToList();
-        string text = JsonSerializer.Serialize(new Listed(folders), TheseusJson.Readable);
 
-        if (string.Equals(AtomicFile.TryReadAllText(path), text, StringComparison.Ordinal))
+        if (folders.SequenceEqual(listed))
         {
             return false;
         }
@@ -58,7 +78,7 @@ public static class HoldoutFolderFile
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            AtomicFile.WriteAllText(path, text);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(new Listed(folders), TheseusJson.Readable));
 
             return true;
         }
