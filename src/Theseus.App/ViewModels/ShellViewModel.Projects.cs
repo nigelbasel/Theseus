@@ -20,6 +20,7 @@ public sealed partial class ShellViewModel
     private IReadOnlyDictionary<string, DateTimeOffset> _runStarts = new Dictionary<string, DateTimeOffset>();
     private ProjectViewModel? _projectView;
     private string? _shownFocusLead;
+    private ProjectsReading? _lastProjectsReading;
 
     private ProjectCommands? _projectActions;
     private ProjectRun? _runner;
@@ -1273,11 +1274,17 @@ public sealed partial class ShellViewModel
 
     /// <summary>
     /// Puts each card in the project whose file names it, as last read (1.1c AC 1 and 2), then lays out the project cards.
-    /// Run after every refresh, since a card rebuilt from its files knows no project. Without a reading, what the project
-    /// cards need is read here.
+    /// Run after every refresh, since a card rebuilt from its files knows no project. Without a reading, the last is laid
+    /// out at once and a new one read in the background.
     /// </summary>
     private void WireProjectChoices(ProjectsReading? read = null)
     {
+        if (read is null && _lastProjectsReading is not null && ReadOffThread is not null)
+        {
+            WireProjectChoicesInBackground();
+        }
+
+        read = _lastProjectsReading = read ?? (ReadOffThread is null ? null : _lastProjectsReading);
         IReadOnlyList<ProjectFileReading> readings = _projectReads.Current;
 
         string summary = string.Join("; ", readings.Select(reading => reading.Describe));
@@ -1425,7 +1432,6 @@ public sealed partial class ShellViewModel
                                   string.Equals(existing.Name, reading.Name, StringComparison.OrdinalIgnoreCase) && !existing.IsDimmed)
                               ?? new ProjectCardViewModel(reading.Name, file.Title);
 
-            // A renamed project keeps its card, its selection and its focus, and shows the new title (1.1e AC 12a).
             projectCard.Title = file.Title;
             string name = reading.Name;
             projectCard.OpenCommand ??= new Command(_ => OpenProject(name));
@@ -1459,7 +1465,6 @@ public sealed partial class ShellViewModel
                 continue;
             }
 
-            // The badge counts what the summary sentence counts: one source (walkthrough row 6).
             IReadOnlyList<string> waiting = projectCard.ShowsStanding ? [] : [.. overview.Waits.Select(wait => wait.Text)];
 
             if (!waiting.SequenceEqual(projectCard.Waiting))
@@ -1754,11 +1759,7 @@ public sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>◀ Back, Alt+Left and the mouse's back button: where the owner was before; from a project's first view, the board.</summary>
-    /// <summary>
-    /// Focus lead session, on the Workstream menu and Ctrl+L: brings the open project's lead terminal forward, as the
-    /// header's Focus does. Disabled with no project open or no lead session.
-    /// </summary>
+    /// <summary>Brings the open project's lead terminal forward. Disabled with no project open or no lead session.</summary>
     public System.Windows.Input.ICommand FocusLeadCommand => ProjectFocusLeadCommand;
 
     private void FocusLeadChanged() => Set(ref _shownFocusLead, FocusLeadToolTip, nameof(FocusLeadToolTip));

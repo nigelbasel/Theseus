@@ -1301,7 +1301,6 @@ public sealed partial class ShellViewModel
             }
         }
 
-        // A card still waiting on an input has nothing to read yet.
         if (!evenIfWaiting && Chains?.Waiting(workstreams) is { Count: > 0 } waiting)
         {
             _heldForInputs = waiting;
