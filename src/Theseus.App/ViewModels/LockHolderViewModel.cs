@@ -10,11 +10,12 @@ public sealed class LockHolderViewModel : ObservableObject
     private string _idle = string.Empty;
     private bool _isLong;
     private bool _isConfirmingRelease;
+    private bool _isUnderWay;
 
     public LockHolderViewModel(string token, Action<string> release)
     {
         Token = token;
-        AskReleaseCommand = new Command(_ => IsConfirmingRelease = true);
+        AskReleaseCommand = new Command(_ => IsConfirmingRelease = true, _ => !IsUnderWay, this);
         ConfirmReleaseCommand = new Command(_ =>
         {
             IsConfirmingRelease = false;
@@ -24,6 +25,13 @@ public sealed class LockHolderViewModel : ObservableObject
     }
 
     public string Token { get; }
+
+    /// <summary>Whether what was pressed on it is still being done.</summary>
+    public bool IsUnderWay
+    {
+        get => _isUnderWay;
+        set => Set(ref _isUnderWay, value);
+    }
 
     public string Text
     {

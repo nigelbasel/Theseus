@@ -66,6 +66,8 @@ public sealed class LinksModule(StartupState startup)
             new SentBackBook(startup.Files.Claim("sent-back.json"), services.GetRequiredService<StoreHealth>()));
         reports.Show = model => new ReportWindow(model) { Owner = startup.MainWindow }.Show();
         reports.Overviews = OverviewDeskFor(services, shell);
+        reports.Overviews.Busy = shell.BusyLine.Begin;
+        reports.Overviews.MakingChanged += () => shell.ProjectView?.OverviewMakingChanged();
         shell.Reports = reports;
         chains.OpenReport = reports.Open;
         chains.IsOwnersToAccept = reports.IsOwnersToAccept;
@@ -94,7 +96,12 @@ public sealed class LinksModule(StartupState startup)
 
     private static ReportDeskShell DeskShell(ShellViewModel shell, ChainsViewModel chains, Theseus.Model.Markdown.DiagramCheck diagrams) => new()
     {
-        DiagramFaultsIn = text => diagrams.FaultsInAsync(text, CancellationToken.None),
+        DiagramFaultsIn = async text =>
+        {
+            using BusyScope busy = shell.BusyLine.Begin("Checking a report's diagrams…");
+
+            return await diagrams.FaultsInAsync(text, CancellationToken.None);
+        },
         Links = () => chains.AllLinks,
         OpenFile = shell.OpenFile,
         Notice = shell.Say,

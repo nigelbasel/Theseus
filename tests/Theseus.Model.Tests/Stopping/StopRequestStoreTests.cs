@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Theseus.Model.Stopping;
 
 namespace Theseus.Tests.Stopping;
@@ -29,6 +30,40 @@ public class StopRequestStoreTests
         Assert.That(_store.Claim(SessionId), Is.Not.Null);
         Assert.That(_store.Claim(SessionId), Is.Null,
             "a session told twice would be interrupted on its way out of writing the handoff");
+    }
+
+    [Test]
+    public void LookingForARequestNobodyMade_ThrowsNothing_BecauseEveryCardIsLookedAtOnEveryRefresh()
+    {
+        int thread = Environment.CurrentManagedThreadId;
+        int thrown = 0;
+        EventHandler<FirstChanceExceptionEventArgs> count = (_, _) => thrown += Environment.CurrentManagedThreadId == thread ? 1 : 0;
+        AppDomain.CurrentDomain.FirstChanceException += count;
+
+        try
+        {
+            Assert.That(_store.Waiting(SessionId), Is.Null);
+            Assert.That(_store.Delivered(SessionId), Is.Null);
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= count;
+        }
+
+        Assert.That(thrown, Is.Zero);
+    }
+
+    [Test]
+    public void HasExpired_FindsARequestPastItsTime_WaitingOrHandedOver()
+    {
+        PendingStopRequest request = Request();
+        _store.Write(request);
+        Assert.That(_store.HasExpired(request.ExpiresUtc.AddSeconds(-1)), Is.False);
+        Assert.That(_store.HasExpired(request.ExpiresUtc), Is.True);
+
+        _store.Claim(SessionId);
+
+        Assert.That(_store.HasExpired(request.ExpiresUtc), Is.True);
     }
 
     [Test]

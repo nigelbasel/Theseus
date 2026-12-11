@@ -1,0 +1,152 @@
+using Theseus.App.ViewModels;
+using Theseus.Model.Links;
+using Theseus.Model.Projects;
+using Theseus.Tests.Projects;
+using static Theseus.Tests.Projects.ProjectViewFixtures;
+
+namespace Theseus.Tests.ViewModels;
+
+/// <summary>
+/// A command that changes a project shows the change before the files are read again, and a reading begun before the
+/// change never puts the old state back. Here every reading is held until the test lets it land.
+/// </summary>
+[TestFixture]
+public class ProjectChangesShowAtOnceTests
+{
+    private static readonly DateTimeOffset Nine = new(2026, 12, 11, 9, 0, 0, TimeSpan.Zero);
+
+    private readonly List<Action> _landings = [];
+    private ShellFixture _fixture = null!;
+    private TestProjectsFolder _projects = null!;
+
+    private ShellViewModel Shell => _fixture.Shell;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _landings.Clear();
+        _fixture = new ShellFixture(Nine);
+        _projects = TestProjectsFolder.Create();
+        _fixture.Card(ACard);
+        WriteOne(_projects, "feature", Files("research.md", "spec.md"));
+        _fixture.Settings.Settings = _fixture.Settings.Settings with { ProjectsFolder = _projects.Folder };
+        Shell.Reconcile.Run();
+
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return Shell.Board.Card(ACard)?.Workstream.Project == OneProject;
+        }, TimeSpan.FromSeconds(10)), Is.True, "the card was never placed in the project");
+
+        Shell.OpenProject(OneProject);
+        Shell.ReadOffThread = Hold;
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _fixture.Dispose();
+        _projects.Dispose();
+    }
+
+    [Test]
+    public void AnAcceptedSpec_StopsWaitingAtOnce()
+    {
+        Shell.ConfirmAcceptSpec = _ => true;
+
+        Shell.AcceptSpec(Waiting());
+
+        Assert.That(Shell.ProjectView!.WaitingSpecs, Is.Empty);
+    }
+
+    [Test]
+    public void AcceptingASpecTwice_AsksAndRecordsOnce()
+    {
+        int asked = 0;
+        Shell.ConfirmAcceptSpec = _ => ++asked > 0;
+        SpecAtGate spec = Waiting();
+
+        Shell.AcceptSpec(spec);
+        Shell.AcceptSpec(spec);
+
+        Assert.That((asked, _fixture.Stores.Acceptances.Load().Count), Is.EqualTo((1, 1)));
+    }
+
+    [Test]
+    public void AReadingBegunBeforeTheChange_DoesNotPutTheOldStateBack()
+    {
+        Shell.ConfirmAcceptSpec = _ => true;
+        SpecAtGate spec = Waiting();
+        Shell.OpenProject(OneProject);
+        Action[] begunBefore = [.. _landings];
+        Assert.That(begunBefore, Is.Not.Empty);
+
+        Shell.AcceptSpec(spec);
+
+        foreach (Action landing in begunBefore)
+        {
+            landing();
+        }
+
+        Assert.That(Shell.ProjectView!.WaitingSpecs, Is.Empty);
+    }
+
+    [Test]
+    public void AnEditToAProjectsFile_ShowsAtOnce()
+    {
+        Shell.ChangeProject(OneProject, plan => plan.SetTitle("One", "One renamed"));
+
+        Assert.That(Shell.ProjectView!.Title, Does.Contain("renamed"));
+    }
+
+    [Test]
+    public void LeavingACardPausedTwice_IsToldToItsSessionOnce()
+    {
+        Shell.LeavePaused(ACard, Nine);
+        Shell.LeavePaused(ACard, Nine);
+
+        Assert.That(_fixture.Stores.OwnerEvents.TakeNew(ACard, Nine.AddMinutes(1)), Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void AHiddenProjectsFolder_LeavesNothingOldBehind_WhenPressedTwice()
+    {
+        _projects.Write($"broken/{ProjectFile.FileName}", "not a project");
+        Shell.ReadOffThread = null;
+        Shell.Reconcile.Run();
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return Shell.ProjectReadingOf("broken") is not null;
+        }, TimeSpan.FromSeconds(10)), Is.True);
+        Shell.Reconcile.Run();
+        ProjectCardViewModel broken = Shell.Board.ProjectCards.Single(card => card.Name == "broken");
+        Shell.ReadOffThread = Hold;
+
+        broken.HideCommand!.Execute(null);
+        broken.HideCommand!.Execute(null);
+
+        Assert.That(Shell.Board.ProjectCards.Select(card => card.Name), Does.Not.Contain("broken"));
+        Assert.That(_fixture.Settings.Settings.HiddenProjectFolders, Is.EqualTo(new[] { "broken" }));
+    }
+
+    [Test]
+    public void TheHoldoutFoldersInForce_AreWrittenInTheShellsOwnDataFolder()
+    {
+        Assert.That(File.Exists(Path.Combine(_fixture.Folders.Data, HoldoutFolderFile.FileName)), Is.True);
+    }
+
+    private SpecAtGate Waiting() => Shell.ProjectView!.WaitingSpecs.Single();
+
+    // The reading is made now, as it was before whatever the test does next, and lands when the test says.
+    private Task<Action> Hold(Func<Action> read)
+    {
+        Action apply = read();
+        TaskCompletionSource<Action> landing = new();
+        _landings.Add(() => landing.SetResult(apply));
+
+        return landing.Task;
+    }
+}

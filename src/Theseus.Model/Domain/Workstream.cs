@@ -104,6 +104,23 @@ public sealed record Workstream(
     /// </summary>
     public string? StartInstruction { get; init; }
 
+    /// <summary>
+    /// The same workstream, holding <paramref name="other"/>'s lists where they say the same, so the two are equal when
+    /// nothing differs: a list equals only itself.
+    /// </summary>
+    public Workstream KeepingListsOf(Workstream other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return this with
+        {
+            AddDirectories = Kept(AddDirectories, other.AddDirectories),
+            JiraKeys = Kept(JiraKeys, other.JiraKeys),
+            RemovedJiraKeys = Kept(RemovedJiraKeys, other.RemovedJiraKeys),
+            Tags = Kept(Tags, other.Tags),
+        };
+    }
+
     /// <summary>Paused by the owner. A card already paused keeps the pause it has.</summary>
     public Workstream Pause() => IsPaused ? this : this with { Hold = CardHold.ByOwner };
 
@@ -144,4 +161,7 @@ public sealed record Workstream(
 
     /// <summary>Back on the board from the archive.</summary>
     public Workstream Unarchive() => this with { IsArchived = false };
+
+    private static IReadOnlyList<string> Kept(IReadOnlyList<string> mine, IReadOnlyList<string> theirs) =>
+        mine.SequenceEqual(theirs, StringComparer.Ordinal) ? theirs : mine;
 }

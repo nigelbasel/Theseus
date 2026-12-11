@@ -173,7 +173,12 @@ public class BackgroundProjectReadsTests
             .Replace("| A workstream |", "| old-card |", StringComparison.Ordinal));
         ProjectFileReading after = ProjectFileReader.Read("p", TestProjectsFolder.ProjectText("P", body: TestProjectsFolder.OneObjective("a-slug"))
             .Replace("| A workstream |", "| new-card |", StringComparison.Ordinal));
-        BackgroundProjectReads reads = Reads(_ => [before]);
+        BackgroundProjectReads reads = Reads(_ =>
+        {
+            _readAnswers.Wait(TimeSpan.FromSeconds(10));
+
+            return [before];
+        });
         _readAnswers.Set();
         reads.Request(@"C:\projects");
         WaitForTheResult();
@@ -352,6 +357,38 @@ public class BackgroundProjectReadsTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    [Test]
+    public void AReadBegunBeforeAChange_DoesNotPutTheOldPlanBack()
+    {
+        ProjectFileReading before = OneCard("old-card", "a-slug");
+        ProjectFileReading after = OneCard("new-card", "a-slug");
+        BackgroundProjectReads reads = Reads(_ =>
+        {
+            _readAnswers.Wait(TimeSpan.FromSeconds(10));
+
+            return [before];
+        });
+        _readAnswers.Set();
+        reads.Request("folder");
+        WaitForTheResult();
+        _readAnswers.Reset();
+        reads.MarkStale();
+        reads.Request("folder");
+
+        reads.Replace(after);
+        _readAnswers.Set();
+        WaitForTheResult();
+
+        Assert.That(reads.Current.Single(), Is.SameAs(after));
+        Assert.That((reads.Members.Of("new-card")?.Project, reads.Members.Of("old-card")), Is.EqualTo(("P", (ProjectMember?)null)));
+
+        reads.MarkStale();
+        reads.Request("folder");
+        WaitForTheResult();
+
+        Assert.That(reads.Current.Single(), Is.SameAs(before), "a read begun after it is believed");
     }
 
     [Test]

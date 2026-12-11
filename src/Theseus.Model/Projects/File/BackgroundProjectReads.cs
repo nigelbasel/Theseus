@@ -22,6 +22,7 @@ public sealed class BackgroundProjectReads
     private bool _stale;
     private Task _cleared = Task.CompletedTask;
     private readonly HashSet<string> _staleProjects = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ProjectFileReading> _replacedWhileReading = new(StringComparer.OrdinalIgnoreCase);
     private bool _hasPending;
     private string? _pending;
 
@@ -77,6 +78,9 @@ public sealed class BackgroundProjectReads
     public IReadOnlySet<string> ReadableNames => HasLanded
         ? Current.Where(reading => reading.IsReadable).Select(reading => reading.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)
         : Members.ByCard.Values.Select(member => member.Project).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
 
     /// <summary>Whether a read is under way.</summary>
     public bool IsReading { get; private set; }
@@ -134,6 +138,11 @@ public sealed class BackgroundProjectReads
             return;
         }
 
+        if (IsReading)
+        {
+            _replacedWhileReading[reading.Name] = reading;
+        }
+
         Current = [.. Current.Select(each => string.Equals(each.Name, reading.Name, StringComparison.OrdinalIgnoreCase) ? reading : each)];
 
         if (_pieceIds?.GiveIds(Current) == true)
@@ -182,13 +191,16 @@ public sealed class BackgroundProjectReads
         }
 
         IsReading = true;
+        _replacedWhileReading.Clear();
+        IDisposable? busy = Busy?.Invoke("Reading the projects…");
         IReadOnlyList<ProjectFileReading> before = Current;
         string[] only = due ? [] : [.. _staleProjects];
         _staleProjects.Clear();
 
         _cleared.ContinueWith(_ => Kept(only.Length == 0 ? ReadSafely(key) : ReadSafely(key, only, before)), TaskScheduler.Default).ContinueWith(task => _post(() =>
         {
-            Landed(task.Result.Readings, task.Result.Members);
+            busy?.Dispose();
+            LandedOver(task.Result.Readings, task.Result.Members);
             IsReading = false;
 
             if (_hasPending)
@@ -252,6 +264,20 @@ public sealed class BackgroundProjectReads
         _remembered?.Remember(WithIds(ProjectUpdate.KeepBroken(members, _remembered.Load(), readings)));
 
         return (readings, members);
+    }
+
+    // A project changed while the read was under way keeps the change: the read may have been made before it.
+    private void LandedOver(IReadOnlyList<ProjectFileReading> readings, ProjectMembers members)
+    {
+        if (_replacedWhileReading.Count == 0)
+        {
+            Landed(readings, members);
+
+            return;
+        }
+
+        IReadOnlyList<ProjectFileReading> kept = [.. readings.Select(reading => _replacedWhileReading.GetValueOrDefault(reading.Name, reading))];
+        Landed(kept, WithIds(ProjectMembers.From(kept)));
     }
 
     private void Landed(IReadOnlyList<ProjectFileReading> readings, ProjectMembers members)

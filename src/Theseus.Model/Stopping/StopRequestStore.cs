@@ -263,6 +263,9 @@ public sealed class StopRequestStore : IStopRequestStore
         }
     }
 
+    /// <summary>Whether a sweep would find anything to remove; safe on any thread, where a sweep is not.</summary>
+    public bool HasExpired(DateTimeOffset now) => Pending().Concat(Handed()).Any(request => request.ExpiresUtc <= now);
+
     /// <inheritdoc />
     public int Sweep(DateTimeOffset now, Func<PendingStopRequest, bool>? finished = null)
     {
@@ -300,6 +303,12 @@ public sealed class StopRequestStore : IStopRequestStore
 
     private static PendingStopRequest? Parse(string path)
     {
+        // Nearly every look finds nothing, and an exception for each is dear on the window's thread.
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
         try
         {
             return JsonSerializer.Deserialize<PendingStopRequest>(File.ReadAllText(path), TheseusJson.Compact);
