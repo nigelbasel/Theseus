@@ -1555,7 +1555,7 @@ sequenceDiagram
     Comp->>Frame: BuildShell(services)
     Frame->>Board: constructed over PlanStore, BoardStore, SettingsStore
     Comp->>Frame: FirstDraw(services)
-    Frame->>Frame: shell.Refresh(), the board is read as in S1
+    Frame->>Frame: Reconcile.RunInBackground(), the board is read as in S1
     Frame->>Snaps: TakeInTime("start-up"), once the window is interactive
 ```
 
