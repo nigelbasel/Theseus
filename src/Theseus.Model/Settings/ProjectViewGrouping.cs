@@ -11,4 +11,7 @@ public enum ProjectViewGrouping
 
     /// <summary>Under the project file's phases and objectives, as headings that fold.</summary>
     Objectives,
+
+    /// <summary>No work at all: how well the factory does it. Shown only until another is chosen, and never kept.</summary>
+    Measures,
 }

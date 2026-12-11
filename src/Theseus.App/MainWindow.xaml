@@ -1795,6 +1795,10 @@
                               IsChecked="{Binding ProjectView.IsGroupedByObjectives, Mode=TwoWay}" IsEnabled="{Binding IsProjectOpen}"
                               Tag="The open project's pieces of work under the phases and objectives of project.md. Kept for each project."
                               controls:OffReason.Text="No project is open." />
+                    <MenuItem Header="Project _measures" Style="{StaticResource RadioMenuItem}" IsCheckable="True"
+                              IsChecked="{Binding ProjectView.IsMeasures, Mode=TwoWay}" IsEnabled="{Binding IsProjectOpen}"
+                              Tag="How well the factory works on the open project: passes to come right, findings, failures and what you sent back."
+                              controls:OffReason.Text="No project is open." />
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="_Archive" Style="{StaticResource BoardOnlyItem}" IsCheckable="True" IsChecked="{Binding Board.ShowArchived, Mode=TwoWay}"

@@ -26,6 +26,7 @@ internal sealed class ProjectViewNavigation
     /// <summary>Follows a link to an objective: highlights it and selects its heading or first box. A jump.</summary>
     public void GoToObjective(string number)
     {
+        _view.ShowWork();
         _filter.Highlight(number);
 
         if (_view.IsGroupedByObjectives && _view.AllObjectives.FirstOrDefault(objective => objective.Objective?.Number == number) is { } heading)
@@ -139,6 +140,11 @@ internal sealed class ProjectViewNavigation
     /// <summary>Opens what hides the search's matching boxes, as following a link does.</summary>
     public void RevealSearch()
     {
+        if (_position.SearchHits.Count > 0)
+        {
+            _view.ShowWork();
+        }
+
         foreach (PieceNodeViewModel node in _position.SearchHits)
         {
             _folds.Reveal(node);
@@ -164,6 +170,11 @@ internal sealed class ProjectViewNavigation
     {
         SetSelected(_position.Selection, false);
         _position.Selection = Find(item);
+
+        if (reveal && _position.Selection is not null)
+        {
+            _view.ShowWork();
+        }
 
         // A box he selects is never hidden under a folded heading of its state.
         if (reveal && (_position.Selection as PieceNodeViewModel ?? (_position.Selection as StageNodeViewModel)?.Piece) is { } box

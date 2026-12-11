@@ -211,8 +211,9 @@ card's row is written too, under the checked card's objective, its records folde
 
 ## Rounds and work, or Objectives only
 
-The two tabs over the page, **Rounds and work | Objectives only** (the arrow keys move between them), or
-**View > Group by > Project by rounds and work** and **Project by objectives only**, choose how the boxes are laid out.
+The first two of the tabs over the page, **Rounds and work | Objectives only | Measures** (the arrow keys move between
+them), or **View > Group by > Project by rounds and work** and **Project by objectives only**, choose how the boxes are
+laid out. [**Measures**](#measures) shows no boxes.
 Each project keeps its own choice, across restarts.
 
 - **Rounds and work** runs down the page in time. A **round** begins each time the requirements change: its heading
@@ -244,6 +245,29 @@ a run mode of its own. The switch is kept by the objective's title, so a renamed
 project's mode. Sessions add work where it belongs instead: after the objective it follows, with the rest of the phase
 renumbered and the move recorded in the Decisions table. Right-click a heading, or press **Shift+F10** or the Menu key
 on it, for the same.
+
+## Measures
+
+The **Measures** tab, or **View > Group by > Project measures**, shows how well the work goes: whether steps come right
+sooner, and what keeps going wrong. Its figures come from what Theseus recorded of each step's review and tests, and
+of what you sent back. They are worked out in the background while the tab is open.
+
+| Figure | Means |
+|---|---|
+| **Passes to come right** | Which pass of review and tests was the first to find nothing to fix, with nothing failing. "not yet, after 2" means two passes so far, neither clean |
+| **Findings by kind** | What the reviews found to change, such as "7: correctness 4, tests 3" |
+| **Failures in each pass** | How many tests and hidden scenarios failed in each pass, in order, such as "3, 1, 0" |
+| **Sent back, and why** | How many times you sent the step's spec or report back, with your reasons |
+
+**By week** gives the figures for each week, starting on Monday, so you can see them change. **By step** has a row for
+each step Theseus has reviewed and tested or you have sent back. The line above says how many steps are left out
+because neither has happened. Before this tab existed Theseus kept only your latest reason, and only until the step was
+reported again, so earlier send-backs are not counted.
+
+**Export CSV…** saves a line for each pass and for each time a step was sent back, to open in a spreadsheet.
+
+Following a link to a piece of work or an objective leaves the tab for the work. Theseus opens on the work again after a
+restart.
 
 ## The links
 

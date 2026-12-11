@@ -1307,11 +1307,15 @@
                 <RadioButton x:Name="GroupByObjectives" Content="Objectives only" Style="{StaticResource GroupByButton}"
                              IsChecked="{Binding IsGroupedByObjectives, Mode=TwoWay}" AutomationProperties.Name="Objectives only"
                              ToolTip="Objectives only: pieces of work under the phases and objectives of project.md" />
+                <RadioButton x:Name="ShowMeasures" Content="Measures" Style="{StaticResource GroupByButton}" Margin="4,0,0,0"
+                             IsChecked="{Binding IsMeasures, Mode=TwoWay}" AutomationProperties.Name="Measures"
+                             ToolTip="Measures: passes each step took to come right, what its reviews found, what failed, and what you sent back" />
             </controls:SelectorGroup>
         </Border>
         <!-- The page's toolbar, then the legend, wrapping, so a narrow window cuts nothing off (AC 21, 22, 45, 54). -->
         <Border DockPanel.Dock="Top" Padding="24,8,24,0" BorderThickness="0,0,0,1"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Visibility="{Binding IsShowingWork, Converter={StaticResource Visible}}">
             <WrapPanel x:Name="Toolbar">
                 <!--
                     One size in the row:
@@ -1359,12 +1363,15 @@
             </WrapPanel>
         </Border>
 
+        <local:MeasuresView x:Name="MeasuresTab" DockPanel.Dock="Top" DataContext="{Binding Measures}"
+                            Visibility="{Binding DataContext.IsMeasures, RelativeSource={RelativeSource AncestorType=local:ProjectView}, Converter={StaticResource Visible}}" />
+
         <!--
             The flow beside the Properties pane, with a splitter between them (AC 23, 34, 35). In a view too narrow for
             both, the flow takes the whole width and Properties opens over it on the right when something is selected
             (AC 52, 53).
         -->
-        <Grid x:Name="Split">
+        <Grid x:Name="Split" Visibility="{Binding IsShowingWork, Converter={StaticResource Visible}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="FlowColumn" Width="*" MinWidth="400" />
                 <ColumnDefinition x:Name="SplitterColumn" Width="8" />

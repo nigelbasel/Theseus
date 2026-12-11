@@ -8,7 +8,9 @@ namespace Theseus.Model.Projects;
 /// <param name="What">What went back: "report", "spec" or "rule".</param>
 /// <param name="Reason">Why, in the user's words.</param>
 /// <param name="AtUtc">When.</param>
-public sealed record SentBack(string CardKey, string What, string Reason, DateTimeOffset AtUtc)
+/// <param name="Project">The project of the step sent back, or null when no project has it.</param>
+/// <param name="Step">That step's records folder name, or null.</param>
+public sealed record SentBack(string CardKey, string What, string Reason, DateTimeOffset AtUtc, string? Project = null, string? Step = null)
 {
     /// <summary>What the card shows until it reports again.</summary>
     public string CardLine => $"Sent back: {Reason}";

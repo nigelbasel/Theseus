@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Theseus.Model.Projects;
 
 /// <summary>What the Tests card reported for one pass.</summary>
@@ -19,4 +21,8 @@ public sealed record TestsHalf(
 {
     /// <summary>Whether every test and every scenario passed.</summary>
     public bool Passed => Failed == 0 && Scenarios.All(scenario => scenario.Passed);
+
+    /// <summary>How many hidden scenarios failed.</summary>
+    [JsonIgnore]
+    public int ScenariosFailed => Scenarios.Count(scenario => !scenario.Passed);
 }

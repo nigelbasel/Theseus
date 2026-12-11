@@ -1675,7 +1675,7 @@ public sealed partial class ShellViewModel
                     _stores.ReportsOpened.Open(link, at);
                     Refresh();
                 },
-                Overviews = Reports?.Overviews,
+                Reports = Reports,
                 ProposalsOf = key => [.. Chains?.Proposals?.Pending.Where(row =>
                     string.Equals(row.Proposal.RequesterKey, key, StringComparison.OrdinalIgnoreCase)) ?? []],
             },

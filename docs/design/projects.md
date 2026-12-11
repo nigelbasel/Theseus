@@ -79,6 +79,7 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | [Sending a report back](#sending-a-report-back) | the link reopened and the card told |
 | [A session asks to start a paused card](#a-session-asks-to-start-a-paused-card) | the user allows, refuses, or the request lapses |
 | [A card is named by two projects](#a-card-is-named-by-two-projects) | the clash and keeping it in one |
+| [Showing the measures](#showing-the-measures) | figures worked out in the background |
 | [Making the overview report](#making-the-overview-report) | Markdown, then a PDF printed offline |
 
 ## Code folders
@@ -89,7 +90,7 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | `src/Theseus.Model/Projects/File` | the file's model, its reader, its editor, the repository and folder-watch ports, background reads |
 | `src/Theseus.Model/Projects/Pieces` | pieces of work, stage nodes, pipelines, the piece tree, rollups, the piece event log |
 | `src/Theseus.Model/Projects/Gates` | spec gates, acceptances and their stores, report gates, things sent back, telling sessions |
-| `src/Theseus.Model/Projects/Checks` | review and tests passes on a coding step, verifier cards |
+| `src/Theseus.Model/Projects/Checks` | review and tests passes on a coding step, verifier cards, and the measures drawn from them |
 | `src/Theseus.Model/Projects/Lifecycle` | the project overview and its waits, start requests, start, stop and close |
 | `src/Theseus.Model/Projects/Changes` | the changes a project makes to itself, what it decided about each, and its typed refusals in words |
 | `src/Theseus.Model/Projects/UseCases` | accepting a finished report, ticking delivered criteria, starting and stopping a project, step checks |
@@ -573,6 +574,7 @@ classDiagram
         +Of(cardKey) SentBack
         +Add(sent)
         +Answered(cardKey) bool
+        +History() everything sent back
     }
     class SessionTells {
         +Tell(...) bool
@@ -588,7 +590,7 @@ There are two gates. The spec gate is the user's: an acceptance records the proj
 text and who accepted it and how, and the gate has passed only while the spec on disk still has that hash. The report
 gate decides who accepts a report: Theseus for a report between two steps of one objective (for a coding step, only
 after its checks converge), and the user for the objective's finished report. Work sent back is kept in `SentBackBook`
-until the card answers, and the card is told through `SessionTells`, on its next turn or in its next opening.
+until the card answers, and every send-back stays in its history, `sent-back.history.jsonl`, for the Measures tab; the card is told through `SessionTells`, on its next turn or in its next opening.
 
 ### Running a project
 
@@ -804,6 +806,53 @@ and the pieces serving each) or by flow (rounds, and in each round the pieces gr
 of stage boxes, and each box offers the actions that fit its state. `ProjectViewBuilder` keeps the existing view models
 when it rebuilds, so folds and selection survive a refresh. The actions are delegates gathered in one `IProjectCommands`
 built by the shell, so a stage box can accept a spec or start a card without knowing the shell.
+
+### Measures
+
+```mermaid
+classDiagram
+    class MeasuresViewModel {
+        +Summary
+        +Weeks
+        +Steps
+        +ExportCommand
+        +ReadAsync(pieces, sentBack) Task
+    }
+    class ProjectMeasures {
+        +Steps
+        +Weeks
+        +int LeftOut
+        +AveragePasses
+    }
+    class StepMeasures {
+        +Passes
+        +SentBack
+        +CameRight
+        +Findings
+    }
+    class WeekMeasures
+    class FindingCounts {
+        +Of(kind) int
+        +string Words
+    }
+    class MeasuresCsv {
+        +string Text
+    }
+    ProjectViewModel *-- MeasuresViewModel
+    MeasuresViewModel --> ProjectMeasures
+    MeasuresViewModel ..> MeasuresCsv : exports
+    MeasuresCsv --> ProjectMeasures
+    ProjectMeasures *-- "many" StepMeasures
+    ProjectMeasures *-- "many" WeekMeasures
+    StepMeasures --> FindingCounts
+    StepMeasures --> "many" CheckPass
+    StepMeasures --> "many" SentBack
+```
+
+The Measures tab reads nothing of its own: the passes are on each `PieceOfWork`, read with the project, and the
+send-backs are in `SentBackBook`'s history. `ProjectMeasures` turns them into figures per step and per week. A send-back
+names its project and step, so it stays with the step after its card moves on; one that names no step counts for its
+card's current piece. A step has come right at its first clean pass, whatever later passes found.
 
 ### The All projects view
 
@@ -1550,6 +1599,34 @@ sequenceDiagram
 
 A card belongs to one project. When two files both name it, each project shows the clash as a wait, and keeping it in
 one removes its row from the others through the normal write path.
+
+### Showing the measures
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant View as ProjectViewModel
+    participant Tab as MeasuresViewModel
+    participant Pool as Worker thread
+    participant Sent as SentBackBook
+    User->>View: chooses the Measures tab, or the board refreshes while it is open
+    View->>Tab: ReadAsync(pieces, SentBack)
+    Tab->>Pool: work out the figures
+    Pool->>Sent: History()
+    Sent-->>Pool: everything sent back
+    Pool-->>Tab: ProjectMeasures and its rows
+    alt a later reading has begun
+        Tab->>Tab: drop this one
+    else
+        Tab->>Tab: show it, keeping a list that has not changed
+    end
+    User->>Tab: Export CSV…
+    Tab->>Pool: write the file
+    Pool-->>Tab: saved, or why not
+```
+
+Nothing is read until the tab is first opened. The open tab is not kept in the settings, so Theseus always opens on
+the work.
 
 ### Making the overview report
 

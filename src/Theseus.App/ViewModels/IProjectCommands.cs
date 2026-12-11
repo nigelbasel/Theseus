@@ -96,4 +96,7 @@ public interface IProjectCommands
     void MakeOverview(OverviewRequest request);
 
     void AskOverviewProse(OverviewRequest request, string lead);
+
+    /// <summary>Everything the user sent back, oldest first. Reads a file, so it is called in the background.</summary>
+    IReadOnlyList<SentBack> SentBack();
 }

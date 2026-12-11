@@ -3,17 +3,23 @@ using Theseus.Model.Persistence;
 
 namespace Theseus.Model.Projects;
 
-/// <summary>The send-backs each card shows until it reports again, by card, kept across restarts.</summary>
+/// <summary>
+/// The send-backs each card shows until it reports again, by card, and the history of every one, kept across restarts.
+/// </summary>
 public sealed class SentBackBook
 {
     private readonly JsonDocumentStore<Dictionary<string, SentBack>> _store;
+    private readonly JsonLinesLog<SentBack> _history;
     private readonly object _gate = new();
     private Dictionary<string, SentBack>? _sent;
 
     /// <summary>Creates the book over its file, read when first asked.</summary>
-    public SentBackBook(string path, StoreHealth? health = null) =>
+    public SentBackBook(string path, StoreHealth? health = null)
+    {
         _store = new JsonDocumentStore<Dictionary<string, SentBack>>(path, "what you sent back", StoreFailureMode.ReadOnly, health,
             options: JsonSerializerOptions.Default);
+        _history = new JsonLinesLog<SentBack>(Path.ChangeExtension(path, ".history.jsonl"));
+    }
 
     /// <summary>What was last sent back to a card and not yet answered, or null.</summary>
     public SentBack? Of(string cardKey)
@@ -34,6 +40,21 @@ public sealed class SentBackBook
             Dictionary<string, SentBack> all = Sent();
             all[sent.CardKey] = sent;
             _store.Save(all);
+        }
+
+        _history.Append(sent);
+    }
+
+    /// <summary>
+    /// Everything sent back, oldest first: the history, with any send-back still unanswered from before it was kept.
+    /// </summary>
+    public IReadOnlyList<SentBack> History()
+    {
+        IReadOnlyList<SentBack> past = _history.Read();
+
+        lock (_gate)
+        {
+            return [.. past.Concat(Sent().Values).Distinct().OrderBy(sent => sent.AtUtc)];
         }
     }
 

@@ -219,8 +219,12 @@ public sealed record ProjectCommands(
 
     void IProjectCommands.KeepInProject(string card, string project) => KeepInProject?.Invoke(card, project);
 
-    /// <summary>Makes and shows overview reports, and writes the brief for their prose; null where the view cannot.</summary>
-    public OverviewDesk? Overviews { get; init; }
+    /// <summary>Where reports are read and sent back, and overview reports made; null where the view cannot.</summary>
+    public ReportDesk? Reports { get; init; }
+
+    private OverviewDesk? Overviews => Reports?.Overviews;
+
+    IReadOnlyList<SentBack> IProjectCommands.SentBack() => Reports?.SentBackHistory() ?? [];
 
     void IProjectCommands.MakeOverview(OverviewRequest request) => _ = Overviews?.OpenAsync(request);
 

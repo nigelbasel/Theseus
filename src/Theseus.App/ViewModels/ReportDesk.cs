@@ -37,6 +37,9 @@ public sealed class ReportDesk
     /// <summary>What a card shows until it reports again, or null.</summary>
     public string? SentBackLine(string cardKey) => _sentBack.Of(cardKey)?.CardLine;
 
+    /// <summary>Everything the user sent back, oldest first. Reads a file, so it is called in the background.</summary>
+    public IReadOnlyList<SentBack> SentBackHistory() => _sentBack.History();
+
     /// <summary>Opens the report on a link in the Report window.</summary>
     public void Open(string linkId)
     {
@@ -193,7 +196,7 @@ public sealed class ReportDesk
     {
         ArgumentNullException.ThrowIfNull(spec);
 
-        return SendBackTo(_shell.CardOfPiece(spec.Project, spec.Slug), spec.IsRule ? "rule" : "spec", reason, null);
+        return SendBackTo(_shell.CardOfPiece(spec.Project, spec.Slug), spec.IsRule ? "rule" : "spec", reason, null, (spec.Project, spec.Slug));
     }
 
     private string? Accept(string linkId) => _shell.Confirm(linkId);
@@ -210,17 +213,17 @@ public sealed class ReportDesk
             return new SendBackOutcome(refusal, string.Empty);
         }
 
-        return new SendBackOutcome(null, SendBackTo(link.From, Report, reason, link.To));
+        return new SendBackOutcome(null, SendBackTo(link.From, Report, reason, link.To, StepOf(link.From)));
     }
 
-    private string SendBackTo(string? cardKey, string what, string reason, string? alsoTold)
+    private string SendBackTo(string? cardKey, string what, string reason, string? alsoTold, (string Project, string Slug)? step)
     {
         if (cardKey is null)
         {
             return "No card works it, so no session was told.";
         }
 
-        SentBack sent = new(cardKey, what, reason, _shell.Now());
+        SentBack sent = new(cardKey, what, reason, _shell.Now(), step?.Project, step?.Slug);
         _sentBack.Add(sent);
 
         if (alsoTold is not null)
@@ -274,6 +277,9 @@ public sealed class ReportDesk
         _shell.MemberOf(cardKey) is { } member && _shell.ReadingOf(member.Project) is { File: { } file }
             ? (member.Project, file.ObjectiveOf(member.Slug))
             : null;
+
+    private (string Project, string Slug)? StepOf(string cardKey) =>
+        _shell.MemberOf(cardKey) is { } member ? (member.Project, member.Slug) : null;
 
     private static bool IsPending(Link link) => link.LatestReport is not null && link.SatisfiedUtc is null && !link.ReportIsRejected;
 

@@ -82,7 +82,7 @@ while Delete asks, and **Esc** keeps the card.
 | Enter or Space on a name or heading | Select that piece of work or heading |
 | Enter or Space on a chevron | Fold or open it |
 | Ctrl+click on a state chip | Add that state to the filter |
-| Left and Right arrows | Between Rounds and work and Objectives only; across the phase strip |
+| Left and Right arrows | Between Rounds and work, Objectives only and Measures; across the phase strip |
 | Shift+F10, or the Menu key | The menu of a stage or a heading |
 
 ## On All projects
