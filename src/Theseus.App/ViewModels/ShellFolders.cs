@@ -29,4 +29,9 @@ public sealed record ShellFolders(
     string HookSettings)
 {
     public string HoldoutList => System.IO.Path.Combine(Data, Theseus.Model.Links.HoldoutFolderFile.FileName);
+
+    /// <summary>The copies kept of a damaged list.</summary>
+    public IReadOnlyList<string> DamagedHoldoutLists =>
+        [.. Enumerable.Range(1, Theseus.Model.Links.HoldoutFolderFile.MostDamagedCopies)
+            .Select(number => $"{HoldoutList}{Theseus.Model.Links.HoldoutFolderFile.DamagedCopy}{number}").Where(System.IO.File.Exists)];
 }

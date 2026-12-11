@@ -175,7 +175,7 @@ public class ProjectChangesShowAtOnceTests
 
         Assert.That(HoldoutFolderFile.Read(_fixture.Folders.HoldoutList), Is.Not.Null.And.Not.Empty);
         Assert.That(_fixture.Health.Problems.Select(problem => problem.Kind), Is.EqualTo(new[] { StoreProblemKind.EntriesLost }));
-        Assert.That(_fixture.Health.Problems.Single().Detail, Does.Contain(_fixture.Folders.HoldoutList + HoldoutFolderFile.DamagedCopy));
+        Assert.That(_fixture.Health.Problems.Single().Detail, Does.Contain(_fixture.Folders.HoldoutList + HoldoutFolderFile.DamagedCopy + 1));
     }
 
     [Test]
@@ -197,13 +197,15 @@ public class ProjectChangesShowAtOnceTests
     [Test]
     public void ADamagedCopyStillThereAtStartUp_IsToldToTheOwnerAgain()
     {
-        File.WriteAllText(_fixture.Folders.HoldoutList + HoldoutFolderFile.DamagedCopy, "{ not json");
+        string[] copies = [.. new[] { 1, 3 }.Select(copy => _fixture.Folders.HoldoutList + HoldoutFolderFile.DamagedCopy + copy)];
+        Array.ForEach(copies, copy => File.WriteAllText(copy, "{ not json"));
         StoreHealth health = new();
 
         _ = new ShellStores(_fixture.Folders, new DataFiles(_fixture.Folders.Data), _fixture.Clock, health, _fixture.Stores.Projects,
             _fixture.Stores.ProjectFolder);
 
         Assert.That(health.Problems.Select(problem => problem.Kind), Is.EqualTo(new[] { StoreProblemKind.EntriesLost }));
+        Assert.That(health.Problems.Single().Detail, Does.Contain(copies[0]).And.Contain(copies[1]));
     }
 
     private SpecAtGate Waiting() => Shell.ProjectView!.WaitingSpecs.Single();
