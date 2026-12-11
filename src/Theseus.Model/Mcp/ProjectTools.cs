@@ -6,11 +6,8 @@ using Theseus.Model.Projects;
 namespace Theseus.Model.Mcp;
 
 /// <summary>
-/// The tools a project's sessions use to tell Theseus where they are and to write project.md's structured lines: Theseus
-/// is the only writer of what the reader parses, so sessions never hand-edit it. Each
-/// change is the project's own (<see cref="BoardProject"/>), which checks its rule and refuses with a typed reason, written by
-/// <see cref="ProjectFileChanges"/> through <see cref="IProjectReadings"/>: refused when the file changed since Theseus
-/// read it or would not read afterwards, and logged.
+/// The tools a project's sessions use to tell Theseus where they are and to change its plan. Each change is the
+/// project's own (<see cref="Project"/>), which checks its rule and refuses with a typed reason.
 /// </summary>
 public sealed class ProjectTools
 {

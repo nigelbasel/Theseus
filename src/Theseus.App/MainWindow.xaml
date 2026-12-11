@@ -637,7 +637,7 @@
                         <MenuItem Header="_Not a project" Command="{Binding HideCommand}"
                                   ToolTip="Hide this folder's card: it is not a project. Tools &gt; Options lists it, to show it again."
                                   Visibility="{Binding OffersUpdate, Converter={StaticResource BoolToVisibility}}" />
-                        <MenuItem Header="_Retry" Command="{Binding RetryCommand}"
+                        <MenuItem Header="Retr_y" Command="{Binding RetryCommand}"
                                   ToolTip="Try to read its plan again."
                                   Visibility="{Binding NeedsRecovery, Converter={StaticResource BoolToVisibility}}" />
                         <MenuItem Header="Restore _backup" Command="{Binding RestoreBackupCommand}"

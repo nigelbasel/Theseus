@@ -27,15 +27,15 @@ the work itself are not Theseus's files and are left alone. It is refused while 
 ## Projects
 
 A card can belong to a project. Each project is a folder inside the **Projects folder** you set in **Tools >
-Options**, holding a `project.md` in the method's format and a `work` folder of its workstreams' records, all plain
-files kept outside your code repositories. Theseus watches the folder and reads a project again as soon as a file in it
-changes. With no projects folder set, nothing here appears.
+Options**, holding a `project.md` and a `work` folder of its workstreams' records, all plain files kept outside your code
+repositories. Theseus keeps the project's plan itself, and writes `project.md` from it for you and your sessions to
+read. Theseus watches the folder and reads a project's records again as soon as a file in it changes. With no projects folder set, nothing here appears.
 
-The project file says which cards are in the project: each row of its workstreams table names a card by its name on the
+The plan says which cards are in the project: each row of its workstreams table names a card by its name on the
 board, with the name of the piece of work it does, which is also the name of its records folder. A card named in
 several rows has worked on several pieces of work, and its last row is its current one. A verifier card goes with the card it checks. To change it, use a card's
-**Add to project…**, **Remove from project** or **Convert to project…**, or edit `project.md`: both change the file,
-and the board follows within a couple of seconds. In the project view, select a piece of work to see its objective's
+**Add to project…**, **Remove from project** or **Convert to project…**. Do not edit `project.md`: Theseus does not read it back. If you do,
+it keeps a copy of your version in the `projects` folder of its data folder and writes the plan out again. In the project view, select a piece of work to see its objective's
 criteria and **Rename objective…** in the Properties pane; use the project card's menu for **Add objective…**.
 
 Every project in the folder shows on the board as one **project card**. It is as wide as a card, with a stripe and a
@@ -80,15 +80,15 @@ where you put it. Properties shows the same line.
 
 A project is given its own colour when it first shows, from a set of eight project colours that are never used for
 workstreams, so a project card never shares a colour with a card; two projects get different colours while there are
-colours left. **Project properties…** on its menu is where its title and its colour are changed. OK writes a new title
-to the first line of its `project.md`; if the file changed since the dialog opened, or the title is empty, it says so
+colours left. **Project properties…** on its menu is where its title and its colour are changed. OK writes a new title;
+if it changed since the dialog opened, or the title is empty, it says so
 there and writes nothing. Its colour, place and run state stay with the project's folder, so nothing else changes. The
 path of its `project.md` is shown read only. Colours come from the same eight; a dot marks a colour another project has, and hovering over it names the
 project. The card, the project's tab and its summary in the project view all take the colour.
 
 The box **Workstreams may branch off <primary branch>, push, and merge back into it without asking** in Project
-properties is yours to tick, and is kept by Theseus, never in `project.md`. It covers the primary branch the file names
-when you tick it; if the file later names another, it gives nothing until you tick it again, and a trunk such as `main`
+properties is yours to tick, and is kept by Theseus, never in `project.md`. It covers the primary branch the plan names
+when you tick it; if the plan later names another, it gives nothing until you tick it again, and a trunk such as `main`
 can never be granted. While it is ticked, each card of the project is told at its start that it may make its own branch
 off the primary branch, named after its records folder, push it, and merge it back once its suite passes and its review
 is done, and still to ask before any Jira item, pull request into the trunk, force push, deleted branch, or anything
@@ -98,14 +98,22 @@ withdrawn. **New project** has the same box, ticked to begin with, so a project 
 untick it, provided its primary branch is a branch of its own (not empty, a trunk or a placeholder); the notice says
 which.
 
-One whose `project.md` does not read, or is in an older shape, is dimmed and says only **Needs updating**, keeping its
+A folder you add with a `project.md` becomes a project: Theseus reads the file once, checks that nothing in it was lost,
+and keeps a copy of it as it was. One whose `project.md` does not read, or is in an older shape, is dimmed and says only **Needs updating**, keeping its
 mark, colour and the word PROJECT but with no ▷ or □; the reason is in its tooltip and Project properties, for the
 session that fixes it. Its **Update** button, a double-click or **Enter** starts a short session that brings the file into
 the method's current shape, changing nothing else; the card says **Updating…** meanwhile. Once the file has changed, Theseus
 asks that session to write its handover and exit once its turn has ended. If the file still does not read, the card says
 **Still needs updating**, and Update starts that session again. Update waits while one of the project's own
 cards is running. **Not a project** on its menu hides a folder's card; **Tools > Options** lists hidden folders, and
-**Show again** then **Save** brings one back. A hidden folder whose file reads again is a project again. **↗ Open**, the first button on a project card that reads, a double-click,
+**Show again** then **Save** brings one back. A hidden folder whose file reads again is a project again.
+
+One whose plan Theseus cannot read, because its stored file is damaged, is dimmed and says **Its plan cannot be read**.
+Its menu has **Retry**; **Restore backup**, which goes back to the plan as it was before it was last saved; and **Import
+again**, which takes the plan from its `project.md` and keeps the damaged one aside. Theseus writes nothing to the
+project until one of them works.
+
+**↗ Open**, the first button on a project card that reads, a double-click,
 **Enter** on it, **Open** on its menu, or **View > Open project**, opens the project's tab: see
 [The project view](project-view.md). The button beside it brings the project's lead session forward. A spec waiting for you shows **Waiting on you**, with
 **View spec** and **Accept spec…**, which asks first and names the version it accepts; a spec changed after you accept

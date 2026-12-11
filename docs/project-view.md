@@ -219,7 +219,7 @@ Each project keeps its own choice, across restarts.
   gives its dates and state, and a banner before it says "⟲ The requirements changed", when, by whom and why, and which
   objectives it added or reopened. **Set out to meet** lists the objectives the round set out to meet, one line folded
   and a table open. In each round the pieces of work follow the plan: phase by phase, and
-  under each phase a heading for each objective, such as **3.5 The layers exist · Under way**. An objective project.md marks Done starts folded,
+  under each phase a heading for each objective, such as **3.5 The layers exist · Under way**. An objective that is Done starts folded,
   naming what it holds; the rest start open. A piece another handed work to sits under its own objective, not beneath
   the piece that handed it on.
 - **Objectives only** shows every phase of the project's file as a heading, in file order, such as **Phase 3: Sound
@@ -230,11 +230,11 @@ Each project keeps its own choice, across restarts.
   boxes. Pieces linked into the project but listed in no project file come last, under **Not in project.md**; each of
   their boxes, and its Properties, offers **Add to project…**, which opens the board's window with this project chosen.
 
-The state of a phase or an objective is the one project.md writes at the end of its heading: **Done**, **Under way**,
-**Next** or **Later**. Theseus never works one out. Where the file and the work disagree, the heading says so in
-words: an objective marked Later that a session is working on, or one marked Done with criteria not ticked.
+Theseus works out the state of each objective. It is **Done** when every criterion is ticked; **Under way** when a
+session is working on it or a criterion is ticked; **Later** when it, or its phase, is put off; otherwise **Next**. A
+phase is Done when every objective not put off is Done, and Under way when any is Done or Under way.
 
-Headings fold and open with their chevron, **Enter** or **Space**; a phase or objective project.md marks Done starts
+Headings fold and open with their chevron, **Enter** or **Space**; a phase or objective that is Done starts
 folded, and the view opens at the first phase that is not Done. Click an objective heading to show it in Properties: its
 pieces of work, its criteria, and **Rename objective…**, which changes its title. Click a phase heading to see its exit
 gate and objectives, with **Add objective…**, which adds one at the end of that phase. An objective heading's menu also

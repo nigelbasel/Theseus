@@ -103,7 +103,7 @@ did not launch.
 
 | Path | Contents |
 |---|---|
-| `%LOCALAPPDATA%\Theseus\` | The data folder: the board, runs, links, proposals, locks, duties, time records and settings, one file each |
+| `%LOCALAPPDATA%\Theseus\` | The data folder: the board, runs, links, proposals, locks, duties, time records and settings, one file each, and each project's plan in `projects` |
 | `%LOCALAPPDATA%\Theseus\logs\` | A log a day, 14 days kept |
 | The plan directory you choose | One plan file per card, which Claude Code sessions also write |
 | The projects folder you choose | Each project's home folder: `project.md` and its records |

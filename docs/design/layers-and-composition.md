@@ -370,7 +370,8 @@ classDiagram
         WatchRegistry()
     }
     class ProjectsModule {
-        IProjectRepository as ProjectFileRepository
+        IProjectRepository as ProjectDocumentRepository
+        IProjectReadings as StoredProjects
         IProjectFolderEvents as ProjectFolderWatcher
         StageReportBook
         PieceEvents
@@ -415,11 +416,11 @@ classDiagram
         Reconciliation Reconcile
         Refresh()
         RefreshInBackground()
-        WriteProjectFile(project, edit) string
-        WriteProjectFileFromTool(project, edit) string
+        ChangeProject(project, change)
+        ChangeProjectFromTool(project, change)
     }
     class ShellStores {
-        IProjectRepository Projects
+        IProjectReadings Projects
         StopRequestStore StopRequests
         StopRequestStore Tells
         OwnerQuestionStore Questions
@@ -631,6 +632,15 @@ classDiagram
         class IProjectRepository {
             <<interface>>
         }
+        class IProjectReadings {
+            <<interface>>
+        }
+        class IProjectImport {
+            <<interface>>
+        }
+        class IProjectExport {
+            <<interface>>
+        }
         class IProjectFolderEvents {
             <<interface>>
         }
@@ -648,7 +658,10 @@ classDiagram
         }
     }
     namespace Infrastructure {
-        class ProjectFileRepository
+        class ProjectDocumentRepository
+        class StoredProjects
+        class ProjectFileImport
+        class ProjectFileExport
         class ProjectFolderWatcher
         class EdgeDiagramDrawing
         class KeptDiagramDrawing
@@ -657,7 +670,10 @@ classDiagram
         class ScratchWorktree
         class BoardMigrations
     }
-    IProjectRepository <|.. ProjectFileRepository
+    IProjectRepository <|.. ProjectDocumentRepository
+    IProjectReadings <|.. StoredProjects
+    IProjectImport <|.. ProjectFileImport
+    IProjectExport <|.. ProjectFileExport
     IProjectFolderEvents <|.. ProjectFolderWatcher
     IDiagramDrawing <|.. EdgeDiagramDrawing
     IDiagramDrawing <|.. KeptDiagramDrawing
@@ -1108,8 +1124,8 @@ A change runs on the UI thread, in the same code a click runs, so a session's co
 session waits for the board for `BoardPatience` only, so a tool call stays inside its two-second budget however busy
 the window is. Past it the session is told the change is under way, the change is made when the board is free and is
 never withdrawn, and the calling card's events() say what became of it. propose_workstream in a project,
-approve_proposal work the same way. The tools that write project.md wait for the same patience, but their write runs off
-the UI thread, through the one writer every project.md write goes through, so a slow disk holds the tool and not the
+approve_proposal work the same way. The tools that change a project wait for the same patience, but their write runs off
+the UI thread, through the one writer every change to a project goes through, so a slow disk holds the tool and not the
 window; the work they do after the write (a piece event, a log line) runs when the write lands. Every tool and lock call is timed. `CallTimes` counts
 them, and the load log writes one line per sample naming each call's count and slowest time. Only a call of 2 s or more
 reaches the main log, as a warning: `Tool call <tool> for <session> took <n> ms`.

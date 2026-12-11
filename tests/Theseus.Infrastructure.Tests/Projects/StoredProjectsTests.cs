@@ -4,6 +4,7 @@ using Theseus.Infrastructure.Persistence.Projects;
 using Theseus.Model.Persistence;
 using Theseus.Model.Primitives;
 using Theseus.Model.Projects;
+using Theseus.Tests.Architecture;
 
 namespace Theseus.Tests.Projects;
 
@@ -407,6 +408,33 @@ public sealed class StoredProjectsTests
         new ProjectsIntoStore(Intake(Repository())).Move(folder);
 
         Assert.That(Data(), Is.Empty);
+    }
+
+    [Test]
+    public void EachListedSlug_HasItsRecordsAttached()
+    {
+        _projects.Write("a-project/project.md",
+            TestProjectsFolder.ProjectText("A project", body: TestProjectsFolder.OneObjective("started", "not-started")));
+        _projects.Write("a-project/work/started/research.md", "# Research\n");
+
+        IReadOnlyDictionary<string, WorkstreamArtefacts> artefacts = Projects().ReadAll(_projects.Folder).Single(reading => reading.Name == "a-project").Artefacts;
+
+        Assert.That(artefacts["started"].Files, Is.EquivalentTo(new[] { "research.md" }));
+        Assert.That(artefacts["not-started"].Source.Exists, Is.False);
+    }
+
+    [Test]
+    public void Reading_StartsNoProcess()
+    {
+        string source = Path.Combine(new SourceTree().Infrastructure, "Persistence", "Projects");
+
+        Assert.That(Directory.Exists(source), Is.True, $"the source folder is not at {source}: this test would guard nothing");
+
+        IEnumerable<string?> starting = Directory.EnumerateFiles(source, "*.cs")
+            .Where(file => File.ReadAllText(file).Contains("Process", StringComparison.Ordinal))
+            .Select(Path.GetFileName);
+
+        Assert.That(starting, Is.Empty, "records are read as plain files, never with git or another process");
     }
 
     private IReadOnlyList<HistoryEntry> History()
