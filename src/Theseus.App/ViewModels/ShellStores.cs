@@ -17,10 +17,15 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 public sealed class ShellStores
 {
+    private readonly StoreHealth _health;
+    private readonly GuardedFile _holdoutList;
+
     /// <summary>Opens every store under <paramref name="folders"/>, each data file claimed from <paramref name="files"/>.</summary>
     public ShellStores(ShellFolders folders, DataFiles files, IClock clock, StoreHealth health, IProjectRepository projects,
         IProjectFolderEvents projectFolder)
     {
+        _health = health;
+        _holdoutList = new GuardedFile(folders.HoldoutList, "the holdout folders", StoreFailureMode.ReadOnly);
         Projects = projects;
         ProjectFolder = projectFolder;
         CardEvents = new CardEventLog(files.Claim("card-events.jsonl"));
@@ -39,6 +44,11 @@ public sealed class ShellStores
         LeftPaused = new LeftPaused(files.Claim("left-paused.json"), health);
         WorkflowActivity = new WorkflowActivityReader(folders.ClaudeProjects);
         WorkflowRuns = new WorkflowRunReader(folders.ClaudeProjects);
+
+        if (File.Exists(folders.HoldoutList + HoldoutFolderFile.DamagedCopy))
+        {
+            HoldoutListWasDamaged();
+        }
     }
 
     /// <summary>The projects in the projects folder.</summary>
@@ -91,6 +101,10 @@ public sealed class ShellStores
 
     /// <summary>Each session's workflow runs.</summary>
     public WorkflowRunReader WorkflowRuns { get; }
+
+    internal void HoldoutListWasDamaged() => _health.Report(new StoreProblem(_holdoutList, StoreProblemKind.EntriesLost,
+        "The list of holdout folders was damaged, so Theseus made it again. A folder added by hand may be missing, and then the guard no longer protects it. "
+        + $"Compare {_holdoutList.Path} with the damaged copy at {_holdoutList.Path + HoldoutFolderFile.DamagedCopy}, then delete the copy: this shows at each start until you do."));
 
     // Theseus records the ending beside the stop it asks for; the owner's or a lead's stop has no such record.
     internal bool TheseusAskedToStop(string cardKey, string sessionId) =>

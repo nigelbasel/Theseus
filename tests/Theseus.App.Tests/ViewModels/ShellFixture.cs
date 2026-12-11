@@ -82,7 +82,7 @@ internal sealed class ShellFixture : IDisposable
         _plans = new CountingPlans(new PlanStore(Settings.Settings.PlanDirectory));
         _board = new CountingBoard(new BoardStore(Path.Combine(Folders.Data, "board.json")));
         _runs = new CountingRuns(new RunLog(Path.Combine(Folders.Data, "runs.jsonl")));
-        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, new StoreHealth(), new ProjectFileRepository(),
+        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, new ProjectFileRepository(),
             new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)));
         string launcher = Path.Combine(Folders.Install, "Theseus.Launcher.exe");
         File.WriteAllText(launcher, string.Empty);
@@ -93,6 +93,8 @@ internal sealed class ShellFixture : IDisposable
         Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _plans, _runs,
             new FakeTodos(), new FakeColours(), new RunEndings(now), Folders, Stores, Clock, window ?? Dispatcher);
     }
+
+    public StoreHealth Health { get; } = new();
 
     /// <summary>The shell under test.</summary>
     public ShellViewModel Shell { get; }

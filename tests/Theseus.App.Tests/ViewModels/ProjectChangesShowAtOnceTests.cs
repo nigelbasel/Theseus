@@ -1,5 +1,6 @@
 using Theseus.App.ViewModels;
 using Theseus.Model.Links;
+using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Tests.Projects;
 using static Theseus.Tests.Projects.ProjectViewFixtures;
@@ -161,6 +162,48 @@ public class ProjectChangesShowAtOnceTests
         _fixture.Dispatcher.RunAll();
 
         Assert.That(HoldoutFolderFile.Read(_fixture.Folders.HoldoutList), Is.Not.Empty);
+    }
+
+    [Test]
+    public void TheGuardsList_AndItsBackup_BothDamaged_IsListedAgain_AndTheOwnerTold()
+    {
+        File.WriteAllText(_fixture.Folders.HoldoutList, "{ not json");
+        File.WriteAllText(_fixture.Folders.HoldoutList + ".bak", "{ not json");
+        Shell.OpenProject(OneProject);
+
+        _landings[^1]();
+
+        Assert.That(HoldoutFolderFile.Read(_fixture.Folders.HoldoutList), Is.Not.Null.And.Not.Empty);
+        Assert.That(_fixture.Health.Problems.Select(problem => problem.Kind), Is.EqualTo(new[] { StoreProblemKind.EntriesLost }));
+        Assert.That(_fixture.Health.Problems.Single().Detail, Does.Contain(_fixture.Folders.HoldoutList + HoldoutFolderFile.DamagedCopy));
+    }
+
+    [Test]
+    public void AFolderTheGuardsListHeldInThisRun_IsKept_WhenTheListIsDamaged()
+    {
+        HoldoutFolderEntry earlier = new("earlier", @"C:\guarded\earlier", HoldoutSource.Chosen);
+        HoldoutFolderFile.Write(_fixture.Folders.HoldoutList, [.. HoldoutFolderFile.Read(_fixture.Folders.HoldoutList)!, earlier]);
+        Shell.OpenProject(OneProject);
+        _landings[^1]();
+        File.WriteAllText(_fixture.Folders.HoldoutList, "{ not json");
+        File.Delete(_fixture.Folders.HoldoutList + ".bak");
+        Shell.OpenProject(OneProject);
+
+        _landings[^1]();
+
+        Assert.That(HoldoutFolderFile.Read(_fixture.Folders.HoldoutList), Does.Contain(earlier));
+    }
+
+    [Test]
+    public void ADamagedCopyStillThereAtStartUp_IsToldToTheOwnerAgain()
+    {
+        File.WriteAllText(_fixture.Folders.HoldoutList + HoldoutFolderFile.DamagedCopy, "{ not json");
+        StoreHealth health = new();
+
+        _ = new ShellStores(_fixture.Folders, new DataFiles(_fixture.Folders.Data), _fixture.Clock, health, _fixture.Stores.Projects,
+            _fixture.Stores.ProjectFolder);
+
+        Assert.That(health.Problems.Select(problem => problem.Kind), Is.EqualTo(new[] { StoreProblemKind.EntriesLost }));
     }
 
     private SpecAtGate Waiting() => Shell.ProjectView!.WaitingSpecs.Single();

@@ -8,4 +8,7 @@ public enum StoreProblemKind
 
     /// <summary>A save was attempted and failed.</summary>
     WriteFailed,
+
+    /// <summary>The file was damaged and made again, perhaps without all it held.</summary>
+    EntriesLost,
 }
