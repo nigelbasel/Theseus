@@ -3,7 +3,9 @@ using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.Composition;
 using Theseus.App.ViewModels;
+using Theseus.Model.Attention;
 using Theseus.Model.Diagnostics;
+using Theseus.Model.Reporting.Time;
 using Theseus.Model.Settings;
 
 namespace Theseus.Tests.Composition;
@@ -74,6 +76,64 @@ public sealed class CompositionGraphTests
             .Select(group => group.Key.Name);
 
         Assert.That(twice, Is.Empty, "A second registration silently replaces the first");
+    }
+
+    [Test]
+    public async Task TheCardsTime_IsReadOffTheWindowsThread_AndAddsUpToTheTimeWindows()
+    {
+        StartupState startup = StartupOver(_root);
+        await using ServiceProvider provider = new TheseusComposition(startup).Services().BuildServiceProvider();
+        new TimeModule(startup, new ProjectsModule(startup)).WireTimeWindow(provider);
+        DateTimeOffset start = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
+        provider.GetRequiredService<AttentionLog>().Append(
+            [.. new[] { "cache", "auth" }.SelectMany(card => new AttentionInterval[]
+            {
+                new(AttentionKind.Machine, card, start, start.AddHours(2)) { Session = card, Offset = "+00:00" },
+                new(AttentionKind.Attended, card, start, start.AddHours(1)) { Offset = "+00:00" },
+            })]);
+        ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+        Func<TimeTotals> addUp = shell.Figures.AddUp;
+        int thread = 0;
+        shell.Figures.AddUp = () =>
+        {
+            thread = Environment.CurrentManagedThreadId;
+
+            return addUp();
+        };
+        int window = Environment.CurrentManagedThreadId;
+
+        TimeTotals totals = await shell.Figures.OffThread(shell.Figures.AddUp).ConfigureAwait(false);
+
+        TimeRange range = TimeRange.Custom(new DateOnly(2026, 12, 6), new DateOnly(2026, 12, 8));
+        TimeTable table = new TimeQuery(new TimeFilter(range), [TimeDimension.Card], TimeMeasures.All).Run(shell.Figures.Records(range));
+        TimeSpent cards = totals.ForCard("cache").Plus(totals.ForCard("auth"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(thread, Is.Not.EqualTo(window).And.Not.Zero);
+            Assert.That(cards.MachineHours, Is.EqualTo(4).And.EqualTo(table.Total[TimeMeasure.Machine].Value));
+            Assert.That(cards.AttendedHours, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task TheTimeWindowsRecords_AreReadOffTheWindowsThread()
+    {
+        StartupState startup = StartupOver(_root);
+        await using ServiceProvider provider = new TheseusComposition(startup).Services().BuildServiceProvider();
+        new TimeModule(startup, new ProjectsModule(startup)).WireTimeWindow(provider);
+        ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+        int window = Environment.CurrentManagedThreadId;
+        int thread = 0;
+
+        await shell.Time.OffThread(() =>
+        {
+            thread = Environment.CurrentManagedThreadId;
+
+            return () => { };
+        }).ConfigureAwait(false);
+
+        Assert.That(thread, Is.Not.EqualTo(window).And.Not.Zero);
     }
 
     private static StartupState StartupOver(string root)
