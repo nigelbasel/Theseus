@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using Theseus.App.Controls;
 using Theseus.App.ViewModels;
 
 namespace Theseus.App.Views;
@@ -12,6 +13,8 @@ public partial class MeasuresView : UserControl
     public MeasuresView()
     {
         InitializeComponent();
+        WeekList.SizeChanged += (_, _) => new ColumnGrippers(WeekList).Name();
+        StepList.SizeChanged += (_, _) => new ColumnGrippers(StepList).Name();
         DataContextChanged += (_, _) =>
         {
             if (DataContext is MeasuresViewModel measures)
