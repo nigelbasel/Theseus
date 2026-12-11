@@ -24,7 +24,7 @@ internal sealed class ProjectViewTimes(ProjectViewModel view)
 
         view.Time = totals.ForProject(view.Name);
         view.TimeOnNoPiece = totals.NotOnAnyOf(view.Name,
-            view.Phases.SelectMany(phase => phase.Objectives).SelectMany(objective => objective.Pieces).Select(piece => piece.Name));
+            view.AllNodes.Where(node => node.Piece.IsListed).Select(node => node.Name));
     }
 
     private static TimeSpent Sum(IEnumerable<TimeSpent> parts) => parts.Aggregate(TimeSpent.None, (sum, part) => sum.Plus(part));

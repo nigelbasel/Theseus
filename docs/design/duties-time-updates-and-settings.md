@@ -27,6 +27,7 @@ drawn as its object model first, then as one event trace per scenario, named wit
 | Time | A session marks the issue it works on, and a forgotten start is stopped | [S15](#s15-a-session-marks-its-issue-and-a-forgotten-start-is-stopped) |
 | Time | A session asks `time_for` for a worklog | [S16](#s16-a-session-asks-time_for-for-a-worklog) |
 | Time | The Time window is refreshed and exported | [S17](#s17-the-time-window-is-refreshed-and-exported) |
+| Time | The cards and project views show their time | [S28](#s28-the-cards-and-project-views-show-their-time) |
 | Updates | The timed check finds a new version, or fails quietly | [S18](#s18-the-timed-check-for-a-new-version) |
 | Updates | The user asks Check for updates | [S19](#s19-the-user-asks-check-for-updates) |
 | Updates | The user presses Update and the install succeeds | [S20](#s20-an-update-is-downloaded-verified-and-installed) |
@@ -43,7 +44,7 @@ drawn as its object model first, then as one event trace per scenario, named wit
 | Part | Folders and files |
 |---|---|
 | Duties | `src/Theseus.Model/Duties`, `src/Theseus.Model/Duties/UseCases`, `src/Theseus.Model/Settings/DutySettings.cs`, `src/Theseus.Model/Mcp/DutyTools.cs`, `src/Theseus.App/ViewModels/ShellViewModel.Duties.cs`, `Duties*.cs` and `Duty*.cs` in `src/Theseus.App/ViewModels`, `src/Theseus.App/Composition/DutiesModule.cs` |
-| Time | `src/Theseus.Model/Attention`, `src/Theseus.Model/Reporting/Time`, `src/Theseus.Model/Running/RunLedger.cs`, `src/Theseus.App/Services/AttentionSampler.cs`, `src/Theseus.App/ViewModels/TimeViewModel.cs` and `ShellViewModel.Time.cs`, `src/Theseus.App/TimeWindow.xaml`, `src/Theseus.App/Composition/TimeModule.cs` |
+| Time | `src/Theseus.Model/Attention`, `src/Theseus.Model/Reporting/Time`, `src/Theseus.Model/Running/RunLedger.cs`, `src/Theseus.App/Services/AttentionSampler.cs`, `src/Theseus.App/ViewModels/TimeViewModel.cs`, `TimeFigures.cs`, `ProjectViewTimes.cs` and `ShellViewModel.Time.cs`, `src/Theseus.App/TimeWindow.xaml`, `src/Theseus.App/Composition/TimeModule.cs` |
 | Updates | `src/Theseus.Model/Updates`, `src/Theseus.App/Services/UpdateInstaller.cs`, `src/Theseus.App/ViewModels/UpdateViewModel.cs`, `src/Theseus.App/Composition/UpdatesModule.cs` |
 | Settings | `src/Theseus.Model/Settings`, `src/Theseus.App/ViewModels/SettingsViewModel.cs` and its option view models, `src/Theseus.App/SettingsWindow.xaml`, `src/Theseus.App/Composition/FrameModule.cs` and `SettingsModule.cs` |
 | Reporting | `src/Theseus.Model/Reporting`, `src/Theseus.App/Services/Standup*.cs` and `DayReportFile.cs`, `src/Theseus.App/ViewModels/Standup*.cs`, `ShellViewModel.Standup.cs` and `DayReportViewModel.cs` |
@@ -1119,8 +1120,8 @@ Sessions say what they work on and never how long. `now_at` records the stage of
 `stop_work` append work marks to `work.jsonl`: each mark is a moment, never a length. Headless runs have no window to
 sample, so their machine time comes from the run ledger and `MachineTime.Merge` folds it into the sampled intervals
 with overlaps removed. `TimeModule` is where these are joined: it builds the sampler with a stamp function over the
-projects and the stage reports, starts the stale-start timer, and gives the shell the `TimeSource` the Time window
-reads.
+projects and the stage reports, starts the stale-start timer, and gives the shell's `TimeFigures` the reading the
+Time window and the cards share.
 
 ### Time: the Time window's model
 
@@ -1216,7 +1217,7 @@ classDiagram
         <<static>>
         +For(data, table)$
     }
-    TimeViewModel ..> TimeData : loads through the shell's TimeSource
+    TimeViewModel ..> TimeData : loads through the shell's TimeFigures
     TimeData *-- TimeFact
     TimeFactBuilder ..> TimeFact : makes
     TimeViewModel ..> TimeQuery : builds from its filter bar
@@ -1234,6 +1235,54 @@ The Time window reads every record again and writes nothing back. One query, mad
 and the chosen measures, produces one table, and the screen, the CSV file, the Excel workbook and the copies are all
 written from that table, so they always agree. The view model asks the window for a save path and for the clipboard
 through two delegates the `TimeWindow` sets, and writes the chosen file itself.
+
+### Time: the figures on cards and in projects
+
+```mermaid
+classDiagram
+    class TimeSpent {
+        <<record>>
+        +AttendedHours
+        +MachineHours
+        +AttendedIsPartlyMeasured
+        +Text
+        +Plus(other) TimeSpent
+    }
+    class TimeTotals {
+        +ForCard(key) TimeSpent
+        +ForProject(project) TimeSpent
+        +ForPiece(project, piece) TimeSpent
+        +NotOnAnyOf(project, pieces) TimeSpent
+    }
+    class TimeFigures {
+        +Records Func
+        +AddUp Func
+        +OffThread Func
+        +Totals
+        +Changed event
+        +ReadAsync()
+        +Show(board)
+    }
+    class ProjectViewTimes {
+        +Show(totals)
+    }
+    class TimeQuery {
+        <<record>>
+    }
+    class TimeModule
+    class PieceIdEntry {
+        <<record>>
+    }
+    TimeModule ..> TimeFigures : wires, reads once a minute
+    TimeFigures *-- TimeTotals
+    TimeTotals *-- TimeSpent : one per card, and per piece of each project
+    TimeTotals ..> PieceIdEntry : a fact's piece id gives its piece
+    TimeQuery ..> TimeSpent : the same sum
+    ProjectViewTimes ..> TimeTotals : boxes, headings, summary
+```
+
+`TimeSpent` is the one place hours are added up: the Time window's attended and machine columns and every figure on a
+card come from it. `TimeTotals` takes a project's and its pieces' names and reads no project file.
 
 ### S12. Attended and machine time are sampled
 
@@ -1402,7 +1451,7 @@ sequenceDiagram
     actor User
     participant Main as MainWindow
     participant VM as TimeViewModel
-    participant Shell as ShellViewModel TimeSource
+    participant Shell as TimeFigures Records
     participant Builder as TimeFactBuilder
     participant Query as TimeQuery
     participant Win as TimeWindow
@@ -1411,12 +1460,13 @@ sequenceDiagram
     VM-->>Main: IsOpen changed
     Main->>Win: new TimeWindow with DataContext VM, Show()
     User->>VM: RefreshCommand, or a filter change
-    VM->>Shell: load(range)
+    VM->>VM: Status, Reading the time records, then OffThread
+    VM->>Shell: load(range), off the window's thread
     Shell->>Builder: Build(measured, work marks, lock waits, cards, memberOf, zone, now)
     Shell-->>VM: TimeData facts, runs, open time, gaps, breaks
     VM->>Query: Run(data)
     Query-->>VM: TimeTable
-    VM->>VM: Rows, Details, Status from TimeCaveats
+    VM->>VM: Rows, Details, Status from TimeCaveats, on the window's thread
     alt a record file cannot be read
         VM-->>User: Notice, the time records could not be read
     end
@@ -1431,7 +1481,38 @@ sequenceDiagram
 ```
 
 The data is loaded again only when the range changes or Refresh is pressed; changing a grouping or a measure re-runs
-the query over what is loaded. Copy as worklog uses `WorklogText` over the ticked rows' facts.
+the query over what is loaded. Both run off the window's thread, and a
+reading a newer one has overtaken is not shown. Copy as worklog uses `WorklogText` over the ticked rows' facts.
+
+### S28. The cards and project views show their time
+
+```mermaid
+sequenceDiagram
+    participant Timer as DispatcherTimer, 1 min
+    participant Figures as TimeFigures
+    participant Pool as Background thread
+    participant Board as BoardViewModel
+    participant View as ProjectViewModel, open or on All projects
+    participant Step as Refresh step "time"
+    Timer->>Figures: ReadAsync()
+    alt the machine is under pressure
+        Timer->>Timer: nothing, until the next minute
+    else a reading is under way
+        Figures-->>Timer: nothing
+    else
+        Figures->>Pool: AddUp, the records and the board's published snapshot
+        Pool-->>Figures: TimeTotals
+        Figures->>Board: each card's and project card's Time, on the window's thread
+        Figures->>View: ShowTimes()
+    end
+    opt a record file cannot be read
+        Timer->>Timer: logged, the last figures stay
+    end
+    Step->>Figures: Show(board), for cards new since the last reading
+    View->>View: ShowTimes() at the end of each update
+```
+
+Nothing but setting the finished figures runs on the window's thread.
 
 ## Updates
 

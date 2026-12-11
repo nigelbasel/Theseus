@@ -159,6 +159,11 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
         {
             timer.Interval = TimeSpan.FromMinutes(1);
 
+            if (startup.Resources?.UnderPressure == true)
+            {
+                return;
+            }
+
             try
             {
                 await shell.Figures.ReadAsync();
