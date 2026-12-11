@@ -17,6 +17,7 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 public sealed class ShellStores
 {
+    private readonly ShellFolders _folders;
     private readonly StoreHealth _health;
     private readonly GuardedFile _holdoutList;
 
@@ -24,6 +25,7 @@ public sealed class ShellStores
     public ShellStores(ShellFolders folders, DataFiles files, IClock clock, StoreHealth health, IProjectRepository projects,
         IProjectFolderEvents projectFolder)
     {
+        _folders = folders;
         _health = health;
         _holdoutList = new GuardedFile(folders.HoldoutList, "the holdout folders", StoreFailureMode.ReadOnly);
         Projects = projects;
@@ -45,7 +47,7 @@ public sealed class ShellStores
         WorkflowActivity = new WorkflowActivityReader(folders.ClaudeProjects);
         WorkflowRuns = new WorkflowRunReader(folders.ClaudeProjects);
 
-        if (File.Exists(folders.HoldoutList + HoldoutFolderFile.DamagedCopy))
+        if (folders.DamagedHoldoutLists.Count > 0)
         {
             HoldoutListWasDamaged();
         }
@@ -104,7 +106,7 @@ public sealed class ShellStores
 
     internal void HoldoutListWasDamaged() => _health.Report(new StoreProblem(_holdoutList, StoreProblemKind.EntriesLost,
         "The list of holdout folders was damaged, so Theseus made it again. A folder added by hand may be missing, and then the guard no longer protects it. "
-        + $"Compare {_holdoutList.Path} with the damaged copy at {_holdoutList.Path + HoldoutFolderFile.DamagedCopy}, then delete the copy: this shows at each start until you do."));
+        + $"Compare {_holdoutList.Path} with each damaged copy ({string.Join(", ", _folders.DamagedHoldoutLists)}), then delete the copies: this shows at each start until you do."));
 
     // Theseus records the ending beside the stop it asks for; the owner's or a lead's stop has no such record.
     internal bool TheseusAskedToStop(string cardKey, string sessionId) =>
