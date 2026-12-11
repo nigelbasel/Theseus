@@ -14,11 +14,6 @@ public static class AtomicFile
     private const int SharingViolation = 32;
     private const int LockViolation = 33;
     private const int AccessDenied = 5;
-    private const int FileExists = 80;
-    private const int AlreadyExists = 183;
-    private const int UnableToRemoveReplaced = 1175;
-    private const int UnableToMoveReplacement = 1176;
-    private const int UnableToMoveReplacementBack = 1177;
 
     private static readonly UTF8Encoding Encoding = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly ConcurrentDictionary<string, Lock> Writing = new(StringComparer.OrdinalIgnoreCase);
@@ -40,7 +35,7 @@ public static class AtomicFile
         string temporary = Path.Combine(directory ?? string.Empty, $"{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         string backup = path + ".bak";
 
-        // Two Replace calls on one file race between moving the old version to the backup and moving the new one in.
+        // Two Replace calls on one file would each back up what the other is replacing.
         lock (Writing.GetOrAdd(Path.GetFullPath(path), _ => new Lock()))
         {
             Replace(path, contents, temporary, backup);
@@ -49,7 +44,7 @@ public static class AtomicFile
 
     private static void Replace(string path, string contents, string temporary, string backup)
     {
-        bool replacing = false;
+        string keeping = temporary + ".bak.tmp";
 
         try
         {
@@ -59,28 +54,22 @@ public static class AtomicFile
                 stream.Flush(flushToDisk: true);
             }
 
+            // Not File.Replace: it moves the old version away before it moves the new one in, and leaves no file between.
             RetrySharing(() =>
             {
                 if (File.Exists(path))
                 {
-                    replacing = true;
-                    File.Replace(temporary, path, backup, ignoreMetadataErrors: true);
+                    File.Copy(path, keeping, overwrite: true);
+                    File.Move(keeping, backup, overwrite: true);
                 }
-                else
-                {
-                    File.Move(temporary, path);
-                }
+
+                File.Move(temporary, path, overwrite: true);
             });
         }
         catch
         {
             TryDelete(temporary);
-
-            // File.Replace can fail after moving the old version to the backup and before putting the new one in place.
-            if (replacing && !File.Exists(path) && File.Exists(backup))
-            {
-                File.Copy(backup, path);
-            }
+            TryDelete(keeping);
 
             throw;
         }
@@ -156,8 +145,7 @@ public static class AtomicFile
     private static bool IsContention(Exception exception) =>
         exception is UnauthorizedAccessException
         || (exception is IOException and not FileNotFoundException and not DirectoryNotFoundException
-            && (exception.HResult & 0xFFFF) is SharingViolation or LockViolation or AccessDenied or FileExists or AlreadyExists
-                or UnableToRemoveReplaced or UnableToMoveReplacement or UnableToMoveReplacementBack);
+            && (exception.HResult & 0xFFFF) is SharingViolation or LockViolation or AccessDenied);
 
     private static void TryDelete(string path)
     {

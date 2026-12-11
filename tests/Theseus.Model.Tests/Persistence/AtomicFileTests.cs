@@ -67,10 +67,60 @@ public class AtomicFileTests
     }
 
     [Test]
-    public void WriteAllText_Throws_AndLeavesTheFileAsItWas_WhenTheFileStaysLocked()
+    public void ReadDuringSaves_TheFileIsAlwaysThere()
     {
+        AtomicFile.WriteAllText(_path, "0");
+        GuardedFile file = new(_path, "the things", StoreFailureMode.ReadOnly);
+        HashSet<FileReadOutcome> read = [];
+
+        Task saving = Task.Run(() =>
+        {
+            for (int save = 1; save <= 100; save++)
+            {
+                AtomicFile.WriteAllText(_path, save.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+        });
+
+        while (!saving.IsCompleted)
+        {
+            read.Add(file.Read().Outcome);
+        }
+
+        Assert.That(saving.Exception, Is.Null);
+        Assert.That(read, Is.EquivalentTo(new[] { FileReadOutcome.Read }));
+    }
+
+    [TestCase("store.json", FileShare.Read, TestName = "StoppedBeforeTheNewVersionTakesItsPlace_TheOldOneAndItsBackupAreWhole")]
+    [TestCase("store.json.bak", FileShare.None, TestName = "StoppedBeforeTheBackupIsReplaced_TheOldVersionIsWhole")]
+    public void StoppedPartWay_TheOldVersionIsWhole(string heldFile, FileShare share)
+    {
+        AtomicFile.WriteAllText(_path, "first");
+        AtomicFile.WriteAllText(_path, "second");
+        FileStream held = new(Path.Combine(_directory, heldFile), FileMode.Open, FileAccess.Read, share);
+        Task saving = Task.Run(() => AtomicFile.WriteAllText(_path, "third"));
+
+        // Held open, the file stops the save at its step, so what is on disk now is what a kill there would leave.
+        Assert.That(SpinWait.SpinUntil(() => Directory.GetFiles(_directory, "*.tmp").Any(file => new FileInfo(file).Length > 0), TimeSpan.FromSeconds(2)), Is.True);
+        Thread.Sleep(100);
+        string old = File.ReadAllText(_path);
+        string? backup = share == FileShare.None ? null : File.ReadAllText(_path + ".bak");
+        held.Dispose();
+        saving.Wait();
+
+        Assert.That(old, Is.EqualTo("second"));
+        Assert.That(backup, Is.Null.Or.EqualTo("second"));
+        Assert.That((File.ReadAllText(_path), File.ReadAllText(_path + ".bak")), Is.EqualTo(("third", "second")));
+    }
+
+    [TestCase("store.json", FileShare.Read)]
+    [TestCase("store.json", FileShare.ReadWrite | FileShare.Delete)]
+    [TestCase("store.json", FileShare.None)]
+    [TestCase("store.json.bak", FileShare.None)]
+    public void WriteAllText_Throws_AndLeavesTheFileAsItWas_WhenAFileStaysHeld(string heldFile, FileShare share)
+    {
+        AtomicFile.WriteAllText(_path, "first");
         AtomicFile.WriteAllText(_path, "kept");
-        using FileStream held = new(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using FileStream held = new(Path.Combine(_directory, heldFile), FileMode.Open, FileAccess.Read, share);
 
         Assert.That(() => AtomicFile.WriteAllText(_path, "lost"), Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
         held.Dispose();
