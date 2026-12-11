@@ -53,9 +53,15 @@ public static class AddToProjectFlow
 
         string name = ProjectMembership.IsSlug(key) ? key : string.Empty;
 
-        if (ask?.Invoke(options, name, chosen) is not { } choice
+        AddToProjectChoice? choice = ask?.Invoke(options, name, chosen);
+
+        if (choice is null
             || readable.FirstOrDefault(reading => string.Equals(reading.Name, choice.Project, StringComparison.OrdinalIgnoreCase))?.File is not { } file)
         {
+            notice = (choice?.Project ?? chosen) is { } project
+                ? $"{title} is not in {project}: no row was written to its project.md."
+                : null;
+
             return null;
         }
 

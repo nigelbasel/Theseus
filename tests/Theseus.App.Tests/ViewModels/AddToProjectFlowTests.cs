@@ -47,6 +47,26 @@ public class AddToProjectFlowTests
     }
 
     [Test]
+    public void AskedFromAProject_ThenCancelled_ItSaysTheCardIsNotInIt()
+    {
+        ProjectFileReading reading = WriteBuildYourMarket(_folder);
+
+        AddToProjectFlow.Ask([reading], "a-card", "A card", "repo", reading.Name, (_, _, _) => null, out string? notice);
+
+        Assert.That(notice, Is.EqualTo($"A card is not in {reading.Name}: no row was written to its project.md."));
+    }
+
+    [Test]
+    public void AChosenProjectThatDoesNotRead_IsSaid()
+    {
+        ProjectFileReading reading = WriteBuildYourMarket(_folder);
+
+        AddToProjectFlow.Ask([reading], "a-card", "A card", "repo", null, (_, _, _) => new AddToProjectChoice("gone", "1.1", "a-card"), out string? notice);
+
+        Assert.That(notice, Is.EqualTo("A card is not in gone: no row was written to its project.md."));
+    }
+
+    [Test]
     public void FromTheBoard_NoProjectIsChosen_AndWithNoProjectThatReads_ItSaysSo()
     {
         ProjectFileReading reading = WriteBuildYourMarket(_folder);
