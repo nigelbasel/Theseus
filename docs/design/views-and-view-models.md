@@ -1200,7 +1200,8 @@ Most dialogs are asked for through a delegate property on the shell or on a chil
 module sets to open a window owned by whichever window is active. The shell never sees a window type, and a test can
 set the delegate to answer for the user. Plain dialogs such as `QuestionWindow` and `TextPromptWindow` take only their
 text. The project view's own control opens the full list of waits. `SplashWindow` runs on a thread of its own so
-start-up progress shows while the window's thread is busy.
+start-up progress shows while the window's thread is busy: the step, how far through it is, and, once a step runs well
+past its usual time, that it has. Usual is the middle of the last ten starts, kept in `start-times.jsonl`.
 
 ### V13. A modeless window opens from a flag
 

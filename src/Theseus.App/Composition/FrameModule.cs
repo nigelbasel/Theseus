@@ -257,7 +257,7 @@ public sealed class FrameModule(StartupState startup)
             window.ContentRendered -= Rendered;
             _visibleAfter = SinceProcessStart();
             startup.Steps.Mark("window drawn", StartupState.StartUp);
-            startup.CloseSplash();
+            startup.Drawn();
         }
     }
 
