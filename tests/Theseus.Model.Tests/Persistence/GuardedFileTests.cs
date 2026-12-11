@@ -85,6 +85,28 @@ public class GuardedFileTests
     }
 
     [Test]
+    public void AFailClosedStore_IsNeverMissingWhileItSaves_AndKeepsItsLastGoodBackup()
+    {
+        AtomicFile.WriteAllText(_path, "[1]");
+        AtomicFile.WriteAllText(_path, "[2]");
+        File.WriteAllText(_path, Bad);
+        GuardedFile file = Guarded(StoreFailureMode.FailClosed);
+        file.Open(Parse);
+        HashSet<FileReadOutcome> read = [];
+
+        Task<bool> saving = Task.Run(() => Enumerable.Range(0, 100).All(_ => file.Write("[3]")));
+
+        while (!saving.IsCompleted)
+        {
+            read.Add(file.Read().Outcome);
+        }
+
+        Assert.That(saving.Result, Is.True);
+        Assert.That(read, Is.EquivalentTo(new[] { FileReadOutcome.Read }));
+        Assert.That(File.ReadAllText(file.BackupPath), Is.EqualTo("[1]"));
+    }
+
+    [Test]
     public void AFailedSave_IsReportedToTheCallerAndTheBoard_AndClearedByTheNextThatSucceeds()
     {
         GuardedFile file = Guarded(StoreFailureMode.ReadOnly);

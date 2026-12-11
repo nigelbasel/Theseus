@@ -102,13 +102,15 @@ public class AtomicFileTests
         // Held open, the file stops the save at its step, so what is on disk now is what a kill there would leave.
         Assert.That(SpinWait.SpinUntil(() => Directory.GetFiles(_directory, "*.tmp").Any(file => new FileInfo(file).Length > 0), TimeSpan.FromSeconds(2)), Is.True);
         Thread.Sleep(100);
-        string old = File.ReadAllText(_path);
-        string? backup = share == FileShare.None ? null : File.ReadAllText(_path + ".bak");
+        string? old = new GuardedFile(_path, "the things", StoreFailureMode.ReadOnly).Read().Text;
+        FileReading backup = new GuardedFile(_path + ".bak", "the backup", StoreFailureMode.ReadOnly).Read();
         held.Dispose();
         saving.Wait();
 
         Assert.That(old, Is.EqualTo("second"));
-        Assert.That(backup, Is.Null.Or.EqualTo("second"));
+        Assert.That((backup.Outcome, backup.Text), Is.EqualTo(share == FileShare.None
+            ? (FileReadOutcome.Unreadable, (string?)null)
+            : (FileReadOutcome.Read, "second")));
         Assert.That((File.ReadAllText(_path), File.ReadAllText(_path + ".bak")), Is.EqualTo(("third", "second")));
     }
 

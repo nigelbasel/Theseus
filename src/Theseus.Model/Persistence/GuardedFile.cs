@@ -131,13 +131,8 @@ public sealed class GuardedFile
 
             try
             {
-                // The unreadable file is kept aside already; replacing it would rotate it over the last good backup.
-                if (IsUnreadable && KeptAside is not null && File.Exists(Path))
-                {
-                    File.Delete(Path);
-                }
-
-                AtomicFile.WriteAllText(Path, contents);
+                // An unreadable file kept aside must not become the backup: that would lose the last good one.
+                AtomicFile.WriteAllText(Path, contents, keepsReplaced: !IsUnreadable || KeptAside is null);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

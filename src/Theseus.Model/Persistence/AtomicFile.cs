@@ -14,6 +14,8 @@ public static class AtomicFile
     private const int SharingViolation = 32;
     private const int LockViolation = 33;
     private const int AccessDenied = 5;
+    private const int FileExists = 80;
+    private const int AlreadyExists = 183;
 
     private static readonly UTF8Encoding Encoding = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly ConcurrentDictionary<string, Lock> Writing = new(StringComparer.OrdinalIgnoreCase);
@@ -25,7 +27,10 @@ public static class AtomicFile
     /// replaced as <c>&lt;name&gt;.bak</c>. The text is flushed to disk before it takes the file's place, so a crash leaves
     /// either the old version or the new one. Throws when it could not be written: a caller is always told.
     /// </summary>
-    public static void WriteAllText(string path, string contents)
+    /// <param name="path">The file.</param>
+    /// <param name="contents">What it is to hold.</param>
+    /// <param name="keepsReplaced">False to leave the backup as it is, when the version replaced is not a good one.</param>
+    public static void WriteAllText(string path, string contents, bool keepsReplaced = true)
     {
         string? directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))
@@ -39,11 +44,11 @@ public static class AtomicFile
         // Two Replace calls on one file would each back up what the other is replacing.
         lock (Writing.GetOrAdd(Path.GetFullPath(path), _ => new Lock()))
         {
-            Replace(path, contents, temporary, backup);
+            Replace(path, contents, temporary, backup, keepsReplaced);
         }
     }
 
-    private static void Replace(string path, string contents, string temporary, string backup)
+    private static void Replace(string path, string contents, string temporary, string backup, bool keepsReplaced)
     {
         string keeping = temporary + ".bak.tmp";
 
@@ -55,16 +60,28 @@ public static class AtomicFile
                 stream.Flush(flushToDisk: true);
             }
 
+            bool isKept = !keepsReplaced;
+
             // Not File.Replace: it moves the old version away before it moves the new one in, and leaves no file between.
             RetrySharing(path, () =>
             {
-                if (File.Exists(path))
+                bool replaces = File.Exists(path);
+
+                if (replaces && !isKept)
                 {
                     File.Copy(path, keeping, overwrite: true);
+
+                    using (FileStream copied = new(keeping, FileMode.Open, FileAccess.Write, FileShare.None))
+                    {
+                        copied.Flush(flushToDisk: true);
+                    }
+
                     File.Move(keeping, backup, overwrite: true);
+                    isKept = true;
                 }
 
-                File.Move(temporary, path, overwrite: true);
+                // A file made since it was looked for is contention, so that it too is kept before it is replaced.
+                File.Move(temporary, path, overwrite: replaces);
             });
         }
         catch
@@ -142,7 +159,7 @@ public static class AtomicFile
                 catch (Exception exception) when (IsContention(exception) && elapsed.Elapsed < WriteRetryLimit)
                 {
                     retries++;
-                    Thread.Sleep(25);
+                    Thread.Sleep(5);
                 }
             }
         }
@@ -159,7 +176,7 @@ public static class AtomicFile
     private static bool IsContention(Exception exception) =>
         exception is UnauthorizedAccessException
         || (exception is IOException and not FileNotFoundException and not DirectoryNotFoundException
-            && (exception.HResult & 0xFFFF) is SharingViolation or LockViolation or AccessDenied);
+            && (exception.HResult & 0xFFFF) is SharingViolation or LockViolation or AccessDenied or FileExists or AlreadyExists);
 
     private static void TryDelete(string path)
     {
