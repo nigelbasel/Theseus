@@ -300,6 +300,12 @@ public sealed class StopRequestStore : IStopRequestStore
 
     private static PendingStopRequest? Parse(string path)
     {
+        // Nearly every look finds nothing, and an exception for each is dear on the window's thread.
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
         try
         {
             return JsonSerializer.Deserialize<PendingStopRequest>(File.ReadAllText(path), TheseusJson.Compact);

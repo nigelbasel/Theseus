@@ -71,12 +71,15 @@ public sealed partial class ShellViewModel
         return null;
     }
 
-    private void EndFinishedCards(DateTimeOffset now, List<DateTimeOffset> waiting)
+    private void EndFinishedCards(DateTimeOffset now, List<DateTimeOffset> waiting,
+        List<(WorkstreamCardViewModel Card, LiveSessionViewModel Session)> idle, SessionFiles files)
     {
         IReadOnlyList<Link> links = Chains?.AllLinks ?? [];
         HashSet<string> leads = ProjectLeadKeys();
+        ILookup<string, DateTimeOffset?> handIns = _stores.CardEvents.All().Where(each => each.Instruction is not null)
+            .ToLookup(each => each.CardKey, each => (DateTimeOffset?)each.AtUtc, StringComparer.OrdinalIgnoreCase);
 
-        foreach ((WorkstreamCardViewModel card, LiveSessionViewModel session) in IdleOnTheBoard())
+        foreach ((WorkstreamCardViewModel card, LiveSessionViewModel session) in idle)
         {
             string sessionId = session.SessionId;
 
@@ -87,13 +90,9 @@ public sealed partial class ShellViewModel
 
             CardEndingFacts facts = new CardEndingFacts(card.Key, card.Workstream.Role, card.Lifecycle, session.StatusSinceUtc, session.StartedUtc, links)
             {
-                LastHandInUtc = _stores.CardEvents.For(card.Key).Where(each => each.Instruction is not null).Select(each => (DateTimeOffset?)each.AtUtc).Max(),
-                SomethingWaits = _stores.StopRequests.Waiting(sessionId) is not null || _stores.StopRequests.Delivered(sessionId) is not null
-                                 || Tells.Waiting.Waiting(sessionId) is not null,
-                QuestionOpen = Questions.Read(sessionId) is not null,
+                LastHandInUtc = handIns[card.Key].Max(),
                 IsLead = leads.Contains(card.Key),
-                ScenariosWrittenUtc = card.Workstream.Role == WorkstreamRole.ScenarioWriter ? new ScenarioFolder(card.Workstream.WorkingDirectory,
-                    unreadable => TheseusLog.Debug("Could not read the scenarios of {Card}: {Reason}", card.Key, unreadable.Message)).LastWrittenUtc() : null,
+                ScenariosWrittenUtc = files.ScenariosWrittenBy(card.Workstream),
             };
 
             if (CardEnding.Decide(facts, now) is not { } reason)
@@ -106,7 +105,8 @@ public sealed partial class ShellViewModel
                 continue;
             }
 
-            if (HasMoreUnderWay(card, sessionId) || StepsFor([card]).FirstOrDefault() is not { } step)
+            // Last, since each reads a file: only a card about to be ended is asked.
+            if (SomethingWaitsFor(sessionId) || Questions.Read(sessionId) is not null || HasMoreUnderWay(card, sessionId) || StepsFor([card]).FirstOrDefault() is not { } step)
             {
                 continue;
             }
@@ -126,23 +126,22 @@ public sealed partial class ShellViewModel
     /// (2.4 W2), after <see cref="TransportResume"/>'s growing delay and up to its cap. A sign-in or a usage limit is never
     /// tried again: only the owner can fix those. A card whose try is due later gives the time to look again.
     /// </summary>
-    private void ResumeAfterTransportErrors(DateTimeOffset now, List<DateTimeOffset> waiting)
+    private void ResumeAfterTransportErrors(DateTimeOffset now, List<DateTimeOffset> waiting,
+        List<(WorkstreamCardViewModel Card, LiveSessionViewModel Session)> idle, SessionFiles files)
     {
         IReadOnlyList<string> unattended = _settings.Read().UnattendedProjects;
 
-        foreach ((WorkstreamCardViewModel card, LiveSessionViewModel session) in IdleOnTheBoard())
+        foreach ((WorkstreamCardViewModel card, LiveSessionViewModel session) in idle)
         {
             string sessionId = session.SessionId;
 
             if (!UnattendedProjects.IsOn(card.Workstream.Project, unattended)
-                || Headless?.Holds(card.Key) == true
-                || _stores.StopRequests.Waiting(sessionId) is not null || _stores.StopRequests.Delivered(sessionId) is not null
-                || Tells.Waiting.Waiting(sessionId) is not null)
+                || Headless?.Holds(card.Key) == true)
             {
                 continue;
             }
 
-            if (TransportError.EndedOn(Theseus.Model.Questions.TranscriptTail.Read(TranscriptLocator.Find(sessionId))) is not { } errorUtc)
+            if (files.TransportErrorOf(sessionId) is not { } errorUtc)
             {
                 _transportTries.Remove(sessionId);
 
@@ -164,7 +163,8 @@ public sealed partial class ShellViewModel
                 continue;
             }
 
-            if (StepsFor([card]).FirstOrDefault() is not { } step
+            if (SomethingWaitsFor(sessionId) || files.TransportErrorNow(sessionId) != errorUtc
+                || StepsFor([card]).FirstOrDefault() is not { } step
                 || !Tells.Queue(card.Key, card.Title, sessionId, TransportResume.Text, now))
             {
                 continue;
@@ -188,6 +188,9 @@ public sealed partial class ShellViewModel
             let session = Sessions.Find(card.Workstream.LastSessionId)
             where string.Equals(session?.Status, "idle", StringComparison.OrdinalIgnoreCase) && !_unconfirmed.Contains(session.SessionId)
             select (card, session)];
+
+    private bool SomethingWaitsFor(string session) => _stores.StopRequests.Waiting(session) is not null
+        || _stores.StopRequests.Delivered(session) is not null || Tells.Waiting.Waiting(session) is not null;
 
     private bool IsLeftAlone(WorkstreamCardViewModel card, string session) =>
         MemberOf(card.Key) is null || IsHeld(card) || ProjectLeadKeys().Contains(card.Key) || Questions.Read(session) is not null

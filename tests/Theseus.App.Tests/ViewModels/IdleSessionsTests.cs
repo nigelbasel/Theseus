@@ -189,6 +189,58 @@ public sealed class IdleSessionsTests
         Assert.That(_typed, Is.EqualTo(new[] { StopRouting.HandInMarker }));
     }
 
+    [Test]
+    public void AnUnattendedSession_WhoseTurnEndedOnANetworkError_IsToldToCarryOn()
+    {
+        Unattend();
+        EndedOnANetworkError();
+
+        Idle("piece", TimeSpan.FromMinutes(2));
+
+        Assert.That(Told(), Does.Contain(TransportResume.Text));
+        Assert.That(Kinds("piece"), Does.Contain(CardEventKind.ToldToCarryOn));
+    }
+
+    [Test]
+    public void ARefresh_ReadsHowAnIdleSessionsTurnEnded_OffTheWindowsThread()
+    {
+        Unattend();
+        Idle("piece", TimeSpan.FromMinutes(2));
+        string reading = string.Empty;
+        _fixture.Shell.Reconcile.ShowReading = step =>
+        {
+            reading = step;
+
+            return new Nothing();
+        };
+        _fixture.Shell.ReadOffThread = read =>
+        {
+            Action apply = read();
+
+            if (reading == "lifecycles")
+            {
+                EndedOnANetworkError();
+            }
+
+            return Task.FromResult(apply);
+        };
+
+        _fixture.Shell.Refresh();
+
+        Assert.That(Told(), Is.Null, "what the transcript said after it was read shows only if the window's thread read it again");
+    }
+
+    private void Unattend() =>
+        _fixture.Settings.Settings = _fixture.Settings.Settings with { UnattendedProjects = ["a-project"] };
+
+    private void EndedOnANetworkError()
+    {
+        string folder = Path.Combine(_fixture.Folders.ClaudeProjects, "a-folder");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, $"{Session}.jsonl"),
+            """{"type":"assistant","isApiErrorMessage":true,"timestamp":"2026-12-10T08:58:00Z","message":{"content":[{"type":"text","text":"API Error: Unable to connect"}]}}""" + "\n");
+    }
+
     private IdleSessions Sessions(ConsoleTypingOutcome woke) => new(new IdleSessionsShell
     {
         Stores = _fixture.Stores,
@@ -247,6 +299,13 @@ public sealed class IdleSessionsTests
     private string? Told() => _fixture.Stores.Tells.Waiting(Session)?.Text;
 
     private IEnumerable<CardEventKind> Kinds(string card) => _fixture.Stores.CardEvents.For(card).Select(each => each.Kind);
+
+    private sealed class Nothing : IDisposable
+    {
+        public void Dispose()
+        {
+        }
+    }
 
     private sealed class AlwaysAlive : ILockLiveness
     {

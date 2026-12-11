@@ -30,6 +30,7 @@ public class WindowThreadBudgetTests
         _shell = new StagedShell(_fixture.Paths);
         _shell.Shell.ReadOffThread = read => Task.Run(read);
         RunASessionOnEachLiveCard();
+        LookAfterIdleSessions();
         _allowed = Allowed();
     }
 
@@ -110,6 +111,26 @@ public class WindowThreadBudgetTests
             {
                 _shell.Fixture.Stores.Questions.Ask(new OwnerQuestion(session, "Which one?", IsGuess: false, _shell.Fixture.Clock.UtcNow));
             }
+        }
+    }
+
+    // As the app does: the hook is in, every project is unattended, and each session has a transcript longer than is read.
+    private void LookAfterIdleSessions()
+    {
+        _shell.Fixture.InstallHook();
+        _shell.Shell.RunsChecksItself = true;
+        _shell.Fixture.Settings.Settings = _shell.Fixture.Settings.Settings with
+        {
+            UnattendedProjects = [.. Enumerable.Range(0, SyntheticDataFolder.ProjectCount).Select(project => $"project-{project}")],
+        };
+        string folder = Path.Combine(_shell.Fixture.Folders.ClaudeProjects, "a-folder");
+        Directory.CreateDirectory(folder);
+        string said = $$$"""{"type":"assistant","timestamp":"2026-06-01T08:00:00Z","message":{"content":[{"type":"text","text":"{{{new string('x', 2000)}}}"}]}}""";
+        string transcript = string.Join('\n', Enumerable.Repeat(said, 200));
+
+        foreach (string session in _fixture.LiveKeys.Select(SyntheticDataFolder.SessionOf))
+        {
+            File.WriteAllText(Path.Combine(folder, $"{session}.jsonl"), transcript);
         }
     }
 
