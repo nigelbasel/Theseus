@@ -114,6 +114,27 @@ public class AtomicFileTests
         Assert.That((File.ReadAllText(_path), File.ReadAllText(_path + ".bak")), Is.EqualTo(("third", "second")));
     }
 
+    [Test]
+    public void AVersionSavedElsewhere_WhileASaveRetries_BecomesTheBackup()
+    {
+        AtomicFile.WriteAllText(_path, "old");
+        GuardedFile backup = new(_path + ".bak", "the backup", StoreFailureMode.ReadOnly);
+        FileStream held = new(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        Task saving = Task.Run(() => AtomicFile.WriteAllText(_path, "new"));
+        Assert.That(SpinWait.SpinUntil(() => backup.Read().Text == "old", TimeSpan.FromSeconds(2)), Is.True);
+
+        using (FileStream elsewhere = new(_path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            elsewhere.Write("saved elsewhere"u8);
+        }
+
+        Assert.That(SpinWait.SpinUntil(() => backup.Read().Text == "saved elsewhere", TimeSpan.FromSeconds(1)), Is.True);
+        held.Dispose();
+        saving.Wait();
+
+        Assert.That((File.ReadAllText(_path), File.ReadAllText(_path + ".bak")), Is.EqualTo(("new", "saved elsewhere")));
+    }
+
     [TestCase("store.json", FileShare.Read)]
     [TestCase("store.json", FileShare.ReadWrite | FileShare.Delete)]
     [TestCase("store.json", FileShare.None)]

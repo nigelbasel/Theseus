@@ -27,8 +27,6 @@ public static class AtomicFile
     /// replaced as <c>&lt;name&gt;.bak</c>. The text is flushed to disk before it takes the file's place, so a crash leaves
     /// either the old version or the new one. Throws when it could not be written: a caller is always told.
     /// </summary>
-    /// <param name="path">The file.</param>
-    /// <param name="contents">What it is to hold.</param>
     /// <param name="keepsReplaced">False to leave the backup as it is, when the version replaced is not a good one.</param>
     public static void WriteAllText(string path, string contents, bool keepsReplaced = true)
     {
@@ -60,14 +58,15 @@ public static class AtomicFile
                 stream.Flush(flushToDisk: true);
             }
 
-            bool isKept = !keepsReplaced;
+            FileStamp? kept = null;
 
             // Not File.Replace: it moves the old version away before it moves the new one in, and leaves no file between.
             RetrySharing(path, () =>
             {
                 bool replaces = File.Exists(path);
+                FileStamp replaced = Stamp(path);
 
-                if (replaces && !isKept)
+                if (replaces && keepsReplaced && replaced != kept)
                 {
                     File.Copy(path, keeping, overwrite: true);
 
@@ -77,7 +76,7 @@ public static class AtomicFile
                     }
 
                     File.Move(keeping, backup, overwrite: true);
-                    isKept = true;
+                    kept = replaced;
                 }
 
                 // A file made since it was looked for is contention, so that it too is kept before it is replaced.
