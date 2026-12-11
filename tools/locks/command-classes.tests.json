@@ -15,6 +15,8 @@
   { "command": "dotnet test Fabrikam.Api.Mcp.Tests", "classes": [] },
   { "command": "dotnet test Fabrikam.Contacts.UnitTests", "classes": [] },
   { "command": "dotnet build Theseus.slnx -c Debug", "classes": [] },
-  { "command": "dotnet test Theseus.slnx --no-build", "classes": [] },
+  { "command": "dotnet test Theseus.slnx --no-build", "classes": ["theseus-suite"] },
+  { "command": "dotnet test tests/Theseus.App.Tests --no-build", "classes": ["theseus-suite"] },
+  { "command": "dotnet build tests/Theseus.App.Tests", "classes": [] },
   { "command": "dotnet build src/Fabrikam.Api/Fabrikam.Api.csproj", "classes": [] }
 ]

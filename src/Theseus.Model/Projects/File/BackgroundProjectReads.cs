@@ -1,4 +1,4 @@
-using Theseus.Model.Diagnostics;
+﻿using Theseus.Model.Diagnostics;
 
 namespace Theseus.Model.Projects;
 
@@ -20,6 +20,7 @@ public sealed class BackgroundProjectReads
     private ProjectMembers? _rememberedMembers;
     private bool _hasRequested;
     private bool _stale;
+    private Task _cleared = Task.CompletedTask;
     private readonly HashSet<string> _staleProjects = new(StringComparer.OrdinalIgnoreCase);
     private bool _hasPending;
     private string? _pending;
@@ -118,7 +119,12 @@ public sealed class BackgroundProjectReads
         }
 
         Current = [.. Current.Select(each => string.Equals(each.Name, reading.Name, StringComparison.OrdinalIgnoreCase) ? reading : each)];
-        _pieceIds?.Update(Current);
+
+        if (_pieceIds?.GiveIds(Current) == true)
+        {
+            Task.Run(_pieceIds.Save);
+        }
+
         _members = WithIds(ProjectMembers.From(Current));
         History.Remember(_members);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -152,7 +158,9 @@ public sealed class BackgroundProjectReads
         if (key is null)
         {
             _staleProjects.Clear();
-            Landed([]);
+            // A later read is kept after this, so what is remembered is always the latest.
+            _cleared = _cleared.ContinueWith(_ => Kept([]), TaskScheduler.Default);
+            Landed([], ProjectMembers.From([]));
 
             return;
         }
@@ -162,9 +170,9 @@ public sealed class BackgroundProjectReads
         string[] only = due ? [] : [.. _staleProjects];
         _staleProjects.Clear();
 
-        Task.Run(() => only.Length == 0 ? ReadSafely(key) : ReadSafely(key, only, before)).ContinueWith(task => _post(() =>
+        _cleared.ContinueWith(_ => Kept(only.Length == 0 ? ReadSafely(key) : ReadSafely(key, only, before)), TaskScheduler.Default).ContinueWith(task => _post(() =>
         {
-            Landed(task.Result);
+            Landed(task.Result.Readings, task.Result.Members);
             IsReading = false;
 
             if (_hasPending)
@@ -219,14 +227,22 @@ public sealed class BackgroundProjectReads
         }
     }
 
-    // A read landed: what reads now is remembered for the next run's first seconds.
-    private void Landed(IReadOnlyList<ProjectFileReading> readings)
+    // With the read, off the caller's thread: the pieces get their ids, and what reads now is remembered for the next run's
+    // first seconds, so the read lands without touching the disk.
+    private (IReadOnlyList<ProjectFileReading> Readings, ProjectMembers Members) Kept(IReadOnlyList<ProjectFileReading> readings)
+    {
+        _pieceIds?.Update(readings);
+        ProjectMembers members = WithIds(ProjectMembers.From(readings));
+        _remembered?.Remember(WithIds(ProjectUpdate.KeepBroken(members, _remembered.Load(), readings)));
+
+        return (readings, members);
+    }
+
+    private void Landed(IReadOnlyList<ProjectFileReading> readings, ProjectMembers members)
     {
         HasLanded = true;
-        _pieceIds?.Update(readings);
-        _members = WithIds(ProjectMembers.From(readings));
+        _members = members;
         History.Remember(_members);
-        _remembered?.Remember(WithIds(ProjectUpdate.KeepBroken(_members, _remembered.Load(), readings)));
         Current = readings;
         Changed?.Invoke(this, EventArgs.Empty);
     }

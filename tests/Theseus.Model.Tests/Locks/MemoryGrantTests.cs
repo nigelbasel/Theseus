@@ -92,6 +92,54 @@ public class MemoryGrantTests
     }
 
     [Test]
+    public void MemoryOneRunHasTaken_IsNotCountedAsTakenByTheRunsGrantedBesideIt()
+    {
+        _memory.Free = 24 * Gb;
+
+        foreach (string who in new[] { "Board card", "Links card", "Locks card" })
+        {
+            Assert.That(AskForTheseusSuite(who).Status, Is.EqualTo(LockStatus.Granted));
+        }
+
+        _memory.Free = 20 * Gb;
+
+        Assert.That(AskForTheseusSuite("Window card").Status, Is.EqualTo(LockStatus.Waiting),
+            "20 free less the 8 two runs have still to take leaves 12, below 12 + 4");
+    }
+
+    [Test]
+    public void ATheseusSuite_RunsBesideTheTestsLock_AndBesideAnother()
+    {
+        Ask("KITE-1190", "Api.Contacts.Tests");
+
+        Assert.That(AskForTheseusSuite("Board card").Status, Is.EqualTo(LockStatus.Granted));
+        Assert.That(AskForTheseusSuite("Links card").Status, Is.EqualTo(LockStatus.Granted));
+    }
+
+    [Test]
+    public void ATheseusSuite_IsHeldBack_WhileRunningSuitesAreExpectedToTakeTheMemory()
+    {
+        _memory.Free = 19 * Gb;
+        HoldWithProcess("KITE-1190", "Api.Contacts.Tests", 20036, @"C:\work\one");
+
+        LockAnswer suite = AskForTheseusSuite("Board card");
+
+        Assert.That(suite.Status, Is.EqualTo(LockStatus.Waiting));
+        Assert.That(suite.Detail, Does.Contain("held back for memory"));
+    }
+
+    [Test]
+    public void ATheseusSuite_IsNotHeldAlone_UnderATableSavedBeforeItsResourceWasKnown()
+    {
+        ResourceTable saved = new(ResourceTable.SeedRules);
+        _book = Open(saved);
+        Ask("KITE-1190", "Api.Contacts.Tests");
+
+        Assert.That(AskForTheseusSuite("Board card").Status, Is.EqualTo(LockStatus.Granted));
+        Assert.That(_book.NeedsRuling(), Is.Empty);
+    }
+
+    [Test]
     public void ASessionHold_IsNotHeldBackForMemory()
     {
         _memory.Free = 2 * Gb;
@@ -168,6 +216,10 @@ public class MemoryGrantTests
         _book.Request(new LockRequest(scope is null ? LockNames.Tests : string.Empty, who, purpose, HoldMode.Process, folder,
             Scope: scope is null ? null : ScopeText.Parse(System.Text.Json.Nodes.JsonValue.Create(scope))));
 
+    private LockAnswer AskForTheseusSuite(string who) =>
+        _book.Request(new LockRequest(string.Empty, who, "App tests", HoldMode.Process, @"C:\work\theseus",
+            Command: "dotnet test tests/Theseus.App.Tests --no-build"));
+
     private string HoldWithProcess(string who, string purpose, int processId, string folder)
     {
         LockAnswer answer = Ask(who, purpose, folder, scope: "sql-containers=1");
@@ -177,11 +229,12 @@ public class MemoryGrantTests
         return answer.Token!;
     }
 
-    private LockBook Open() =>
+    private LockBook Open(ResourceTable? table = null) =>
         new(new LockStateStore(Path.Combine(_directory, "locks.json")),
             new LockHistory(Path.Combine(_directory, "locks-history.jsonl")),
             _liveness,
             _clock,
+            table: table,
             memory: _memory,
             memoryRule: () => _rule);
 
