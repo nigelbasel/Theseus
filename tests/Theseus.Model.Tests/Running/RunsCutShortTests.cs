@@ -14,6 +14,8 @@ public class RunsCutShortTests
     private readonly List<int> _ended = [];
     private string _folder = null!;
     private string? _processStart;
+    private Func<bool> _ends = () => true;
+    private readonly List<string> _refused = [];
     private readonly FixedClock _clock = new(new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.Zero));
 
     [SetUp]
@@ -21,6 +23,8 @@ public class RunsCutShortTests
     {
         _processes.Clear();
         _ended.Clear();
+        _refused.Clear();
+        _ends = () => true;
         _processStart = "started then";
         _folder = Directory.CreateTempSubdirectory("theseus-cut-short").FullName;
     }
@@ -43,7 +47,13 @@ public class RunsCutShortTests
             InBackground = work => work(),
             Ended = ended,
             StartOf = _ => _processStart,
-            EndLeftBehind = _ended.Add,
+            EndLeftBehind = process =>
+            {
+                _ended.Add(process);
+
+                return _ends();
+            },
+            Refused = (_, detail) => _refused.Add(detail),
         };
 
     private static HeadlessSubmission Submission() =>
@@ -150,6 +160,65 @@ public class RunsCutShortTests
 
         Assert.That(_ended, Is.EqualTo(new[] { 4242 }));
         Assert.That(_processes, Has.Count.EqualTo(2));
+    }
+
+    [TestCase("{}")]
+    [TestCase("{\"Start\":null}")]
+    [TestCase("{\"Start\":{\"RunId\":\"7d1c7f0e-3c52-4a0e-9a55-0e3c1f1b7a11\",\"Workstream\":\"card\"}}")]
+    [TestCase("not json")]
+    public void ADamagedLine_NeitherStopsACardStarting_NorHidesTheRunAfterIt(string line)
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "runs"));
+        File.WriteAllText(Path.Combine(_folder, "runs", "begun.jsonl"), line + "\n");
+        CutShort();
+
+        Theseus().Submit(Submission());
+
+        Assert.That(_processes, Has.Count.EqualTo(2));
+        Assert.That(Ledger().Read().Select(run => run.Tokens.Counted), Does.Contain(100));
+    }
+
+    [Test]
+    public void WhileItsProcessCannotBeEnded_ItIsNotRecorded_AndItsCardIsRefused()
+    {
+        CutShort();
+        _ends = () => throw new System.ComponentModel.Win32Exception("access denied");
+        HeadlessRunner next = Theseus();
+
+        next.Submit(Submission());
+
+        Assert.That(_processes, Has.Count.EqualTo(1));
+        Assert.That(Ledger().Read(), Is.Empty);
+        Assert.That(_refused.Single(), Does.Contain("process 4242"));
+        Assert.That(next.Running, Is.Zero);
+    }
+
+    [Test]
+    public void WhileItsProcessHasNotExited_ItsCardIsRefused_AndStartsOnceItHas()
+    {
+        CutShort();
+        _ends = () => false;
+        HeadlessRunner next = Theseus();
+        next.Submit(Submission());
+        _ends = () => true;
+
+        next.Submit(Submission());
+
+        Assert.That(_refused, Has.Count.EqualTo(1));
+        Assert.That(_processes, Has.Count.EqualTo(2));
+        Assert.That(Ledger().Read().Single().Outcome, Is.EqualTo(RunOutcome.CutShort));
+    }
+
+    [Test]
+    public void ARunOfThisTheseus_IsNotTakenForOneCutShort()
+    {
+        HeadlessRunner runner = Theseus();
+        runner.Submit(Submission());
+
+        runner.RecordRunsCutShort();
+
+        Assert.That(_ended, Is.Empty);
+        Assert.That(Ledger().Read(), Is.Empty);
     }
 
     [Test]

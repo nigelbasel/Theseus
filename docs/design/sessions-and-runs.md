@@ -544,8 +544,20 @@ classDiagram
         +InterruptAsync(workstream)
         +ToolCalled(sessionId, tool)
         +Tick()
+        +RecordRunsCutShort()
         +Action Tripped
         +Action Ended
+    }
+    class RunsCutShort {
+        +Began(HeadlessRun, processId)
+        +RecordEach(recorded)
+        +ProcessStillGoingFor(workstream) processId
+    }
+    class RunUnderWay {
+        HeadlessRunStart Start
+        StartedUtc
+        ProcessId
+        ProcessStart
     }
     class HeadlessQueue {
         +Cap
@@ -566,6 +578,7 @@ classDiagram
         +AskToStop() bool
         +Interrupt(outcome, now)
         +Ended(exitCode, now, madeProgress) RunRecord
+        +CutShort(lastHeard) RunRecord
         +bool HitCostCap
     }
     class HeadlessRunStart {
@@ -590,6 +603,10 @@ classDiagram
     class RunLedger
     HeadlessRunner --> HeadlessQueue
     HeadlessRunner --> IRunLedger
+    HeadlessRunner --> RunsCutShort
+    RunsCutShort --> IRunLedger
+    RunsCutShort o-- RunUnderWay : begun.jsonl
+    RunsCutShort ..> HeadlessRun : replays its output
     HeadlessRunner ..> HeadlessSubmission
     HeadlessRunner o-- HeadlessRun : one per active card
     HeadlessRun --> HeadlessRunStart
@@ -651,6 +668,7 @@ classDiagram
         Failed
         OverTime
         Interrupted
+        CutShort
     }
     class RunReason {
         <<enumeration>>
@@ -972,7 +990,7 @@ stateDiagram-v2
     [*] --> Queued: no free slot
     [*] --> Starting: a free slot
     Queued --> Starting: a slot frees
-    Starting --> Refused: budget spent or cannot prepare
+    Starting --> Refused: budget spent, cannot prepare, or the run cut short is still going
     Starting --> Running: process started, prompt written
     Starting --> Ended: process would not start
     Running --> StopAsked: past the stop share, or the user stops it
@@ -982,6 +1000,8 @@ stateDiagram-v2
     Interrupting --> Ended: exits, or ended
     Ending --> Ended
     Running --> Ended: exits by itself
+    Running --> CutShort: Theseus closes
+    CutShort --> [*]: recorded at the next start, its process ended
     Ended --> HandoffRun: stopped at its cost cap
     HandoffRun --> Judged: exits
     Ended --> Judged
@@ -1500,23 +1520,33 @@ anything, so a run that spent money and changed nothing counts towards the break
 ```mermaid
 sequenceDiagram
     participant HR as HeadlessRunner
+    participant Cut as RunsCutShort
     participant Begun as begun.jsonl
     participant Ledger as RunLedger
     participant OS as Windows
     Note over HR,Begun: while a run goes
-    HR->>Begun: Append(RunUnderWay), its process and when that started
+    HR->>Cut: Began(run, processId)
+    Cut->>Begun: Append(RunUnderWay), its process and when that started
     Note over HR,OS: Theseus closes, then starts again
-    HR->>Begun: Read, every run begun
-    HR->>Ledger: Read, every run ended
+    HR->>Cut: RecordEach, at start-up and before a run begins
+    Cut->>Ledger: Read, every run ended
+    Cut->>Begun: Read, every run begun
     loop each begun run the ledger has no end for
-        HR->>OS: end its process, if it is still that one
-        HR->>HR: replay its kept output for its cost and tokens
-        HR->>Ledger: Append(RunRecord), outcome CutShort
+        Cut->>OS: end its process, if it is still that one, and wait up to 5 s
+        alt it has ended
+            Cut->>Cut: replay its kept output for its cost and tokens
+            Cut->>Ledger: Append(RunRecord), outcome CutShort
+            Cut->>HR: recorded
+        else it has not
+            Cut->>Cut: not recorded, so tried again next time
+            Note over HR,Cut: its card is refused a run meanwhile
+        end
     end
 ```
 
-A run cut short is recorded before any new run starts, so one card never has two processes in one session. The breakers
-do not count it: how it would have ended is not known.
+A run cut short is dealt with before any new run starts, and its card is refused one while its process is still going, so
+one card never has two processes in one session. A begun run that cannot be read or recorded holds up no other run. The
+breakers do not count a run cut short: how it would have ended is not known.
 
 ### A headless run waits in the queue
 

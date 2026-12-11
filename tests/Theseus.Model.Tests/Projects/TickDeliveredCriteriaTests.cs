@@ -50,6 +50,8 @@ public class TickDeliveredCriteriaTests
     [TestCase("Delivers: 1.1.1, 1.1.2", false)]
     [TestCase("Delivers: none (part 1 of 4)", false)]
     [TestCase("Delivers: all of the brief", true)]
+    [TestCase("Delivers: 1.1.1, 1.1.5-2", true)]
+    [TestCase("Delivers: 1.1.1-101", true)]
     [TestCase("# Report\n\nIt built 1.1.1.", true)]
     public void AReport_SaysWhetherItsDeliversLineCanBeRead(string report, bool unreadable)
     {

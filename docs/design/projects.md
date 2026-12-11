@@ -29,7 +29,7 @@ flowchart TD
         Pieces["Pieces: PieceOfWork, StageNode, PieceTree"]
         Gates["Gates: SpecGates, ReportGate, stores"]
         Life["Lifecycle: overview, waits, start requests"]
-        Uses["UseCases: AcceptFinishedReport,<br/>ProjectRun, StepCheckStart, StepCheckEnd"]
+        Uses["UseCases: AcceptReport,<br/>ProjectRun, StepCheckStart, StepCheckEnd"]
         Checks["Checks: CheckHistory, StepCheckRecords"]
     end
     Mcp["Model/Mcp: ProjectTools, CheckTools"]
@@ -75,7 +75,7 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | [Sending a spec back](#sending-a-spec-back) | the card told why |
 | [Checking a coding step](#checking-a-coding-step) | review and tests cards, passes, and giving up |
 | [A report between steps is accepted by Theseus](#a-report-between-steps-is-accepted-by-theseus) | after checks converge and diagrams draw |
-| [Accepting the finished report](#accepting-the-finished-report) | delivered criteria ticked, the objective marked Done |
+| [Accepting a report](#accepting-a-report) | delivered criteria ticked, the objective marked Done |
 | [Sending a report back](#sending-a-report-back) | the link reopened and the card told |
 | [A session asks to start a paused card](#a-session-asks-to-start-a-paused-card) | the user allows, refuses, or the request lapses |
 | [A card is named by two projects](#a-card-is-named-by-two-projects) | the clash and keeping it in one |
@@ -92,7 +92,7 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | `src/Theseus.Model/Projects/Checks` | review and tests passes on a coding step, verifier cards |
 | `src/Theseus.Model/Projects/Lifecycle` | the project overview and its waits, start requests, start, stop and close |
 | `src/Theseus.Model/Projects/Changes` | the changes a project makes to itself, what it decided about each, and its typed refusals in words |
-| `src/Theseus.Model/Projects/UseCases` | accepting a finished report, ticking delivered criteria, starting and stopping a project, step checks |
+| `src/Theseus.Model/Projects/UseCases` | accepting a report, ticking delivered criteria, starting and stopping a project, step checks |
 | `src/Theseus.Model/Projects/OverviewReports` | the overview report, in Markdown and PDF |
 | `src/Theseus.Model/Projects/Holdouts` | which cards may write to a holdout folder |
 | `src/Theseus.Model/Duties/UseCases/ProjectClosing.cs` | closing and reopening a project, which pauses and resumes its duties |
@@ -1432,7 +1432,7 @@ Theseus accepts a report on the user's behalf only between two steps of one obje
 checks have converged, and never with a diagram that does not draw. When the checks converge later, `ChecksPassed`
 runs the same path.
 
-### Accepting the finished report
+### Accepting a report
 
 ```mermaid
 sequenceDiagram
@@ -1440,7 +1440,7 @@ sequenceDiagram
     participant Window as ReportWindowViewModel
     participant Desk as ReportDesk
     participant Shell as ShellViewModel
-    participant Accept as AcceptFinishedReport
+    participant Accept as AcceptReport
     participant Ticks as TickDeliveredCriteria
     participant Repo as ProjectFileRepository
     User->>Window: Accept
@@ -1452,7 +1452,7 @@ sequenceDiagram
     Ticks->>Shell: WriteProjectFile, tick each, the report as evidence
     Accept->>Shell: WriteProjectFile, mark Done if all are ticked
     Shell->>Repo: Apply each edit
-    Accept-->>Desk: FinishedReportOutcome
+    Accept-->>Desk: AcceptedReportOutcome
     alt Done
         Desk->>User: Notice, objective Done, criteria ticked
     else some not ticked
@@ -1460,11 +1460,18 @@ sequenceDiagram
     else the file refused
         Desk->>User: Notice, accepted but not marked Done
     end
+    opt the Delivers line cannot be read
+        Desk->>User: Notice, nothing was ticked
+    end
+    opt it names a criterion the plan does not have
+        Desk->>User: Notice, which one
+    end
 ```
 
 The report's opening names what it delivered, as `Delivers:` followed by criteria numbers. The user's acceptance of a
-report ticks exactly those, each with the report as its evidence. A criterion already ticked keeps its own evidence, a number
-the file does not have is reported, never guessed, a line that cannot be read is said on the board, and the objective is marked Done only when every criterion is ticked.
+report ticks exactly those, each with the report as its evidence. A criterion already ticked keeps its own evidence. A
+number the file does not have is reported, never guessed, and a line that cannot be read is said on the board. The
+objective is marked Done only when every criterion is ticked.
 
 ### Sending a report back
 

@@ -23,8 +23,7 @@ public sealed class HeadlessRunner
     private readonly IClock _clock;
     private readonly Func<ProcessStartRequest, Action<string>, Action<int>, IHeadlessProcess> _start;
     private readonly string _logFolder;
-    private readonly JsonLinesLog<RunUnderWay> _begun;
-    private readonly Lazy<int> _cutShort;
+    private readonly RunsCutShort _cutShort;
     private readonly TimeZoneInfo _zone;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Active> _active = new(StringComparer.OrdinalIgnoreCase);
@@ -58,8 +57,9 @@ public sealed class HeadlessRunner
         _clock = clock;
         _start = start;
         _logFolder = logFolder;
-        _begun = new JsonLinesLog<RunUnderWay>(Path.Combine(logFolder, "begun.jsonl"));
-        _cutShort = new Lazy<int>(RecordCutShort);
+        _cutShort = new RunsCutShort(ledger, new JsonLinesLog<RunUnderWay>(Path.Combine(logFolder, "begun.jsonl")), OutputOf,
+            process => StartOf(process), process => EndLeftBehind(process),
+            (failed, said) => TheseusLog.Warning(failed, "{Said}", said));
         _zone = zone ?? TimeZoneInfo.Local;
         _queue = new HeadlessQueue(settings().MaxHeadlessRuns);
 
@@ -86,7 +86,7 @@ public sealed class HeadlessRunner
 
     public Func<int, string?> StartOf { get; init; } = _ => null;
 
-    public Action<int> EndLeftBehind { get; init; } = _ => { };
+    public Func<int, bool> EndLeftBehind { get; init; } = _ => true;
 
     /// <summary>
     /// Runs a run's process start and each write to its stdin away from the caller, so a child slow to start or to read
@@ -335,69 +335,11 @@ public sealed class HeadlessRunner
         }
     }
 
-    public void RecordRunsCutShort() => _ = _cutShort.Value;
-
-    private int RecordCutShort()
+    public void RecordRunsCutShort() => _cutShort.RecordEach(record =>
     {
-        HashSet<Guid> recorded = [.. _ledger.Read().Select(run => run.RunId)];
-        List<RunUnderWay> left = [.. _begun.Read().Where(run => !recorded.Contains(run.Start.RunId))];
-
-        foreach (RunUnderWay run in left)
-        {
-            EndIfStillGoing(run);
-            Record(run);
-        }
-
-        return left.Count;
-    }
-
-    private void EndIfStillGoing(RunUnderWay run)
-    {
-        if (run.ProcessStart is null || StartOf(run.ProcessId) != run.ProcessStart)
-        {
-            return;
-        }
-
-        try
-        {
-            TheseusLog.Information("Ending process {Process}, the headless run of {Workstream} that Theseus left behind when it closed",
-                run.ProcessId, run.Start.Workstream);
-            EndLeftBehind(run.ProcessId);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception or AggregateException)
-        {
-            TheseusLog.Warning(exception, "Could not end process {Process}", run.ProcessId);
-        }
-    }
-
-    private void Record(RunUnderWay run)
-    {
-        string log = LogOf(run.Start.RunId);
-        HeadlessRun replayed = new(run.Start, new NoInput(), run.StartedUtc);
-        RunRecord record;
-
-        try
-        {
-            bool hasOutput = File.Exists(log);
-
-            foreach (string line in hasOutput ? File.ReadLines(log, Utf8) : [])
-            {
-                replayed.Observe(line);
-            }
-
-            record = replayed.CutShort(hasOutput ? File.GetLastWriteTimeUtc(log) : run.StartedUtc);
-            _ledger.Append(record);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            TheseusLog.Error(exception, "Could not record the headless run of {Workstream} that was going when Theseus closed", run.Start.Workstream);
-
-            return;
-        }
-
         lock (_gate)
         {
-            _lastLogs[record.Workstream] = log;
+            _lastLogs[record.Workstream] = LogOf(record.RunId);
 
             if (!record.IsHandoffRun)
             {
@@ -409,6 +351,13 @@ public sealed class HeadlessRunner
             record.Workstream, record.CostUsd is { } cost ? Money.Usd(cost) : "not reported", record.Tokens.Counted);
         Ended?.Invoke(record);
         Raise();
+    });
+
+    private RunOutput OutputOf(Guid runId)
+    {
+        string log = LogOf(runId);
+
+        return File.Exists(log) ? new RunOutput(File.ReadLines(log, Utf8), File.GetLastWriteTimeUtc(log)) : new RunOutput([], null);
     }
 
     private string LogOf(Guid runId) => Path.Combine(_logFolder, $"{runId:N}.jsonl");
@@ -429,10 +378,15 @@ public sealed class HeadlessRunner
         Active? active;
         ProcessStartRequest? request;
 
-        RecordRunsCutShort();
-
         try
         {
+            RecordRunsCutShort();
+
+            if (_cutShort.ProcessStillGoingFor(key) is { } left)
+            {
+                throw new InvalidOperationException($"the run Theseus left going when it closed has not ended (process {left})");
+            }
+
             (active, request) = Prepare(submission, isHandoffRun, handoffPrompt);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
@@ -473,7 +427,7 @@ public sealed class HeadlessRunner
             IHeadlessProcess process = _start(request, line => Line(active, line), code => Exited(active, code));
             active.Process = process;
             active.Input.Attach(process);
-            _begun.Append(new RunUnderWay(active.Run.Start, active.Run.StartedUtc, process.ProcessId, StartOf(process.ProcessId)));
+            _cutShort.Began(active.Run, process.ProcessId);
 
             TheseusLog.Information(
                 "Started {Workstream} headless as {Mode}: run {Run}, session {Session}, process {Process}, cost cap {Cap}, log {Log}",

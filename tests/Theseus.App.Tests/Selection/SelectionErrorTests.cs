@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Theseus.App.Controls.Selection;
@@ -23,6 +24,17 @@ public class SelectionErrorTests
         TextBlock text = new() { Text = "Words" };
 
         Assert.That(IsSelecting(() => new TextBlockPiece(text).DrawnIn(null!, 0, 3).ToList()), Is.True);
+    }
+
+    [TestCase("TextEditorMouse", "MoveFocusToUiScope", true)]
+    [TestCase("TextEditorSelection", "_ClearSuggestedX", true)]
+    [TestCase("TextEditorTyping", "_FlushPendingInputItems", false)]
+    public void AnErrorInATextBoxOfWpfs_IsOneOnlyWhereItSelects(string type, string method, bool isSelecting)
+    {
+        MethodInfo fails = typeof(TextBox).Assembly.GetType($"System.Windows.Documents.{type}", throwOnError: true)!
+            .GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic)!;
+
+        Assert.That(IsSelecting(() => fails.Invoke(null, [null])), Is.EqualTo(isSelecting));
     }
 
     [Test]

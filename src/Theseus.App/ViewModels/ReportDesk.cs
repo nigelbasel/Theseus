@@ -10,7 +10,7 @@ namespace Theseus.App.ViewModels;
 
 /// <summary>
 /// Where reports are read and decided. Each opens in the Report window; the gate rule says whether the user decides it
-/// there or Theseus accepts it between steps. Accepting an objective's finished report ticks what it delivered and marks
+/// there or Theseus accepts it between steps. A report the user accepts ticks what it delivered and marks
 /// the objective Done once every criterion is ticked; sending a report or a spec back needs a reason, which goes to the card as its next instruction.
 /// On the UI thread.
 /// </summary>
@@ -145,15 +145,22 @@ public sealed class ReportDesk
         int left = objective.Criteria.Count - objective.TickedCount;
         List<string> said = [];
 
-        if (link.SatisfiedBy != LinkBook.AcceptedBetweenSteps && Read(report.Document) is { } text)
+        if (link.SatisfiedBy != LinkBook.AcceptedBetweenSteps)
         {
-            if (new DeliveredCriteria(text).IsUnreadable)
+            string text = Read(report.Document) ?? string.Empty;
+            (string ticked, int? notTicked) = TickDelivered(place.Project, objective, report.Document, text);
+            bool isUnreadable = new DeliveredCriteria(text).IsUnreadable;
+
+            if (isUnreadable)
             {
                 said.Add($"{_shell.TitleOf(link.From)}'s report was accepted, but its Delivers line cannot be read, so nothing was ticked: {report.Document}");
             }
 
-            (string ticked, int? notTicked) = TickFinished(place.Project, objective, report.Document, text);
-            said.Add(ticked);
+            if (!isUnreadable || notTicked is not > 0)
+            {
+                said.Add(ticked);
+            }
+
             left = notTicked ?? left;
         }
 
@@ -169,11 +176,11 @@ public sealed class ReportDesk
         }
     }
 
-    private (string Said, int? NotTicked) TickFinished(string project, ProjectObjective objective, string document, string text)
+    private (string Said, int? NotTicked) TickDelivered(string project, ProjectObjective objective, string document, string text)
     {
         try
         {
-            FinishedReportOutcome outcome = new AcceptFinishedReport(_shell.WriteProjectFile, _shell.PieceEvents())
+            AcceptedReportOutcome outcome = new AcceptReport(_shell.WriteProjectFile, _shell.PieceEvents())
                 .Accepted(project, objective.Number, document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime));
             string ticked = outcome.Ticks.Ticked.Count.ToString(CultureInfo.InvariantCulture);
             string missing = outcome.Ticks.NotFound.Count == 0

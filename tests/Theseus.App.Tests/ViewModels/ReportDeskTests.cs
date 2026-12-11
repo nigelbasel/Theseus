@@ -189,6 +189,7 @@ public class ReportDeskTests
     public void AnAcceptedReport_StartsNothing_WhenItsObjectiveHasNothingLeft()
     {
         _reading = Reading("- [x] One.\n  - Evidence: seen");
+        _plan = Plan("- [x] One.\n  - Evidence: seen");
 
         Desk().Confirmed(AcceptedByTheUser());
 
@@ -222,6 +223,15 @@ public class ReportDeskTests
         Desk().Confirmed(link);
 
         Assert.That(_notices.Single(), Does.Contain("First step's report was accepted, but its Delivers line cannot be read"));
+        Assert.That(_notices.Single(), Does.Not.Contain("criteria ticked from the report"), "said once");
+    }
+
+    [Test]
+    public void AnAcceptedReport_WhoseDocumentIsMissing_SaysSo()
+    {
+        Desk().Confirmed(AcceptedByTheUser());
+
+        Assert.That(_notices.Single(), Does.Contain("its Delivers line cannot be read, so nothing was ticked"));
     }
 
     [Test]

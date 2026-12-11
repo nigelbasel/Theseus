@@ -14,6 +14,8 @@ namespace Theseus.App.Composition;
 /// </summary>
 public sealed class RunsModule(StartupState startup)
 {
+    private static readonly TimeSpan EndWait = TimeSpan.FromSeconds(5);
+
     /// <summary>Gives the launcher and the shell the headless runner, and ticks it every two seconds.</summary>
     public void Wire(IServiceProvider services)
     {
@@ -62,9 +64,11 @@ public sealed class RunsModule(StartupState startup)
             startup.Dispatcher);
     }
 
-    private static void EndTree(int processId)
+    private static bool EndTree(int processId)
     {
         using Process process = Process.GetProcessById(processId);
         process.Kill(entireProcessTree: true);
+
+        return process.WaitForExit(EndWait);
     }
 }

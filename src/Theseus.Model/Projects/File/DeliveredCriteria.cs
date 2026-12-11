@@ -5,12 +5,15 @@ namespace Theseus.Model.Projects;
 
 public sealed partial class DeliveredCriteria
 {
+    private const int LongestRange = 100;
+
     public DeliveredCriteria(string report)
     {
         ArgumentNullException.ThrowIfNull(report);
 
         string? named = Statement(report);
-        Criteria = named is null ? [] : [.. Named().Matches(named).SelectMany(Each).Distinct()];
+        IReadOnlyList<Match> matches = named is null ? [] : [.. Named().Matches(named).Cast<Match>()];
+        Criteria = matches.All(IsReadable) ? [.. matches.SelectMany(Each).Distinct()] : [];
         IsUnreadable = Criteria.Count == 0 && named?.StartsWith("none", StringComparison.OrdinalIgnoreCase) != true;
     }
 
@@ -71,16 +74,19 @@ public sealed partial class DeliveredCriteria
         return lines;
     }
 
+    private static bool IsReadable(Match match) => Last(match) - Number(match, "first") is >= 0 and < LongestRange;
+
     private static IEnumerable<DeliveredCriterion> Each(Match match)
     {
         string objective = match.Groups["objective"].Value;
-        int first = Number(match.Groups["first"].Value);
-        int last = match.Groups["last"].Success ? Number(match.Groups["last"].Value) : first;
+        int first = Number(match, "first");
 
-        return Enumerable.Range(first, Math.Clamp(last - first + 1, 1, 100)).Select(place => new DeliveredCriterion(objective, place));
+        return Enumerable.Range(first, Last(match) - first + 1).Select(place => new DeliveredCriterion(objective, place));
     }
 
-    private static int Number(string digits) => int.Parse(digits, CultureInfo.InvariantCulture);
+    private static int Last(Match match) => Number(match, match.Groups["last"].Success ? "last" : "first");
+
+    private static int Number(Match match, string group) => int.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture);
 
     [GeneratedRegex(@"^[\s>#*_-]*Delivers(?:[*_]*\s*:[*_]*(?<rest>.*)|(?<=#+\s+[*_]*Delivers)[*_]*(?<rest>)\s*)$", RegexOptions.IgnoreCase)]
     private static partial Regex Opening();
