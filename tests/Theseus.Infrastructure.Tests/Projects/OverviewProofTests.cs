@@ -31,7 +31,7 @@ public class OverviewProofTests
 
         foreach (string name in Needed("THESEUS_PROOF_NAMES").Split(','))
         {
-            Project project = set.Named(name.Trim()) ?? throw new InconclusiveException($"{name} does not read.");
+            BoardProject project = set.Named(name.Trim()) ?? throw new InconclusiveException($"{name} does not read.");
             ProjectOverview overview = project.Overview(new ProjectOverviewFacts([], [], key => key));
             OverviewRequest request = new(project.Reading, project.Pieces, links, overview.Sentence, [.. overview.Waits.Select(wait => wait.Text)])
             {

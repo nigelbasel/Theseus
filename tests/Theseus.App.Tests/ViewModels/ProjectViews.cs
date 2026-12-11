@@ -188,7 +188,7 @@ internal sealed class ProjectViews
             + $"| {ACard} | alpha-piece | owner/x | a-repo |\n"));
         IReadOnlyList<ProjectFileReading> readings = new ProjectFileRepository().ReadAll(_folder.Folder);
         IReadOnlyList<PieceCard> cards = [Card(ACard, SessionLifecycle.Idle)];
-        Project one = new ProjectSet(readings, ProjectMembers.From(readings), new ProjectBoardFacts([], [], cards, [], StageReports.None))
+        BoardProject one = new ProjectSet(readings, ProjectMembers.From(readings), new ProjectBoardFacts([], [], cards, [], StageReports.None))
             .Named(OneProject)!;
         ProjectOverview overview = one.Overview(new ProjectOverviewFacts([], [], key => $"title of {key}"));
 

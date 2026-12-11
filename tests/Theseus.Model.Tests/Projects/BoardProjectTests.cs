@@ -8,7 +8,7 @@ namespace Theseus.Tests.Projects;
 
 /// <summary>A project answers who belongs, which pieces are open, which gates have passed and which cards clash.</summary>
 [TestFixture]
-public class ProjectTests
+public class BoardProjectTests
 {
     private TestProjectsFolder _folder = null!;
 
@@ -39,7 +39,7 @@ public class ProjectTests
     {
         WriteOne(_folder, "feature");
 
-        Project one = ReadAll(Board([Card(ACard), Card("stranger")])).Named(OneProject)!;
+        BoardProject one = ReadAll(Board([Card(ACard), Card("stranger")])).Named(OneProject)!;
 
         Assert.That(one.Owns(ACard), Is.True);
         Assert.That(one.Owns("stranger"), Is.False);
@@ -51,7 +51,7 @@ public class ProjectTests
         WriteOne(_folder, "feature");
         PieceCard verifier = Card("checker") with { Role = WorkstreamRole.Verifier };
 
-        Project one = ReadAll(Board([Card(ACard), verifier], [NewLink(LinkKind.ReportsBack, "checker", ACard)])).Named(OneProject)!;
+        BoardProject one = ReadAll(Board([Card(ACard), verifier], [NewLink(LinkKind.ReportsBack, "checker", ACard)])).Named(OneProject)!;
 
         Assert.That(one.Owns("checker"), Is.True);
         Assert.That(one.Others.Select(card => card.Key), Is.EqualTo(new[] { "checker" }), "it works no piece of its own");
@@ -62,7 +62,7 @@ public class ProjectTests
     {
         WriteOne(_folder, "feature", Files("spec.md"));
 
-        Project one = ReadAll(Board([Card(ACard)])).Named(OneProject)!;
+        BoardProject one = ReadAll(Board([Card(ACard)])).Named(OneProject)!;
 
         Assert.That(one.OpenPieces.Select(piece => piece.Name), Is.EqualTo(new[] { APiece }));
         Assert.That(one.PassedGates, Is.Empty);
@@ -75,7 +75,7 @@ public class ProjectTests
         ProjectFileReading reading = WriteOne(_folder, "feature", Files("spec.md"));
         SpecAcceptance accepted = new SpecAcceptance(OneProject, APiece, reading.Artefacts[APiece].SpecHash!, DateTimeOffset.UnixEpoch);
 
-        Project one = ReadAll(Board([Card(ACard)], acceptances: [accepted])).Named(OneProject)!;
+        BoardProject one = ReadAll(Board([Card(ACard)], acceptances: [accepted])).Named(OneProject)!;
 
         Assert.That(one.PassedGates, Is.EqualTo(new[] { APiece }));
         Assert.That(one.AcceptedSpecs, Is.EqualTo(1));

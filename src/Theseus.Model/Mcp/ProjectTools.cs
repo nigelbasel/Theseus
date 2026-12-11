@@ -8,7 +8,7 @@ namespace Theseus.Model.Mcp;
 /// <summary>
 /// The tools a project's sessions use to tell Theseus where they are and to write project.md's structured lines: Theseus
 /// is the only writer of what the reader parses, so sessions never hand-edit it. Each
-/// change is the project's own (<see cref="Project"/>), which checks its rule and refuses with a typed reason, written by
+/// change is the project's own (<see cref="BoardProject"/>), which checks its rule and refuses with a typed reason, written by
 /// <see cref="ProjectFileChanges"/> through <see cref="IProjectRepository"/>: refused when the file changed since Theseus
 /// read it or would not read afterwards, and logged.
 /// </summary>
@@ -222,7 +222,7 @@ public sealed class ProjectTools
         int number = 0;
         Write(session, reading, "record_round", text =>
         {
-            (string edited, number) = new ProjectFileChanges(text).Write(new Project(reading.Name, text).RecordRound(round).OrRefuse());
+            (string edited, number) = new ProjectFileChanges(text).Write(new BoardProject(reading.Name, text).RecordRound(round).OrRefuse());
 
             return edited;
         }, () =>
@@ -244,7 +244,7 @@ public sealed class ProjectTools
         bool ticked = arguments["ticked"] is JsonValue value && value.TryGetValue<bool>(out bool flag) ? flag : true;
         string? evidence = Text(arguments, "evidence");
         Write(session, reading, "tick_criterion",
-            text => new ProjectFileChanges(text).Write(new Project(reading.Name, text).TickCriterion(at.Objective, at.Index, at.Text, ticked, evidence).OrRefuse()),
+            text => new ProjectFileChanges(text).Write(new BoardProject(reading.Name, text).TickCriterion(at.Objective, at.Index, at.Text, ticked, evidence).OrRefuse()),
             () =>
             {
                 Log(session, reading, $"{(ticked ? "ticked" : "unticked")} criterion {at.Index + 1} of objective {at.Objective}");
@@ -282,7 +282,7 @@ public sealed class ProjectTools
         string moved = string.Empty;
         Write(session, reading, "add_objective", text =>
         {
-            AddedObjective added = new ProjectFileChanges(text).Write(new Project(reading.Name, text).AddObjective(phase, title, criteria, waiting, after, pipeline, state).OrRefuse());
+            AddedObjective added = new ProjectFileChanges(text).Write(new BoardProject(reading.Name, text).AddObjective(phase, title, criteria, waiting, after, pipeline, state).OrRefuse());
             number = added.Number;
             moved = added.Moved;
 
@@ -318,7 +318,7 @@ public sealed class ProjectTools
         string Span() => criteria.Count == 1 ? $"criterion {first + 1}" : $"criteria {first + 1} to {first + criteria.Count}";
         Write(session, reading, "set_criteria", text =>
         {
-            (string edited, first) = new ProjectFileChanges(text).Write(new Project(reading.Name, text).SetCriteria(objective, criteria, waiting).OrRefuse());
+            (string edited, first) = new ProjectFileChanges(text).Write(new BoardProject(reading.Name, text).SetCriteria(objective, criteria, waiting).OrRefuse());
 
             return edited;
         }, () =>
@@ -361,7 +361,7 @@ public sealed class ProjectTools
         WaitingChange? written = null;
         Write(session, reading, "set_waiting", text =>
         {
-            written = new Project(reading.Name, text).SetWaiting(at.Objective, at.Index, at.Text, ask).OrRefuse();
+            written = new BoardProject(reading.Name, text).SetWaiting(at.Objective, at.Index, at.Text, ask).OrRefuse();
 
             return new ProjectFileChanges(text).Write(written);
         }, () =>

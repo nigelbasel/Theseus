@@ -52,7 +52,7 @@ public static class ProjectViewFileEdits
                 {
                     Write(text =>
                         {
-                            ObjectiveAddition addition = new Project(project, text).AddObjective(phase, objective.Title, objective.Criteria).OrRefuse();
+                            ObjectiveAddition addition = new BoardProject(project, text).AddObjective(phase, objective.Title, objective.Criteria).OrRefuse();
 
                             return new ProjectFileChanges(text).Write(addition).Text;
                         },

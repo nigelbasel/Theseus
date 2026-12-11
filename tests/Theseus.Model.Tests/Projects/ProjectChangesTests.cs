@@ -4,7 +4,7 @@ namespace Theseus.Tests.Projects;
 
 /// <summary>
 /// A project's changes: ticking a criterion, adding an objective, recording a round, setting criteria and setting what a
-/// criterion waits on each check their rule on <see cref="Project"/> and either make the change or say why not.
+/// criterion waits on each check their rule on <see cref="BoardProject"/> and either make the change or say why not.
 /// </summary>
 [TestFixture]
 public class ProjectChangesTests
@@ -19,7 +19,7 @@ public class ProjectChangesTests
             + "### Objective 1.1: Ship it\n- [ ] Shipped.\n\n**Pipeline:** freeform\n"
             + "| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n| other | ship | none | r |\n" + decisions);
 
-    private static Project P(string? text = null) => new Project("p", text ?? Text());
+    private static BoardProject P(string? text = null) => new BoardProject("p", text ?? Text());
 
     private static ProjectRefusal? RefusalOf<T>(ProjectDecision<T> decision)
         where T : class => decision.Refusal;
@@ -27,7 +27,7 @@ public class ProjectChangesTests
     [Test]
     public void FromText_ATextThatDoesNotRead_IsRefused_DoesNotRead()
     {
-        ProjectEditRefusedException refused = Assert.Throws<ProjectEditRefusedException>(() => new Project("p", "no title here"))!;
+        ProjectEditRefusedException refused = Assert.Throws<ProjectEditRefusedException>(() => new BoardProject("p", "no title here"))!;
 
         Assert.That(refused.Refusal!.Kind, Is.EqualTo(ProjectRefusalKind.DoesNotRead));
     }

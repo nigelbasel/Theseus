@@ -49,7 +49,7 @@ public sealed class TickDeliveredCriteria
             ticked.Clear();
             already.Clear();
             notFound.Clear();
-            Project now = new Project(project, current);
+            BoardProject now = new BoardProject(project, current);
             ProjectFile file = now.File;
             string edited = current;
 

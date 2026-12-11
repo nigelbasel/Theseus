@@ -1397,7 +1397,7 @@ public sealed partial class ShellViewModel
 
         ForgetStandupStages();
 
-        foreach (Project project in projects.All)
+        foreach (BoardProject project in projects.All)
         {
             ProjectFileReading reading = project.Reading;
             IReadOnlyList<PieceOfWork> pieces = project.Pieces;

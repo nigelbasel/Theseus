@@ -24,7 +24,7 @@ flowchart TD
     end
     subgraph Model["Theseus.Model/Projects"]
         File["File: ProjectFile, reader, editor, ports"]
-        Agg["Project, ProjectSet"]
+        Agg["BoardProject, ProjectSet"]
         Changes["Changes: ProjectDecision, ProjectRefusal,<br/>CriterionTick, ObjectiveAddition, ..."]
         Pieces["Pieces: PieceOfWork, StageNode, PieceTree"]
         Gates["Gates: SpecGates, ReportGate, stores"]
@@ -85,7 +85,7 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 
 | Folder | What is there |
 |---|---|
-| `src/Theseus.Model/Projects` | `Project` and `ProjectSet`, the aggregate and the set of every readable project |
+| `src/Theseus.Model/Projects` | `BoardProject` and `ProjectSet`, the aggregate and the set of every readable project |
 | `src/Theseus.Model/Projects/File` | the file's model, its reader, its editor, the repository and folder-watch ports, background reads |
 | `src/Theseus.Model/Projects/Pieces` | pieces of work, stage nodes, pipelines, the piece tree, rollups, the piece event log |
 | `src/Theseus.Model/Projects/Gates` | spec gates, acceptances and their stores, report gates, things sent back, telling sessions |
@@ -263,7 +263,7 @@ classDiagram
         +Clashes
         +Named(name) Project
     }
-    class Project {
+    class BoardProject {
         +ProjectFileReading Reading
         +ProjectFile File
         +Pieces
@@ -315,18 +315,18 @@ classDiagram
         +bool IsPassed
     }
     class PieceOfWork
-    ProjectSet *-- "many" Project
+    ProjectSet *-- "many" BoardProject
     ProjectSet *-- CardPlaces
-    Project --> ProjectBoardFacts : reads once
-    Project --> CardPlaces
-    Project *-- "many" PieceOfWork
-    Project --> "many" ProjectClash
-    Project ..> ProjectOverview : builds
-    Project ..> OwnerGate : works out
+    BoardProject --> ProjectBoardFacts : reads once
+    BoardProject --> CardPlaces
+    BoardProject *-- "many" PieceOfWork
+    BoardProject --> "many" ProjectClash
+    BoardProject ..> ProjectOverview : builds
+    BoardProject ..> OwnerGate : works out
     ProjectOverview *-- "many" WaitItem
 ```
 
-`Project` joins one readable file with what the board knows: cards, links, spec acceptances, reported acceptances and
+`BoardProject` joins one readable file with what the board knows: cards, links, spec acceptances, reported acceptances and
 what sessions said about their stages. It builds its pieces of work once, on construction, so every question about the
 project is answered from one consistent picture. `ProjectSet` builds every readable project and `CardPlaces`, which
 knows which project each card belongs to. `Overview` gathers everything that waits for the user into `WaitItem`s, each
@@ -337,7 +337,7 @@ clear verifiers, reset a breaker, raise a budget, checks stuck, keep a card in o
 
 ```mermaid
 classDiagram
-    class Project {
+    class BoardProject {
         +TickCriterion(objective, index, shown, ticked, evidence)
         +AddObjective(phase, title, criteria, waiting, after, pipeline, state)
         +SetCriteria(objective, criteria, waiting)
@@ -379,7 +379,7 @@ classDiagram
     class ProjectEditRefusedException {
         +ProjectRefusal Refusal
     }
-    Project ..> ProjectDecision~TChange~ : decides
+    BoardProject ..> ProjectDecision~TChange~ : decides
     ProjectDecision~TChange~ --> "0..1" ProjectRefusal
     ProjectRefusal --> ProjectRefusalKind
     ProjectRefusalWords ..> ProjectRefusal : words
@@ -388,9 +388,9 @@ classDiagram
 ```
 
 Ticking a criterion, adding an objective, recording a round, setting criteria and setting what a criterion waits on are
-methods on `Project`. Each checks its rule and returns a `ProjectDecision`: the change to make (`CriterionTick`,
+methods on `BoardProject`. Each checks its rule and returns a `ProjectDecision`: the change to make (`CriterionTick`,
 `ObjectiveAddition`, `RoundRecord`, `CriteriaAddition`, `WaitingChange`), or a `ProjectRefusal`: a `ProjectRefusalKind` with the
-facts it concerns, never a sentence. Nothing is half made. The rules need only the file, so `new Project(name, text)` builds one
+facts it concerns, never a sentence. Nothing is half made. The rules need only the file, so `new BoardProject(name, text)` builds one
 from the text about to be edited, inside the repository's edit, and the rule is checked against exactly what is
 written. `ProjectFileChanges` turns a change into text, inside the edit each caller passes to `IProjectRepository`, which saves
 it with its conflict check. That is the file store's part; the callers still compose that edit, so a store that

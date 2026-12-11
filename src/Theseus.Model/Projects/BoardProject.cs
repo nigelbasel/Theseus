@@ -4,7 +4,7 @@ namespace Theseus.Model.Projects;
 /// One readable project, as its file and the board say: who belongs to it, which of its pieces are open, which owner's
 /// gates have passed and which of its cards another project names too.
 /// </summary>
-public sealed class Project
+public sealed class BoardProject
 {
     private readonly ProjectBoardFacts _board;
     private readonly HashSet<string> _working;
@@ -13,7 +13,7 @@ public sealed class Project
     /// <param name="reading">The project as read; it must read.</param>
     /// <param name="board">What the board knows.</param>
     /// <param name="places">Where every card is, across every project.</param>
-    public Project(ProjectFileReading reading, ProjectBoardFacts board, CardPlaces places)
+    public BoardProject(ProjectFileReading reading, ProjectBoardFacts board, CardPlaces places)
     {
         ArgumentNullException.ThrowIfNull(reading);
         ArgumentNullException.ThrowIfNull(board);
@@ -41,12 +41,12 @@ public sealed class Project
     /// <param name="name">Its folder's name.</param>
     /// <param name="text">Its file's text.</param>
     /// <exception cref="ProjectEditRefusedException">The text does not read.</exception>
-    public Project(string name, string text)
+    public BoardProject(string name, string text)
         : this(Readable(ProjectFileReader.Read(name, text) with { Text = text }), ProjectBoardFacts.Empty)
     {
     }
 
-    private Project(ProjectFileReading reading, ProjectBoardFacts board)
+    private BoardProject(ProjectFileReading reading, ProjectBoardFacts board)
         : this(reading, board, new CardPlaces(ProjectMembers.From([reading]), []))
     {
     }
