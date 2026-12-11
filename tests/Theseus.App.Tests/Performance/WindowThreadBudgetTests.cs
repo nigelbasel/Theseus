@@ -184,7 +184,7 @@ public class WindowThreadBudgetTests
             .Select(group => group.MinBy(step => step.Took)!)];
     }
 
-    private static double Allowed()
+    internal static double Allowed()
     {
         BudgetFile? baseline = BudgetFile.Read();
         double here = Timing.Of(PerformanceMeasures.Calibration(), 9).Fastest;
