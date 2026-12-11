@@ -18,6 +18,7 @@ public static class AtomicFile
     private static readonly UTF8Encoding Encoding = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly ConcurrentDictionary<string, Lock> Writing = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan WriteRetryLimit = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan LongWait = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
     /// Writes <paramref name="contents"/> to <paramref name="path"/>, replacing it wholesale, and keeps the version it
@@ -55,7 +56,7 @@ public static class AtomicFile
             }
 
             // Not File.Replace: it moves the old version away before it moves the new one in, and leaves no file between.
-            RetrySharing(() =>
+            RetrySharing(path, () =>
             {
                 if (File.Exists(path))
                 {
@@ -123,21 +124,34 @@ public static class AtomicFile
         return reader.ReadToEnd();
     }
 
-    private static void RetrySharing(Action write)
+    private static void RetrySharing(string path, Action write)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
+        int retries = 0;
 
-        while (true)
+        try
         {
-            try
+            while (true)
             {
-                write();
+                try
+                {
+                    write();
 
-                return;
+                    return;
+                }
+                catch (Exception exception) when (IsContention(exception) && elapsed.Elapsed < WriteRetryLimit)
+                {
+                    retries++;
+                    Thread.Sleep(25);
+                }
             }
-            catch (Exception exception) when (IsContention(exception) && elapsed.Elapsed < WriteRetryLimit)
+        }
+        finally
+        {
+            if (retries > 0 && elapsed.Elapsed > LongWait)
             {
-                Thread.Sleep(25);
+                TheseusLog.Warning("Saving {Path} waited {Milliseconds} ms because it was open elsewhere, {Thread}", path,
+                    elapsed.ElapsedMilliseconds, SynchronizationContext.Current is null ? "in the background" : "on the window's thread");
             }
         }
     }
