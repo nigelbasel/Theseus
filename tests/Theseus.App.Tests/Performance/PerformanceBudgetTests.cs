@@ -15,7 +15,6 @@ namespace Theseus.Tests.Performance;
 public class PerformanceBudgetTests
 {
     private const int Runs = 9;
-    private const int Retries = 3;
 
     private static readonly bool Recording = Environment.GetEnvironmentVariable("THESEUS_BUDGETS_RECORD") == "1";
 
@@ -90,8 +89,8 @@ public class PerformanceBudgetTests
         double units = timing.Units;
         bool timed = _baseline!.IsThisMachine;
 
-        // A busy machine disturbs some bursts of runs, not all: only a measure over budget in every one fails.
-        for (int retry = 1; timed && units > budget.AllowedUnits && retry <= Retries; retry++)
+        // A busy machine disturbs one burst of runs, not two: only a measure over budget twice running fails.
+        if (timed && units > budget.AllowedUnits)
         {
             double again = Timing.Against(measure, PerformanceMeasures.Calibration(), Runs * 2).Units;
 
