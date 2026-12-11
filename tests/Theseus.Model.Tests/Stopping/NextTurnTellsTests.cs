@@ -67,6 +67,19 @@ public class NextTurnTellsTests
     }
 
     [Test]
+    public void TextsLeftAtOnce_AreAllKept()
+    {
+        string[] texts = [.. Enumerable.Range(1, 40).Select(number => $"grant {number}.")];
+        bool[] left = new bool[texts.Length];
+
+        Parallel.For(0, texts.Length, index => left[index] =
+            new NextTurnTells(new StopRequestStore(_folder)).Queue("card", "Card", Session, texts[index], Nine, GrantLapses));
+
+        Assert.That(left, Is.All.True);
+        Assert.That(_waiting.Waiting(Session)!.Text.Split(Break), Is.EquivalentTo(texts));
+    }
+
+    [Test]
     public void AFailedWriteOverAWaitingTell_IsNotReportedAsLeft()
     {
         Queue("the spec was accepted", Nine, BoardTellLapses);

@@ -654,9 +654,9 @@ stop a large request waiting for ever, a waiter passed twice has what it needs h
 reservation that would itself close a cycle is not made. The planner runs on every change and every sweep.
 
 `MemoryBudget` governs process holds that need SQL containers, a build slot, a docker build or the `memory` resource,
-which clashes with nothing: Theseus's own suites claim only that, so they wait for memory and for nothing else. It starts from free memory,
-less the floor, less what each run already granted is still expected to take: its expected size, less how far free memory
-has fallen since it was granted. Each admitted run takes its size from what is left. Once one run does not fit, no later
+which clashes with nothing: Theseus's own suites claim only that, so they wait for memory and for nothing else. The
+budget starts from free memory, less the floor, less what each run already granted is still expected to take: its
+expected size, less how far free memory has fallen since it was granted, each fall counted towards one run only. Each admitted run takes its size from what is left. Once one run does not fit, no later
 run is admitted in that pass, so memory goes in queue order. A run granted by memory records free memory at its grant
 and the lowest seen at each sweep; the difference is its peak, written to the history and the recent runs.
 
@@ -798,7 +798,7 @@ sequenceDiagram
     end
     B-->>T: ToldGranted (token, window of 10 minutes)
     alt stop hook installed and the notice left
-        T->>T: leave the text in the tells folder, until the window ends
+        T->>T: leave the text in the tells folder, joined to any waiting, until the latest of them ends
         opt session idle
             T->>S: type the hand-in marker into its console
         end

@@ -92,6 +92,22 @@ public class MemoryGrantTests
     }
 
     [Test]
+    public void MemoryOneRunHasTaken_IsNotCountedAsTakenByTheRunsGrantedBesideIt()
+    {
+        _memory.Free = 24 * Gb;
+
+        foreach (string who in new[] { "Board card", "Links card", "Locks card" })
+        {
+            Assert.That(AskForTheseusSuite(who).Status, Is.EqualTo(LockStatus.Granted));
+        }
+
+        _memory.Free = 20 * Gb;
+
+        Assert.That(AskForTheseusSuite("Window card").Status, Is.EqualTo(LockStatus.Waiting),
+            "20 free less the 8 two runs have still to take leaves 12, below 12 + 4");
+    }
+
+    [Test]
     public void ATheseusSuite_RunsBesideTheTestsLock_AndBesideAnother()
     {
         Ask("KITE-1190", "Api.Contacts.Tests");

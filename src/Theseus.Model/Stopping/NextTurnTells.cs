@@ -7,6 +7,9 @@ namespace Theseus.Model.Stopping;
 /// </summary>
 public sealed class NextTurnTells
 {
+    // Shared by every instance: they reach the same folder from different threads, and two joins at once lose a text.
+    private static readonly Lock Joining = new();
+
     private readonly StopRequestStore _waiting;
 
     public NextTurnTells(StopRequestStore waiting) => _waiting = waiting;
@@ -22,12 +25,13 @@ public sealed class NextTurnTells
             return false;
         }
 
-        PendingStopRequest? before = _waiting.Waiting(sessionId) is { } earlier && earlier.ExpiresUtc > now ? earlier : null;
-        string joined = before is null ? text : $"{before.Text}{Environment.NewLine}{Environment.NewLine}{text}";
-        DateTimeOffset until = before is not null && before.ExpiresUtc > expires ? before.ExpiresUtc : expires;
+        lock (Joining)
+        {
+            PendingStopRequest? before = _waiting.Waiting(sessionId) is { } earlier && earlier.ExpiresUtc > now ? earlier : null;
+            string joined = before is null ? text : $"{before.Text}{Environment.NewLine}{Environment.NewLine}{text}";
+            DateTimeOffset until = before is not null && before.ExpiresUtc > expires ? before.ExpiresUtc : expires;
 
-        _waiting.Write(new PendingStopRequest(sessionId, cardKey, cardTitle, joined, now, until));
-
-        return _waiting.Waiting(sessionId)?.Text == joined;
+            return _waiting.Write(new PendingStopRequest(sessionId, cardKey, cardTitle, joined, now, until));
+        }
     }
 }

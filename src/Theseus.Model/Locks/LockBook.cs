@@ -323,7 +323,16 @@ public sealed class LockBook
             {
                 LockTicket existing = _tickets[index];
                 token = existing.Token;
-                _tickets[index] = existing with { LastSeenUtc = now, Reason = Trimmed(request.Reason) ?? existing.Reason };
+                existing = existing with { LastSeenUtc = now, Reason = Trimmed(request.Reason) ?? existing.Reason };
+
+                // Its first asker may have been a process that was killed, leaving only the session to tell.
+                if (request.Told && !existing.Told && !existing.IsHolder && existing.Mode == HoldMode.Process && existing.Owner == OwnerOf(request))
+                {
+                    existing = existing with { Told = true, Card = Trimmed(request.Card) };
+                    changed = true;
+                }
+
+                _tickets[index] = existing;
             }
             else if (!request.Again && SameRun(request) is { } running)
             {

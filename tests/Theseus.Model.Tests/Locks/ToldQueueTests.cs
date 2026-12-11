@@ -129,6 +129,19 @@ public class ToldQueueTests
         Assert.That(_told.Single().Token, Is.EqualTo(queued.Token), "the session that queued it is told instead");
     }
 
+    [TestCase(Session, 1)]
+    [TestCase("another-session", 0)]
+    public void ARequestLeftByAKilledWait_IsToldOnceItsOwnSessionQueuesIt(string firstAsker, int told)
+    {
+        string holder = HoldWithProcess();
+        Queue(owner: firstAsker, told: false);
+
+        Queue();
+        _book.Release(holder);
+
+        Assert.That(_told, Has.Count.EqualTo(told));
+    }
+
     [Test]
     public void AToldGrant_WhoseNoticeCouldNotBeLeft_PassesToTheNextInLine()
     {
@@ -155,9 +168,9 @@ public class ToldQueueTests
         Assert.That(_book.Check(queued.Token!).Status, Is.EqualTo(LockStatus.Granted));
     }
 
-    private LockAnswer Queue() =>
+    private LockAnswer Queue(string owner = Session, bool told = true) =>
         _book.Request(new LockRequest(LockNames.Tests, "KITE-1190", "Api.Contacts.Tests", HoldMode.Process, @"C:\work\two",
-            Owner: Session, Card: "contacts-card", Command: "dotnet test Api.Contacts.Tests", Told: true));
+            Owner: owner, Card: "contacts-card", Command: "dotnet test Api.Contacts.Tests", Told: told));
 
     private string HoldWithProcess()
     {

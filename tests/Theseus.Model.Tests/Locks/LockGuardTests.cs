@@ -35,9 +35,34 @@ public class LockGuardTests
 
     [TestCase("dotnet test --no-build")]
     [TestCase("for p in tests/*; do dotnet test $p --no-build; done")]
+    [TestCase("for p in Theseus.App Theseus.Model; do dotnet test tests/$p.Tests; done")]
+    [TestCase("dotnet test --no-build --filter FullyQualifiedName~LockGuardTests")]
+    [TestCase("dotnet test -c Debug --logger \"trx;LogFileName=Tests.dll\" > Tests.log 2>&1")]
+    [TestCase("dotnet test .")]
+    [TestCase("(cd tests && dotnet test)")]
+    [TestCase("bash -c \"cd tests && dotnet test\"")]
+    [TestCase("MSBUILDDISABLENODEREUSE=1 timeout 600 dotnet test")]
     public void AnUnnamedTestRun_InATheseusTree_IsRefused(string command)
     {
         Assert.That(Guard(command, folder: new SourceTree().Root), Does.Contain("\"deny\"").And.Contain("free memory"));
+    }
+
+    [TestCase("grep -rn \"dotnet test\" docs")]
+    [TestCase("git commit -m \"Say dotnet test once\"")]
+    [TestCase("cd ~ && dotnet test")]
+    [TestCase("dotnet test ../../Fabrikam/Fabrikam.Specs")]
+    public void ACommandInATheseusTree_ThatRunsNoneOfItsTests_IsAllowed(string command)
+    {
+        Assert.That(Guard(command, folder: new SourceTree().Root), Does.Not.Contain("\"deny\""));
+    }
+
+    [TestCase("dotnet test \"{0}/\"")]
+    [TestCase("Push-Location {0}; dotnet test")]
+    public void AnUnnamedTestRun_OfATheseusTree_FromOutsideIt_IsRefused(string command)
+    {
+        string root = new SourceTree().Root.Replace('\\', '/');
+
+        Assert.That(Guard(string.Format(command, root), folder: Path.GetTempPath()), Does.Contain("\"deny\""));
     }
 
     [Test]

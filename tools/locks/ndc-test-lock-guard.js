@@ -34,6 +34,10 @@ function announceWaitIfHeldByAnother(command, finish) {
     finish();
     return;
   }
+  if (!/--(lock|scope)\s/.test(command) && onlyTheseusSuites(classify(command))) {
+    finish();
+    return;
+  }
   const wanted = (/--lock\s+"?([a-z-]+)/.exec(command) || [])[1] || 'tests';
   listing(state => {
     const lock = state && (state.locks || []).find(candidate => candidate.name === wanted);
@@ -177,6 +181,10 @@ function classify(command) {
   return file.classes.filter(entry => new RegExp(entry.pattern, 'i').test(text));
 }
 
+function onlyTheseusSuites(matched) {
+  return matched.length > 0 && matched.every(entry => entry.name === 'theseus-suite');
+}
+
 function inTheseusTree(folder) {
   const path = require('path');
   let current = path.resolve(folder);
@@ -189,19 +197,71 @@ function inTheseusTree(folder) {
   return true;
 }
 
-// Whether a segment runs tests without naming what, such as "dotnet test" alone or over a shell variable, from a
-// folder of the Theseus source.
+// A command segment's words, each without its quotes: a quoted text is one word, however many it holds.
+function wordsOf(segment) {
+  return (segment.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) || [])
+    .map(word => word.replace(/["']/g, '').replace(/^(?:\$?\(|[&{])+(?=\S)/, ''));
+}
+
+const TEST_OPTIONS_WITH_A_VALUE = new Set(['--filter', '-c', '--configuration', '-f', '--framework', '-l', '--logger', '-r', '--runtime',
+  '--results-directory', '-a', '--arch', '--os', '-v', '--verbosity', '-s', '--settings', '-d', '--diag', '-o', '--output', '-e',
+  '--environment', '--collect', '--test-adapter-path', '--artifacts-path', '--blame-hang-timeout', '--blame-hang-dump-type',
+  '--blame-crash-dump-type']);
+
+// What each test run in a segment is pointed at: a path, or null when it names none or names it by a shell variable or
+// wildcard. A test run inside the script given to a shell is found too; one only mentioned in a quoted text is not.
+function testTargets(segment) {
+  const words = wordsOf(segment);
+  const targets = [];
+  words.forEach((word, index) => {
+    if (/(^|[\\/])dotnet(\.exe)?$/i.test(word) && /^(vs)?test$/i.test((words[index + 1] || '').replace(/[)}]+$/, ''))) {
+      targets.push(targetAmong(words.slice(index + 2)));
+    } else if (/(^|[\\/])(bash|sh|pwsh|powershell|cmd|eval)(\.exe)?$/i.test(word)) {
+      words.slice(index + 1).filter(argument => /\s/.test(argument))
+        .forEach(script => script.split(/\r?\n|&&|\|\||;|\|/).forEach(part => targets.push(...testTargets(part))));
+    }
+  });
+  return targets;
+}
+
+function targetAmong(words) {
+  for (let index = 0; index < words.length && words[index] !== '--'; index++) {
+    const word = words[index];
+    if (TEST_OPTIONS_WITH_A_VALUE.has(word.toLowerCase()) || /^\d?>>?$/.test(word)) {
+      index++;
+    } else if (!/^-|^\/[a-z]+:|^\d?>/i.test(word)) {
+      const target = word.replace(/[)}]+$/, '');
+      return target === '' || /[$*%`]/.test(target) ? null : target;
+    }
+  }
+  return null;
+}
+
+function windowsPath(target) {
+  return target.replace(/^(~|\$HOME|\$env:USERPROFILE)(?=$|[\\/])/i, () => require('os').homedir())
+    .replace(/^\/([a-z])(?=$|\/)/i, '$1:/');
+}
+
+// Whether a command runs tests from the Theseus source without saying which suite, such as "dotnet test" alone in one
+// of its folders, which no command class can tell from the text.
 function runsUnnamedTheseusSuite(segments, startFolder) {
   const path = require('path');
   let folder = startFolder;
   for (const segment of segments) {
-    const change = /^\s*(?:cd|pushd|Set-Location)\s+(?:"([^"]+)"|'([^']+)'|(\S+))/i.exec(segment);
+    const change = /^[\s(]*(?:cd|pushd|Push-Location|Set-Location)\s+(?:"([^"]+)"|'([^']+)'|(\S+))/i.exec(segment);
     if (change) {
-      const target = (change[1] ?? change[2] ?? change[3]).replace(/^\/([a-z])\//i, '$1:/');
-      folder = path.resolve(folder || '.', target);
-    } else if (folder && /\bdotnet(\.exe)?\s+test\b/i.test(segment)
-        && !/Tests\b|\.(sln[xf]?|csproj|dll)\b/i.test(segment) && inTheseusTree(folder)) {
-      return true;
+      const target = windowsPath(change[1] ?? change[2] ?? change[3]);
+      // A folder named by a variable cannot be known here, so the one before it stands.
+      if (!/[$%]/.test(target)) {
+        folder = path.resolve(folder || '.', target);
+      }
+      continue;
+    }
+    for (const target of testTargets(segment)) {
+      const named = target === null ? '' : windowsPath(target);
+      if ((folder || path.isAbsolute(named)) && inTheseusTree(path.resolve(folder || '.', named))) {
+        return true;
+      }
     }
   }
   return false;
@@ -263,7 +323,7 @@ process.stdin.on('end', () => {
 
   const matched = classify(rest);
   const unnamed = runsUnnamedTheseusSuite(unlocked, folder);
-  const theseusOnly = matched.every(entry => entry.name === 'theseus-suite') && (matched.length > 0 || unnamed);
+  const theseusOnly = matched.length > 0 ? onlyTheseusSuites(matched) : unnamed;
   const what = matched.length > 0 ? matched[0].describe : null;
 
   if (!what && !unnamed) {

@@ -19,7 +19,7 @@ public sealed class MemoryBudget
 
         Reading = reading;
         _rule = rule;
-        Starting = holders.Sum(holder => StillToCome(holder, reading.FreeBytes));
+        Starting = StillToCome(holders, reading.FreeBytes);
         _available = reading.FreeBytes - rule.FloorBytes - Starting;
     }
 
@@ -52,9 +52,25 @@ public sealed class MemoryBudget
         return true;
     }
 
-    /// <summary>The part of a granted run's expected size that free memory does not yet show it using.</summary>
-    private static long StillToCome(LockTicket holder, long freeNow) =>
-        holder is { ExpectedBytes: { } expected, FreeAtGrantBytes: { } atGrant }
-            ? Math.Max(0, expected - Math.Max(0, atGrant - freeNow))
-            : 0;
+    /// <summary>
+    /// The part of the granted runs' expected sizes that free memory does not yet show them using. Memory one run has
+    /// taken is seen by every run granted before it as well, so each fall is counted towards one run only.
+    /// </summary>
+    private static long StillToCome(IEnumerable<LockTicket> holders, long freeNow)
+    {
+        long stillToCome = 0;
+        long counted = 0;
+
+        foreach (LockTicket holder in holders.OrderByDescending(holder => holder.GrantedUtc))
+        {
+            if (holder is { ExpectedBytes: { } expected, FreeAtGrantBytes: { } atGrant })
+            {
+                long taken = Math.Clamp(atGrant - freeNow - counted, 0, expected);
+                counted += taken;
+                stillToCome += expected - taken;
+            }
+        }
+
+        return stillToCome;
+    }
 }

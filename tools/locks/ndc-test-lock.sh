@@ -359,7 +359,7 @@ case "${1:-status}" in
     if theseus_session; then
       echo "Theseus launched this session and can tell it when it is granted, so this request is queued instead of waiting. Use 'queue' next time."
       queue_told || exit $?
-      [ "$(field status)" = "granted" ] && exit 0
+      [ "$(field status)" = "granted" ] && [ -n "$TOKEN" ] && exit 0
       exit 1
     fi
     queue "$lock_name" "$who" "$label" "$budget"
