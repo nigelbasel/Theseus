@@ -29,4 +29,10 @@ public sealed class CardRuns
 
     /// <summary>The runs of the card with this key; none when it has never run.</summary>
     public IReadOnlyList<SessionRun> For(string cardKey) => _byCard.TryGetValue(cardKey, out List<SessionRun>? own) ? own : [];
+
+    /// <summary>
+    /// When a session of the card was last known to be open: its latest ending, or the start of a run whose ending was
+    /// never seen. Null when it has never run.
+    /// </summary>
+    public DateTimeOffset? LastOpenUtc(string cardKey) => For(cardKey).Max(run => (DateTimeOffset?)(run.EndedUtc ?? run.StartedUtc));
 }

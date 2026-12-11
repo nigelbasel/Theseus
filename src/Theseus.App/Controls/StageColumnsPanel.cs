@@ -6,7 +6,7 @@ namespace Theseus.App.Controls;
 /// <summary>
 /// Lays the board's stages out side by side: a folded stage takes a narrow strip, and the open ones
 /// share what is left equally. It replaced a UniformGrid, which gives every column the same width
-/// and so cannot fold one. The headings and every row use it, so they stay lined up.
+/// and so cannot fold one. A stage that is collapsed out of sight takes no width. The headings and every row use it, so they stay lined up.
 /// </summary>
 public sealed class StageColumnsPanel : Panel
 {
@@ -77,19 +77,25 @@ public sealed class StageColumnsPanel : Panel
     private double[] Widths(double available)
     {
         int count = InternalChildren.Count;
-        int folded = Enumerable.Range(0, count).Count(index => GetIsFolded(InternalChildren[index]));
+        int folded = Enumerable.Range(0, count).Count(index => !IsAway(InternalChildren[index]) && GetIsFolded(InternalChildren[index]));
         double[] weights = Enumerable.Range(0, count)
-            .Select(index => GetIsFolded(InternalChildren[index]) ? 0 : Math.Max(0.05, GetWeight(InternalChildren[index])))
+            .Select(index => TakesNoShare(InternalChildren[index]) ? 0 : Math.Max(0.05, GetWeight(InternalChildren[index])))
             .ToArray();
         double total = weights.Sum();
 
         if (double.IsInfinity(available) || total <= 0)
         {
-            return [.. Enumerable.Range(0, count).Select(index => GetIsFolded(InternalChildren[index]) ? FoldedWidth : double.PositiveInfinity)];
+            return [.. Enumerable.Range(0, count).Select(index => Width(InternalChildren[index], double.PositiveInfinity))];
         }
 
         double open = Math.Max(0, available - (folded * FoldedWidth));
 
-        return [.. Enumerable.Range(0, count).Select(index => GetIsFolded(InternalChildren[index]) ? FoldedWidth : open * weights[index] / total)];
+        return [.. Enumerable.Range(0, count).Select(index => Width(InternalChildren[index], open * weights[index] / total))];
     }
+
+    private static bool IsAway(UIElement child) => child.Visibility == Visibility.Collapsed;
+
+    private static bool TakesNoShare(UIElement child) => IsAway(child) || GetIsFolded(child);
+
+    private static double Width(UIElement child, double share) => IsAway(child) ? 0 : GetIsFolded(child) ? FoldedWidth : share;
 }

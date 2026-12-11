@@ -3,8 +3,8 @@ using Theseus.Model.Projects;
 namespace Theseus.App.ViewModels;
 
 /// <summary>
-/// What a project view shows of its boxes: the states the legend's chips filter to, the boxes the board's search
-/// matches, and the objective highlighted.
+/// What a project view shows of its boxes: the states the legend's chips filter to, the boxes the board's filter
+/// matches and hides, and the objective highlighted.
 /// </summary>
 internal sealed class ProjectViewFilter
 {
@@ -12,6 +12,7 @@ internal sealed class ProjectViewFilter
     private readonly ProjectViewPosition _position;
     private IReadOnlySet<string> _waitingPieces = new HashSet<string>();
     private int _waitsWithNoBox;
+    private Func<PieceNodeViewModel, bool>? _hides;
 
     public ProjectViewFilter(ProjectViewModel view, ProjectViewPosition position)
     {
@@ -21,6 +22,20 @@ internal sealed class ProjectViewFilter
 
     /// <summary>How many waits name no box, said beside the filter.</summary>
     public int WaitsWithNoBox => _waitsWithNoBox;
+
+    public int HiddenByBoard => _hides is { } hides ? _view.AllNodes.Count(hides) : 0;
+
+    /// <summary>Hides the boxes the board's filter hides; null hides none.</summary>
+    public void Hide(Func<PieceNodeViewModel, bool>? hides)
+    {
+        bool unchanged = hides is null && _hides is null;
+        _hides = hides;
+
+        if (!unchanged)
+        {
+            Apply();
+        }
+    }
 
     /// <summary>Reads which boxes the waits concern, after the waits or boxes change.</summary>
     public void ReadWaits()
@@ -61,10 +76,11 @@ internal sealed class ProjectViewFilter
     public void Apply()
     {
         HashSet<StageNodeState> filter = _position.Filter;
+        bool narrowed = filter.Count > 0 || _hides is not null;
 
         foreach (PieceNodeViewModel node in _view.AllNodes)
         {
-            node.IsShown = filter.Count == 0 || InFilter(node);
+            node.IsShown = (filter.Count == 0 || InFilter(node)) && _hides?.Invoke(node) != true;
         }
 
         // A heading counts and names only what the filter shows, and opens, unremembered, so the match is not behind it.
@@ -80,14 +96,14 @@ internal sealed class ProjectViewFilter
 
         foreach (ObjectiveHeadingViewModel objective in _view.AllObjectives)
         {
-            objective.IsShown = filter.Count == 0 || objective.Pieces.Any(node => node.IsShown)
+            objective.IsShown = !narrowed || objective.Pieces.Any(node => node.IsShown)
                                 || filter.Contains(StageNodeState.WaitingOnYou) && objective.HasWaits;
             objective.IsOpen |= filter.Count > 0 && objective.IsShown;
         }
 
         foreach (PhaseHeadingViewModel phase in _view.Phases)
         {
-            phase.IsShown = filter.Count == 0 || phase.Objectives.Any(objective => objective.IsShown);
+            phase.IsShown = !narrowed || phase.Objectives.Any(objective => objective.IsShown);
             phase.IsOpen |= filter.Count > 0 && phase.IsShown;
         }
 

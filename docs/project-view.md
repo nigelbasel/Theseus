@@ -160,6 +160,13 @@ mark for what it means.
 A stage is stuck only because of its records or the card's **Blocked** mark, never because time has passed. Busy and a
 session waiting on you come from the session itself.
 
+## Filtering
+
+The filter at the top of the window applies here as it does on the board (see [Finding cards](board.md#finding-cards)).
+What the search, the tags or **Worked on** matches is highlighted, **Hide the rest** hides the other boxes, and **Active
+only** hides every box whose card has no session and nothing waiting on you. A heading left with no box goes too, and
+"4 pieces hidden" says how many are hidden.
+
 ## Filtering by state
 
 Under the two view tabs is a row of chips, one per state, each with its count: done, busy, waiting on you, being

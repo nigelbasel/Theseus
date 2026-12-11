@@ -1635,6 +1635,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemContainerStyle>
                             <Style TargetType="ContentPresenter" BasedOn="{StaticResource ItemNamedByHeading}">
+                                <Setter Property="Visibility" Value="{Binding IsShown, Converter={StaticResource BoolToVisibility}}" />
                                 <Setter Property="controls:StageColumnsPanel.IsFolded" Value="{Binding IsCollapsed}" />
                                 <Setter Property="controls:StageColumnsPanel.Weight" Value="{Binding Weight}" />
                             </Style>
@@ -1817,7 +1818,7 @@
                           IsChecked="{Binding Board.ShowsWorkstreams, Mode=TwoWay}" Tag="Show only the workstreams that are in no project." />
                 <Separator />
                 <!-- J: every other letter of the label is taken in View or avoided (W26); "just" is a word's first letter. -->
-                <MenuItem x:Name="ActiveOnlyMenu" Style="{StaticResource BoardOnlyItem}" Header="Show _just active cards" IsCheckable="True" InputGestureText="Ctrl+K"
+                <MenuItem x:Name="ActiveOnlyMenu" Header="Show _just active cards" IsCheckable="True" InputGestureText="Ctrl+K"
                           IsChecked="{Binding Board.ShowsActiveOnly, Mode=TwoWay}"
                           ToolTip="Hide every card that has no session and nothing waiting on you. A project stays while any of its cards is active." />
                 <Separator />
@@ -2265,11 +2266,6 @@
                              IsChecked="{Binding ShowsWorkstreams, Mode=TwoWay}" ToolTip="Show only the workstreams that are in no project."
                              AutomationProperties.Name="Show only workstreams" />
                 </controls:SelectorGroup>
-                <ToggleButton x:Name="ActiveOnlyToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
-                              Content="Active only" IsChecked="{Binding ShowsActiveOnly, Mode=TwoWay}"
-                              ToolTip="Show active only (Ctrl+K)" AutomationProperties.Name="Show active only"
-                              AutomationProperties.AcceleratorKey="Ctrl+K"
-                              AutomationProperties.HelpText="Hides every card that has no session and nothing waiting on you." />
                 <StackPanel x:Name="ShowHides" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"
                             ToolTip="Show hides some cards. Choose All to see every card."
                             Visibility="{Binding ShowsAll, Converter={StaticResource NotBoolToVisibility}}">
@@ -2336,6 +2332,9 @@
                                        Text="No card has a tag yet. Add one from a card's menu, Tags, or its Properties."
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                        Visibility="{Binding HasNoTags, Converter={StaticResource BoolToVisibility}}" />
+                            <Button x:Name="ClearAllTags" DockPanel.Dock="Bottom" Style="{StaticResource CommandButton}" Content="Clear all"
+                                    Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding ClearTagsCommand}"
+                                    ToolTip="Untick every tag." ToolTipService.ShowOnDisabled="True" />
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <ItemsControl AutomationProperties.Name="Tags" ItemContainerStyle="{StaticResource ItemNamedByLabel}" x:Name="TagRows" ItemsSource="{Binding TagRows}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
@@ -2358,9 +2357,22 @@
                         </DockPanel>
                     </Border>
                 </Popup>
+                <TextBlock Text="Worked on:" VerticalAlignment="Center" FontSize="12" Margin="8,0,4,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <ComboBox x:Name="WorkedOnChoice" MinHeight="32" Width="112" VerticalAlignment="Center"
+                          ItemsSource="{Binding WorkedOnChoices}" DisplayMemberPath="Label" SelectedItem="{Binding WorkedOn, Mode=TwoWay}"
+                          ToolTip="Show what had a session open in the last day, 3 days, week or month." AutomationProperties.Name="Worked on" />
+                <ToggleButton x:Name="ActiveOnlyToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
+                              Content="Active only" IsChecked="{Binding DataContext.Board.ShowsActiveOnly, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=Window}}"
+                              ToolTip="Show active only (Ctrl+K)" AutomationProperties.Name="Show active only"
+                              AutomationProperties.AcceleratorKey="Ctrl+K"
+                              AutomationProperties.HelpText="Hides every card and project tab that has no session and nothing waiting on you." />
+                <TextBlock x:Name="HiddenProjects" FontSize="12" Margin="4,0,0,0" VerticalAlignment="Center"
+                           Text="{Binding DataContext.TabFilter.HiddenText, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=''}"
+                           ToolTip="The filter hides their tabs." Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <ToggleButton x:Name="HideRestToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
                               IsChecked="{Binding HideRest, Mode=TwoWay}" Content="Hide the _rest"
-                              ToolTip="Hide the cards the search does not match, instead of dimming them."
+                              ToolTip="Hide what the filter does not match, and any row or column left empty, instead of dimming it."
                               AutomationProperties.Name="Hide the rest" />
                 <Button x:Name="ClearSearch" Style="{StaticResource CommandButton}" Content="_Clear" Margin="8,0,0,0"
                         Command="{Binding ClearCommand}" ToolTip="{Binding ClearToolTip}" ToolTipService.ShowOnDisabled="True" />
@@ -3891,6 +3903,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemContainerStyle>
                             <Style TargetType="ContentPresenter" BasedOn="{StaticResource ItemNamedByStage}">
+                                <Setter Property="Visibility" Value="{Binding IsShown, Converter={StaticResource BoolToVisibility}}" />
                                 <Setter Property="controls:StageColumnsPanel.IsFolded" Value="{Binding IsCollapsed}" />
                                 <Setter Property="controls:StageColumnsPanel.Weight" Value="{Binding Weight}" />
                             </Style>
@@ -3997,8 +4010,13 @@
                         <KeyBinding Key="Delete" Command="{Binding ArchiveSelectedCommand}" />
                     </Grid.InputBindings>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl AutomationProperties.Name="Board" ItemContainerStyle="{StaticResource ItemNamedByArea}" ItemsSource="{Binding Board.Rows}"
-                                      ItemTemplate="{StaticResource RowTemplate}" />
+                        <ItemsControl AutomationProperties.Name="Board" ItemsSource="{Binding Board.Rows}" ItemTemplate="{StaticResource RowTemplate}">
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter" BasedOn="{StaticResource ItemNamedByArea}">
+                                    <Setter Property="Visibility" Value="{Binding IsShown, Converter={StaticResource BoolToVisibility}}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                        </ItemsControl>
                     </ScrollViewer>
                     <Canvas x:Name="BandLayer" IsHitTestVisible="False">
                         <Rectangle x:Name="Band" Visibility="Collapsed" StrokeThickness="1" Opacity="0.35"

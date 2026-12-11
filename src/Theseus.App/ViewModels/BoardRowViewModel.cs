@@ -15,6 +15,7 @@ namespace Theseus.App.ViewModels;
 public sealed class BoardRowViewModel : ObservableObject
 {
     private bool _isCollapsed;
+    private bool _isShown = true;
     private double _height = double.NaN;
     private int _matchCount;
     private IReadOnlyList<IBoardCard> _matched = [];
@@ -65,6 +66,15 @@ public sealed class BoardRowViewModel : ObservableObject
             }
         }
     }
+
+    /// <summary>False while the filter leaves it empty and hides what is empty.</summary>
+    public bool IsShown
+    {
+        get => _isShown;
+        set => Set(ref _isShown, value);
+    }
+
+    public bool HasCards => Cells.Any(cell => cell.HasCards);
 
     /// <summary>The chevron on the collapse button: pointing down when open, right when folded.</summary>
     public string Glyph => IsCollapsed ? "" : "";

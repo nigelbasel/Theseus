@@ -95,6 +95,10 @@
                                     <Setter TargetName="Fill" Property="Opacity" Value="{DynamicResource ProjectTabHoverOpacity}" />
                                     <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource ProjectTabHoverStrokeBrush}" />
                                 </Trigger>
+                                <!-- Outside the board's filter: dimmed as a card is, and said in its tooltip and name. -->
+                                <DataTrigger Binding="{Binding IsOutsideFilter}" Value="True">
+                                    <Setter Property="Opacity" Value="0.3" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsOpen}" Value="True">
                                     <Setter Property="Margin" Value="0,0,4,0" />
                                     <Setter Property="MinHeight" Value="36" />

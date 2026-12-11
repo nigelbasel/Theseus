@@ -12,6 +12,7 @@ namespace Theseus.App.ViewModels;
 public sealed class ColumnViewModel : ObservableObject
 {
     private bool _isCollapsed;
+    private bool _isShown = true;
     private double _weight = 1;
     private int _matchCount;
 
@@ -50,6 +51,15 @@ public sealed class ColumnViewModel : ObservableObject
         get => _isCollapsed;
         set => Set(ref _isCollapsed, value);
     }
+
+    /// <summary>False while its whole column is empty and hidden, as its column heading is.</summary>
+    public bool IsShown
+    {
+        get => _isShown;
+        set => Set(ref _isShown, value);
+    }
+
+    public bool HasCards => Cards.Count > 0 || Projects.Count > 0;
 
     /// <summary>This cell's share of the row's width, the same as its column heading's.</summary>
     public double Weight

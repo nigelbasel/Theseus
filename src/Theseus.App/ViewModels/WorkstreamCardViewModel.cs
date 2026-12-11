@@ -490,6 +490,9 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
         }
     }
 
+    /// <summary>When a session of it was last known to be open, from the run log; null when it has never run.</summary>
+    public DateTimeOffset? LastOpenUtc { get; set; }
+
     /// <summary>For a card not started today, when its last run began.</summary>
     public DateTimeOffset? LastStartedUtc
     {

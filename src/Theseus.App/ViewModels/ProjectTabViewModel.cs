@@ -13,9 +13,11 @@ namespace Theseus.App.ViewModels;
 /// <param name="OpenCommand">Opens it.</param>
 public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen, ICommand? OpenCommand)
 {
+    private const string OutsideFilterText = "Outside the filter";
+
     /// <summary>What it does, whether its project is stopped, and how many things wait for the owner in it.</summary>
     public string ToolTip => string.Join(Environment.NewLine,
-        new[] { Action, IsHeld ? Standing!.Hold : null, HasWaiting ? WaitingText : null }.OfType<string>());
+        new[] { Action, IsOutsideFilter ? OutsideFilterText : null, IsHeld ? Standing!.Hold : null, HasWaiting ? WaitingText : null }.OfType<string>());
 
     private string Action => IsOpen ? $"{Title} is open" : Key is { } key ? $"Open {Title} ({key})" : $"Open {Title}";
 
@@ -36,9 +38,12 @@ public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen,
     /// <summary>"3 waiting for you": the dot in words, for its tooltip and name, since a state is never colour alone.</summary>
     public string WaitingText => $"{WaitingCount} waiting for you";
 
+    /// <summary>Whether the board's filter does not match its project, so the tab is dimmed.</summary>
+    public bool IsOutsideFilter { get; init; }
+
     /// <summary>Its name to assistive technology: its title, whether it is stopped, and its waits when it has any.</summary>
     public string AutomationName => string.Join(", ",
-        new[] { Title, IsHeld ? Standing!.Line : null, HasWaiting ? WaitingText : null }.OfType<string>());
+        new[] { Title, IsOutsideFilter ? OutsideFilterText : null, IsHeld ? Standing!.Line : null, HasWaiting ? WaitingText : null }.OfType<string>());
 
     /// <summary>Whether its project runs, is stopping or is stopped; null when it is not known.</summary>
     public ProjectStanding? Standing { get; init; }
@@ -60,8 +65,8 @@ public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen,
 
     // Whether it shows and does the same: the other commands go by the project's name, so a new one does as the old did.
     public bool Equals(ProjectTabViewModel? other) => other is not null
-        && (Name, Title, IsOpen, ColourHex, WaitingCount, Standing?.Hold, Key, StartCommand, StopCommand)
-            == (other.Name, other.Title, other.IsOpen, other.ColourHex, other.WaitingCount, other.Standing?.Hold, other.Key, other.StartCommand, other.StopCommand);
+        && (Name, Title, IsOpen, ColourHex, WaitingCount, Standing?.Hold, Key, StartCommand, StopCommand, IsOutsideFilter)
+            == (other.Name, other.Title, other.IsOpen, other.ColourHex, other.WaitingCount, other.Standing?.Hold, other.Key, other.StartCommand, other.StopCommand, other.IsOutsideFilter);
 
     public override int GetHashCode() => HashCode.Combine(Name, Title, IsOpen);
 

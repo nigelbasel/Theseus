@@ -80,25 +80,35 @@ bar says so.
 - **All**: every card.
 - **Projects**: only the project cards.
 - **Workstreams**: only the workstreams that are in no project.
-- **Active only** (**Ctrl+K**): hides every card that has no session and nothing waiting on you. A project stays while
-  any of its cards is active. It combines with the three above.
 
 The same choices are in the **View** menu. While Show hides some cards, a note beside it says so.
+
+**Active only** (**Ctrl+K**), beside the search box, hides every card that has no session and nothing waiting on you. A
+project stays while any of its cards is active. It combines with everything else on this page, and is remembered.
 
 ### Finding cards
 
 **Find cards** (**Ctrl+F**, or **/** when you are not typing in a box) matches any part of a card's title, key,
 project, area, Jira key, tag, branch or repository. Type **#** and a tag to match only that tag. The cards it does not
-match are dimmed; **Hide the rest** hides them instead. **Enter** or **F3** goes to the next match, **Shift+F3** to
+match are dimmed; **Hide the rest** hides them instead, with any row or column left empty. **Enter** or **F3** goes to the next match, **Shift+F3** to
 the one before, **Ctrl+Enter** opens the match, and **Esc** or **Clear** clears the search. A folded column or row
 says how many of its cards match, so a fold never hides a match.
 
 The box remembers what you searched for: its drop-down lists your recent searches. **Tags ▾** beside the box lists
 every tag with how many cards have it. Tick tags to show only the cards that have
-them: **Any** shows cards with any of the ticked tags, **All** only cards with every one. Add tags to a card from its
+them: **Any** shows cards with any of the ticked tags, **All** only cards with every one, and **Clear all** unticks
+them. Add tags to a card from its
 menu or its Properties; see [Cards](cards.md).
 
-While a search or a tag filter is on, a line over the board says so, so the board never looks complete when it is
+**Worked on** keeps what had a session open in the last day, 3 days, week or month, counted back from now. A session
+that is open now always counts.
+
+The search, the tags, **Worked on**, **Active only** and **Hide the rest** are one filter, and it applies everywhere:
+to the board, to the boxes of [a project's view](project-view.md), and to the project tabs. A tab is dimmed, or hidden,
+by the tags on the project's own card; the tab that is open always stays. A note beside **Active only** says how many
+projects' tabs are hidden.
+
+While any of it but **Active only** and **Hide the rest** is on, a line over the board says so, so the board never looks complete when it is
 not. The status bar says how many cards match, and **Include archived** there searches the archive as well.
 
 ## Paused and Blocked

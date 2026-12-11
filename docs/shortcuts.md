@@ -43,12 +43,12 @@ opening the menu.
 | Space, Ctrl+Space | On a card: select it; add it to the selection or take it out |
 | Enter | On a workstream card: its Properties. On a project card: open the project |
 | Del | Archive the selected cards |
-| Ctrl+K | Show active only, on or off: hides every card with no session and nothing waiting on you |
+| Ctrl+K | Show active only, on or off: hides every card, box and project tab with no session and nothing waiting on you |
 | Ctrl+F, or / outside a text box | Find cards; in the Chains panel, find in chains |
 | Enter, F3 | Next card the search finds |
 | Shift+F3 | Previous card the search finds |
 | Ctrl+Enter | In Find cards: open the card it found |
-| Esc | In Find cards: clear the search. In the Tags list or the recent notices: close it |
+| Esc | In Find cards: clear the search, the tags and Worked on. In the Tags list or the recent notices: close it |
 | Alt+R, Alt+C | Beside Find cards: Hide the rest, Clear |
 | Esc, Down | In Find in chains: clear the search (a second Esc, or Down, moves to the first chain) |
 | Alt+Down | On the Chains panel's Filter: open its menu |

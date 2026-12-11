@@ -67,8 +67,8 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// Carries the board's search into a project view (item 7): the boxes <see cref="SearchCarry"/> matches are highlighted
-    /// the way a followed objective's are. Null or no search clears it.
+    /// Carries the board's filter into a project view (item 7): the boxes <see cref="SearchCarry"/> matches are highlighted
+    /// the way a followed objective's are, and those the filter hides go.
     /// </summary>
     private void CarrySearch(ProjectViewModel? view)
     {
@@ -77,17 +77,8 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        CardFilter filter = Board.Search.Filter;
-
-        if (!filter.IsOn)
-        {
-            view.ShowSearch(null);
-
-            return;
-        }
-
-        view.ShowSearch(node => SearchCarry.Matches(node, key => Board.Card(key) is { } card ? Board.IsMatch(card) : null, filter),
-            key => Board.Card(key) is { } card && Board.IsMatch(card));
+        SearchCarry carry = new(Board.Filter, key => Board.Card(key) is { } card ? Board.Filterable(card) : null);
+        view.ShowSearch(carry.Highlights, key => Board.Card(key) is { } card && Board.IsMatch(card), carry.Hides);
     }
 
     /// <summary>Ticks what is not ticked and unticks what is.</summary>

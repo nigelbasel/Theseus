@@ -1355,6 +1355,9 @@
                     <TextBlock x:Name="FilterText" Text="{Binding FilterText}" FontSize="14" FontWeight="SemiBold" Margin="4,0,12,0"
                                VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                Visibility="{Binding IsFiltered, Converter={StaticResource Visible}}" />
+                    <TextBlock x:Name="HiddenText" Text="{Binding HiddenText}" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"
+                               ToolTip="The filter at the top of the window hides them."
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <TextBlock Text="↩ Reported back" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </WrapPanel>

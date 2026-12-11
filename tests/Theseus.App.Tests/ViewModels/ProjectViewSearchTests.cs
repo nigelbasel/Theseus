@@ -74,4 +74,29 @@ public class ProjectViewSearchTests
 
         Assert.That(view.AllNodes.Any(node => node.IsHighlighted), Is.False);
     }
+
+    [Test]
+    public void WhatTheFilterHides_Goes_WithTheHeadingsLeftEmpty_AndComesBack()
+    {
+        ProjectViewModel view = new ProjectViews(_folder).Theseus();
+        PieceNodeViewModel target = view.AllNodes.First();
+
+        view.ShowSearch(null, hides: node => node != target);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(view.AllNodes.Where(node => node.IsShown), Is.EqualTo(new[] { target }));
+            Assert.That(view.AllObjectives.Where(heading => heading.IsShown), Has.All.Matches<ObjectiveHeadingViewModel>(heading => heading.Pieces.Contains(target)));
+            Assert.That(view.HiddenText, Does.EndWith("pieces hidden"));
+        });
+
+        view.ShowSearch(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(view.AllNodes.Select(node => node.IsShown), Is.All.True);
+            Assert.That(view.AllObjectives.Select(heading => heading.IsShown), Is.All.True);
+            Assert.That(view.HiddenText, Is.Empty);
+        });
+    }
 }

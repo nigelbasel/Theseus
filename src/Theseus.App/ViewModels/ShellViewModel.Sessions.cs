@@ -796,6 +796,7 @@ public sealed partial class ShellViewModel
             card.LifecycleSinceUtc = state.Since;
             card.LastExitedUtc = state.LastExitedUtc;
             card.LastStartedUtc = state.LastStartedUtc;
+            card.LastOpenUtc = byCard.LastOpenUtc(card.Key);
             card.WaitsHeld = new HeldCard(reasons).HoldsWaitsOf(card.Workstream);
             card.IsInLastStage = lastStage is not null && string.Equals(card.Column, lastStage, StringComparison.OrdinalIgnoreCase);
             card.StopReason = CardStopReasons.For(card, reasons.ProjectRunStates, ProjectTitle, reasons.CardsStoppedByOwner,

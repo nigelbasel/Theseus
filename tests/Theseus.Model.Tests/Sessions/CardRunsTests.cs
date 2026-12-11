@@ -43,6 +43,21 @@ public class CardRunsTests
             Is.EqualTo(CardLifecycle.For("alpha", null, isLive: false, all, Now)));
     }
 
+    [Test]
+    public void LastOpen_IsTheLatestEnding_OrTheStartOfARunNeverSeenToEnd()
+    {
+        SessionRun ended = Run("alpha", Now.AddHours(-3));
+        SessionRun unseen = Run("beta", Now.AddHours(-2)) with { EndedUtc = null };
+        CardRuns runs = new CardRuns([ended, Run("alpha", Now.AddHours(-9)), unseen]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(runs.LastOpenUtc("alpha"), Is.EqualTo(ended.EndedUtc));
+            Assert.That(runs.LastOpenUtc("beta"), Is.EqualTo(unseen.StartedUtc));
+            Assert.That(runs.LastOpenUtc("gamma"), Is.Null);
+        });
+    }
+
     private static SessionRun Run(string key, DateTimeOffset started) =>
         new(Guid.NewGuid(), $"session-{key}", key, "folder", null, SessionLaunchMode.Resume, "Carry on.", key, "#208DD7", started,
             started.AddMinutes(30), 1, 2, null, SessionExitReason.ClosedCleanly);

@@ -75,6 +75,9 @@ public sealed partial class ShellViewModel : ObservableObject
         _dispatcher = dispatcher;
         Board = board;
         _viewHost = new ProjectViewHost(board);
+        Board.Now = () => _clock.UtcNow;
+        TabFilter = new ProjectTabFilterViewModel(board);
+        TabFilter.PropertyChanged += (_, _) => { Raise(nameof(ProjectTabs)); Raise(nameof(OpenProjectTab)); };
         _runs = runs;
         _todos = todos;
         _endings = endings;

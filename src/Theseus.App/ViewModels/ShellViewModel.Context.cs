@@ -11,7 +11,6 @@ public sealed partial class ShellViewModel
 {
     private KanbanViewModel? _allProjectsView;
     private bool _isAllProjectsOpen;
-    private IReadOnlyList<ProjectTabViewModel> _projectTabs = [];
     private string? _newOpening;
     private string? _newIntoProject;
     private ReasonedCommand? _openAllProjects;
@@ -54,23 +53,15 @@ public sealed partial class ShellViewModel
     /// <summary>Whether the project view, a project's tab or All projects, fills the main area.</summary>
     public bool IsProjectViewShown => IsProjectOpen || IsAllProjectsOpen;
 
-    /// <summary>The strip's tabs: each project that reads and is open.</summary>
-    public IReadOnlyList<ProjectTabViewModel> ProjectTabs
-    {
-        get => _projectTabs;
-        private set
-        {
-            if (Set(ref _projectTabs, value))
-            {
-                Raise(nameof(OpenProjectTab));
-            }
-        }
-    }
+    public ProjectTabFilterViewModel TabFilter { get; }
+
+    /// <summary>The strip's tabs: each project that reads and is open, as the board's filter leaves them.</summary>
+    public IReadOnlyList<ProjectTabViewModel> ProjectTabs => TabFilter.Shown;
 
     /// <summary>The strip's selection: the open tab. Selecting another opens it.</summary>
     public ProjectTabViewModel? OpenProjectTab
     {
-        get => _projectTabs.FirstOrDefault(tab => tab.IsOpen);
+        get => ProjectTabs.FirstOrDefault(tab => tab.IsOpen);
         set
         {
             if (value is { IsOpen: false, OpenCommand: { } open } && open.CanExecute(null))
@@ -191,8 +182,8 @@ public sealed partial class ShellViewModel
     /// <summary>The strip's tabs: the project tabs just built.</summary>
     private void SetProjectTabs(IReadOnlyList<ProjectTabViewModel> projects)
     {
-        ProjectTabs = ProjectTabs.SequenceEqual(projects) ? ProjectTabs : projects;
-        Chains?.WaitingForYou.Show(Board.Cards, ProjectTabs);
+        TabFilter.Show(projects);
+        Chains?.WaitingForYou.Show(Board.Cards, TabFilter.All);
     }
 
     /// <summary>The project a New made from a project's tab goes into, taken once by the card it made.</summary>

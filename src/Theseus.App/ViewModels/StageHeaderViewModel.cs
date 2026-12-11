@@ -12,6 +12,7 @@ public sealed class StageHeaderViewModel : ObservableObject
 {
     private readonly IReadOnlyList<ColumnViewModel> _cells;
     private bool _isCollapsed;
+    private bool _isShown = true;
     private double _weight = 1;
 
     /// <summary>Creates the heading over the stage's cell in each row.</summary>
@@ -50,6 +51,27 @@ public sealed class StageHeaderViewModel : ObservableObject
             }
         }
     }
+
+    /// <summary>False while the filter leaves the stage empty in every row and hides what is empty.</summary>
+    public bool IsShown
+    {
+        get => _isShown;
+        set
+        {
+            if (Set(ref _isShown, value))
+            {
+                foreach (ColumnViewModel cell in _cells)
+                {
+                    cell.IsShown = value;
+                }
+            }
+        }
+    }
+
+    public bool HasCards => _cells.Any(cell => cell.HasCards);
+
+    /// <summary>Whether it takes a share of the width.</summary>
+    public bool IsOpen => IsShown && !IsCollapsed;
 
     /// <summary>
     /// This column's share of the width relative to the others, 1 being the even share. Every row's

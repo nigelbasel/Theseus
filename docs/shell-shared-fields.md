@@ -66,6 +66,7 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/headless-runner | Runs, Projects |
 | nigel/defects-found-in-use | Shell, Frame, Questions, Projects, Proposals, Sessions, Links, Duties, Time, Runs, Settings |
 | nigel/project-store | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
+| nigel/filters-everywhere | Shell, Frame, Board, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time, Links, Workstreams |
 <!-- /branches -->
 
 ## The shared fields, and who may delete each

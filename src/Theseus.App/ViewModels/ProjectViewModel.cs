@@ -322,7 +322,14 @@ public sealed class ProjectViewModel : ObservableObject
 
     public void GoTo(string? lens, string? selection) => _navigation.GoTo(lens, selection);
 
-    public void ShowSearch(Func<PieceNodeViewModel, bool>? matches, Func<string, bool>? cardMatches = null) => _filter.ShowSearch(matches, cardMatches);
+    public void ShowSearch(Func<PieceNodeViewModel, bool>? matches, Func<string, bool>? cardMatches = null, Func<PieceNodeViewModel, bool>? hides = null)
+    {
+        _filter.ShowSearch(matches, cardMatches);
+        _filter.Hide(hides);
+    }
+
+    /// <summary>"4 pieces hidden" while the board's filter hides some here; empty otherwise.</summary>
+    public string HiddenText => _filter.HiddenByBoard is > 0 and int hidden ? $"{hidden} {(hidden == 1 ? "piece" : "pieces")} hidden" : string.Empty;
 
     public void RevealSearch() => _navigation.RevealSearch();
 
@@ -399,7 +406,7 @@ public sealed class ProjectViewModel : ObservableObject
             Raise(nameof(Counts));
         }
 
-        RaiseEach(nameof(Filter), nameof(FilterText), nameof(IsFiltered), nameof(NoPieceWaits), nameof(HasNoPieceWaits));
+        RaiseEach(nameof(Filter), nameof(FilterText), nameof(IsFiltered), nameof(HiddenText), nameof(NoPieceWaits), nameof(HasNoPieceWaits));
     }
 
     internal void SetOverlay(bool open) => _pane.SetOverlay(open);

@@ -42,7 +42,7 @@ public sealed partial class ShellViewModel
     /// <summary>Ctrl+Shift+Tab: opens the previous project tab, while a project is open.</summary>
     public Command PreviousProjectTabCommand { get; }
 
-    private List<string> TabNames() => [.. _projectReads.Current.Where(reading => reading.IsReadable).Select(reading => reading.Name)];
+    private List<string> TabNames() => [.. ProjectTabs.Select(tab => tab.Name)];
 
     private int? OpenTabIndex()
     {
@@ -1485,8 +1485,6 @@ public sealed partial class ShellViewModel
             name => new Command(_ => PutProjectAway(name, ProjectClosureKind.Closed)),
             name => new Command(_ => PutProjectAway(name, ProjectClosureKind.Archived)),
             name => projectCards.FirstOrDefault(card => string.Equals(card.Name, name, StringComparison.OrdinalIgnoreCase)));
-        SetProjectTabs(tabs);
-
         if (open is { } openOne)
         {
             openView = BuildView(openOne.Reading, openOne.Pieces, tabs, openOne.Overview, openOne.Lead, ProjectView);
@@ -1540,6 +1538,7 @@ public sealed partial class ShellViewModel
         }
 
         Board.ShowProjects(projectCards);
+        SetProjectTabs(tabs);
         ArchiveDueCards(projectCards);
         RefreshStopping(projectCards);
 

@@ -234,8 +234,9 @@ The left column, **Needs you**, is everything waiting on you. Rows by **Area** k
 the view for the working day. Columns by **Stage** (Today, In flight, Parked, Done, or names of your own) is the view
 for planning, and the one where you drag cards to move them.
 
-**To show fewer cards**, use **Show** beside the toolbar: **Projects**, **Workstreams**, or **Active only**
-(**Ctrl+K**), which hides every card with no session and nothing waiting on you.
+**To show fewer cards**, use **Show** beside the toolbar: **Projects** or **Workstreams**. **Active
+only** (**Ctrl+K**), beside the search box, hides every card, box and project tab with no session and nothing waiting
+on you, and **Worked on** finds what had a session open in the last day, 3 days, week or month.
 
 **To find a card**, press **Ctrl+F** and type part of its title, project, tag, branch or repository. Cards that do not
 match are dimmed. Type `#` and a tag to match only that tag.
