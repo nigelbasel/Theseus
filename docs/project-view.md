@@ -72,6 +72,8 @@ details**, as the Cards buttons do. Reset columns leaves card sizes alone. The a
 
 A project's tab starts with its mark in its colour, its title and the word Project, as on its card on the board. Then:
 
+- **Time**: yours and the sessions' on the whole project, then how much of it is **Not on any piece**. Each box,
+  objective and phase shows its own. See [Time](time.md#time-on-the-cards-and-in-projects).
 - **The lead line**: "Lead: <card> · <state>", with **Focus** (**Alt+S**) to bring the lead session's terminal forward.
   **Focus lead session** on the **Workstream** and **Project** menus, and **Ctrl+L**, do the same. Each is greyed,
   saying why, while the lead has no session.
@@ -84,8 +86,6 @@ A project's tab starts with its mark in its colour, its title and the word Proje
   [What waits for you](#what-waits-for-you).
 - **The phase strip**: a cell per phase, saying how far it has got. It scrolls across rather than wrapping; hover over
   a cell for its exit gate.
-- **Time**: yours and the sessions' on the whole project, then how much of it is **Not on any piece**. Each box,
-  objective and phase shows its own. See [Time](time.md#time-on-the-cards-and-in-projects).
 - **Tallies**: what the method has done so far: phase gates passed, specs you accepted, builds through review and
   tests, reviews written, and how many times the requirements changed.
 
