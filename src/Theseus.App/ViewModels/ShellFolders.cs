@@ -26,4 +26,8 @@ public sealed record ShellFolders(
     string PermissionPrompts,
     string ClaudeProjects,
     string Holdouts,
-    string HookSettings);
+    string HookSettings)
+{
+    /// <summary>The list of holdout folders the guard covers.</summary>
+    public string HoldoutList => System.IO.Path.Combine(Data, Theseus.Model.Links.HoldoutFolderFile.FileName);
+}
