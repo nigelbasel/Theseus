@@ -27,8 +27,10 @@ public static class LauncherKit
     public static string Prepare(
         string installedLauncherPath,
         string root,
-        Func<IReadOnlyCollection<string>>? runningLaunchers = null)
+        Func<IReadOnlyCollection<string>>? runningLaunchers = null,
+        Action<Action>? clearUp = null)
     {
+        clearUp ??= work => work();
         ArgumentException.ThrowIfNullOrWhiteSpace(installedLauncherPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
 
@@ -46,7 +48,7 @@ public static class LauncherKit
 
             if (File.Exists(Path.Combine(destination, CompletionMarker)) && File.Exists(copied))
             {
-                Discard(root, destination, (runningLaunchers ?? RunningLaunchers)());
+                clearUp(() => Discard(root, destination, (runningLaunchers ?? RunningLaunchers)()));
                 return copied;
             }
 
@@ -55,7 +57,7 @@ public static class LauncherKit
 
             TheseusLog.Information("Sessions will run the launcher copied to {Path}", copied);
 
-            Discard(root, destination, (runningLaunchers ?? RunningLaunchers)());
+            clearUp(() => Discard(root, destination, (runningLaunchers ?? RunningLaunchers)()));
 
             return copied;
         }

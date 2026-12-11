@@ -21,6 +21,8 @@ namespace Theseus.App.Composition;
 /// <summary>The frame: the start itself, the data snapshot, the settings, the shell, and the main window with its dialogs.</summary>
 public sealed class FrameModule(StartupState startup)
 {
+    private TimeSpan _visibleAfter;
+
     /// <summary>Registers the frame's objects.</summary>
     public void Register(IServiceCollection services)
     {
@@ -103,8 +105,19 @@ public sealed class FrameModule(StartupState startup)
             new FirstRunWindow { Owner = startup.ActiveWindow, DataContext = shell.FirstRun }.ShowDialog();
     }
 
-    /// <summary>Reads the board, the proposals and the theme once, before anything is watched.</summary>
-    public void FirstDraw(IServiceProvider services)
+    /// <summary>Reads the board and the proposals once, before anything is watched.</summary>
+    public async Task FirstDraw(IServiceProvider services)
+    {
+        await services.GetRequiredService<ShellViewModel>().Reconcile.RunInBackground();
+        services.GetRequiredService<ProposalsViewModel>().Update();
+    }
+
+    public BusyScope Busy(IServiceProvider services, string doing) => services.GetRequiredService<ShellViewModel>().BusyLine.Begin(doing);
+
+    // What is wired after the window is bound raises no change of its own.
+    public void ShowWhatWasWired(IServiceProvider services) => services.GetRequiredService<ShellViewModel>().RaiseEverything();
+
+    private void PrepareDraw(IServiceProvider services)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
 
@@ -127,19 +140,17 @@ public sealed class FrameModule(StartupState startup)
         startup.App!.Resources[DiagramPictures.ResourceKey] = services.GetRequiredService<DiagramPictures>();
         shell.BusyLine.ShowBusy = () => new Theseus.App.Platform.BusyCursor(System.Windows.Threading.Dispatcher.CurrentDispatcher);
         shell.Reconcile.ShowReading = step => shell.BusyLine.Begin($"Bringing the board up to date: {step}…");
-        shell.Reconcile.Run();
-        services.GetRequiredService<ProposalsViewModel>().Update();
         shell.ApplyTheme();
     }
 
-    /// <summary>Opens the main window with what its dialogs need, and offers first-run setup once it is drawn.</summary>
+    /// <summary>Opens the main window with what its dialogs need. It takes no commands until it is ready.</summary>
     public void ShowWindow(IServiceProvider services)
     {
+        PrepareDraw(services);
         Application app = startup.App!;
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
-        SettingsStore settings = services.GetRequiredService<SettingsStore>();
 
-        app.MainWindow = new MainWindow { DataContext = shell };
+        app.MainWindow = new MainWindow { DataContext = shell, IsEnabled = false };
         new Theseus.App.Platform.CommandTimingLog(startup.Information, startup.Warning).Watch(app.MainWindow);
         app.MainWindow.Closing += (_, _) => startup.Files.FlushDeferred();
         ((MainWindow)app.MainWindow).StoreHealthBar.DataContext = services.GetRequiredService<StoreHealthViewModel>();
@@ -219,59 +230,68 @@ public sealed class FrameModule(StartupState startup)
 
             return window.ShowDialog() == true ? window.Choice : null;
         };
-        startup.Steps.Mark("services started", StartupState.StartUp);
-        TimeColdStart(startup);
+        TimeFirstRender();
         app.MainWindow.Show();
         startup.Steps.Mark("window shown", StartupState.StartUp);
+    }
+
+    public void Ready(IServiceProvider services)
+    {
+        ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
+        Window window = startup.MainWindow!;
+
+        window.IsEnabled = true;
+
+        if (window.IsActive)
+        {
+            window.Focus();
+        }
+
+        startup.Dispatcher.BeginInvoke(Interactive, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
         // A board with no projects folder is set up before anything is greyed out; once the board is drawn.
-        if (Theseus.Model.Setup.FirstRunSetup.ShowsAtStartup(settings.Read()))
+        if (Theseus.Model.Setup.FirstRunSetup.ShowsAtStartup(services.GetRequiredService<SettingsStore>().Read()))
         {
             startup.Dispatcher.BeginInvoke(shell.FirstRun.Open, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
     }
 
-    /// <summary>
-    /// Marks the board visible when the window first renders and interactive when the dispatcher first goes idle, logs
-    /// both from the process start, then starts the heartbeat.
-    /// </summary>
-    private static void TimeColdStart(StartupState startup)
+    private void TimeFirstRender()
     {
         Window window = startup.MainWindow!;
-        DateTime processStart = System.Diagnostics.Process.GetCurrentProcess().StartTime;
-        double visible = 0;
 
         window.ContentRendered += Rendered;
 
         void Rendered(object? sender, EventArgs args)
         {
             window.ContentRendered -= Rendered;
-            visible = (DateTime.Now - processStart).TotalMilliseconds;
-            startup.Steps.Mark("board visible", StartupState.StartUp);
-            startup.CloseSplash();
-            startup.Dispatcher.BeginInvoke(Interactive, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            _visibleAfter = SinceProcessStart();
+            startup.Steps.Mark("window drawn", StartupState.StartUp);
+            startup.Drawn();
         }
+    }
 
-        void Interactive()
+    private static TimeSpan SinceProcessStart() => DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime;
+
+    private void Interactive()
+    {
+        startup.Steps.Mark("interactive", StartupState.StartUp);
+        startup.Steps.End(StartupState.StartUp);
+        startup.Information("Cold start: the window was visible {Visible:0} ms and the board interactive {Interactive:0} ms after the process started",
+            _visibleAfter.TotalMilliseconds, SinceProcessStart().TotalMilliseconds);
+
+        TimeSpan interval = TimeSpan.FromMilliseconds(100);
+        UiLagHeartbeat heartbeat = new(TimeProvider.System, startup.Steps, startup.StepLog, interval, TimeSpan.FromMilliseconds(100));
+        startup.Heartbeat = heartbeat;
+        // At input's priority a tick waits as long as a click would; at a higher one it slips in between queued work
+        // and under-reads a freeze.
+        startup.HeartbeatTimer = new System.Windows.Threading.DispatcherTimer(interval, System.Windows.Threading.DispatcherPriority.Input,
+            (_, _) => heartbeat.Tick(), startup.Dispatcher);
+        Microsoft.Win32.SystemEvents.PowerModeChanged += startup.PowerModeChanged;
+
+        foreach (Action work in startup.WhenInteractive)
         {
-            startup.Steps.Mark("interactive", StartupState.StartUp);
-            startup.Steps.End(StartupState.StartUp);
-            startup.Information("Cold start: the board was visible {Visible:0} ms and interactive {Interactive:0} ms after the process started",
-                visible, (DateTime.Now - processStart).TotalMilliseconds);
-
-            TimeSpan interval = TimeSpan.FromMilliseconds(100);
-            UiLagHeartbeat heartbeat = new(TimeProvider.System, startup.Steps, startup.StepLog, interval, TimeSpan.FromMilliseconds(100));
-            startup.Heartbeat = heartbeat;
-            // At input's priority a tick waits as long as a click would; at a higher one it slips in between queued work
-            // and under-reads a freeze.
-            startup.HeartbeatTimer = new System.Windows.Threading.DispatcherTimer(interval, System.Windows.Threading.DispatcherPriority.Input,
-                (_, _) => heartbeat.Tick(), startup.Dispatcher);
-            Microsoft.Win32.SystemEvents.PowerModeChanged += startup.PowerModeChanged;
-
-            foreach (Action work in startup.WhenInteractive)
-            {
-                work();
-            }
+            work();
         }
     }
 }

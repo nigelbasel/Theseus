@@ -18,7 +18,7 @@ public static class BreakerJudge
         ArgumentNullException.ThrowIfNull(runs);
         ArgumentNullException.ThrowIfNull(settings);
 
-        List<RunRecord> recent = runs.Where(run => !run.IsHandoffRun).OrderByDescending(run => run.EndedUtc).ToList();
+        List<RunRecord> recent = runs.Where(run => !run.IsHandoffRun && run.Outcome != RunOutcome.CutShort).OrderByDescending(run => run.EndedUtc).ToList();
 
         if (recent.Count == 0)
         {

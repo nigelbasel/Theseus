@@ -46,6 +46,7 @@ public static class HeadlessFace
         RunOutcome.Failed => $"failed: {last.Error}",
         RunOutcome.OverTime => "interrupted: over its time limit",
         RunOutcome.Interrupted => "opened in a tab",
+        RunOutcome.CutShort => "Theseus closed while it was going",
         _ => null,
     };
 

@@ -64,7 +64,7 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/verifier-card | Board, Projects, Questions, Proposals, Sessions |
 | nigel/window-never-freezes | Shell, Frame, Board, Workstreams, Sessions, Runs, Projects, Time, Settings, Questions |
 | nigel/headless-runner | Runs, Projects |
-| nigel/defects-found-in-use | Projects, Proposals, Sessions, Links, Duties, Time |
+| nigel/defects-found-in-use | Shell, Frame, Questions, Projects, Proposals, Sessions, Links, Duties, Time, Runs, Settings |
 | nigel/project-store | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
 <!-- /branches -->
 

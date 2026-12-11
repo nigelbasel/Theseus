@@ -31,7 +31,7 @@ flowchart TD
         Pieces["Pieces: PieceOfWork, StageNode, PieceTree"]
         Gates["Gates: SpecGates, ReportGate, stores"]
         Life["Lifecycle: overview, waits, start requests"]
-        Uses["UseCases: AcceptFinishedReport,<br/>ProjectRun, StepCheckStart, StepCheckEnd"]
+        Uses["UseCases: AcceptReport,<br/>ProjectRun, StepCheckStart, StepCheckEnd"]
         Checks["Checks: CheckHistory, StepCheckRecords"]
     end
     Mcp["Model/Mcp: ProjectTools, CheckTools"]
@@ -79,7 +79,7 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | [Sending a spec back](#sending-a-spec-back) | the card told why |
 | [Checking a coding step](#checking-a-coding-step) | review and tests cards, passes, and giving up |
 | [A report between steps is accepted by Theseus](#a-report-between-steps-is-accepted-by-theseus) | after checks converge and diagrams draw |
-| [Accepting the finished report](#accepting-the-finished-report) | delivered criteria ticked, the objective marked Done |
+| [Accepting a report](#accepting-a-report) | delivered criteria ticked, the objective marked Done |
 | [Sending a report back](#sending-a-report-back) | the link reopened and the card told |
 | [A session asks to start a paused card](#a-session-asks-to-start-a-paused-card) | the user allows, refuses, or the request lapses |
 | [A card is named by two projects](#a-card-is-named-by-two-projects) | the clash and keeping it in one |
@@ -96,7 +96,7 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | `src/Theseus.Model/Projects/Checks` | review and tests passes on a coding step, verifier cards |
 | `src/Theseus.Model/Projects/Lifecycle` | the project overview and its waits, start requests, start, stop and close |
 | `src/Theseus.Model/Projects/Changes` | the changes a project makes to itself, what it decided about each, and its typed refusals in words |
-| `src/Theseus.Model/Projects/UseCases` | accepting a finished report, ticking delivered criteria, starting and stopping a project, step checks |
+| `src/Theseus.Model/Projects/UseCases` | accepting a report, ticking delivered criteria, starting and stopping a project, step checks |
 | `src/Theseus.Model/Projects/OverviewReports` | the overview report, in Markdown and PDF |
 | `src/Theseus.Model/Projects/Plan` | the plan as Theseus keeps it: phases, objectives, criteria, cards, rounds, decisions and history |
 | `src/Theseus.Model/Projects/Holdouts` | which cards may write to a holdout folder |
@@ -1119,7 +1119,7 @@ sequenceDiagram
     Watch->>Reads: Changed(change), after half a second of quiet
     Reads->>Reads: MarkStale(change), Request(folder)
     Reads->>Repo: ReadAll(folder), on a worker thread
-    Repo->>Repo: import a home it does not know; write project.md back if it was changed
+    Repo->>Repo: import a home it does not know, and write project.md back if it was changed
     Repo->>Reader: Read(name, the stored plan as Markdown)
     Reader-->>Repo: ProjectFileReading
     Repo-->>Reads: readings, with each workstream's records
@@ -1132,6 +1132,7 @@ sequenceDiagram
 
 The watcher waits for half a second of quiet, and at most one and a half seconds, so a burst of writes is one read.
 Reads run off the UI thread; only the projects step of the refresh, on the UI thread, joins them to the board.
+A project changed while a read is under way keeps the change, as the read may have begun before it, and is read again.
 
 ### The user edits the plan from the view
 
@@ -1568,7 +1569,7 @@ Theseus accepts a report on the user's behalf only between two steps of one obje
 checks have converged, and never with a diagram that does not draw. When the checks converge later, `ChecksPassed`
 runs the same path.
 
-### Accepting the finished report
+### Accepting a report
 
 ```mermaid
 sequenceDiagram
@@ -1576,18 +1577,19 @@ sequenceDiagram
     participant Window as ReportWindowViewModel
     participant Desk as ReportDesk
     participant Shell as ShellViewModel
-    participant Accept as AcceptFinishedReport
+    participant Accept as AcceptReport
     participant Ticks as TickDeliveredCriteria
     participant Repo as StoredProjects
     User->>Window: Accept
     Window->>Shell: Confirm(link)
     Shell->>Desk: Confirmed(link)
-    Desk->>Desk: ReportGate.IsFinished(link, objective)
+    Desk->>Desk: accepted by the user, not between steps
     Desk->>Accept: Accepted(project, objective, report, text, day)
     Accept->>Ticks: tick what the Delivers line names
     Ticks->>Shell: ChangeProject, tick each, the report as evidence
-    Shell->>Repo: Change(reading, change)
-    Accept-->>Desk: FinishedReportOutcome
+    Accept->>Shell: ChangeProject, count what is still open
+    Shell->>Repo: Change(reading, change) each time
+    Accept-->>Desk: AcceptedReportOutcome
     alt Done
         Desk->>User: Notice, objective Done, criteria ticked
     else some not ticked
@@ -1595,11 +1597,18 @@ sequenceDiagram
     else refused
         Desk->>User: Notice, accepted but not ticked
     end
+    opt the Delivers line cannot be read
+        Desk->>User: Notice, nothing was ticked
+    end
+    opt it names a criterion the plan does not have
+        Desk->>User: Notice, which one
+    end
 ```
 
-The finished report's first line names what it delivered, as `Delivers:` followed by criteria numbers. Accepting it
-ticks exactly those, each with the report as its evidence. A criterion already ticked keeps its own evidence, a number
-the plan does not have is reported, never guessed, and the objective is Done once every criterion is ticked.
+The report's opening names what it delivered, as `Delivers:` followed by criteria numbers. The user's acceptance of a
+report ticks exactly those, each with the report as its evidence. A criterion already ticked keeps its own evidence. A
+number the plan does not have is reported, never guessed, and a line that cannot be read is said on the board. The
+objective is Done once every criterion is ticked.
 
 ### Sending a report back
 

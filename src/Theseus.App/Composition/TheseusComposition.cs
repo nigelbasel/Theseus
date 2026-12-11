@@ -1,11 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
+using Theseus.App.ViewModels;
 
 namespace Theseus.App.Composition;
 
 /// <summary>
 /// The composition root: each feature's module says how its objects are built, and <see cref="Start"/> wires them in
-/// the order Theseus has always started, since a store opens only after the start-up snapshot and the board is built
-/// only after the migration that may rewrite the settings it reads.
+/// a fixed order: a store opens only after a restore, the board is built only after the migration that may rewrite the
+/// settings it reads, and what works on the cards starts only after they are read.
 /// </summary>
 public sealed class TheseusComposition
 {
@@ -72,18 +73,18 @@ public sealed class TheseusComposition
         return services;
     }
 
-    /// <summary>Builds and wires everything, then shows the main window.</summary>
+    /// <summary>Builds what the main window needs and shows it, then reads the cards and wires what works on them.</summary>
     public void Start()
     {
         _frame.RestoreAndSnapshot();
-        _startup.Doing("Preparing the session launcher…");
-        _sessions.ClearUpLauncher();
+        _startup.Doing(StartupState.PreparingLauncher);
+        _sessions.PrepareLauncher();
 
         // Not disposed: what it built runs until exit, and StartupState.Stop stops it in its own order.
-        _startup.Doing("Reading your settings…");
+        _startup.Doing(StartupState.ReadingSettings);
         ServiceProvider services = Services().BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
         _board.Migrate(services);
-        _startup.Doing("Building the board…");
+        _startup.Doing(StartupState.BuildingBoard);
         _frame.BuildShell(services);
         _links.Wire(services);
         _workstreams.Wire(services);
@@ -96,26 +97,57 @@ public sealed class TheseusComposition
         _settings.WireFolderTrust(services);
         _guards.SayNotice(services);
         _startup.Steps.Mark("services wired", StartupState.StartUp);
-        _startup.Doing("Reading your cards and projects…");
-        _frame.FirstDraw(services);
-        _startup.Doing("Finding the sessions that are running…");
-        _sessions.WatchRegistry(services);
-        _machine.Wire(services);
-        _locks.Wire(services);
-        _projects.Wire(services);
-        _duties.Wire(services);
-        _time.WireStandup(services);
-        _startup.Doing("Starting the server sessions talk to…");
-        _server.WireHandler(services);
-        _runs.Wire(services);
-        _time.WireRecording(services);
-        _time.WireTimeWindow(services);
-        _server.Serve(services);
-        _sessions.ShowJumpList(services);
-        _updates.Wire(services);
-        _workstreams.WireCiStatus(services);
-        _method.Wire(services);
-        _startup.Doing("Opening the board…");
+        _startup.Doing(StartupState.OpeningBoard);
         _frame.ShowWindow(services);
+        Finish(services);
+    }
+
+    // The sweep of the locks, the sampler and the tool server act on the board's cards, so none starts until they are read.
+    private async void Finish(IServiceProvider services)
+    {
+        const string reading = "Reading your cards and projects…";
+        const string sessions = "Finding the sessions that are running…";
+        const string server = "Starting the server sessions talk to…";
+        const string finishing = "Finishing starting…";
+
+        using BusyScope busy = _frame.Busy(services, reading);
+        _startup.Doing(reading);
+        await _frame.FirstDraw(services);
+        await Task.Run(() => ReadStores(services));
+
+        await new WiringSteps(Say).Run(
+            (sessions, () => _sessions.WatchRegistry(services)),
+            (sessions, () => _machine.Wire(services)),
+            (sessions, () => _locks.Wire(services)),
+            (sessions, () => _projects.Wire(services)),
+            (sessions, () => _duties.Wire(services)),
+            (sessions, () => _time.WireStandup(services)),
+            (server, () => _server.WireHandler(services)),
+            (server, () => _runs.Wire(services)),
+            (server, () => _time.WireRecording(services)),
+            (server, () => _time.WireTimeWindow(services)),
+            (server, () => _server.Serve(services)),
+            (finishing, () => _sessions.ShowJumpList(services)),
+            (finishing, () => _updates.Wire(services)),
+            (finishing, () => _workstreams.WireCiStatus(services)),
+            (finishing, () => _method.Wire(services)),
+            (finishing, () => _frame.ShowWhatWasWired(services)));
+
+        _startup.Steps.Mark("services started", StartupState.StartUp);
+        _frame.Ready(services);
+
+        void Say(string doing)
+        {
+            _startup.Doing(doing);
+            busy.Say(doing);
+        }
+    }
+
+    private void ReadStores(IServiceProvider services)
+    {
+        _locks.ReadStores(services);
+        _projects.ReadStores(services);
+        _duties.ReadStores(services);
+        _time.ReadStores(services);
     }
 }

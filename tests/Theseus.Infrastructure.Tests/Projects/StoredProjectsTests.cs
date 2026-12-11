@@ -4,6 +4,7 @@ using Theseus.Infrastructure.Persistence.Projects;
 using Theseus.Model.Persistence;
 using Theseus.Model.Primitives;
 using Theseus.Model.Projects;
+using Theseus.Model.Projects.UseCases;
 using Theseus.Tests.Architecture;
 
 namespace Theseus.Tests.Projects;
@@ -93,6 +94,19 @@ public sealed class StoredProjectsTests
             Assert.That(Read(Projects()).Text, Is.EqualTo(changed.Text));
             Assert.That(History().Last(), Is.EqualTo(new HistoryEntry(_now, "seller", ProjectChangeKind.CriterionMet, "0.1 #1")));
         });
+    }
+
+    [TestCase("# Report\n\nWhat it did.\n\n## Delivers\n\n- 0.1.1\n", true)]
+    [TestCase("# Report\n\nDelivers: all of it\n", false)]
+    public void AnAcceptedReport_TicksWhatItDelivered_InTheStore(string report, bool ticked)
+    {
+        StoredProjects projects = Projects();
+        ProjectFileReading reading = Read(projects);
+
+        new AcceptReport((_, change) => projects.Change(reading, change)).Accepted(Shop, "0.1", "REPORT.md", report, new DateOnly(2026, 12, 11));
+
+        ProjectCriterion criterion = Read(Projects()).File!.Objectives[0].Criteria[0];
+        Assert.That((criterion.IsTicked, criterion.Evidence), Is.EqualTo((ticked, ticked ? "REPORT.md, accepted 2026-12-11" : null)));
     }
 
     [Test]

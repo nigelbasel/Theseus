@@ -10,7 +10,7 @@ namespace Theseus.App.ViewModels;
 
 /// <summary>
 /// Where reports are read and decided. Each opens in the Report window; the gate rule says whether the user decides it
-/// there or Theseus accepts it between steps. Accepting an objective's finished report ticks what it delivered and marks
+/// there or Theseus accepts it between steps. A report the user accepts ticks what it delivered and marks
 /// the objective Done once every criterion is ticked; sending a report or a spec back needs a reason, which goes to the card as its next instruction.
 /// On the UI thread.
 /// </summary>
@@ -145,10 +145,22 @@ public sealed class ReportDesk
         int left = objective.Criteria.Count - objective.TickedCount;
         List<string> said = [];
 
-        if (_gate.IsFinished(link, objective, _shell.Links()) && Read(report.Document) is { } text)
+        if (link.SatisfiedBy != LinkBook.AcceptedBetweenSteps)
         {
-            (string ticked, int? notTicked) = TickFinished(place.Project, objective, report.Document, text);
-            said.Add(ticked);
+            string text = Read(report.Document) ?? string.Empty;
+            (string ticked, int? notTicked) = TickDelivered(place.Project, objective, report.Document, text);
+            bool isUnreadable = new DeliveredCriteria(text).IsUnreadable;
+
+            if (isUnreadable)
+            {
+                said.Add($"{_shell.TitleOf(link.From)}'s report was accepted, but its Delivers line cannot be read, so nothing was ticked: {report.Document}");
+            }
+
+            if (!isUnreadable || notTicked is not > 0)
+            {
+                said.Add(ticked);
+            }
+
             left = notTicked ?? left;
         }
 
@@ -164,17 +176,20 @@ public sealed class ReportDesk
         }
     }
 
-    private (string Said, int? NotTicked) TickFinished(string project, ProjectObjective objective, string document, string text)
+    private (string Said, int? NotTicked) TickDelivered(string project, ProjectObjective objective, string document, string text)
     {
         try
         {
-            FinishedReportOutcome outcome = new AcceptFinishedReport(_shell.ChangeProject, _shell.PieceEvents())
+            AcceptedReportOutcome outcome = new AcceptReport(_shell.ChangeProject, _shell.PieceEvents())
                 .Accepted(project, objective.Number, document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime));
             string ticked = outcome.Ticks.Ticked.Count.ToString(CultureInfo.InvariantCulture);
+            string missing = outcome.Ticks.NotFound.Count == 0
+                ? string.Empty
+                : $" project.md has no criterion {string.Join(", ", outcome.Ticks.NotFound)}, which the report names.";
 
-            return (outcome.IsDone
+            return ((outcome.IsDone
                 ? $"Objective {objective.Number} is Done; {ticked} of its criteria ticked from the report."
-                : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.",
+                : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.") + missing,
                 outcome.NotTicked);
         }
         catch (ProjectEditRefusedException refused)

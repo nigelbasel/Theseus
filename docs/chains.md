@@ -54,9 +54,9 @@ told with its next turn, a stopped card is started with it unless you paused or 
 
 In a project you are asked only at two gates: a step's spec, and an objective's finished report, the last of its steps
 to report. A report between an objective's steps is accepted by Theseus once that step's review and tests agree, and its
-window says so instead of offering Accept. Accepting the finished report ticks the criteria its **Delivers** line names,
+window says so instead of offering Accept. Accepting a report ticks the criteria its **Delivers** line names,
 such as `Delivers: 4.15.1, 4.15.2`, and marks the objective Done once every one of its criteria is ticked. When the
-line names no criterion, the window says so before you accept.
+line names no criterion, the window says so before you accept, and the board says so after.
 
 ## What a session can do
 

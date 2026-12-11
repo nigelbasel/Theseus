@@ -29,6 +29,9 @@ public sealed record BudgetSettings(
     int StopAtPercent = 90,
     decimal HandoffAllowanceUsd = 1.00m)
 {
+    // One call can cost this much before Claude Code checks its cap, so a run cannot keep to less.
+    public const decimal SmallestCostLimitUsd = 0.50m;
+
     /// <summary>The defaults a first run starts from.</summary>
     public static BudgetSettings Default { get; } = new();
 }

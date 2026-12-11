@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.ViewModels;
@@ -13,6 +14,8 @@ namespace Theseus.App.Composition;
 /// </summary>
 public sealed class RunsModule(StartupState startup)
 {
+    private static readonly TimeSpan EndWait = TimeSpan.FromSeconds(5);
+
     /// <summary>Gives the launcher and the shell the headless runner, and ticks it every two seconds.</summary>
     public void Wire(IServiceProvider services)
     {
@@ -36,10 +39,13 @@ public sealed class RunsModule(StartupState startup)
         {
             Tripped = (key, trip) => startup.Dispatcher.BeginInvoke(() => shell.BreakerTripped(key, trip)),
             Refused = (_, detail) => startup.Dispatcher.BeginInvoke(() => shell.Say(detail)),
+            StartOf = new Theseus.Model.Sessions.ProcessProbe().GetStartFileTime,
+            EndLeftBehind = EndTree,
             Ended = _ => startup.Dispatcher.BeginInvoke(shell.RefreshInBackground),
         };
 
         launcher.Headless = runner;
+        _ = Task.Run(runner.RecordRunsCutShort);
         launcher.PieceFor = workstream => shell.CurrentPieceOf(workstream.Key);
         launcher.RunModes = new ObjectiveRunModes(settings, shell.MemberOf, shell.ProjectReadingOf);
         shell.RunLedger = runLedger;
@@ -56,5 +62,13 @@ public sealed class RunsModule(StartupState startup)
                 shell.SyncHeadless();
             },
             startup.Dispatcher);
+    }
+
+    private static bool EndTree(int processId)
+    {
+        using Process process = Process.GetProcessById(processId);
+        process.Kill(entireProcessTree: true);
+
+        return process.WaitForExit(EndWait);
     }
 }

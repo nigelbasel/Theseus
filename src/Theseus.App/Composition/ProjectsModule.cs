@@ -50,6 +50,8 @@ public sealed class ProjectsModule(StartupState startup)
             : null;
     }
 
+    public void ReadStores(IServiceProvider services) => services.GetRequiredService<Theseus.Model.Projects.StageReportBook>();
+
     /// <summary>Gives the shell the stage reports and piece events, and forgets a card's stage when it is launched.</summary>
     public void Wire(IServiceProvider services)
     {
