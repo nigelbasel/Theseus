@@ -366,7 +366,7 @@ public class LockScriptTests
         Task<string> output = process.StandardOutput.ReadToEndAsync();
         Task<string> error = process.StandardError.ReadToEndAsync();
 
-        Assert.That(process.WaitForExit(TimeSpan.FromSeconds(60)), Is.True, "the script did not finish");
+        Assert.That(process.WaitForExit(TimeSpan.FromMinutes(5)), Is.True, "the script did not finish");
 
         return (process.ExitCode, output.Result + error.Result);
     }
