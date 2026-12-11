@@ -2,7 +2,7 @@ using Theseus.Model.Persistence;
 
 namespace Theseus.Model.Running;
 
-internal sealed class RunsCutShort(
+public sealed class RunsCutShort(
     IRunLedger ledger,
     JsonLinesLog<RunUnderWay> begun,
     Func<Guid, RunOutput> outputOf,

@@ -734,9 +734,11 @@ sequenceDiagram
     Frame->>Main: Show()
     Comp->>Frame: FirstDraw(services)
     Frame->>Shell: Reconcile.RunInBackground(), awaited
-    Comp->>Modules: WatchRegistry, Machine, Locks, Projects, Duties, Time, Server, Updates
-    Comp->>Frame: Ready(services)
+    Comp->>Modules: ReadStores, off the window's thread
+    Comp->>Modules: Machine, Locks, Projects, Time, Server, Runs, Duties, WatchRegistry, Updates
+    Comp->>Frame: ShowWhatWasWired(services)
     Frame->>Shell: RaiseEverything()
+    Comp->>Frame: Ready(services)
     Frame->>Main: enabled
 ```
 

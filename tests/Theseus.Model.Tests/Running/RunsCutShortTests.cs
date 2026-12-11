@@ -1,7 +1,9 @@
 using Theseus.Model.Abstractions;
 using Theseus.Model.Breakers;
+using Theseus.Model.Budgets;
 using Theseus.Model.Domain;
 using Theseus.Model.Launching;
+using Theseus.Model.Persistence;
 using Theseus.Model.Running;
 using Theseus.Model.Settings;
 
@@ -219,6 +221,21 @@ public class RunsCutShortTests
 
         Assert.That(_ended, Is.Empty);
         Assert.That(Ledger().Read(), Is.Empty);
+    }
+
+    [Test]
+    public void ARunThatCannotBeNotedAsBegun_IsWarnedOfByItsCard()
+    {
+        string begun = Path.Combine(_folder, "begun.jsonl");
+        using FileStream held = new(begun, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        List<string> warned = [];
+        HeadlessRunStart start = new(Guid.NewGuid(), "card", "proj", "session", RunReason.Owner, new RunLimits(null, null, null, BudgetLimit.RunCost, null, 90), "Stop.");
+        RunsCutShort cutShort = new(Ledger(), new JsonLinesLog<RunUnderWay>(begun), _ => throw new InvalidOperationException(),
+            _ => _processStart, _ => true, (_, said) => warned.Add(said));
+
+        cutShort.Began(new HeadlessRun(start, new RecordingInput(), _clock.UtcNow), 4242);
+
+        Assert.That(warned.Single(), Does.Contain("headless run of card will not be recorded"));
     }
 
     [Test]

@@ -910,21 +910,24 @@ sequenceDiagram
     Frame->>Shell: Reconcile.RunInBackground(), awaited
     Root->>Mods: lock, project, duty and time stores read, off the window's thread
     Note over Root,App: from here the window draws between steps, and its busy line names each
-    Root->>Mods: WatchRegistry, machine, locks, projects, duties, standup
+    Root->>Mods: machine, locks, projects, standup
     Root->>Mods: Server.WireHandler, Runs.Wire, time recording
     Root->>Mods: Server.Serve()
-    Root->>Mods: jump list, updates, CI status
+    Root->>Mods: duties, WatchRegistry
+    Root->>Mods: jump list, updates, CI status, the method
+    Root->>Frame: ShowWhatWasWired(services)
     Root->>Frame: Ready(services)
     Frame->>App: MainWindow takes commands
     Note over Frame,App: idle runs WhenInteractive
 ```
 
-The order is fixed in `TheseusComposition.Start` and, once the window shows, `Finish`, and each step is there for a reason. A snapshot restore happens before
-any store opens. The launcher is copied into the data folder before anything can start a tab. The board's migration runs
-before the board is built, because it may rewrite what the board reads. The window shows before the first refresh, which
+The order is fixed in `TheseusComposition.Start` and, once the window shows, `Finish`, and each step is there for a
+reason. A snapshot restore happens before any store opens. The launcher is copied into the data folder before anything
+can start a tab. The board's migration runs before the board is built, because it may rewrite what the board reads. The window shows before the first refresh, which
 can be slow on a full board, and says it is reading; it takes no commands until everything a command needs is wired. What
 acts on the cards, such as the sweep of the locks, starts only once they are read. The server starts after the shell is
-wired, so the first tool call finds a board to answer from. Each step is named on the splash screen, or on the window's
+wired, so the first tool call finds a board to answer from. The duties come after the server, because a refresh between
+two steps can start a due duty's card, and a session needs the server's address and the headless runner. Each step is named on the splash screen, or on the window's
 busy line once the window shows.
 
 ### A second copy starts

@@ -16,6 +16,7 @@ public sealed class ClaudeJsonFile
 {
     private const int Attempts = 3;
 
+    // Never waited on the window's thread, which is the one with a SynchronizationContext.
     private static readonly TimeSpan HeldOpenLimit = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan HeldOpenPause = TimeSpan.FromMilliseconds(25);
 
@@ -61,6 +62,7 @@ public sealed class ClaudeJsonFile
         ArgumentNullException.ThrowIfNull(apply);
 
         bool previousKept = !_keepsPrevious;
+        bool mayWait = SynchronizationContext.Current is null;
         Stopwatch elapsed = Stopwatch.StartNew();
         int attempt = 0;
 
@@ -99,7 +101,7 @@ public sealed class ClaudeJsonFile
                 previousKept = true;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-                && elapsed.Elapsed < HeldOpenLimit)
+                && mayWait && elapsed.Elapsed < HeldOpenLimit)
             {
                 // Claude Code or a virus scanner has it open: the file is read again before the next try, as it may have changed.
                 Thread.Sleep(HeldOpenPause);

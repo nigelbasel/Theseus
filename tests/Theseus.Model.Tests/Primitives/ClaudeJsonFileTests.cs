@@ -57,6 +57,31 @@ public class ClaudeJsonFileTests
     }
 
     [Test]
+    public void AFileHeldOpen_IsNotWaitedForOnTheWindowsThread()
+    {
+        File.WriteAllText(_path, """{ "model": "opus" }""");
+        using FileStream held = new(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        SynchronizationContext? before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new SynchronizationContext());
+        int applied = 0;
+
+        try
+        {
+            new ClaudeJsonFile(_path, "the settings").Patch(Editable, settings =>
+            {
+                applied++;
+                settings["mine"] = true;
+            }, Written);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(before);
+        }
+
+        Assert.That(applied, Is.EqualTo(1));
+    }
+
+    [Test]
     public void AFileHeldOpenThroughout_IsSaidNotToBeWritten()
     {
         File.WriteAllText(_path, """{ "model": "opus" }""");

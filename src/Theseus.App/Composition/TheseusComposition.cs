@@ -116,17 +116,19 @@ public sealed class TheseusComposition
         await Task.Run(() => ReadStores(services));
 
         await new WiringSteps(Say).Run(
-            (sessions, () => _sessions.WatchRegistry(services)),
             (sessions, () => _machine.Wire(services)),
             (sessions, () => _locks.Wire(services)),
             (sessions, () => _projects.Wire(services)),
-            (sessions, () => _duties.Wire(services)),
             (sessions, () => _time.WireStandup(services)),
             (server, () => _server.WireHandler(services)),
             (server, () => _runs.Wire(services)),
             (server, () => _time.WireRecording(services)),
             (server, () => _time.WireTimeWindow(services)),
             (server, () => _server.Serve(services)),
+
+            // A refresh between steps starts a due duty's card, which needs the runner and the server's address.
+            (sessions, () => _duties.Wire(services)),
+            (sessions, () => _sessions.WatchRegistry(services)),
             (finishing, () => _sessions.ShowJumpList(services)),
             (finishing, () => _updates.Wire(services)),
             (finishing, () => _workstreams.WireCiStatus(services)),
