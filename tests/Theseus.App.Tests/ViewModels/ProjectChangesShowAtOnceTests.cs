@@ -138,6 +138,31 @@ public class ProjectChangesShowAtOnceTests
         Assert.That(File.Exists(Path.Combine(_fixture.Folders.Data, HoldoutFolderFile.FileName)), Is.True);
     }
 
+    [Test]
+    public void FoldersAlreadyInTheGuardsList_AreNotReadAgainOnTheWindowsThread()
+    {
+        Shell.OpenProject(OneProject);
+        Action landing = _landings[^1];
+        File.Delete(_fixture.Folders.HoldoutList);
+
+        landing();
+        _fixture.Dispatcher.RunAll();
+
+        Assert.That(File.Exists(_fixture.Folders.HoldoutList), Is.False, "the reading had already found them there");
+    }
+
+    [Test]
+    public void AFolderNotYetInTheGuardsList_IsInItOnceTheReadingLands()
+    {
+        File.Delete(_fixture.Folders.HoldoutList);
+        Shell.OpenProject(OneProject);
+
+        _landings[^1]();
+        _fixture.Dispatcher.RunAll();
+
+        Assert.That(HoldoutFolderFile.Read(_fixture.Folders.HoldoutList), Is.Not.Empty);
+    }
+
     private SpecAtGate Waiting() => Shell.ProjectView!.WaitingSpecs.Single();
 
     // The reading is made now, as it was before whatever the test does next, and lands when the test says.
