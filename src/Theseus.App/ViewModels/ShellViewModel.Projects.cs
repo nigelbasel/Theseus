@@ -1237,8 +1237,13 @@ public sealed partial class ShellViewModel
     private Func<Action> LaidOut(Func<ProjectsReading> read) => () => read() is { } reading ? () => WireProjectChoices(reading) : () => { };
 
     /// <summary>The project files, when they land, laid out with what they need read off the window's thread.</summary>
-    private async void WireProjectChoicesInBackground() =>
-        (await (ReadOffThread ?? (read => Task.FromResult(read())))(LaidOut(ProjectsReadingFor(readStores: true))))();
+    private async void WireProjectChoicesInBackground() => await ReadShown("Laying out the projects…", LaidOut(ProjectsReadingFor(readStores: true)));
+
+    private async Task ReadShown(string what, Func<Action> read)
+    {
+        using BusyScope busy = BusyLine.Begin(what);
+        (await (ReadOffThread ?? (reading => Task.FromResult(reading())))(read))();
+    }
 
     /// <summary>Asks for the projects folder to be read, and says whether there is one; returns the folder.</summary>
     private string AskForTheProjects()
@@ -1275,7 +1280,6 @@ public sealed partial class ShellViewModel
     {
         IReadOnlyList<ProjectFileReading> readings = _projectReads.Current;
 
-        // Logged when what is read changes, not on every refresh, so an unreadable project is in the log once.
         string summary = string.Join("; ", readings.Select(reading => reading.Describe));
 
         if (!string.Equals(summary, _projectSummary, StringComparison.Ordinal))
@@ -1290,8 +1294,7 @@ public sealed partial class ShellViewModel
 
         Func<WorkstreamCardViewModel, ProjectMember?> memberOf = ApplyMembership(_projectReads.Members);
 
-        // Before this run's first read lands there is no project card, so nothing may leave the grid: remembered members
-        // only choose the window a start opens in (1.1c review, item 2).
+        // Before this run's first read lands there is no project card, so nothing may leave the grid.
         WireProjectBoard(readings, memberOf, _projectReads.HasLanded && _projectReads.Members.ByCard.Count > 0, read);
     }
 

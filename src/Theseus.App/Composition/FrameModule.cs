@@ -77,7 +77,6 @@ public sealed class FrameModule(StartupState startup)
 
         startup.Restored = snapshots.ApplyPendingRestore();
         startup.Steps.Mark("restore", StartupState.StartUp);
-        startup.WhenInteractive.Add(() => _ = Task.Run(() => snapshots.TakeInTime("start-up")));
     }
 
     /// <summary>Builds the board, the sessions, the launcher and the shell over them, in that order; the board speaks on the shell's notice line.</summary>
@@ -112,6 +111,13 @@ public sealed class FrameModule(StartupState startup)
         shell.ReadOffThread = read => Task.Run(read);
         shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
         shell.WorktreeStarts.Busy = shell.BusyLine.Begin;
+        shell.WorktreeStarts.Changed = shell.ShowStarting;
+        startup.WhenInteractive.Add(() =>
+        {
+            BusyScope busy = shell.BusyLine.Begin("Keeping a copy of the data…");
+            _ = Task.Run(() => startup.Snapshots?.TakeInTime("start-up")).ContinueWith(_ => startup.Dispatcher.BeginInvoke(busy.Dispose), TaskScheduler.Default);
+        });
+        shell.CardStarts.Changed = shell.ShowStarting;
         shell.CardStarts.OffThread = open => Task.Run(open);
         SettingsStore startSettings = services.GetRequiredService<SettingsStore>();
         Theseus.Model.Launching.StartRecheck recheck = new(startSettings.Read);

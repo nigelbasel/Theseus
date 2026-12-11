@@ -56,14 +56,20 @@ public class WorktreeStartsTests
     {
         BusyLineViewModel busy = new BusyLineViewModel();
         _starts.Busy = busy.Begin;
+        List<string> changed = [];
+        _starts.Changed = changed.Add;
 
         _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
 
         Assert.That(busy.Text, Is.EqualTo("Making the worktrees for a…"));
+        Assert.That(_starts.IsMaking("a"), Is.True);
+        Assert.That(changed, Is.EqualTo(new[] { "a" }));
 
         _gitDone.SetResult();
 
         Assert.That(() => busy.IsBusy, Is.False.After(5000, 20));
+        Assert.That(_starts.IsMaking("a"), Is.False);
+        Assert.That(changed, Is.EqualTo(new[] { "a", "a" }));
     }
 
     [Test]

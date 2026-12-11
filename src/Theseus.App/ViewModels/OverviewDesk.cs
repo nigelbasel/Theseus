@@ -16,6 +16,7 @@ public sealed class OverviewDesk
     private readonly OverviewPdf _pdf;
     private readonly Func<string, bool> _isStopped;
     private readonly Func<DateTimeOffset> _now;
+    private readonly HashSet<string> _making = [];
 
     /// <summary>Creates the desk.</summary>
     /// <param name="report">Makes the report.</param>
@@ -47,6 +48,23 @@ public sealed class OverviewDesk
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (!_making.Add(request.File.Title))
+        {
+            return;
+        }
+
+        try
+        {
+            await MakeAsync(request).ConfigureAwait(true);
+        }
+        finally
+        {
+            _making.Remove(request.File.Title);
+        }
+    }
+
+    private async Task MakeAsync(OverviewRequest request)
+    {
         OverviewRequest stamped = request with { MadeAt = _now(), IsStopped = _isStopped(request.Reading.Name) };
         OverviewMade made;
         using IDisposable? busy = Busy?.Invoke($"Making the overview report for {request.File.Title}…");

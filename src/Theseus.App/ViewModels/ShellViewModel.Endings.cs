@@ -209,7 +209,7 @@ public sealed partial class ShellViewModel
         WorkOf = card => MemberOf(card.Key) is { } member && PrimaryBranchOf(member.Project) is { } primary
             && RowBranchOf(card.Workstream with { Project = member.Project, Slug = member.Slug }) is { } branch
             ? new MergedWork([card.Workstream.WorkingDirectory, .. card.Workstream.AddDirectories], branch, primary) : null,
-        OffThread = read => ReadOffThread?.Invoke(read) ?? Task.FromResult(read()),
+        OffThread = read => ReadShown("Looking for finished work…", read),
     });
 
     private HashSet<string> ProjectLeadKeys()

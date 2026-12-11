@@ -33,6 +33,9 @@ public sealed class TranscriptFacts
     /// <summary>Raised on the thread that created this, when a refresh has learned something new.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
     /// <summary>The last answer for a session, or nothing when it has not been read yet.</summary>
     public TranscriptFact Known(string? sessionId) =>
         !string.IsNullOrWhiteSpace(sessionId) && _known.TryGetValue(sessionId, out TranscriptFact fact) ? fact : default;
@@ -52,7 +55,9 @@ public sealed class TranscriptFacts
 
         if (Interlocked.CompareExchange(ref _running, 1, 0) == 0)
         {
-            _ = Task.Run(Work);
+            IDisposable? busy = _owner is null ? null : Busy?.Invoke("Reading the sessions' transcripts…");
+
+            _ = Task.Run(Work).ContinueWith(_ => Post(() => busy?.Dispose()), TaskScheduler.Default);
         }
     }
 
@@ -115,16 +120,18 @@ public sealed class TranscriptFacts
         }
     }
 
-    private void Raise()
+    private void Raise() => Post(() => Changed?.Invoke(this, EventArgs.Empty));
+
+    private void Post(Action action)
     {
         if (_owner is null)
         {
-            Changed?.Invoke(this, EventArgs.Empty);
+            action();
 
             return;
         }
 
-        _owner.Post(_ => Changed?.Invoke(this, EventArgs.Empty), null);
+        _owner.Post(_ => action(), null);
     }
 
     // Only a stopped session is measured: a running one is not offering Restart.

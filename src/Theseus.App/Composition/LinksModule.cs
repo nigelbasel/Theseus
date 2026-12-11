@@ -95,7 +95,12 @@ public sealed class LinksModule(StartupState startup)
 
     private static ReportDeskShell DeskShell(ShellViewModel shell, ChainsViewModel chains, Theseus.Model.Markdown.DiagramCheck diagrams) => new()
     {
-        DiagramFaultsIn = text => diagrams.FaultsInAsync(text, CancellationToken.None),
+        DiagramFaultsIn = async text =>
+        {
+            using BusyScope busy = shell.BusyLine.Begin("Checking a report's diagrams…");
+
+            return await diagrams.FaultsInAsync(text, CancellationToken.None);
+        },
         Links = () => chains.AllLinks,
         OpenFile = shell.OpenFile,
         Notice = shell.Say,

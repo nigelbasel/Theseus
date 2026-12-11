@@ -790,7 +790,7 @@ public sealed partial class ShellViewModel
                 state = state with { Lifecycle = SessionLifecycle.NeedsAttention, Since = launchedUtc };
             }
             card.MotionAllowed = _motionAllowed;
-            (card.Run.Now, card.Lifecycle, card.Run.IsLaunchInFlight) = (_clock.UtcNow, state.Lifecycle, _launcher.InFlight.IsInFlight(card.Key));
+            (card.Run.Now, card.Lifecycle, card.Run.IsLaunchInFlight) = (_clock.UtcNow, state.Lifecycle, IsStarting(card.Key));
             card.LifecycleSinceUtc = state.Since;
             card.LastExitedUtc = state.LastExitedUtc;
             card.LastStartedUtc = state.LastStartedUtc;
@@ -1042,15 +1042,14 @@ public sealed partial class ShellViewModel
     // The sessions are re-read first: in the last refresh's snapshot, a session that left idle since still looks idle.
     private async Task CloseAfterReadingAsync()
     {
-        Func<Func<Action>, Task<Action>> offThread = ReadOffThread ?? (read => Task.FromResult(read()));
-        (await offThread(Sessions.Reading()))();
+        await ReadShown("Reading the sessions…", Sessions.Reading());
         (List<CardSession> cards, IReadOnlyList<LiveSession> live, SessionFiles files) = (CardSessions(), Sessions.Snapshot.Live, Files);
-        (await offThread(() =>
+        await ReadShown("Reading the sessions…", () =>
         {
             files.AndIdle(cards, live);
 
             return () => CloseFinishedSessions(files);
-        }))();
+        });
     }
 
     /// <summary>Tells each card whether a stop is under way for it, how far it has got, and whether Close now is offered.</summary>
@@ -1302,8 +1301,7 @@ public sealed partial class ShellViewModel
             }
         }
 
-        // Asked about before anything else: a card still waiting on an input has nothing to read, and
-        // is asked about whether one card was pressed or a whole selection.
+        // A card still waiting on an input has nothing to read yet.
         if (!evenIfWaiting && Chains?.Waiting(workstreams) is { Count: > 0 } waiting)
         {
             _heldForInputs = waiting;
@@ -1323,11 +1321,13 @@ public sealed partial class ShellViewModel
             (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain, worktreesInPlace));
     }
 
+    private bool IsStarting(string key) => _launcher.InFlight.IsInFlight(key) || WorktreeStarts.IsMaking(key) || CardStarts.IsStarting(key);
+
+    public void ShowStarting(string key) => Board.Card(key)?.Run.IsLaunchInFlight = IsStarting(key);
+
     private void LaunchPrepared(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> preparations,
         StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain, bool inPlace)
     {
-        // One press opens the tab: a tab already open under the same name
-        // with nothing running in it is said on the board, not asked about first.
         IReadOnlyList<Workstream> withOldTabs = Abandoned(workstreams);
 
         List<string> started = new List<string>();
@@ -1345,8 +1345,7 @@ public sealed partial class ShellViewModel
                 continue;
             }
 
-            // What the owner's board actions told its last session, still waiting, is given with this start instead, so it
-            // is neither lost nor told twice (review of PR 6, finding 3).
+            // What its last session was still to be told is given with this start instead: neither lost nor told twice.
             string? previousSession = workstream.LastSessionId;
             string? tookTell = Tells.TakeForStart(workstream.LastSessionId, _clock.UtcNow);
 

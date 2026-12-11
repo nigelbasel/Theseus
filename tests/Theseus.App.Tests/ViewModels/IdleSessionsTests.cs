@@ -262,7 +262,12 @@ public sealed class IdleSessionsTests
         Links = () => [],
         WorkOf = _ => null,
         Git = () => new MergedGit(),
-        OffThread = read => Task.FromResult(read()),
+        OffThread = read =>
+        {
+            read()();
+
+            return Task.CompletedTask;
+        },
         Now = () => _fixture.Clock.UtcNow,
     });
 
