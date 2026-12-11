@@ -816,8 +816,7 @@ public sealed partial class ShellViewModel
                 _ => StartChosen(card, StartMode.Fresh, "StartFreshCard"),
                 _ => Targets(card).Any(CanStartCard), card));
 
-            // The card's menu carries the flags and Spawn follow-on, so a visit to the details is not
-            // needed for them. A context menu cannot reach the window's commands, so these are the card's.
+            // A context menu cannot reach the window's commands, so these are the card's.
             card.ToggleBlockedCommand ??= new Command(_ =>
             {
                 bool blocked = !card.Workstream.IsBlocked;
@@ -853,7 +852,7 @@ public sealed partial class ShellViewModel
             card.ResetBreakerCommand ??= _commands.Track(new Command(_ => ResetBreakerCommand.Execute(card), _ => card.IsBreakerTripped, card));
         }
 
-        // After the lifecycles above, so a verifier that has just ended no longer stands (review of 72ec6d7).
+        // After the lifecycles above, so a verifier that has just ended no longer stands.
         ArchiveClearedUp();
         RefreshStandingVerifiers();
 
@@ -862,8 +861,6 @@ public sealed partial class ShellViewModel
             SetVerifyTexts(card);
         }
 
-        // Every card with a transcript, live or not: which model a stopped session was on is worth
-        // knowing before restarting it.
         Steps.Time("transcripts", () => _transcripts.Refresh([.. Board.Cards.Select(card => (card.Workstream.LastSessionId, card.IsLive))]));
 
         Steps.Time("chains", () => Chains?.Update());
@@ -1164,10 +1161,12 @@ public sealed partial class ShellViewModel
         Notice = count == 1 ? "Left it running." : $"Left {count} sessions running.";
     }
 
+    private bool _shownUnconfirmed;
+    private string _shownSummary = string.Empty;
     private void StopsChanged()
     {
-        Raise(nameof(HasUnconfirmedStops));
-        Raise(nameof(UnconfirmedStopsSummary));
+        Set(ref _shownUnconfirmed, HasUnconfirmedStops, nameof(HasUnconfirmedStops));
+        Set(ref _shownSummary, UnconfirmedStopsSummary, nameof(UnconfirmedStopsSummary));
     }
 
     private void InputsChanged()

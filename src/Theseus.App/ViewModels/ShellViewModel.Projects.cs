@@ -19,6 +19,7 @@ public sealed partial class ShellViewModel
     private IReadOnlyDictionary<string, CardEvent> _handIns = new Dictionary<string, CardEvent>();
     private IReadOnlyDictionary<string, DateTimeOffset> _runStarts = new Dictionary<string, DateTimeOffset>();
     private ProjectViewModel? _projectView;
+    private string? _shownFocusLead;
 
     private ProjectCommands? _projectActions;
     private ProjectRun? _runner;
@@ -1250,9 +1251,8 @@ public sealed partial class ShellViewModel
             Raise(nameof(HasProjectsFolder));
         }
 
-        // The watcher asks for a read when a file changes. A folder it has only just started watching is read, since
-        // nothing told it of changes while unwatched; one it cannot watch (not there, or gone) is read on every refresh,
-        // so it shows as unreadable and is found again when it comes back.
+        // A folder only just watched is read, since nothing told of changes while unwatched; one that cannot be watched
+        // is read on every refresh, so it is found again when it comes back.
         ProjectFolderWatch watch = _stores.ProjectFolder.Watch(folder);
 
         if (watch == ProjectFolderWatch.Started || (watch == ProjectFolderWatch.NotWatching && !string.IsNullOrWhiteSpace(folder)))
@@ -1389,8 +1389,6 @@ public sealed partial class ShellViewModel
                 !reading.IsReadable && reading.Folder is { } home && File.Exists(Path.Combine(home, ProjectFile.FileName)))
             .ToList();
         IReadOnlyDictionary<string, string> colours = ProjectColoursFor([.. readable.Concat(dimmed).Select(reading => reading.Name)]);
-        // The tabs carry each project's waits (board-small-changes item 2), so they are made, with the open view, once
-        // every project's overview is read.
         Dictionary<string, int> waitsByProject = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         (ProjectFileReading Reading, IReadOnlyList<PieceOfWork> Pieces, ProjectOverview Overview, string? Lead)? open = null;
         List<KanbanProjectRead> kanbanReads = new List<KanbanProjectRead>();
@@ -1437,7 +1435,7 @@ public sealed partial class ShellViewModel
             string? lead = ProjectLead.KeyOf(file, _settings.Read().ProjectLeads);
             WorkstreamCardViewModel? leadCard = lead is null ? null : Board.Card(lead);
             LeadFocus leadFocus = new LeadFocus(projectCard, leadCard, FocusCardCommand, (caption, question, action) => ConfirmProjectClose?.Invoke(caption, question, action) == true, text => Notice = text);
-            (projectCard.FocusLeadToolTip, projectCard.FocusLeadCommand) = (leadFocus.ToolTip, _commands.Track(leadFocus.NewCommand(projectCard)));
+            projectCard.FocusLeadBy(leadFocus, leadCard, _commands);
 
             if (ProjectCardFace.Fill(projectCard, pieces, _settings.Read().ProjectRunStates.GetValueOrDefault(name), _settings.Read().CardsStoppedByOwner, overview, lead,
                     project.Others, new ProjectStanding(_settings.Read(), name, file.Title, key => Board.Card(key)?.IsLive == true, _clock.UtcNow,
@@ -1497,12 +1495,8 @@ public sealed partial class ShellViewModel
         _queueCandidates = queueCandidates;
         List<ProjectCardViewModel> openable = projectCards.Where(card => !card.IsPutAway).ToList();
 
-        // A project whose file does not read still gets its card, dimmed and saying why (1.1c AC 5), with its mark and
-        // colour but no Start or Stop (1.1d AC 44).
-        // It says only that it needs updating, and Update, its double-click and Enter start a card that updates the file;
-        // the reason is for that session, in the tooltip and Project properties (1.1e AC 18, 19). A folder the owner said
-        // is not a project is not shown (AC 20); once it reads, it is a project again and leaves that list (review of PR
-        // 4, finding 7).
+        // A project whose file does not read still gets its card, dimmed and offering Update. A folder the owner said is
+        // not a project is not shown; once it reads, it leaves that list.
         ReviewUpdaters(readings);
         IReadOnlyList<string> hidden = ProjectUpdate.StillHidden(_settings.Read().HiddenProjectFolders, names);
 
@@ -1576,7 +1570,7 @@ public sealed partial class ShellViewModel
         else
         {
             CarrySearch(openView);
-            Raise(nameof(FocusLeadToolTip));
+            FocusLeadChanged();
         }
 
         WireSpecChoices();
@@ -1764,6 +1758,8 @@ public sealed partial class ShellViewModel
     /// </summary>
     public System.Windows.Input.ICommand FocusLeadCommand => ProjectFocusLeadCommand;
 
+    private void FocusLeadChanged() => Set(ref _shownFocusLead, FocusLeadToolTip, nameof(FocusLeadToolTip));
+
     /// <summary>The menu item's tooltip: what it would focus, or why it cannot.</summary>
     public string FocusLeadToolTip => ProjectFocusLeadCommand.WhyNot ?? OpenProjectCard?.FocusLeadToolTip ?? "Open a project to focus its lead session";
 
@@ -1823,7 +1819,7 @@ public sealed partial class ShellViewModel
             if (Set(ref _projectView, value))
             {
                 CarrySearch(value);
-                Raise(nameof(FocusLeadToolTip));
+                FocusLeadChanged();
                 Raise(nameof(IsProjectOpen));
                 Raise(nameof(IsBoardShown));
             }

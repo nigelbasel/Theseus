@@ -122,7 +122,7 @@ public class WindowThreadBudgetTests
     }
 
     private IEnumerable<INotifyPropertyChanged> Shown() =>
-        [_shell.Shell.Board, .. _shell.Shell.Board.Cards, .. _shell.Shell.Board.Cards.Select(card => card.Run)];
+        [_shell.Shell, _shell.Shell.Board, .. _shell.Shell.Board.ProjectCards, .. _shell.Shell.Board.Cards, .. _shell.Shell.Board.Cards.Select(card => card.Run)];
 
     // As on a board in use: most cards' sessions run, and some have a question open.
     private void RunASessionOnEachLiveCard()
