@@ -111,6 +111,7 @@ public sealed class FrameModule(StartupState startup)
 
         shell.ReadOffThread = read => Task.Run(read);
         shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
+        shell.WorktreeStarts.Busy = shell.BusyLine.Begin;
         shell.CardStarts.OffThread = open => Task.Run(open);
         SettingsStore startSettings = services.GetRequiredService<SettingsStore>();
         Theseus.Model.Launching.StartRecheck recheck = new(startSettings.Read);

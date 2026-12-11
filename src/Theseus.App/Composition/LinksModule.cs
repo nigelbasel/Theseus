@@ -66,6 +66,7 @@ public sealed class LinksModule(StartupState startup)
             new SentBackBook(startup.Files.Claim("sent-back.json"), services.GetRequiredService<StoreHealth>()));
         reports.Show = model => new ReportWindow(model) { Owner = startup.MainWindow }.Show();
         reports.Overviews = OverviewDeskFor(services, shell);
+        reports.Overviews.Busy = shell.BusyLine.Begin;
         shell.Reports = reports;
         chains.OpenReport = reports.Open;
         chains.IsOwnersToAccept = reports.IsOwnersToAccept;

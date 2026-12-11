@@ -52,6 +52,21 @@ public class WorktreeStartsTests
     }
 
     [Test]
+    public void WorktreesBeingMade_AreOnTheBusyLine_UntilTheyAre()
+    {
+        BusyLineViewModel busy = new BusyLineViewModel();
+        _starts.Busy = busy.Begin;
+
+        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+
+        Assert.That(busy.Text, Is.EqualTo("Making the worktrees for a…"));
+
+        _gitDone.SetResult();
+
+        Assert.That(() => busy.IsBusy, Is.False.After(5000, 20));
+    }
+
+    [Test]
     public void AStartCountedAsSoonAsItReturns_MakesItsWorktreesInPlace()
     {
         _starts.Start([Card("a")], inPlace: true, _said.Add, _failures.Add, Launch);

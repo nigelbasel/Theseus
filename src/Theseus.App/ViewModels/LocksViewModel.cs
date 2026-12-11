@@ -65,6 +65,9 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         CheckContainers();
     }
 
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? ShowBusy { get; set; }
+
     /// <summary>One row per lock, always in the same order.</summary>
     public ObservableCollection<LockRowViewModel> Rows { get; }
 
@@ -270,7 +273,7 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Overturn(string name) => OffTheUiThread(() => _book.Overturn(name), $"overturn the ruling on {name}");
+    private void Overturn(string name) => OffTheUiThread(() => _book.Overturn(name), $"Overturning the ruling on {name}…", $"overturn the ruling on {name}");
 
     private void UpdateUnowned(IReadOnlyList<TestContainer> unowned, IReadOnlyList<LockTicket> tickets, DateTimeOffset now)
     {
@@ -371,6 +374,8 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
             return;
         }
 
+        IDisposable? busy = ShowBusy?.Invoke($"Removing the container {container.Name}…");
+
         Task.Run(() =>
         {
             try
@@ -382,26 +387,34 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
             {
                 TheseusLog.Warning(exception, "Could not remove container {Id}", container.Id);
             }
-        }).ContinueWith(_ => _dispatcher.BeginInvoke(CheckContainers));
+        }).ContinueWith(_ => _dispatcher.BeginInvoke(() =>
+        {
+            busy?.Dispose();
+            CheckContainers();
+        }));
     }
 
-    private void Release(string token) => OffTheUiThread(() => _book.ForceReleaseTicket(token), "release a hold");
+    private void Release(string token) => OffTheUiThread(() => _book.ForceReleaseTicket(token), "Releasing a hold…", "release a hold");
 
     private void MoveUp(LockWaiterViewModel waiter) =>
-        OffTheUiThread(() => waiter.Previous is { } previous && _book.MoveNextTo(waiter.Token, previous, after: false), $"move {waiter.Who} up");
+        OffTheUiThread(() => waiter.Previous is { } previous && _book.MoveNextTo(waiter.Token, previous, after: false), $"Moving {waiter.Who} up…", $"move {waiter.Who} up");
 
     private void MoveDown(LockWaiterViewModel waiter) =>
-        OffTheUiThread(() => waiter.Next is { } next && _book.MoveNextTo(waiter.Token, next, after: true), $"move {waiter.Who} down");
+        OffTheUiThread(() => waiter.Next is { } next && _book.MoveNextTo(waiter.Token, next, after: true), $"Moving {waiter.Who} down…", $"move {waiter.Who} down");
 
     private void Cancel(LockWaiterViewModel waiter) =>
-        OffTheUiThread(() => _book.Cancel(waiter.Token), $"cancel {waiter.Who}'s request");
+        OffTheUiThread(() => _book.Cancel(waiter.Token), $"Cancelling {waiter.Who}'s request…", $"cancel {waiter.Who}'s request");
 
-    private static void OffTheUiThread(Func<bool> change, string what) =>
+    private void OffTheUiThread(Func<bool> change, string doing, string what)
+    {
+        IDisposable? busy = ShowBusy?.Invoke(doing);
+
         Task.Run(() =>
         {
             if (!change())
             {
                 TheseusLog.Information("Could not {What}: it had already changed", what);
             }
-        });
+        }).ContinueWith(_ => _dispatcher.BeginInvoke(() => busy?.Dispose()));
+    }
 }

@@ -39,6 +39,9 @@ public sealed class OverviewDesk
     /// <summary>Says why a report could not be made; set by the app.</summary>
     public Action<string> Notice { get; set; } = _ => { };
 
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
     /// <summary>Makes the report for a project and shows it.</summary>
     public async Task OpenAsync(OverviewRequest request)
     {
@@ -46,6 +49,7 @@ public sealed class OverviewDesk
 
         OverviewRequest stamped = request with { MadeAt = _now(), IsStopped = _isStopped(request.Reading.Name) };
         OverviewMade made;
+        using IDisposable? busy = Busy?.Invoke($"Making the overview report for {request.File.Title}…");
 
         try
         {

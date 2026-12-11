@@ -22,6 +22,9 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
     /// <summary>Runs the git work away from the window's thread. Unset, it runs in place.</summary>
     public Func<Func<IReadOnlyList<WorktreePreparation?>>, Task<IReadOnlyList<WorktreePreparation?>>>? OffThread { get; set; }
 
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
     /// <summary>
     /// Makes what <paramref name="workstreams"/> need and hands each card and its preparation, null for a card that needs
     /// none, to <paramref name="launch"/>: at once, or once git is done when it was put off the window's thread.
@@ -68,6 +71,8 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         {
             _making.Add(workstream.Key);
         }
+
+        using IDisposable? busy = Busy?.Invoke($"Making the worktrees for {Titles(workstreams)}…");
 
         try
         {
