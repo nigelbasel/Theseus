@@ -923,12 +923,13 @@ sequenceDiagram
 
 The order is fixed in `TheseusComposition.Start` and, once the window shows, `Finish`, and each step is there for a
 reason. A snapshot restore happens before any store opens. The launcher is copied into the data folder before anything
-can start a tab. The board's migration runs before the board is built, because it may rewrite what the board reads. The window shows before the first refresh, which
-can be slow on a full board, and says it is reading; it takes no commands until everything a command needs is wired. What
-acts on the cards, such as the sweep of the locks, starts only once they are read. The server starts after the shell is
-wired, so the first tool call finds a board to answer from. The duties come after the server, because a refresh between
-two steps can start a due duty's card, and a session needs the server's address and the headless runner. Each step is named on the splash screen, or on the window's
-busy line once the window shows.
+can start a tab. The board's migration runs before the board is built, because it may rewrite what the board reads.
+The window shows before the first refresh, which can be slow on a full board, and says it is reading; it takes no
+commands until everything a command needs is wired. What acts on the cards, such as the sweep of the locks, starts
+only once they are read. The server starts after the shell is wired, so the first tool call finds a board to answer
+from. The duties come after the server, because a refresh between two steps can start a due duty's card, and a session
+needs the server's address and the headless runner. Each step is named on the splash screen, or on the window's busy
+line once the window shows.
 
 ### A second copy starts
 

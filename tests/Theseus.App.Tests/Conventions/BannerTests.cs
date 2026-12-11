@@ -105,9 +105,14 @@ public class BannerTests
 
         try
         {
+            copy.ToolTip = "Copy this message";
             copy.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            ToolTip? first = copy.GetValue(Theseus.App.Controls.NotCopied.OpenTipProperty) as ToolTip;
+            copy.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            ToolTip? second = copy.GetValue(Theseus.App.Controls.NotCopied.OpenTipProperty) as ToolTip;
 
-            Assert.That((copy.ToolTip as ToolTip)?.Content, Is.EqualTo(ClipboardText.CouldNot));
+            Assert.That((second?.Content, second?.IsOpen, first?.IsOpen), Is.EqualTo((ClipboardText.CouldNot, true, false)));
+            Assert.That(copy.ToolTip, Is.EqualTo("Copy this message"));
         }
         finally
         {

@@ -81,7 +81,7 @@ public static class Banner
         if (Around((DependencyObject)sender) is { } banner && sender is ButtonBase button
             && !((Func<string, bool>)button.GetValue(ClipboardProperty))(TextOf(banner)))
         {
-            _ = new NotCopiedTip(button);
+            new NotCopied(button).Say();
         }
     }
 

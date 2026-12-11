@@ -93,7 +93,7 @@ public sealed class DiagramView : StackPanel
     {
         if (!ClipboardText.TryCopy(Text))
         {
-            _ = new NotCopiedTip(this);
+            new NotCopied(this).Say();
         }
     }
 

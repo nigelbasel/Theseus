@@ -1143,7 +1143,7 @@ classDiagram
         +CopyWorklogAttendedCommand
         +ExportSelectedCommand
         +AskSavePath Func
-        +SetClipboard Action
+        +SetClipboard Func
         +Refresh()
         +DrillInto(row)
     }
@@ -2019,6 +2019,11 @@ sequenceDiagram
     User->>VM: CopyCommand
     VM->>VM: StandupText.Of, OfProject or OfSummary, by the tab shown
     VM->>Desk: Copy(text), to the clipboard
+    alt the clipboard took it
+        VM-->>User: Status, Copied as text
+    else another program has it open
+        VM-->>User: Status, Not copied, try again
+    end
     User->>VM: ExportCommand
     VM->>Desk: ChooseFile(StandupMarkdown.FileName(day))
     alt cancelled

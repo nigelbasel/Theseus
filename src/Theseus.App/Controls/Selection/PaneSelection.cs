@@ -108,7 +108,7 @@ public sealed class PaneSelection
         }
         else
         {
-            _ = new NotCopiedTip(_pane);
+            new NotCopied(_pane).Say();
         }
     }
 
