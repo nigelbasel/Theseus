@@ -136,10 +136,15 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
     {
         try
         {
+            ProjectFileReading reading;
+
             lock (_gate)
             {
-                return Read(home);
+                reading = Read(home);
             }
+
+            // Outside the lock: a change made on the window's thread never waits for a project's records to be read.
+            return reading.File is { } file ? reading with { Artefacts = Artefacts(home, file) } : reading;
         }
         catch (ProjectEditRefusedException refused)
         {
@@ -173,7 +178,7 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
         ProjectFileReading reading = Reading(home, project);
         WriteOut(home, project, reading.Text!);
 
-        return reading.File is { } file ? reading with { Artefacts = Artefacts(home, file) } : reading;
+        return reading;
     }
 
     private ProjectFileReading Reading(string home, Project project)
