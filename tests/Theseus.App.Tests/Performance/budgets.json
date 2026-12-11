@@ -102,10 +102,10 @@
       "AllowedKilobytes": 9171
     },
     "method screen open": {
-      "Milliseconds": 9.86,
-      "Units": 2.55,
+      "Milliseconds": 8.25,
+      "Units": 3.2,
       "AllocatedKilobytes": 18594,
-      "AllowedUnits": 3.06,
+      "AllowedUnits": 3.84,
       "AllowedKilobytes": 22377
     }
   }
