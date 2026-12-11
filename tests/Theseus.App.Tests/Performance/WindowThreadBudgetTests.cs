@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Questions;
@@ -96,6 +97,32 @@ public class WindowThreadBudgetTests
 
         Assert.That(appliedOn, Is.Not.Empty.And.All.EqualTo(Environment.CurrentManagedThreadId));
     }
+
+    [Test]
+    public void ARefreshWithNothingChanged_TellsTheWindowNothing_SoItDrawsNothingAgain()
+    {
+        RunABackgroundPass();
+        List<string> told = [];
+        Dictionary<INotifyPropertyChanged, PropertyChangedEventHandler> heard = [];
+
+        foreach (INotifyPropertyChanged shown in Shown())
+        {
+            heard[shown] = (_, change) => told.Add($"{shown.GetType().Name}.{change.PropertyName}");
+            shown.PropertyChanged += heard[shown];
+        }
+
+        RunABackgroundPass();
+
+        foreach ((INotifyPropertyChanged shown, PropertyChangedEventHandler handler) in heard)
+        {
+            shown.PropertyChanged -= handler;
+        }
+
+        Assert.That(told.CountBy(each => each), Is.Empty);
+    }
+
+    private IEnumerable<INotifyPropertyChanged> Shown() =>
+        [_shell.Shell.Board, .. _shell.Shell.Board.Cards, .. _shell.Shell.Board.Cards.Select(card => card.Run)];
 
     // As on a board in use: most cards' sessions run, and some have a question open.
     private void RunASessionOnEachLiveCard()
