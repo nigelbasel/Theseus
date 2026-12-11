@@ -21,6 +21,7 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
     private string _objectivesText = string.Empty;
     private IReadOnlyList<string> _waiting = [];
     private bool _isDimmed;
+    private bool _needsRecovery;
     private string? _problem;
     private string _colourHex = NoColour;
     private string _sentence = string.Empty;
@@ -78,6 +79,7 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
             if (Set(ref _isDimmed, value))
             {
                 Raise(nameof(CardOpacity));
+                Raise(nameof(OffersUpdate));
                 Raise(nameof(OpenToolTip));
                 Raise(nameof(OpenButtonToolTip));
                 Raise(nameof(ShowsRunButtons));
@@ -198,12 +200,16 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
     }
 
     /// <summary>What Open does, for its menu item.</summary>
-    public string OpenToolTip => _isDimmed
+    public string OpenToolTip => _needsRecovery
+        ? "Try to read its plan again"
+        : _isDimmed
         ? "Update its project.md to the method's current shape: a short session does it, then stops"
         : "Open the project view in the main area (also View › Open project)";
 
     /// <summary>↗'s tooltip (1.1e AC 5): a dimmed card's ↗ opens its project.md, as its double-click does.</summary>
-    public string OpenButtonToolTip => _isDimmed
+    public string OpenButtonToolTip => _needsRecovery
+        ? "Try to read its plan again (Enter)"
+        : _isDimmed
         ? "Update its project.md to the method's current shape: a short session does it, then stops (Enter)"
         : "Open the project (Enter)";
 
@@ -353,6 +359,33 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
             }
         }
     }
+
+    /// <summary>Whether its stored plan does not read, so its menu offers the ways back.</summary>
+    public bool NeedsRecovery
+    {
+        get => _needsRecovery;
+        set
+        {
+            if (Set(ref _needsRecovery, value))
+            {
+                Raise(nameof(OffersUpdate));
+                Raise(nameof(OpenToolTip));
+                Raise(nameof(OpenButtonToolTip));
+            }
+        }
+    }
+
+    /// <summary>Whether its menu offers to update its project file: it does not read, and Theseus has no plan for it.</summary>
+    public bool OffersUpdate => _isDimmed && !_needsRecovery;
+
+    /// <summary>Reads its plan again.</summary>
+    public System.Windows.Input.ICommand? RetryCommand { get; set; }
+
+    /// <summary>Goes back to the backup of its plan.</summary>
+    public System.Windows.Input.ICommand? RestoreBackupCommand { get; set; }
+
+    /// <summary>Brings its plan in again from its project file.</summary>
+    public System.Windows.Input.ICommand? ImportAgainCommand { get; set; }
 
     /// <summary>Not a project, on the menu of a card whose file does not read (1.1e AC 20).</summary>
     public System.Windows.Input.ICommand? HideCommand { get; set; }

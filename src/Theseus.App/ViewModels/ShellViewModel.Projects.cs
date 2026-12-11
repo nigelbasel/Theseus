@@ -299,6 +299,15 @@ public sealed partial class ShellViewModel
             : $"{Notice} It has a new colour.");
     }
 
+    private ProjectRecovery Recovery => field ??= new ProjectRecovery(_stores.Projects,
+        work => ReadOffThread?.Invoke(work) ?? Task.FromResult(work()), ReadProjectAgain, Warn);
+
+    private void ReadProjectAgain(string name)
+    {
+        _projectReads.MarkStale(name);
+        AskForTheProjects();
+    }
+
     private static string ProblemOf(ProjectFileReading reading) => ProjectUpdate.ProblemOf(reading);
 
     /// <summary>
@@ -1258,6 +1267,8 @@ public sealed partial class ShellViewModel
             _projectReads.MarkStale();
         }
 
+        _projectReads.CardsAtWork(Board.Cards.Where(card => card.IsLive).Select(card => card.Key));
+
         // The read runs off this thread and the project cards are laid out again when it lands.
         _projectReads.Request(folder);
 
@@ -1384,7 +1395,8 @@ public sealed partial class ShellViewModel
             ? ProjectBoardFacts.Empty
             : new ProjectBoardFacts(stores.Acceptances, stores.Reported, pieceCards, links, StageReports));
         List<ProjectFileReading> dimmed = readings.Where(reading =>
-                !reading.IsReadable && reading.Folder is { } home && File.Exists(Path.Combine(home, ProjectFile.FileName)))
+                !reading.IsReadable && (reading.Condition == ProjectCondition.Unreadable
+                    || (reading.Folder is { } home && File.Exists(Path.Combine(home, ProjectFile.FileName)))))
             .ToList();
         IReadOnlyDictionary<string, string> colours = ProjectColoursFor([.. readable.Concat(dimmed).Select(reading => reading.Name)]);
         // The tabs carry each project's waits (board-small-changes item 2), so they are made, with the open view, once
@@ -1523,11 +1535,14 @@ public sealed partial class ShellViewModel
             string name = reading.Name;
             string problem = ProblemOf(reading);
 
-            projectCard.OpenCommand ??= new Command(_ => UpdateProjectFile(name));
+            projectCard.OpenCommand ??= new Command(_ => (projectCard.NeedsRecovery ? ReadProjectAgain : (Action<string>)UpdateProjectFile)(name));
             projectCard.OpenFileCommand = null;
             projectCard.HideCommand ??= new Command(_ => HideProjectFolder(name));
             projectCard.Problem = problem;
-            projectCard.PhaseText = ProjectUpdaterCard.Face(updater is { IsLive: true }, _settings.Read().ProjectUpdaterRuns.ContainsKey(name));
+            Recovery.Offer(projectCard, reading);
+            projectCard.PhaseText = projectCard.NeedsRecovery
+                ? ProjectRecovery.Face
+                : ProjectUpdaterCard.Face(updater is { IsLive: true }, _settings.Read().ProjectUpdaterRuns.ContainsKey(name));
             projectCard.ObjectivesText = string.Empty;
             WireProjectCard(projectCard, reading, colours);
             ProjectCardFace.Dim(projectCard);

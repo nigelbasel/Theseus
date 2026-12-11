@@ -143,13 +143,13 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
         }
         catch (ProjectEditRefusedException refused)
         {
-            return Unreadable(home, refused.Message);
+            return NotLoaded(home, refused.Message);
         }
         catch (Exception exception)
         {
             TheseusLog.Error(exception, "Reading the project in {Folder} failed", home);
 
-            return Unreadable(home, $"could not be read: {exception.Message}");
+            return NotLoaded(home, $"could not be read: {exception.Message}");
         }
     }
 
@@ -167,7 +167,7 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
             // Read afresh next time, so a file someone has mended needs no restart.
             projects.Reopen(listed.Id);
 
-            return Unreadable(home, "its plan does not read") with { Condition = ProjectCondition.Unreadable };
+            return NotLoaded(home, "its stored file is damaged");
         }
 
         ProjectFileReading reading = Reading(home, project);
@@ -187,7 +187,14 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
 
     private void WriteOut(string home, Project project, string text)
     {
-        if (export.Write(project.Id, home, text) != ProjectExportOutcome.WrittenOverAnOutsideChange)
+        ProjectExportOutcome outcome = export.Write(project.Id, home, text);
+
+        if (outcome == ProjectExportOutcome.Failed)
+        {
+            TheseusLog.Warning("{Project}'s {File} could not be written; it is tried again at the next read", project.Name, ProjectFile.FileName);
+        }
+
+        if (outcome != ProjectExportOutcome.WrittenOverAnOutsideChange)
         {
             return;
         }
@@ -232,6 +239,8 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
 
         return artefacts;
     }
+
+    private static ProjectFileReading NotLoaded(string home, string reason) => Unreadable(home, reason) with { Condition = ProjectCondition.Unreadable };
 
     private static ProjectFileReading Unreadable(string folder, string reason) =>
         ProjectFileReading.Unreadable(FolderName(folder), reason) with { Folder = folder };

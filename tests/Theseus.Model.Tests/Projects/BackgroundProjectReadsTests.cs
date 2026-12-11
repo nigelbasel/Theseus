@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using Theseus.Model.Projects;
 
 namespace Theseus.Tests.Projects;
@@ -52,6 +52,30 @@ public class BackgroundProjectReadsTests
             });
 
     private void WaitForTheResult() => Assert.That(_posted.Wait(TimeSpan.FromSeconds(10)), Is.True, "the read never came back");
+
+    [Test]
+    public void ACardComingToWork_HasItsProjectReadAgain_AndNoOther()
+    {
+        _readAnswers.Set();
+        ProjectFileReading[] projects = [Project("shop", "seller"), Project("farm", "grower")];
+        FakeProjectRepository repository = new(_ => projects);
+        BackgroundProjectReads reads = new(repository, action => { action(); _posted.Release(); });
+        reads.Request("folder");
+        WaitForTheResult();
+
+        reads.CardsAtWork(["seller", "a card in no project"]);
+        reads.Request("folder");
+        WaitForTheResult();
+        reads.CardsAtWork(["seller", "a card in no project"]);
+        reads.Request("folder");
+
+        Assert.That(repository.SingleReads, Is.EqualTo(1));
+        Assert.That(repository.ActiveCards, Does.Contain("seller"));
+        Assert.That(repository.WholeReads, Is.EqualTo(1));
+    }
+
+    private static ProjectFileReading Project(string name, string card) => ProjectFileReader.Read(name, TestProjectsFolder.ProjectText(name,
+        body: $"## Phase 0: Start\n\n### Objective 0.1: Go\n- [ ] Gone.\n\n**Pipeline:** feature\n| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n| {card} | {card} | none | r |\n"));
 
     [Test]
     public void ARequest_ReturnsWithoutWaitingForTheRead()

@@ -1,4 +1,4 @@
-﻿using Theseus.Model.Diagnostics;
+using Theseus.Model.Diagnostics;
 
 namespace Theseus.Model.Projects;
 
@@ -103,6 +103,22 @@ public sealed class BackgroundProjectReads
         }
 
         _staleProjects.UnionWith(change.Projects);
+    }
+
+    /// <summary>Says which cards are at work, so the projects whose states that changes are read again.</summary>
+    public void CardsAtWork(IEnumerable<string> cards)
+    {
+        HashSet<string> now = new(cards, StringComparer.OrdinalIgnoreCase);
+        HashSet<string> changed = new(now, StringComparer.OrdinalIgnoreCase);
+        changed.SymmetricExceptWith(_projects.ActiveCards);
+
+        if (changed.Count == 0)
+        {
+            return;
+        }
+
+        _projects.ActiveCards = now;
+        _staleProjects.UnionWith(changed.Select(Members.Of).OfType<ProjectMember>().Select(member => member.Project));
     }
 
     /// <summary>

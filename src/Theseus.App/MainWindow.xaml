@@ -633,10 +633,19 @@
                                   Visibility="{Binding IsDimmed, Converter={StaticResource NotBoolToVisibility}}" />
                         <MenuItem Header="_Update" FontWeight="SemiBold" Command="{Binding OpenCommand}"
                                   ToolTip="{Binding OpenToolTip}"
-                                  Visibility="{Binding IsDimmed, Converter={StaticResource BoolToVisibility}}" />
+                                  Visibility="{Binding OffersUpdate, Converter={StaticResource BoolToVisibility}}" />
                         <MenuItem Header="_Not a project" Command="{Binding HideCommand}"
                                   ToolTip="Hide this folder's card: it is not a project. Tools &gt; Options lists it, to show it again."
-                                  Visibility="{Binding IsDimmed, Converter={StaticResource BoolToVisibility}}" />
+                                  Visibility="{Binding OffersUpdate, Converter={StaticResource BoolToVisibility}}" />
+                        <MenuItem Header="_Retry" Command="{Binding RetryCommand}"
+                                  ToolTip="Try to read its plan again."
+                                  Visibility="{Binding NeedsRecovery, Converter={StaticResource BoolToVisibility}}" />
+                        <MenuItem Header="Restore _backup" Command="{Binding RestoreBackupCommand}"
+                                  ToolTip="Go back to the plan as it was before it was last saved."
+                                  Visibility="{Binding NeedsRecovery, Converter={StaticResource BoolToVisibility}}" />
+                        <MenuItem Header="_Import again" Command="{Binding ImportAgainCommand}"
+                                  ToolTip="Bring the plan in again from its project.md. The plan that cannot be read is kept aside."
+                                  Visibility="{Binding NeedsRecovery, Converter={StaticResource BoolToVisibility}}" />
                         <MenuItem Header="_Start" Command="{Binding StartCommand}" ToolTip="{Binding StartToolTip}"
                                   ToolTipService.ShowOnDisabled="True"
                                   Visibility="{Binding ShowsRunButtons, Converter={StaticResource BoolToVisibility}}">

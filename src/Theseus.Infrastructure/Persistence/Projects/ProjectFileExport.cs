@@ -1,5 +1,4 @@
 using System.Globalization;
-using Theseus.Model.Diagnostics;
 using Theseus.Model.Persistence;
 using Theseus.Model.Primitives;
 using Theseus.Model.Projects;
@@ -42,8 +41,6 @@ public sealed class ProjectFileExport(string copies, Func<DateTimeOffset> now) :
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            TheseusLog.Warning(exception, "Could not write {Path}; it is tried again at the next read", path);
-
             return ProjectExportOutcome.Failed;
         }
     }
