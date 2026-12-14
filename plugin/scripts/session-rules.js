@@ -1,6 +1,6 @@
 // SessionStart hooks: put the method's standing rules, its branch conventions, its decide, record or park ladder and its
 // coding rules into the session, read from method/ so the rules are written once. Plain stdout is added to the session's
-// context; Claude Code caps each hook's output at 10,000 characters, measured hook by hook, so the rules are four hooks:
+// context; Claude Code caps each hook's output at 10,000 characters, measured hook by hook, so the rules are five hooks:
 // "standing" (the rules and the branch conventions), "ladder", "working" (working with the owner, changes and shared
 // machines), "coding" (method/coding-rules.md whole), and "theseus" (plugin/without-theseus.md: what to do instead of
 // each Theseus tool). The suite checks each part fits. Where a rule came from stays in README.md only: a rule's closing

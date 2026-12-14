@@ -7,7 +7,7 @@
 //   an MCP tool that merges or approves one);
 //   pushing to main, master or trunk, force-pushing to one, or deleting one.
 // Asked of the owner, so an unattended card parks instead of doing it:
-//   deleting a branch, local or remote, whose tip a trunk does not already hold;
+//   deleting a branch, local or remote, whose tip a trunk does not already hold, or that a worktree has checked out;
 //   force-pushing any other branch, --force-with-lease included.
 // Everything else passes, including an ordinary push of a workstream branch or a project's primary, and deleting a
 // branch whose work a trunk, local or remote, already holds. A remote branch is judged by the tip the remote holds now.
@@ -86,9 +86,19 @@ function inATrunk(commit, folder, cwd) {
     try {
         return runGit(folder, cwd, ['for-each-ref', '--format=%(refname)', '--contains', commit, 'refs/heads', 'refs/remotes'], 5000)
             .split(/\r?\n/).filter(Boolean)
-            .some(holder => TRUNKS.has(holder.slice(holder.lastIndexOf('/') + 1).toLowerCase()));
+            .some(holder => /^refs\/(heads|remotes\/[^/]+)\/(main|master|trunk)$/i.test(holder));
     } catch {
         return false;
+    }
+}
+
+function checkedOut(branches, folder, cwd) {
+    try {
+        const held = new Set(runGit(folder, cwd, ['worktree', 'list', '--porcelain'], 5000)
+            .split(/\r?\n/).filter(line => line.startsWith('branch refs/heads/')).map(line => line.slice('branch refs/heads/'.length)));
+        return branches.filter(branch => held.has(branch));
+    } catch {
+        return [];
     }
 }
 
@@ -105,6 +115,10 @@ function checkDeletion(branches, tipOf, folder, cwd, where) {
     const trunk = branches.find(branch => TRUNKS.has(branch.toLowerCase()));
     if (trunk) {
         deny(`Deleting ${trunk} removes the trunk.`);
+    }
+    const inUse = checkedOut(branches, folder, cwd);
+    if (inUse.length > 0) {
+        ask(`Deleting a branch checked out in a worktree, such as a project's primary, is the owner's call: ${inUse.join(', ')}.`);
     }
     const unmerged = branches.filter(branch => {
         const tip = tipOf(branch);

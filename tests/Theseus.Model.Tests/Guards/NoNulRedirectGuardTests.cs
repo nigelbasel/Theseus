@@ -13,6 +13,8 @@ public class NoNulRedirectGuardTests
     [TestCase("ls > nul")]
     [TestCase("ls &>NUL")]
     [TestCase("ls >>nul; echo done")]
+    [TestCase("echo hi>nul")]
+    [TestCase("ls missing 2>nul")]
     public void ARedirectToNulInGitBash_IsRefused(string command)
     {
         Assert.That(_guard.Decision("Bash", command), Is.EqualTo("deny"));

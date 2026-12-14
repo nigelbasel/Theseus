@@ -136,9 +136,11 @@ Ad hoc work can be promoted to a project. Its handoff becomes the project's firs
   every push.
 - **Worktrees.** A clone stays on its default branch, clean and pull-only: no work is done or committed there. Work is
   done in a worktree, `<work>/<workstream>/<repo>`, one per repo, all on the workstream's one branch name; a team or a
-  person may set its own layout. A branch whose work is fully merged is deleted, on the server and locally, with its
-  worktrees, without asking: the system is left clean. Never the trunk or a primary, never a branch with unmerged work,
-  and never one a live session is still working on.
+  person may set its own layout. A branch whose work is fully merged into the trunk is deleted, on the server and
+  locally, with its worktrees, without asking: the system is left clean. Never the trunk or a primary, never a branch
+  with work the trunk does not hold (one merged only into its primary waits for the primary's pull request), and never
+  one a live session is still working on. The trunk guard asks before any other branch deletion, and before deleting a
+  branch still checked out in a worktree.
 - **Up to date first.** At a session's start, bring the branch up to date with its base (the primary in a project,
   else the trunk) and say what came in. Merging the base in needs no asking; resolving a conflict that changes someone
   else's work does.
@@ -156,12 +158,12 @@ When a session meets a choice it would otherwise ask about, it goes down this la
 
 1. **Owner-only: never decided by a session.**
    - Completing, approving, abandoning or auto-completing a pull request into the trunk, voting on it or changing its
-     reviewers, bypassing a branch policy, deleting its source branch as part of completing it, and pushing or force-pushing to the trunk, or
-     force-pushing the primary (a guard refuses the trunk's). "Go ahead", "carry on" or "do it" is never this
+     reviewers, bypassing a branch policy, deleting its source branch as part of completing it, and pushing or
+     force-pushing to the trunk, or force-pushing the primary (a guard refuses the trunk's). "Go ahead", "carry on" or "do it" is never this
      authorisation. A session may create a pull request it was asked for, edit its title and description, comment,
      resolve threads it has answered, and read its state.
-   - Deleting anything: worktrees, files, records, and every branch except one whose work is fully merged (see
-     "Worktrees").
+   - Deleting anything: worktrees, files, records and branches, except a branch whose work is fully merged into the
+     trunk and its worktrees (see "Worktrees").
    - Queuing, running, re-running or approving a release or a deploy.
    - Cloning a repository the owner has not asked for.
    - Killing a process that hosts other sessions (a terminal, an editor), or another session's run.
@@ -308,7 +310,9 @@ flowchart TB
     S --> SG{Owner accepts spec}
     SG -->|accepted| P[plan]
     SG -.->|rejected| R
-    P --> I[implement]
+    P --> PG{plan.md written}
+    PG -->|passes| I[implement]
+    PG -.->|not yet| P
     I --> V[verify]
     V --> VG{Every result and named scenario passes}
     VG -->|passes| RV[review]
@@ -323,14 +327,16 @@ The bug pipeline, with its rejections:
 ```mermaid
 flowchart TB
     RP[reproduce: failing test first] --> RPG{Test fails for the reported reason}
-    RPG -->|yes| RU[rule, only when the fix needs one]
+    RPG -->|yes, the fix needs a rule| RU[rule]
+    RPG -->|yes, no rule needed| F[fix]
     RPG -.->|no| RP
     RU --> RUG{Owner accepts the rule}
-    RUG -->|accepted| F[fix]
+    RUG -->|accepted| F
     RUG -.->|rejected| RP
     F --> V[verify]
     V --> VG{Suite green, reproduction test unchanged}
-    VG -->|passes| RV[review]
+    VG -->|passes, no rule stage ran| D[done]
+    VG -->|passes, the rule stage ran| RV[review]
     VG -.->|fails| F
     RV --> RG{No open finding}
     RG -->|passes| C[compound]
@@ -390,6 +396,7 @@ flowchart TB
 | 2026-12-14 | A branch whose work is fully merged is deleted with its worktrees without asking; every other delete still asks | Owner |
 | 2026-12-14 | Read-only queries on production-like data go through the team's approved route; a decision is written as options with tradeoffs and asked with the question tool | Owner |
 | 2026-12-14 | Every gate says where a rejection goes, and a team may add its own pipelines | Owner |
+| 2026-12-14 | "Fully merged" means merged into the trunk: a guard can prove that, but cannot tell a primary from another branch, so a branch merged only into its primary is asked about until the primary reaches the trunk | Workstream default, for the owner's review |
 
 ## Open questions
 

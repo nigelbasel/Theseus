@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Theseus.Tests.Architecture;
+using Theseus.Tests.Plugin;
 
 namespace Theseus.Tests.Guards;
 
@@ -11,30 +11,12 @@ public sealed class GuardRun(string script)
     /// <summary>The decision the guard gave, "deny" or "ask", or null when it let the call through.</summary>
     public string? Decision(string tool, string value, string field = "command", string? cwd = null)
     {
-        string? node = FindNode();
-        if (node is null)
-        {
-            Assert.Ignore("Node is not installed here.");
-        }
-
-        string path = Path.Combine(new SourceTree().Root, script);
-        ProcessStartInfo start = new ProcessStartInfo(node!, $"\"{path}\"")
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-        };
-
-        using Process process = Process.Start(start)!;
-        process.StandardInput.Write(JsonSerializer.Serialize(new
+        string output = PluginScript.Run(script, JsonSerializer.Serialize(new
         {
             tool_name = tool,
             tool_input = new Dictionary<string, string> { [field] = value },
             cwd = cwd ?? Path.GetTempPath(),
         }));
-        process.StandardInput.Close();
-        string output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit(30_000);
 
         if (output.Length == 0)
         {
@@ -57,10 +39,4 @@ public sealed class GuardRun(string script)
         using Process process = Process.Start(start)!;
         process.WaitForExit(30_000);
     }
-
-    private static string? FindNode() =>
-        (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-            .Split(Path.PathSeparator)
-            .Select(directory => Path.Combine(directory, "node.exe"))
-            .FirstOrDefault(File.Exists);
 }

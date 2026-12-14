@@ -87,6 +87,25 @@ public class TrunkGuardMergedBranchTests
         Assert.That(_guard.Decision("Bash", command, cwd: _repo), Is.EqualTo("ask"));
     }
 
+    [TestCase("git branch -D team/primary")]
+    [TestCase("git push origin --delete team/primary")]
+    public void DeletingAPrimaryCheckedOutInAWorktree_AsksTheOwner_EvenOnceTheTrunkHoldsIt(string command)
+    {
+        GuardRun.Git(_repo, "merge", "-q", "--ff-only", "team/primary");
+        GuardRun.Git(_repo, "push", "-q", "origin", "main");
+        GuardRun.Git(_repo, "worktree", "add", "-q", Path.Combine(_root, "primary"), "team/primary");
+
+        Assert.That(_guard.Decision("Bash", command, cwd: _repo), Is.EqualTo("ask"));
+    }
+
+    [Test]
+    public void ABranchHeldOnlyByOneNamedLikeATrunk_AsksTheOwner()
+    {
+        GuardRun.Git(_repo, "branch", "team/main", "team/open");
+
+        Assert.That(_guard.Decision("Bash", "git branch -D team/open", cwd: _repo), Is.EqualTo("ask"));
+    }
+
     [Test]
     public void ARemoteBranchMovedOnSinceTheLastFetch_IsJudgedByItsTipOnTheRemote()
     {

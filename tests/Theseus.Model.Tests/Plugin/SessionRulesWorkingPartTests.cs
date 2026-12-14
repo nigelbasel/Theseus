@@ -1,11 +1,9 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
-using Theseus.Tests.Architecture;
 
 namespace Theseus.Tests.Plugin;
 
 /// <summary>
-/// The fourth session-start part, "working": the method's rules for working with the owner, for changes, checks and
+/// The session-start part, "working": the method's rules for working with the owner, for changes, checks and
 /// credentials, and for projects and shared machines, printed whole and within Claude Code's limit.
 /// </summary>
 [TestFixture]
@@ -27,7 +25,7 @@ public class SessionRulesWorkingPartTests
     [Test]
     public void TheWorkingPart_LosesNoRuleOfItsSections()
     {
-        string readme = File.ReadAllText(Full("method/README.md"));
+        string readme = File.ReadAllText(PluginScript.Full("method/README.md"));
         string working = Node("working");
         List<string> leads = Headings
             .Select(heading => Regex.Match(readme, $@"\n## {Regex.Escape(heading)}\r?\n(.*?)(?=\n## |$)", RegexOptions.Singleline).Groups[1].Value)
@@ -53,28 +51,5 @@ public class SessionRulesWorkingPartTests
         Assert.That(printed, Does.Not.Contain("Added for `method-v0."));
     }
 
-    private static string Node(string part)
-    {
-        string? node = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-            .Split(Path.PathSeparator)
-            .Select(directory => Path.Combine(directory, "node.exe"))
-            .FirstOrDefault(File.Exists);
-        if (node is null)
-        {
-            Assert.Ignore("Node is not installed here.");
-        }
-
-        ProcessStartInfo start = new ProcessStartInfo(node!, $"\"{Full("plugin/scripts/session-rules.js")}\" {part}")
-        {
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-        };
-
-        using Process process = Process.Start(start)!;
-        string output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit(30_000);
-        return output;
-    }
-
-    private static string Full(string relative) => Path.GetFullPath(Path.Combine(new SourceTree().Root, relative));
+    private static string Node(string part) => PluginScript.Run("plugin/scripts/session-rules.js", string.Empty, part);
 }

@@ -4,7 +4,7 @@
 //
 // Not refused: `>nul` inside a `cmd /c ...` command, which cmd handles correctly, and inside heredoc bodies, the text
 // of a .cmd or .bat file being written, where `>nul` is right.
-const REDIRECT_TO_NUL = /(^|[^A-Za-z0-9_/.\\-])(?:[0-9]|&)?>>?[ \t]*nul(?![A-Za-z0-9_.\-/\\])/i;
+const REDIRECT_TO_NUL = /(?:[0-9]|&)?>>?[ \t]*nul(?![A-Za-z0-9_.\-/\\])/i;
 const CMD_INVOCATION = /(^|[\s;&|(])cmd(\.exe)?\s+(\/|\/\/)[cCkK]\b/;
 
 function withoutHeredocBodies(command) {
