@@ -15,6 +15,6 @@ public enum SetupStep
     /// <summary>The standing consent to trust the folders cards use.</summary>
     FolderTrust,
 
-    /// <summary>Claude Code, Node, git and the agentic-factory plugin: reported, never installed.</summary>
+    /// <summary>Claude Code, Node, git and the method plugin, which the step offers to install.</summary>
     Tools,
 }

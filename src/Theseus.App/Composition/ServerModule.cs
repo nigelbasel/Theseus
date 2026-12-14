@@ -113,7 +113,8 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         StepChecks checks = new StepChecks(key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null,
             shell.ChecksHoldOf, shell.HoldoutFolderOf, shell.CheckRecords, shell.CheckCards,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? scratchWorktrees.SourceOf(builder) : null,
-            scratchWorktrees, shell, new DispatcherWindowThread(dispatcher), shell.Refreshes);
+            scratchWorktrees, shell, new DispatcherWindowThread(dispatcher), shell.Refreshes,
+            () => provider.GetRequiredService<Theseus.Model.Method.MethodInUse>().CodingRules);
         shell.StalledChecks = new StalledChecks(key => _ = checks.Asked(key, onlyIfNeverChecked: false), shell.ChecksHoldOf,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null, shell.CheckRecords,
             shell.Board.Card, shell, shell.Refresh);

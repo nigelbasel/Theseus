@@ -14,14 +14,17 @@ public sealed class StepCheckStart
 {
     private readonly ICheckCards _cards;
     private readonly Func<string, StepCheckRecords> _records;
+    private readonly string _codingRules;
 
     /// <summary>Creates the use case.</summary>
     /// <param name="cards">The board.</param>
     /// <param name="records">A step's check records, by its folder.</param>
-    public StepCheckStart(ICheckCards cards, Func<string, StepCheckRecords> records)
+    /// <param name="codingRules">The coding rules of the method in use, which every review is given.</param>
+    public StepCheckStart(ICheckCards cards, Func<string, StepCheckRecords> records, string codingRules)
     {
         _cards = cards;
         _records = records;
+        _codingRules = codingRules;
     }
 
     /// <summary>
@@ -48,7 +51,7 @@ public sealed class StepCheckStart
         bool resuming = history.IsUnderway;
         history = records.Begin();
         PassInProgress pass = history.Current!;
-        string reviewBrief = new ReviewBrief(step.Title, step.RecordsFolder, step.BaseBranch, pass.Pass, history.Open).Text;
+        string reviewBrief = new ReviewBrief(step.Title, step.RecordsFolder, step.BaseBranch, pass.Pass, history.Open, _codingRules).Text;
         string testsBrief = new TestsBrief(step.Title, step.Slug, step.RecordsFolder, ResultsFile(step, pass.Pass), pass.Pass).Text;
         List<string> started = [];
 

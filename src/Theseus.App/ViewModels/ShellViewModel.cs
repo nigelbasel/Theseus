@@ -261,9 +261,9 @@ public sealed partial class ShellViewModel : ObservableObject
                 Path.Combine(_folders.Install, "Theseus.Hook.exe")),
             guards,
             () => new Theseus.Model.Setup.ToolsCheck(
-                program => Theseus.Model.Setup.ToolVersions.Of(program, settings.Read().ClaudeExecutablePath),
-                () => Theseus.Model.Instructions.InstalledPlugins.Read(_folders.ClaudeConfig)
-                    .Any(plugin => plugin.Name == "agentic-factory")).Run(),
+                program => new Theseus.Model.Setup.ToolVersion(_stores.Tools).Of(program),
+                () => Theseus.Model.Instructions.InstalledPlugins.Read(_folders.ClaudeConfig),
+                new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin).Run(),
             Refresh);
         FirstRun.FolderTrust = Settings.FolderTrust;
         Settings.OpenProjectHoldouts = OpenProjectHoldouts;

@@ -46,6 +46,11 @@ Or, inside a Claude Code session, `/plugin marketplace add nigelbasel/Theseus`, 
 
 To install from a branch other than the default one, add it after a `#`: `nigelbasel/Theseus#<branch>`.
 
+**With Theseus**, Tools › Set up Theseus… does this for you: its tools step shows these two commands and runs them only
+if you agree. If your team publishes its own method, set **Method marketplace** (what `claude plugin marketplace add`
+takes, such as `owner/repo`) and **Method plugin** (the plugin's name in it) there or in Options › Folders first; left
+empty, they are this marketplace and `agentic-factory`. Theseus then reads the method from that plugin.
+
 The plugin is installed for you (user scope), so it is in every session you start. Hooks load when a session starts:
 start a new session after installing. `claude plugin update agentic-factory` brings it up to date, and
 `claude plugin disable agentic-factory` turns it off.
@@ -142,6 +147,8 @@ in section 2, work through section 4, and run the gates yourself. Everything the
 coding rules, the stage skills, the commands and both guards) works the same on every system.
 
 These parts are **Theseus only**. The right-hand column says what to do instead.
+The plugin tells every session the same, tool by tool, from `plugin/without-theseus.md`; a test fails when Theseus
+gains a tool that file does not answer.
 
 | With Theseus | With the plugin only |
 |---|---|
@@ -151,8 +158,10 @@ These parts are **Theseus only**. The right-hand column says what to do instead.
 | A finished report waits for you to read it to the end and press **Accept** | The report is `work/<slug>/REPORT.md`; you read it and record your acceptance |
 | The board, the project view and the overview report | `project.md` and the records under `work/` are the whole record: read them |
 | Starting, stopping and handing over with a click; a session asked to hand over before it stops | `/agentic-factory:handoff` writes the handover; you start the next session with the command it gives |
-| Locks, duties and the overnight queue | Not available: run one container-backed suite at a time yourself |
-| Recorded time, the morning standup and the day report | Not available |
+| A Review card and a Tests card start by themselves after each coding step | Ask for a review in a fresh session with `/agentic-factory:review`, never in the implementer's; run the full suite yourself after each coding step and record the commit, counts and failures in `work/<slug>/evidence.md` |
+| The machine's shared locks, and test runs held back until free memory allows | Not available: run one container-backed suite or whole-solution build at a time, and check free memory before a large run |
+| Duties: work a card repeats on a cadence; the overnight queue | Not available: use Claude Code's `/loop` while the session is open, or schedule it yourself |
+| Recorded time, Jira issues and pull requests on the card, standup notes, the morning standup and the day report | Not available: no time is recorded, and the handover names the issues and pull requests and what the owner should hear next |
 
 Keep each project's holdout scenarios in a private repository cloned beside the code as `<repo>-holdout`: the holdout
 guard protects any folder named that way, wherever it is.
