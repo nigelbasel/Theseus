@@ -170,9 +170,11 @@ something in them:
 See [Chains and proposals](chains.md) for reports and proposals, and
 [The project view](project-view.md#what-waits-for-you) for a project's own waits.
 
-The toolbar's three panel buttons stay pressed while their panel is open, and each shows a count. The locks count and
-the chains count turn amber with a **⚠** when something needs you: a lock held for more than 90 minutes or a test
-container nobody owns, or anything in Waiting for you.
+The toolbar's three panel buttons stay pressed while their panel is open, and each shows a count: the live sessions,
+the locks in use and the chains. Beside them, **Waiting for you** shows how many things wait on you and opens that tab
+directly; pressed again, it closes the panel. **View > Waiting for you** does the same. Its count, and the locks
+count, turn amber with a **⚠** when something needs you: anything in Waiting for you, or a lock held for more than 90
+minutes or a test container nobody owns.
 
 ## Banners
 

@@ -1786,6 +1786,10 @@
                           IsChecked="{Binding Chains.IsOpen, Mode=TwoWay}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xE71B;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem x:Name="WaitingForYouMenu" Header="Waiting _for you" IsCheckable="True"
+                          IsChecked="{Binding Chains.IsWaitingTabShown, Mode=TwoWay}">
+                    <MenuItem.Icon><controls:GlyphText Text="&#xEA8F;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
+                </MenuItem>
                 <Separator />
                 <!-- Columns by, Rows by and Group project by, as three radio sets in one submenu (W32, C12, C23, C25). -->
                 <MenuItem x:Name="GroupByMenu" Header="_Group by">
@@ -2217,7 +2221,18 @@
                                   AutomationProperties.AcceleratorKey="F9" AutomationProperties.HelpText="{Binding Chains.ButtonText}">
                         <Grid>
                             <controls:GlyphText Text="&#xE71B;" Style="{StaticResource ToolGlyph}" />
-                            <Border Visibility="{Binding Chains.BadgeCount, Converter={StaticResource CountToVisibility}}">
+                            <Border Style="{StaticResource OverlayToolBadge}"
+                                    Visibility="{Binding Chains.ChainCount, Converter={StaticResource CountToVisibility}}">
+                                <controls:GlyphText Text="{Binding Chains.ChainCount}" />
+                            </Border>
+                        </Grid>
+                    </ToggleButton>
+                    <ToggleButton x:Name="WaitingForYouButton" Style="{StaticResource ToolIconToggle}" IsChecked="{Binding Chains.IsWaitingTabShown, Mode=TwoWay}"
+                                  ToolTip="Waiting for you: everything a session is waiting on you for" AutomationProperties.Name="Waiting for you"
+                                  AutomationProperties.HelpText="{Binding Chains.WaitingForYou.TabText}">
+                        <Grid>
+                            <controls:GlyphText Text="&#xEA8F;" Style="{StaticResource ToolGlyph}" />
+                            <Border Visibility="{Binding Chains.WaitingCount, Converter={StaticResource CountToVisibility}}">
                                 <Border.Style>
                                     <Style TargetType="Border" BasedOn="{StaticResource OverlayToolBadge}">
                                         <Style.Triggers>
@@ -2232,7 +2247,7 @@
                                 </Border.Style>
                                 <StackPanel Orientation="Horizontal">
                                     <controls:GlyphText Text="⚠ " Visibility="{Binding Chains.IsUrgent, Converter={StaticResource BoolToVisibility}}" />
-                                    <controls:GlyphText Text="{Binding Chains.BadgeCount}" />
+                                    <controls:GlyphText Text="{Binding Chains.WaitingCount}" />
                                 </StackPanel>
                             </Border>
                         </Grid>

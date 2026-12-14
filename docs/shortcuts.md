@@ -130,6 +130,7 @@ while Delete asks, and **Esc** keeps the card.
 | Live sessions panel | Alt+V, S, or F7 |
 | Locks panel | Alt+V, L, or F8 |
 | Chains panel | Alt+V, C, or F9 |
+| Waiting for you | Alt+V, F |
 | Group by > Columns by stage | Alt+V, G, T |
 | Group by > Columns by session state | Alt+V, G, S |
 | Group by > Rows by area | Alt+V, G, A |

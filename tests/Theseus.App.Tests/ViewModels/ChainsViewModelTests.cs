@@ -337,9 +337,33 @@ public class ChainsViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(_chains.WaitingForYou.TabText, Is.EqualTo("Waiting for you (1)"));
-            Assert.That(_chains.BadgeCount, Is.EqualTo(1));
+            Assert.That(_chains.WaitingCount, Is.EqualTo(1));
+            Assert.That(_chains.ChainCount, Is.EqualTo(1), "the Chains button counts the chains, not what waits");
             Assert.That(_chains.IsUrgent, Is.True);
         });
+    }
+
+    [Test]
+    public void TheWaitingButton_OpensItsTab_AndPressedAgainClosesThePanel()
+    {
+        _chains.IsWaitingTabShown = true;
+        bool opened = _chains.IsOpen && _chains.IsWaitingTabShown;
+        _chains.IsWaitingTabShown = false;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(opened, Is.True);
+            Assert.That(_chains.IsOpen, Is.False);
+        });
+    }
+
+    [Test]
+    public void ClearingTheWaitingButton_WhileChainsIsShown_LeavesChainsOpen()
+    {
+        _chains.ShowChainsTabCommand.Execute(null);
+        _chains.IsWaitingTabShown = false;
+
+        Assert.That(_chains.IsChainsTabShown, Is.True);
     }
 
     [Test]

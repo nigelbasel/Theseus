@@ -107,6 +107,25 @@ public class ProjectViewCommandTests
             Assert.That((shell.GoBackCommand.Runs.Count, shell.GoForwardCommand.Runs.Count), Is.EqualTo((1, 1)));
         });
 
+    [Test]
+    public void WaitingForYou_IsAToolbarButtonOfItsOwn_InEveryView_AndOpensItsTab() =>
+        MainWindowFixture.Run((window, shell) =>
+        {
+            List<string> onTheBoard = Shown(window);
+            shell.ShowProjectView();
+            window.UpdateLayout();
+            List<string> inAProject = Shown(window);
+            ToggleButton waiting = (ToggleButton)window.FindName("WaitingForYouButton");
+            waiting.IsChecked = true;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(onTheBoard, Does.Contain("Waiting for you"));
+                Assert.That(inAProject, Does.Contain("Waiting for you"));
+                Assert.That(shell.Chains.IsWaitingTabShown, Is.True);
+            });
+        });
+
     private static List<string> Pressed(Window window) =>
         [.. ((ToolBar)window.FindName("MainToolBar")).Items.OfType<Button>()
             .Where(button => AutomationProperties.GetItemStatus(button) == "Shown").Select(AutomationProperties.GetName)];

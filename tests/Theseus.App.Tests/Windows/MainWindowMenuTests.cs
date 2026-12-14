@@ -67,7 +67,7 @@ public partial class MainWindowMenuTests
 
     [Test]
     public void TheViewMenu_FollowsTheW26Map() =>
-        Assert.That(string.Concat(Items(TopLevel("_View")).Select(Key)), Is.EqualTo("SLCGAHPWJYNDUMVTBR"),
+        Assert.That(string.Concat(Items(TopLevel("_View")).Select(Key)), Is.EqualTo("SLCFGAHPWJYNDUMVTBR"),
             "W26's map, with J for Show just active cards and Y for All projects layout, every letter of All projects being taken; the places shown are on Go");
 
     [Test]
