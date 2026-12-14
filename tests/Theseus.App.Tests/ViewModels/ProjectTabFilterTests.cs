@@ -12,7 +12,8 @@ public class ProjectTabFilterTests
         fixture.Board.Refresh();
         fixture.Card("alpha-card")!.Workstream = fixture.Card("alpha-card")!.Workstream with { Project = "alpha" };
         fixture.Card("alpha-card")!.Lifecycle = Theseus.Model.Domain.SessionLifecycle.Running;
-        ProjectCardViewModel[] projects = [new("alpha", "Alpha"), new("beta", "Beta") { Tags = ["blue"] }];
+        fixture.Board.Tags.SetProject("beta", ["blue"]);
+        ProjectCardViewModel[] projects = [new("alpha", "Alpha"), new("beta", "Beta")];
         fixture.Board.ShowProjects(projects);
         ProjectTabFilterViewModel tabs = new(fixture.Board);
         tabs.Show([.. projects.Select(project => new ProjectTabViewModel(project.Name, project.Title, project.Name == open, null))]);

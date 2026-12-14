@@ -85,17 +85,17 @@ public sealed class StageColumnsPanel : Panel
 
         if (double.IsInfinity(available) || total <= 0)
         {
-            return [.. Enumerable.Range(0, count).Select(index => Width(InternalChildren[index], double.PositiveInfinity))];
+            return [.. Enumerable.Range(0, count).Select(index => WidthOf(InternalChildren[index], double.PositiveInfinity))];
         }
 
         double open = Math.Max(0, available - (folded * FoldedWidth));
 
-        return [.. Enumerable.Range(0, count).Select(index => Width(InternalChildren[index], open * weights[index] / total))];
+        return [.. Enumerable.Range(0, count).Select(index => WidthOf(InternalChildren[index], open * weights[index] / total))];
     }
 
     private static bool IsAway(UIElement child) => child.Visibility == Visibility.Collapsed;
 
     private static bool TakesNoShare(UIElement child) => IsAway(child) || GetIsFolded(child);
 
-    private static double Width(UIElement child, double share) => IsAway(child) ? 0 : GetIsFolded(child) ? FoldedWidth : share;
+    private static double WidthOf(UIElement child, double share) => IsAway(child) ? 0 : GetIsFolded(child) ? FoldedWidth : share;
 }
