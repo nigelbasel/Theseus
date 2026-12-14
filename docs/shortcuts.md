@@ -70,8 +70,6 @@ while Delete asks, and **Esc** keeps the card.
 
 | Keys | Does |
 |---|---|
-| Alt+S | Focus the lead session |
-| Alt+O | Make the project's overview report and open it |
 | Alt+N | Rename objective…, in Properties |
 | Ctrl+A, Ctrl+C | Select all of the part last clicked, and copy it |
 | Esc | Clear selected text; otherwise close Properties when it is open over the view; otherwise clear the selection, or with nothing selected the state filter |

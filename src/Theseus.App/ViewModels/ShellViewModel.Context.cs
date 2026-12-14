@@ -109,7 +109,6 @@ public sealed partial class ShellViewModel
     /// <summary>Focus lead session, on the Project menu.</summary>
     public ReasonedCommand ProjectFocusLeadCommand => ProjectMenu.FocusLead;
 
-    /// <summary>The Project menu's commands: the open project's, and those for the open or the one ticked project.</summary>
     public ProjectMenuCommands ProjectMenu => _projectMenu ??= new ProjectMenuCommands(() => OpenProjectCard,
         () => ViewToggle.WhyNoProject(IsProjectViewShown, IsAllProjectsOpen), () => Board.ChosenProjects, () => ProjectView, _commands, this,
         card => card.WhyStartCannotRun(_launcher.Impediment));
@@ -119,7 +118,6 @@ public sealed partial class ShellViewModel
         _ => ViewToggle.WhyNoProject(IsProjectViewShown, IsAllProjectsOpen)
              ?? (NewWorkstream.OpenCommand.CanExecute(null) ? null : "New workstream is open"), this));
 
-    /// <summary>The View menu's commands on what is shown, Fold all and Unfold all (also on the toolbar), and the side panels'.</summary>
     public ViewMenuCommands ViewMenu => _viewMenu ??= new ViewMenuCommands(_commands, this, () => IsBoardShown, (FoldAllCommand, ExpandAllCommand),
         () => IsProjectOpen ? ProjectView : null, () => Chains, () => Locks);
 

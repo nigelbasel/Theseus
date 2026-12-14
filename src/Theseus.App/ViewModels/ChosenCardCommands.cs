@@ -57,6 +57,8 @@ public sealed class ChosenCardCommands : INotifyPropertyChanged
             card => card.Workstream.Project is null ? $"{card.Title} is in no project" : $"{card.Title} is its project's own card");
         ConvertToProject = For(card => card.ConvertToProjectCommand, NotForAProject);
         Delete = Run(delete, card => card.IsLive ? $"{card.Title} is running: stop it first" : null);
+        Pause = _commands.Track(new ReasonedCommand(_ => _chosen().FirstOrDefault()?.MenuPauseCommand?.Execute(null),
+            _ => _chosen() is [] ? _whyNone() : null, _owner));
     }
 
     /// <inheritdoc />
@@ -129,6 +131,9 @@ public sealed class ChosenCardCommands : INotifyPropertyChanged
 
     /// <summary>Delete, asked in its properties.</summary>
     public ReasonedCommand Delete { get; }
+
+    /// <summary>Pause the selected cards, stopping their sessions with a handoff; on a paused card, unpause.</summary>
+    public ReasonedCommand Pause { get; }
 
     private static string NotForAProject(WorkstreamCardViewModel card) =>
         card.Workstream.Project is not null ? $"{card.Title} is already in a project"

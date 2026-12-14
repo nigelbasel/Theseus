@@ -162,7 +162,7 @@ something in them:
   card's row, **Start again**, **Open card** and **Dismiss**.
 - **Questions**: what sessions have asked you, each with a button for each answer. A question Theseus guessed from the
   end of a session's turn, because the session did not ask it properly, says so and offers **Not a question**.
-- **Proposed**: new workstreams sessions have proposed, with **Review…**, **Open brief** and **Reject…**.
+- **Proposed**: new workstreams sessions have proposed, with **Review…**, which opens the proposal to approve or reject it, and **Open brief**.
 - **Needs you**: reports and hand-overs waiting for you, with **Read the report…**, **Not yet**, **Open handoff** and
   **Mark satisfied…**.
 - **In projects**: each project with something waiting, with **Open**, which opens the project at what waits.

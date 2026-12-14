@@ -26,7 +26,8 @@ says how many ("3 waiting for you"). Closed and archived projects have no tab.
 When the tabs do not fit, **‹** and **›** at either end scroll them.
 
 On a project's tab, the toolbar and the **Project** menu act on that project: **Start the project**, **Stop the
-project…**, and under **More**, **Close project…**, **Archive project…** and **Properties**. **Fold all** and **Unfold
+project…**, **Focus lead session**, and under **More**, **Make the overview report**, **Ask the lead to write its
+prose**, **Close project…**, **Archive project…** and **Properties**. **Fold all** and **Unfold
 all** fold and open every piece of work and every heading. On All projects these commands are greyed, and say to
 open a project's tab. See [Cards](cards.md#projects) for what starting, stopping, closing and archiving a project do.
 
@@ -72,11 +73,10 @@ details**, as the Cards buttons do. Reset columns leaves card sizes alone. The a
 
 A project's tab starts with its mark in its colour, its title and the word Project, as on its card on the board. Then:
 
-- **The lead line**: "Lead: <card> · <state>", with **Focus** (**Alt+S**) to bring the lead session's terminal forward.
-  **Focus lead session** on the **Project** menu, and **Ctrl+L**, do the same. Each is greyed,
-  saying why, while the lead has no session.
-- **Overview report** (**Alt+O**) and **Ask the lead to write its prose**: see
-  [The overview report](#the-overview-report).
+- **The lead line**: "Lead: <card> · <state>". **Focus lead session**, on the toolbar and the **Project** menu, and
+  **Ctrl+L**, bring the lead session's terminal forward. Each is greyed, saying why, while the lead has no session.
+- **A stopped project** says so, with **Let it run**. **Start the project** for a project that is not stopped is on
+  the toolbar.
 - **One sentence** saying where the project is: how many pieces of work it has across how many objectives, how many
   are done, busy, waiting on you, being checked, stuck or still to do, which session is working on what, and what
   comes next.
@@ -126,7 +126,7 @@ A phase that has not started holds its asks under its own heading in **Objective
 
 ## The overview report
 
-**Overview report** (Alt+O), above the sentence, writes one document a reader new to the project can follow, made from
+**Make the overview report**, under the toolbar's **More** and on the **Project** menu, writes one document a reader new to the project can follow, made from
 its records and the board as they stand: what it is for, how it fits in, where the code is, the plan at a glance as two
 diagrams, every phase and objective with its criteria and each workstream's report, the design decisions, the diagrams
 the workstreams wrote, what blocks it, what was built and learnt, what is next, the words it uses, and every file it read.
@@ -194,11 +194,11 @@ Properties shows the whole instruction under **Handed in**. A report the card fi
 is noted on the box, with **Open report**.
 
 A proposal a session raised shows as a dashed box under the piece that raised it, **◆ Proposed: waiting for you**,
-with **Review…** and **Reject…**. See [Chains and proposals](chains.md#proposals).
+with **Review…**, which opens the proposal to approve or reject. See [Chains and proposals](chains.md#proposals).
 
 Right-click a stage, or press **Shift+F10** or the Menu key on it, for **Properties** and that stage's own actions.
 
-Over the boxes, beside the chips, are two icons: **Focus lead session** and **Open what needs attention**, which opens
+Over the boxes, beside the chips, is **Open what needs attention**, which opens
 what is busy, waiting on you, stuck or being checked, and the headings on the way to it, and folds the rest. **Fold
 all** and **Unfold all** are on the main toolbar and the View menu; **What needs attention** is on the Project menu too. Each project keeps its boxes and headings as you leave them, across
 restarts. Nothing opens or folds by itself: a folded box that starts waiting on you stays folded and says so in its
@@ -355,8 +355,8 @@ so is the text of every banner.
 | Ctrl+0, Ctrl+1 to Ctrl+9 | All projects, or the project tab of that number (Ctrl+9 the last) |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next and previous project tab |
 | Ctrl+B | The board |
-| Ctrl+L, Alt+S | Focus the lead session |
-| Alt+O | Makes the project's overview report and opens it |
+| Ctrl+L | Focus the lead session |
+| Alt+P, K | Makes the project's overview report and opens it |
 | Esc | Clears selected text; otherwise closes Properties when it is open over the view; otherwise clears the selection, or with nothing selected the state filter |
 | Ctrl+A, Ctrl+C | Select all of the part last clicked, and copy it |
 | Ctrl+Z | Undo a clear-up, while its line shows |

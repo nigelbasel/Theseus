@@ -119,7 +119,7 @@ the typing.
 | What happens | Why, and what to do |
 |---|---|
 | Nothing, and the hook is not registered | Nothing will be delivered. **Tools > Set up Theseus…** shows the exact entry and adds it if you agree; Theseus never writes your Claude Code settings otherwise. **Help > About** says whether the hook is registered. |
-| The card offers **Exit session** | Theseus could not type `/exit` into the session. Press it to try once more with the terminal in front, or close the session yourself. |
+| The card's menu offers **Exit session** | Theseus could not type `/exit` into the session. Press it to try once more with the terminal in front, or close the session yourself. |
 | A banner says stops are waiting to finish | Sessions were asked to stop before this Theseus opened and are still open. **Close them** finishes the stop; **Leave them running** drops it. |
 | Nothing, and the hook is registered | Hooks load when a session starts, so a session older than the hook does not have it. Restart that session. This is the usual answer. |
 | The session is sitting idle | Theseus types into its console to start the turn that carries the request. If it cannot reach that console, it brings the tab to the front so you can press Enter. |

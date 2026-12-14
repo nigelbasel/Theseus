@@ -143,11 +143,26 @@ public class ChosenCardCommandsTests
 
     private static WorkstreamCardViewModel Card(string key) => new(ProjectCards.Card(key));
 
+    [Test]
+    public void Pause_ActsOnEverySelectedCard_ThroughTheFirstCardsMenuPause()
+    {
+        WorkstreamCardViewModel first = Card("a");
+        int paused = 0;
+        first.MenuPauseCommand = new Command(_ => paused++);
+        _chosen.AddRange([first, Card("b")]);
+
+        Assert.That(_menu.Pause.CanExecute(null), Is.True, "several selected is fine: the card's own Pause acts on the selection");
+
+        _menu.Pause.Execute(null);
+
+        Assert.That(paused, Is.EqualTo(1));
+    }
+
     private IEnumerable<ReasonedCommand> AllCommands() =>
     [
         _menu.Focus, _menu.Resume, _menu.StartFresh, _menu.ExitSession, _menu.ReopenTomorrow, _menu.RunInTab, _menu.RunHeadless,
         _menu.RunByDefault, _menu.ShowOutput, _menu.OpenInTab, _menu.ResetBreaker, _menu.OneChosen, _menu.SpawnFollowOn,
-        _menu.RenameHandoff, _menu.AddToProject, _menu.RemoveFromProject, _menu.ConvertToProject, _menu.Delete,
+        _menu.RenameHandoff, _menu.AddToProject, _menu.RemoveFromProject, _menu.ConvertToProject, _menu.Delete, _menu.Pause,
     ];
 
     private sealed class Owner : INotifyPropertyChanged

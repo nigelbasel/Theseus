@@ -124,7 +124,7 @@ their specs; the cards are the sessions'.
 - **On the board**: **Review…** in Waiting for you, **Review…** under the piece of work that proposed it in the
   project view, or **Read the proposal and decide…** in the project's **Waits for you**, opens the **proposal window**: what is proposed, under which objective, its brief drawn, what "done"
   means and its warnings. Nothing in it is editable; the session answers for the brief. **Approve** makes the card,
-  **Reject…** takes an optional note, **Cancel** decides nothing.
+  **Reject…** takes an optional note, **Cancel** decides nothing. Rejecting is done there only.
 - **In the session's tab**: ask the session to show you the proposal. It reads you the brief, what
   "done" means and any warnings. Then say approve or reject.
 
