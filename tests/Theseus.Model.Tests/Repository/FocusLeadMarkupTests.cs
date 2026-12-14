@@ -5,7 +5,7 @@ namespace Theseus.Tests.Repository;
 
 /// <summary>
 /// Nigel could not find how to focus a project's lead session: the header's "⧉ Focus" beside "Lead: … · idle" was easy
-/// to miss. It is also on the Workstream menu with Ctrl+L, a free Ctrl+letter key for a wide-scope
+/// to miss. It is also on the Project menu with Ctrl+L, a free Ctrl+letter key for a wide-scope
 /// command (G77) shown beside the item (G78), and an icon button in the project toolbar.
 /// </summary>
 [TestFixture]
@@ -18,11 +18,11 @@ public class FocusLeadMarkupTests
         XDocument.Load(new SourceTree().AppFile(path));
 
     [Test]
-    public void TheWorkstreamMenu_HasFocusLeadSession_WithCtrlL()
+    public void TheProjectMenu_HasFocusLeadSession_WithCtrlL()
     {
         XDocument window = Load("MainWindow.xaml");
-        XElement menu = window.Descendants(Presentation + "MenuItem").Single(item => (string?)item.Attribute("Header") == "_Workstream");
-        XElement item = menu.Descendants(Presentation + "MenuItem").Single(each => (string?)each.Attribute("Command") == "{Binding FocusLeadCommand}");
+        XElement menu = window.Descendants(Presentation + "MenuItem").Single(item => (string?)item.Attribute("Header") == "_Project");
+        XElement item = menu.Descendants(Presentation + "MenuItem").Single(each => (string?)each.Attribute("Command") == "{Binding ProjectFocusLeadCommand}");
 
         Assert.That((string?)item.Attribute("Header"), Is.EqualTo("_Focus lead session"));
         Assert.That((string?)item.Attribute("InputGestureText"), Is.EqualTo("Ctrl+L"));

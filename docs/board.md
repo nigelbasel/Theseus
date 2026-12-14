@@ -16,8 +16,8 @@ The first time Theseus opens with no projects folder, **Set up Theseus** opens b
 
 The main area shows the **board**, where every card sits in a grid, **All projects**, every project's pieces of work by
 stage, or **a project's own view**. The toolbar starts with **Back** and **Forward**, then **Board** and **All
-projects**, the one shown pressed. **Ctrl+B** or **View > Back to the board** opens the board, and **Ctrl+0** or
-**View > All projects view** opens All projects, from anywhere.
+projects**, the one shown pressed. **Ctrl+B** or **Go > Board** opens the board, and **Ctrl+0** or
+**Go > All projects** opens All projects, from anywhere.
 
 Over a project's view is a row of tabs, one per project, for moving between them. **Ctrl+1** to **Ctrl+8** opens the
 project tab of that number, **Ctrl+9** the last tab, and **Ctrl+Tab** and **Ctrl+Shift+Tab** the next and previous.
@@ -200,9 +200,10 @@ listed in [Keyboard shortcuts](shortcuts.md).
 |---|---|
 | File | New project, New workstream, Time, Day report, Morning standup, Exit |
 | Edit | Select all, Select live, Invert selection, Unselect all, Find cards, Find next, Find previous, Properties |
-| View | The three panels; Group by (columns, rows, and how a project's tab is laid out); Archive; Show all cards, only projects, only workstreams, or just active cards; Open project; All projects view, Back to the board, Back and Forward; All projects layout (show closed projects, fold and unfold all rows, reset columns, collapse, expand or show the details of every card); folding; Make lanes even; Toolbar and Status bar; Refresh |
-| Workstream | Start and Stop the selected cards, Focus lead session, mark them paused or blocked or clear the marks, Independent check, View spec and Accept spec (for a spec waiting on you in the open project), Archive and Restore the selected cards |
-| Project | Start the project, Stop the project, Focus lead session, New workstream in this project, Close project, Archive project, Properties: the open project's commands |
+| View | The three panels; Group by (columns, rows, and how a project's tab is laid out); Archive; Show all cards, only projects, only workstreams, or just active cards; All projects layout (show closed projects, fold and unfold all rows, reset columns, collapse, expand or show the details of every card); folding; Make lanes even; Toolbar and Status bar; Refresh |
+| Go | Back and Forward, then Board, All projects and Open project: the places Theseus shows |
+| Workstream | Start and Stop the selected cards, mark them paused or blocked or clear the marks, Independent check, Archive and Restore the selected cards |
+| Project | Start the project, Stop the project, Focus lead session, View spec and Accept spec (for a spec waiting on you in the open project), New workstream in this project, Close project, Archive project, Properties: the open project's commands |
 | Window | Arrange windows (tile, cascade or stack the terminal windows), Bring project window forward (the terminal window the open project's sessions run in) |
 | Tools | Options, Set up Theseus, Duties, Paused after failing runs, Open logs folder, Open data folder |
 | Help | These pages, How your work is laid out, Check for updates, What's new in this version, About Theseus |

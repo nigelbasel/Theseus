@@ -67,8 +67,45 @@ public partial class MainWindowMenuTests
 
     [Test]
     public void TheViewMenu_FollowsTheW26Map() =>
-        Assert.That(string.Concat(Items(TopLevel("_View")).Select(Key)), Is.EqualTo("SLCGAHPWJOIEKFYNDUMVTBR"),
-            "W26's map, with J for Show just active cards (2026-11-24), I for All projects view, every letter of All projects being taken, E for Back to the board, and Y for All projects layout, every letter of All projects being taken (2026-11-27)");
+        Assert.That(string.Concat(Items(TopLevel("_View")).Select(Key)), Is.EqualTo("SLCGAHPWJYNDUMVTBR"),
+            "W26's map, with J for Show just active cards and Y for All projects layout, every letter of All projects being taken; the places shown are on Go");
+
+    [Test]
+    public void TheGoMenu_HoldsBackAndForward_ThenTheBoardAllProjectsAndOpenProject()
+    {
+        XElement go = TopLevel("_Go");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Items(go).Select(Label), Is.EqualTo(new[] { "_Back", "_Forward", "Boar_d", "_All projects", "_Open project" }));
+            Assert.That(Items(go).Select(item => (string?)item.Attribute("InputGestureText")),
+                Is.EqualTo(new[] { "Alt+Left", "Alt+Right", "Ctrl+B", "Ctrl+0", null }));
+            Assert.That(go.Elements().Select(element => element.Name.LocalName),
+                Is.EqualTo(new[] { "MenuItem", "MenuItem", "Separator", "MenuItem", "MenuItem", "MenuItem" }), "history, then the places");
+        });
+    }
+
+    [Test]
+    public void TheGoMenu_FollowsView_OnTheMenuBar()
+    {
+        List<string?> top = [.. Items(MenuBar).Select(Label)];
+
+        Assert.That(top.IndexOf("_Go"), Is.EqualTo(top.IndexOf("_View") + 1));
+    }
+
+    [Test]
+    public void FocusLead_ViewSpecAndAcceptSpec_AreOnTheProjectMenuOnly_WithCtrlL()
+    {
+        string[] moved = ["_Focus lead session", "_View spec", "Acc_ept spec"];
+        XElement focus = Items(TopLevel("_Project")).Single(item => Label(item) == "_Focus lead session");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Items(TopLevel("_Project")).Select(Label), Is.SupersetOf(moved));
+            Assert.That(Items(TopLevel("_Workstream")).Select(Label), Has.None.AnyOf(moved));
+            Assert.That((string?)focus.Attribute("InputGestureText"), Is.EqualTo("Ctrl+L"));
+        });
+    }
 
     [Test]
     public void TheAllProjectsLayoutSubmenu_ShowsClosed_FoldsAndUnfoldsRows_ResetsColumns_AndSizesEveryCard()
@@ -102,12 +139,11 @@ public partial class MainWindowMenuTests
         Assert.That(Items(TopLevel("Win_dow")).Select(Label), Is.EqualTo(new[] { "_Arrange windows…", "_Bring project window forward" }));
 
     [Test]
-    public void NoKey_UsesIOrO_ButOpenProjectAndAllProjectsView_TheRecordedDeviations()
+    public void NoKey_UsesIOrO_ButOpenProject_TheRecordedDeviation()
     {
         IEnumerable<XElement> all = MenusWithItems().SelectMany(Items);
 
-        // All projects view's every other letter is taken in View.
-        Assert.That(all.Where(item => Key(item) is 'I' or 'O').Select(Label), Is.EqualTo(new[] { "_Open project", "All projects v_iew" }));
+        Assert.That(all.Where(item => Key(item) is 'I' or 'O').Select(Label), Is.EqualTo(new[] { "_Open project" }));
     }
 
     [TestCase("O_ptions")]

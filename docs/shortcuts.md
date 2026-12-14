@@ -15,7 +15,7 @@ opening the menu.
 | Ctrl+J | Time |
 | Ctrl+Shift+J | Morning standup |
 | Ctrl+Shift+M | The method |
-| Ctrl+B | Back to the board |
+| Ctrl+B | The board |
 | Ctrl+0 | All projects |
 | Ctrl+1 to Ctrl+8 | The project tab of that number |
 | Ctrl+9 | The last project tab |
@@ -143,11 +143,7 @@ while Delete asks, and **Esc** keeps the card.
 | Show only projects | Alt+V, P |
 | Show only workstreams | Alt+V, W |
 | Show just active cards | Alt+V, J, or Ctrl+K |
-| Open project > (a project) | Alt+V, O |
-| All projects view | Alt+V, I, or Ctrl+0 |
-| Back to the board | Alt+V, E, or Ctrl+B |
-| Back | Alt+V, K, or Alt+Left |
-| Forward | Alt+V, F, or Alt+Right |
+
 | All projects layout > Show closed projects | Alt+V, Y, C |
 | All projects layout > Fold all rows | Alt+V, Y, F |
 | All projects layout > Unfold all rows | Alt+V, Y, U |
@@ -164,19 +160,28 @@ while Delete asks, and **Esc** keeps the card.
 | Status bar | Alt+V, B |
 | Refresh | Alt+V, R, or F5 |
 
+### Go (Alt+G)
+
+| Command | Keys |
+|---|---|
+| Back | Alt+G, B, or Alt+Left |
+| Forward | Alt+G, F, or Alt+Right |
+| Board | Alt+G, D, or Ctrl+B |
+| All projects | Alt+G, A, or Ctrl+0 |
+| Open project > (a project) | Alt+G, O |
+
 ### Workstream (Alt+W)
 
 | Command | Keys |
 |---|---|
 | Start selected | Alt+W, S |
 | Stop selected | Alt+W, T |
-| Focus lead session | Alt+W, F, or Ctrl+L |
+
 | Mark as paused | Alt+W, P |
 | Mark as blocked | Alt+W, B |
 | Clear paused and blocked | Alt+W, C |
 | Independent check… | Alt+W, H |
-| View spec > (a spec) | Alt+W, V |
-| Accept spec > (a spec) | Alt+W, E |
+
 | Archive selected | Alt+W, A, or Del |
 | Restore selected | Alt+W, R |
 
@@ -186,7 +191,9 @@ while Delete asks, and **Esc** keeps the card.
 |---|---|
 | Start the project | Alt+P, S |
 | Stop the project… | Alt+P, T |
-| Focus lead session | Alt+P, F |
+| Focus lead session | Alt+P, F, or Ctrl+L |
+| View spec > (a spec) | Alt+P, V |
+| Accept spec > (a spec) | Alt+P, E |
 | New workstream in this project… | Alt+P, N |
 | Close project… | Alt+P, C |
 | Archive project… | Alt+P, A |

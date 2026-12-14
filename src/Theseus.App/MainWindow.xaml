@@ -1830,23 +1830,7 @@
                           IsChecked="{Binding Board.ShowsActiveOnly, Mode=TwoWay}"
                           ToolTip="Hide every card that has no session and nothing waiting on you. A project stays while any of its cards is active." />
                 <Separator />
-                <!-- O is the one I or O key, a recorded deviation: Open project's other letters are taken or avoided (W4, W26). -->
-                <MenuItem Header="_Open project" ItemsSource="{Binding OpenProjectChoices}"
-                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
-                          IsEnabled="{Binding HasOpenProjectChoices}"
-                          Tag="Fill the main area with a project: where it is, and its pieces of work as they run down the page."
-                          controls:OffReason.Text="No project can be opened. Projects are read from the projects folder set in Tools › Options." />
-                <!-- I from "view", every letter of All projects being taken in View; Back to the board keeps its E. -->
-                <MenuItem x:Name="AllProjectsMenu" Header="All projects v_iew" Command="{Binding OpenAllProjectsCommand}" InputGestureText="Ctrl+0"
-                          Style="{StaticResource ExplainsWhenOff}" Tag="Show every project's pieces of work by stage."
-                          controls:OffReason.Text="{Binding OpenAllProjectsCommand.WhyNot}" />
-                <MenuItem x:Name="BoardMenu" Header="Back to th_e board" Command="{Binding CloseProjectCommand}" InputGestureText="Ctrl+B"
-                          Style="{StaticResource ExplainsWhenOff}" Tag="Show the main board." controls:OffReason.Text="The board is open." />
-                <MenuItem Header="Bac_k" InputGestureText="Alt+Left" Command="{Binding GoBackCommand}" Style="{StaticResource ExplainsWhenOff}"
-                          Tag="Back to the place you were before." controls:OffReason.Text="Nowhere to go back to." />
-                <MenuItem Header="_Forward" InputGestureText="Alt+Right" Command="{Binding GoForwardCommand}" Style="{StaticResource ExplainsWhenOff}"
-                          Tag="Forward again, after going back." controls:OffReason.Text="Nowhere to go forward to." />
-                <Separator />
+
                 <!-- Y: every letter of "All projects" and "kanban" is taken in View (W26). -->
                 <MenuItem Header="All projects la_yout">
                     <MenuItem Header="Show _closed projects" IsChecked="{Binding KanbanShowsClosed, Mode=OneWay}"
@@ -1898,6 +1882,26 @@
                 </MenuItem>
             </MenuItem>
 
+            <!-- Moving between the places Theseus shows: the history, then the views, as a browser's Go menu. -->
+            <MenuItem Header="_Go">
+                <MenuItem Header="_Back" InputGestureText="Alt+Left" Command="{Binding GoBackCommand}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Back to the place you were before." controls:OffReason.Text="Nowhere to go back to." />
+                <MenuItem Header="_Forward" InputGestureText="Alt+Right" Command="{Binding GoForwardCommand}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Forward again, after going back." controls:OffReason.Text="Nowhere to go forward to." />
+                <Separator />
+                <MenuItem x:Name="BoardMenu" Header="Boar_d" Command="{Binding CloseProjectCommand}" InputGestureText="Ctrl+B"
+                          Style="{StaticResource ExplainsWhenOff}" Tag="Show the main board." controls:OffReason.Text="The board is shown." />
+                <MenuItem x:Name="AllProjectsMenu" Header="_All projects" Command="{Binding OpenAllProjectsCommand}" InputGestureText="Ctrl+0"
+                          Style="{StaticResource ExplainsWhenOff}" Tag="Show every project's pieces of work by stage."
+                          controls:OffReason.Text="{Binding OpenAllProjectsCommand.WhyNot}" />
+                <!-- O is a recorded deviation from avoiding I and O: Open project's other letters are taken or avoided (W4, W26). -->
+                <MenuItem Header="_Open project" ItemsSource="{Binding OpenProjectChoices}"
+                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
+                          IsEnabled="{Binding HasOpenProjectChoices}"
+                          Tag="Fill the main area with a project: where it is, and its pieces of work as they run down the page."
+                          controls:OffReason.Text="No project can be opened. Projects are read from the projects folder set in Tools › Options." />
+            </MenuItem>
+
             <MenuItem Header="_Workstream">
                 <MenuItem Header="_Start selected" Command="{Binding StartSelectedCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Start the ticked cards that are not already running; a ticked project starts as it was when stopped, or its first card."
@@ -1908,10 +1912,6 @@
                           Tag="Ask the ticked cards' running sessions, and a ticked project's, to write a handoff and exit."
                           controls:OffReason.Text="{Binding StopSelectedCommand.WhyNot}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xE71A;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="_Focus lead session" InputGestureText="Ctrl+L" Command="{Binding FocusLeadCommand}"
-                          ToolTipService.ShowOnDisabled="True" ToolTip="{Binding FocusLeadToolTip}">
-                    <MenuItem.Icon><controls:GlyphText Text="&#xE8A7;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="Mark as _paused" Command="{Binding MarkSelectedPausedCommand}" Style="{StaticResource ExplainsWhenOff}"
@@ -1934,15 +1934,6 @@
                         </StackPanel>
                     </MenuItem.Header>
                 </MenuItem>
-                <MenuItem Header="_View spec" ItemsSource="{Binding OpenSpecChoices}"
-                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
-                          IsEnabled="{Binding HasSpecChoices}" Tag="Open a spec waiting on you in the open project, in its window."
-                          controls:OffReason.Text="No spec is waiting on you in the open project." />
-                <MenuItem Header="Acc_ept spec" ItemsSource="{Binding AcceptSpecChoices}"
-                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
-                          IsEnabled="{Binding HasSpecChoices}"
-                          Tag="Accept a spec waiting on you in the open project; asks first, naming the piece of work and the commit."
-                          controls:OffReason.Text="No spec is waiting on you in the open project." />
                 <Separator />
                 <!-- Archive and Restore are a fixed pair; the one that does not apply is disabled with its reason (W30, W31). -->
                 <MenuItem Header="_Archive selected" InputGestureText="Del" Command="{Binding ArchiveSelectedCommand}"
@@ -1970,8 +1961,20 @@
                           controls:OffReason.Text="{Binding ProjectStopCommand.WhyNot}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xE71A;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Focus lead session" Command="{Binding ProjectFocusLeadCommand}" Style="{StaticResource ExplainsWhenOff}"
-                          Tag="Bring the lead's terminal forward." controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}" />
+                <MenuItem Header="_Focus lead session" InputGestureText="Ctrl+L" Command="{Binding ProjectFocusLeadCommand}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Bring the lead's terminal forward." controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}">
+                    <MenuItem.Icon><controls:GlyphText Text="&#xE8A7;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="_View spec" ItemsSource="{Binding OpenSpecChoices}"
+                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
+                          IsEnabled="{Binding HasSpecChoices}" Tag="Open a spec waiting on you in this project, in its window."
+                          controls:OffReason.Text="No spec is waiting on you in the open project." />
+                <MenuItem Header="Acc_ept spec" ItemsSource="{Binding AcceptSpecChoices}"
+                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
+                          IsEnabled="{Binding HasSpecChoices}"
+                          Tag="Accept a spec waiting on you in this project; asks first, naming the piece of work and the commit."
+                          controls:OffReason.Text="No spec is waiting on you in the open project." />
                 <Separator />
                 <MenuItem Header="_New workstream in this project…" Command="{Binding ProjectNewWorkstreamCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Make a workstream, then add it to this project under an objective."

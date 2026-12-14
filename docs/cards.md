@@ -106,11 +106,11 @@ asks that session to write its handover and exit once its turn has ended. If the
 **Still needs updating**, and Update starts that session again. Update waits while one of the project's own
 cards is running. **Not a project** on its menu hides a folder's card; **Tools > Options** lists hidden folders, and
 **Show again** then **Save** brings one back. A hidden folder whose file reads again is a project again. **↗ Open**, the first button on a project card that reads, a double-click,
-**Enter** on it, **Open** on its menu, or **View > Open project**, opens the project's tab: see
+**Enter** on it, **Open** on its menu, or **Go > Open project**, opens the project's tab: see
 [The project view](project-view.md). The button beside it brings the project's lead session forward. A spec waiting for you shows **Waiting on you**, with
 **View spec** and **Accept spec…**, which asks first and names the version it accepts; a spec changed after you accept
 it waits for you again. **View spec**, wherever it appears, opens the [spec window](project-view.md#the-spec-window). **Board** on the toolbar,
-**Ctrl+B**, **Alt+Left**, or **View > Back to the board**, goes back.
+**Ctrl+B**, **Alt+Left**, or **Go > Board**, goes back.
 
 A project card's menu also has **Tags**, **Open project.md**, **Add objective…** (at the end of the current phase),
 **Duties…**, **Close project**, **Archive project** and **Project properties**. **Close project** asks each running card

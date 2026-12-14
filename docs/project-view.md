@@ -5,10 +5,10 @@
 The project view shows where your projects are without asking any of their sessions. It fills the main area in place of
 the board; the side panels and the status bar stay.
 
-The toolbar starts with the views you are not in: **All projects** on the board, **Board** on All projects, and both on
-a project's view. **Ctrl+0** or **View > All projects view** opens All projects; **Ctrl+B** or **View > Back to the
-board** goes back to the board. To open one project, double-click its card on the board, press **Enter** on it, choose
-**Open** on its menu, choose it in **View > Open project**, or click its name on All projects.
+The toolbar starts with **Back** and **Forward**, then **Board** and **All projects**, the one shown pressed.
+**Ctrl+0** or **Go > All projects** opens All projects; **Ctrl+B** or **Go > Board** goes back to the board. To open
+one project, double-click its card on the board, press **Enter** on it, choose **Open** on its menu, choose it in
+**Go > Open project**, or click its name on All projects.
 
 ## The tabs
 
@@ -73,7 +73,7 @@ details**, as the Cards buttons do. Reset columns leaves card sizes alone. The a
 A project's tab starts with its mark in its colour, its title and the word Project, as on its card on the board. Then:
 
 - **The lead line**: "Lead: <card> · <state>", with **Focus** (**Alt+S**) to bring the lead session's terminal forward.
-  **Focus lead session** on the **Workstream** and **Project** menus, and **Ctrl+L**, do the same. Each is greyed,
+  **Focus lead session** on the **Project** menu, and **Ctrl+L**, do the same. Each is greyed,
   saying why, while the lead has no session.
 - **Overview report** (**Alt+O**) and **Ask the lead to write its prose**: see
   [The overview report](#the-overview-report).
@@ -354,7 +354,7 @@ so is the text of every banner.
 | Alt+Left, Alt+Right | Back and forward through the places you have been |
 | Ctrl+0, Ctrl+1 to Ctrl+9 | All projects, or the project tab of that number (Ctrl+9 the last) |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next and previous project tab |
-| Ctrl+B | Back to the board |
+| Ctrl+B | The board |
 | Ctrl+L, Alt+S | Focus the lead session |
 | Alt+O | Makes the project's overview report and opens it |
 | Esc | Clears selected text; otherwise closes Properties when it is open over the view; otherwise clears the selection, or with nothing selected the state filter |
