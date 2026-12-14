@@ -3,8 +3,8 @@
 // file name: MSYS creates a real file called `nul` that Windows then cannot delete or rename normally.
 //
 // Not refused: `>nul` inside quoted text, which is an argument rather than a redirect (a `cmd /c "..."` command line, or
-// a commit message); after an unquoted `cmd /c`, which cmd handles correctly; and inside heredoc bodies, the text of a
-// .cmd or .bat file being written, where `>nul` is right.
+// a commit message); after an unquoted `cmd /c`, within cmd's own command up to the next pipe or separator, which cmd
+// handles correctly; and inside heredoc bodies, the text of a .cmd or .bat file being written, where `>nul` is right.
 const REDIRECT_TO_NUL = /(?:[0-9]|&)?>>?[ \t]*nul(?![A-Za-z0-9_.\-/\\])/i;
 const CMD_INVOCATION = /(^|[\s;&|(])cmd(\.exe)?\s+(\/|\/\/)[cCkK]\b/;
 
@@ -20,7 +20,7 @@ function withoutHeredocBodies(command) {
             continue;
         }
         kept.push(line);
-        const start = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(line);
+        const start = /(?<!<)<<(?!<)-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(line);
         if (start) {
             terminator = start[2];
         }
@@ -34,7 +34,7 @@ function withoutQuotedText(command) {
 
 function offendingSegment(command) {
     const scanned = withoutQuotedText(withoutHeredocBodies(command));
-    for (const segment of scanned.split(/\n|;|&&|\|\|/)) {
+    for (const segment of scanned.split(/\n|;|&&|\|\||(?<![>|])\|(?!\|)|(?<![>&])&(?![>&])/)) {
         if (CMD_INVOCATION.test(segment)) {
             continue;
         }

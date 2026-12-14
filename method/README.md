@@ -357,7 +357,7 @@ flowchart TB
     PLG -->|accepted| MV[move a batch]
     PLG -.->|rejected| IN
     MV --> VF[verify]
-    VF --> VFG{Every item in the batch matches its source}
+    VF --> VFG{Every item of the batch present and working at the destination}
     VFG -->|passes| CO[cut-over]
     VFG -.->|fails| MV
     CO --> COG{Owner passes the cut-over}
