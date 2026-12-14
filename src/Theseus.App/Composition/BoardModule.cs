@@ -16,8 +16,14 @@ public sealed class BoardModule(StartupState startup)
     public void Register(IServiceCollection services)
     {
         services.AddSingleton(provider => new PlanStore(startup.Current.PlanDirectory));
-        services.AddSingleton(provider => new BoardStore(
-            startup.Files.Claim("board.json"), provider.GetRequiredService<StoreHealth>()));
+        services.AddSingleton(provider =>
+        {
+            BoardStore board = new(startup.Files.Claim("board.json"), provider.GetRequiredService<StoreHealth>(),
+                Durability.Deferred);
+            startup.Files.Defer(board);
+
+            return board;
+        });
         services.AddSingleton(provider => new BoardViewModel(provider.GetRequiredService<PlanStore>(),
             provider.GetRequiredService<BoardStore>(), provider.GetRequiredService<SettingsStore>()));
         services.AddSingleton<BoardSnapshotSource>();
@@ -37,7 +43,7 @@ public sealed class BoardModule(StartupState startup)
         PlanStore plans = services.GetRequiredService<PlanStore>();
         BoardStore boardStore = services.GetRequiredService<BoardStore>();
 
-        BoardMigrations board = new(settings, boardStore, plans);
+        BoardMigrations board = new(settings, new BoardWrittenAtOnce(boardStore), plans);
         MigrationRunner migrations = new(
             new JsonDocumentStore<DataVersion>(startup.Files.Claim("schema.json"), "the data folder's version",
                 StoreFailureMode.ReadOnly, services.GetRequiredService<StoreHealth>()),

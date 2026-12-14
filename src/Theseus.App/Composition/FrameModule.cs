@@ -15,12 +15,15 @@ using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Model.Sessions;
 using Theseus.Model.Settings;
+using Theseus.Model.Setup;
 
 namespace Theseus.App.Composition;
 
 /// <summary>The frame: the start itself, the data snapshot, the settings, the shell, and the main window with its dialogs.</summary>
 public sealed class FrameModule(StartupState startup)
 {
+    private static readonly TimeSpan PluginInstallPatience = TimeSpan.FromMinutes(3);
+
     /// <summary>Registers the frame's objects.</summary>
     public void Register(IServiceCollection services)
     {
@@ -46,7 +49,8 @@ public sealed class FrameModule(StartupState startup)
                 new SessionTodoReader(SessionTodoReader.DefaultDirectory), new TabColourAllocator(),
                 new RunEndings(DateTimeOffset.UtcNow),
                 startup.Folders, new ShellStores(startup.Folders, startup.Files, shellClock, provider.GetRequiredService<StoreHealth>(),
-                    provider.GetRequiredService<IProjectRepository>(), provider.GetRequiredService<IProjectFolderEvents>()), shellClock,
+                    provider.GetRequiredService<IProjectRepository>(), provider.GetRequiredService<IProjectFolderEvents>(),
+                    provider.GetRequiredService<Theseus.Model.Method.MethodInUse>(), provider.GetRequiredService<IToolRunner>()), shellClock,
                 new Theseus.App.Platform.Dispatching.WpfUiDispatcher(startup.Dispatcher))
             {
                 Steps = startup.Steps,
@@ -100,6 +104,16 @@ public sealed class FrameModule(StartupState startup)
 
         shell.FirstRun.ConfirmChange = change =>
             new QuestionWindow("Add the stop hook to Claude Code's settings?", change, "_Add hook entry") { Owner = startup.ActiveWindow }.Ask() == true;
+        MethodPluginViewModel methodPlugin = new MethodPluginViewModel(services.GetRequiredService<SettingsStore>(),
+            chosen => new PluginInstall(chosen, arguments => services.GetRequiredService<IToolRunner>().Run(ToolsCheck.Claude, arguments, PluginInstallPatience)),
+            run => Task.Run(run))
+        {
+            ConfirmInstall = commands => new QuestionWindow("Install the method plugin?",
+                $"Theseus will run these Claude Code commands:{Environment.NewLine}{Environment.NewLine}{commands}", "_Install") { Owner = startup.ActiveWindow }.Ask() == true,
+        };
+        shell.FirstRun.OffThread = check => Task.Run(check);
+        shell.FirstRun.MethodPlugin = methodPlugin;
+        shell.Settings.MethodPlugin = methodPlugin;
         shell.FirstRun.ShowWindow = () =>
             new FirstRunWindow { Owner = startup.ActiveWindow, DataContext = shell.FirstRun }.ShowDialog();
     }

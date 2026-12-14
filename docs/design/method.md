@@ -17,6 +17,8 @@ writes the method. When a file in the method folder changes while the window is 
 | M5 | The folder cannot be read at all | [M5](#m5-the-folder-cannot-be-read) |
 | M6 | The user chooses another method folder | [M6](#m6-the-user-chooses-another-method-folder) |
 | M7 | The user follows a link on a page | [M7](#m7-the-user-follows-a-link-on-a-page) |
+| M8 | A review or a new project takes a file from the method in use | [M8](#m8-a-review-or-a-new-project-takes-a-file-from-the-method-in-use) |
+| M9 | The setup installs the method plugin from the team's marketplace | [M9](#m9-the-setup-installs-the-method-plugin) |
 
 ## Where it sits in the layers
 
@@ -335,3 +337,126 @@ sequenceDiagram
 
 `MethodLinks` rewrites links between method files into links between pages when the pages are built, so a link in
 the README to a pipeline file opens that pipeline's page.
+
+## The method Theseus applies
+
+Three of the method's files change what Theseus itself does: the coding rules every Review card is given, the project
+format an updater card is given, and the starter a new project begins with. `MethodInUse` reads each from the method
+`MethodFolder` finds, the Method folder setting first and then the installed plugin Options names, and takes the copy
+built into Theseus (`BuiltInMethod`, from the repo's `method/`) only for a file that method does not have, or when no
+method is installed. A team's own method therefore changes its reviews as soon as it is installed, and its new projects
+at the next background read, at most 30 seconds later.
+
+The plugin's name and the marketplace it comes from are settings (`MethodMarketplace`): empty means Theseus's own
+marketplace and its sample method, so nothing about any one team is written into Theseus.
+
+```mermaid
+classDiagram
+  class MethodInUse {
+    +CodingRules : string
+    +ProjectFormat : string
+    +StarterProject : string
+    +ReadAgain()
+  }
+  class MethodFolder {
+    +Find() MethodLocation
+  }
+  class IMethodText {
+    <<interface>>
+    +Read(folder, path) string
+  }
+  class MethodFolderText
+  class BuiltInMethod {
+    +Read(path) string
+  }
+  class MethodMarketplace {
+    +Source : string
+    +Plugin : string
+    +InstallArguments
+    +InstallCommands
+  }
+  class PluginInstall {
+    +Commands : string
+    +Run() string
+  }
+  class IToolRunner {
+    <<interface>>
+    +Run(program, arguments, patience) ToolRun
+  }
+  class ToolProcess
+  MethodInUse --> MethodFolder : where the method is
+  MethodInUse --> IMethodText : its file
+  MethodInUse --> BuiltInMethod : else the copy built in
+  MethodFolderText ..|> IMethodText
+  PluginInstall --> MethodMarketplace : the two commands
+  PluginInstall ..> IToolRunner : runs claude
+  ToolProcess ..|> IToolRunner
+```
+
+### M8 A review or a new project takes a file from the method in use
+
+```mermaid
+sequenceDiagram
+  participant S as StepChecks
+  participant R as MethodModule timer
+  participant P as New project
+  participant MI as MethodInUse
+  participant MF as MethodFolder
+  participant T as IMethodText
+  participant B as BuiltInMethod
+  S->>MI: CodingRules, off the window's thread
+  MI->>MF: Find()
+  alt a method folder is set, or the plugin is installed
+    MF-->>MI: its folder
+    MI->>T: Read(folder, method/coding-rules.md)
+    alt the file is there
+      T-->>MI: its text
+    else the method has no such file
+      T-->>MI: null
+      MI->>B: Read(method/coding-rules.md)
+    end
+  else no method is installed
+    MF-->>MI: null
+    MI->>B: Read(method/coding-rules.md)
+  end
+  MI-->>S: the rules, which the Review brief carries whole
+  R->>MI: ReadAgain(), at start-up and every 30 seconds
+  MI->>MF: Find(), then each file as for the rules
+  MI->>MI: holds the project format and the starter
+  P->>MI: StarterProject, on the window's thread
+  alt a read has landed
+    MI-->>P: the held starter
+  else before the first read
+    MI->>B: Read(method/starter/project.md)
+    MI-->>P: the copy built in
+  end
+```
+
+The coding rules are read off the window's thread, before a pass's cards are made. The project format and the starter
+are read in the background, at start-up and every 30 seconds (`ReadAgain`), and held: starting a project or opening its
+updater takes the held copy, so the window's thread never reads the disk for them.
+
+### M9 The setup installs the method plugin
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant FR as Setup, the tools step
+  participant MP as MethodPluginViewModel
+  participant PI as PluginInstall
+  participant CC as Claude Code
+  User->>FR: sets the method marketplace, or leaves it for Theseus's own
+  FR->>MP: Marketplace, Plugin, saved in the settings
+  MP-->>User: the two commands it would run
+  User->>MP: Install the plugin…
+  MP->>User: the commands again, to agree to
+  alt the user agrees
+    MP->>PI: Run(), off the window's thread
+    PI->>CC: claude plugin marketplace add <source>
+    PI->>CC: claude plugin install <plugin>
+    PI-->>MP: installed, or what Claude Code printed
+    MP->>FR: Installed: the tools are read again
+  else the user declines
+    MP-->>User: Nothing was installed.
+  end
+```

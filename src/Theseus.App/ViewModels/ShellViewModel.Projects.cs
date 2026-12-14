@@ -339,15 +339,18 @@ public sealed partial class ShellViewModel
         }
 
         string problem = ProblemOf(reading);
-        ProjectUpdaterCard updater = ProjectUpdaterCard.For(name, folder, problem, ProjectStarter.ShapeText());
+        ProjectUpdaterCard updater = ProjectUpdaterCard.For(name, folder, problem, ProjectStarter.ShapeText(_stores.Method.ProjectFormat));
         WorkstreamCardViewModel? earlier = UpdaterOf(reading);
         string key = earlier?.Key ?? WorkstreamKey.Unique(updater.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
 
         // Its prompt is written afresh each time, with the problem and shape of now (review of PR 4, finding 4).
-        _plans.Write(key, _plans.TryRead(key) is { } plan
-            ? plan with { Prompt = updater.Prompt }
-            : new SessionPlan(_plans.Keys().Count + 1, updater.Title, ProjectCardViewModel.NoColour, updater.WorkingDirectory, [],
+        if (_plans.TryRead(key) is null)
+        {
+            _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, updater.Title, ProjectCardViewModel.NoColour, updater.WorkingDirectory, [],
                 null, _clock.UtcNow.ToLocalTime().ToString("s"), updater.Prompt));
+        }
+
+        _plans.Update(key, plan => plan with { Prompt = updater.Prompt });
         Board.ShowWritten(key);
 
         if (Board.Card(key) is not { } card)
@@ -709,10 +712,7 @@ public sealed partial class ShellViewModel
             return writer;
         }
 
-        if (_plans.TryRead(writer.Key) is { } plan)
-        {
-            _plans.Write(writer.Key, plan with { Cwd = aimed.WorkingDirectory, AddDirs = aimed.AddDirectories, Prompt = aimed.Prompt });
-        }
+        _plans.Update(writer.Key, plan => plan with { Cwd = aimed.WorkingDirectory, AddDirs = aimed.AddDirectories, Prompt = aimed.Prompt });
 
         Workstream updated = writer with { WorkingDirectory = aimed.WorkingDirectory, AddDirectories = aimed.AddDirectories, Prompt = aimed.Prompt, Project = project };
 
@@ -939,7 +939,7 @@ public sealed partial class ShellViewModel
 
         try
         {
-            string home = ProjectStarter.Start(folder, details);
+            string home = ProjectStarter.Start(folder, details, _stores.Method.StarterProject);
             TheseusLog.Information("Started project {Project} in {Folder}", details.Name, home);
             Notice = $"Started project {details.Name} in {home}. Its project card is on the board.";
             _grantSaid = GrantAtStart(details);

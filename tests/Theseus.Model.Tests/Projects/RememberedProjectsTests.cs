@@ -21,7 +21,23 @@ public class RememberedProjectsTests
     }
 
     [TearDown]
-    public void TearDown() => Directory.Delete(_directory, recursive: true);
+    public void TearDown()
+    {
+        // A request with no projects folder saves what it remembers in the background, and may still hold the file here.
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(_directory, recursive: true);
+
+                return;
+            }
+            catch (IOException) when (attempt < 50)
+            {
+                Thread.Sleep(20);
+            }
+        }
+    }
 
     private RememberedProjects Store() => new(Path.Combine(_directory, "project-members.json"));
 

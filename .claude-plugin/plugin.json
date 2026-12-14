@@ -1,7 +1,7 @@
 {
   "name": "agentic-factory",
   "displayName": "Agentic factory",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "The method Theseus runs, without Theseus: stage skills, the standing rules and the decide, record or park ladder, project and workstream commands, and the trunk and holdout guards",
   "author": {
     "name": "Theseus"

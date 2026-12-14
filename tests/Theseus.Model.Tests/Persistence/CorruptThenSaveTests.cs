@@ -115,7 +115,7 @@ public class CorruptThenSaveTests
         string path = Corrupt("resources.json");
         ResourceTableStore store = new(path, _health);
 
-        Assert.That(store.Load().Rules.Select(rule => rule.Name), Is.EqualTo(ResourceTable.SeedRules.Select(rule => rule.Name)));
+        Assert.That(store.Load().Rules.Select(rule => rule.Name), Is.EqualTo(ResourceTable.Seeded().Rules.Select(rule => rule.Name)));
         store.Save(ResourceTable.Seeded());
 
         AssertKept(path);

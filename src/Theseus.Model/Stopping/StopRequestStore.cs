@@ -28,7 +28,7 @@ public sealed class StopRequestStore : IStopRequestStore
     public string Root => _root;
 
     /// <inheritdoc />
-    public void Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null)
+    public bool Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -36,7 +36,7 @@ public sealed class StopRequestStore : IStopRequestStore
         {
             TheseusLog.Warning("A stop request was not written: {SessionId} is not a session id", request.SessionId);
 
-            return;
+            return false;
         }
 
         // Asking again while the request still waits is the same stop: it keeps the moment it was first asked, so
@@ -59,10 +59,14 @@ public sealed class StopRequestStore : IStopRequestStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, JsonSerializer.Serialize(request, TheseusJson.Compact));
+
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             TheseusLog.Warning(exception, "A stop request could not be written to {Path}", path);
+
+            return false;
         }
     }
 

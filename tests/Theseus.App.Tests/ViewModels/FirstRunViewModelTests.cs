@@ -199,4 +199,29 @@ public class FirstRunViewModelTests
         Assert.That(setup.Steps, Is.Empty);
         Assert.That((setup.IsAllSet, setup.IsLast, setup.StepHeading), Is.EqualTo((true, true, "Everything is set up")));
     }
+
+    [Test]
+    public void APluginInstall_ReadsTheToolsAgain_OffTheWindowsThread()
+    {
+        FirstRunViewModel setup = Setup();
+        setup.Open();
+        bool ranOffThread = false;
+        setup.OffThread = check =>
+        {
+            ranOffThread = true;
+
+            return Task.FromResult(check());
+        };
+        setup.MethodPlugin = new MethodPluginViewModel(_store,
+            chosen => new PluginInstall(chosen, _ => new ToolRun(true, string.Empty)), run => Task.FromResult(run()))
+        {
+            ConfirmInstall = _ => true,
+        };
+        _tools = [new ToolFinding("agentic-factory plugin", true, "agentic-factory plugin installed")];
+
+        setup.MethodPlugin.InstallCommand.Execute(null);
+
+        Assert.That(ranOffThread, Is.True);
+        Assert.That(setup.Tools.Select(tool => tool.Name), Is.EqualTo(new[] { "agentic-factory plugin" }));
+    }
 }

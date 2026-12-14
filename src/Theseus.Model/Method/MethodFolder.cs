@@ -1,6 +1,6 @@
 namespace Theseus.Model.Method;
 
-/// <summary>Finds the method: the folder the setting names, else the installed agentic-factory plugin's.</summary>
+/// <summary>Finds the method: the folder the setting names, else the installed method plugin's.</summary>
 /// <param name="setting">The Method folder setting; empty when not set.</param>
 /// <param name="plugin">The installed plugin's folder, or null when it is not installed.</param>
 public sealed class MethodFolder(Func<string> setting, Func<string?> plugin)

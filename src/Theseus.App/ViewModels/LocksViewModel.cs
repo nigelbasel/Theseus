@@ -93,6 +93,9 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
     /// <summary>The run held back because free memory is short, with the free figure and what holds the most; empty when none.</summary>
     public string MemoryHold { get; private set; } = string.Empty;
 
+    /// <summary>Free and total memory at the lock book's last reading; empty when the machine will not say.</summary>
+    public string MemoryFree { get; private set; } = string.Empty;
+
     /// <summary>Where the panel's folds are kept between runs; without one, they last as long as the panel.</summary>
     public Theseus.Model.Settings.ISettingsStore? Settings
     {
@@ -173,7 +176,6 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         NeedsRuling = string.Join(", ", _book.NeedsRuling());
         Raise(nameof(NeedsRuling));
         ReadMemoryHold();
-
 
         UpdateUnowned(UnownedContainers.From(_lastContainers, tickets), tickets, now);
 
@@ -314,10 +316,13 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         {
             try
             {
+                string free = _book.MemoryNow()?.Text ?? string.Empty;
                 string hold = _book.MemoryHeldBack()?.Text ?? string.Empty;
                 _dispatcher.BeginInvoke(() =>
                 {
+                    MemoryFree = free;
                     MemoryHold = hold;
+                    Raise(nameof(MemoryFree));
                     Raise(nameof(MemoryHold));
                     Raise(nameof(Summary));
                 });

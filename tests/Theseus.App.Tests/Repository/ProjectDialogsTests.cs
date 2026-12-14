@@ -137,6 +137,8 @@ public class ProjectDialogsTests
                     new Theseus.Model.Settings.SettingsStore(Path.Combine(folder, "settings.json")), () => [])),
                 Tags = null,
                 Snapshots = new SnapshotsViewModel(new Theseus.Model.Persistence.DataSnapshots(folder), (_, _, _) => false, () => { }),
+                MethodPlugin = new MethodPluginViewModel(new Theseus.Model.Settings.SettingsStore(Path.Combine(folder, "settings.json")),
+                    chosen => new Theseus.Model.Setup.PluginInstall(chosen, _ => new Theseus.Model.Setup.ToolRun(false, string.Empty)), run => Task.FromResult(run())),
             };
             settings.OpenCommand.Execute(null);
             settings.HoldoutEntries = [new("theseus", folder, Theseus.Model.Links.HoldoutSource.Recorded)];

@@ -118,10 +118,9 @@ public sealed class BoardCheckCards : ICheckCards
             return $"{key} is not on the board";
         }
 
-        if (_plans.TryRead(key) is { } plan && !string.Equals(plan.Prompt, brief, StringComparison.Ordinal))
-        {
-            _plans.Write(key, plan with { Prompt = brief, WrittenAt = Written() });
-        }
+        _plans.Update(key, plan => string.Equals(plan.Prompt, brief, StringComparison.Ordinal)
+            ? plan
+            : plan with { Prompt = brief, WrittenAt = Written() });
 
         Workstream briefed = (_board.Card(key)?.Workstream ?? stored) with { Prompt = brief };
 
@@ -167,7 +166,7 @@ public sealed class BoardCheckCards : ICheckCards
         if (!string.Equals(plan.Cwd, folder, StringComparison.OrdinalIgnoreCase) || !plan.AddDirs.SequenceEqual(wanted)
             || !string.Equals(plan.Prompt, brief, StringComparison.Ordinal))
         {
-            _plans.Write(key, plan with { Cwd = folder, AddDirs = wanted, Prompt = brief, WrittenAt = Written() });
+            _plans.Update(key, current => current with { Cwd = folder, AddDirs = wanted, Prompt = brief, WrittenAt = Written() });
 
             if (_board.Card(key) is { } card)
             {
