@@ -302,6 +302,17 @@ public class HeadlessRunnerTests
         Assert.That(_ledger.Read().Single().MadeProgress, Is.True);
     }
 
+    [TestCase("record_review")]
+    [TestCase("record_tests")]
+    public void ARecordedReviewOrTestRun_CountsAsProgress(string tool)
+    {
+        _runner.Submit(Submission());
+        _runner.ToolCalled("session-card", tool);
+        _processes[0].Completes(0.1m);
+
+        Assert.That(_ledger.Read().Single().MadeProgress, Is.True);
+    }
+
     [Test]
     public void ACallToAnotherTool_IsNotProgress()
     {

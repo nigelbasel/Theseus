@@ -431,6 +431,20 @@ public class McpProjectWorkstreamToolsTests
 
     [TestCase("start_workstream")]
     [TestCase("resume_workstream")]
+    public void ACardPausedAfterFailingRuns_IsLeftForTheOwner_AndSaysSo(string tool)
+    {
+        BreakerTrip trip = new(BreakerKind.NoProgress, "Paused after 3 runs with no progress.", DateTimeOffset.UnixEpoch);
+        _cards[1] = Card("sibling", Project) with { Workstream = Card("sibling", Project).Workstream.TripBreaker(trip, "breaker") };
+
+        string said = Text(Call(tool, new JsonObject { ["card"] = "sibling" }, "lead-session"));
+
+        Assert.That(said, Is.EqualTo("Sibling was paused after failing runs, and only the owner can let it run again, from Waits for you."));
+        Assert.That(_control.Calls, Is.Empty);
+        Assert.That(_requests.Pending, Is.Empty, "it is no pause of the user's, so no request is filed");
+    }
+
+    [TestCase("start_workstream")]
+    [TestCase("resume_workstream")]
     public void StartingACardTheUserPaused_FilesARequest_AndStartsNothing(string tool)
     {
         _cards[1] = Card("sibling", Project) with { Workstream = Card("sibling", Project).Workstream.WithHold(CardHold.ByOwner) };
