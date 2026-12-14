@@ -75,7 +75,8 @@ dotnet test Theseus.slnx
   `TheFirstReading_HasNoRates_ButCountsProcessesAndMemory`. A test proves one behaviour.
 - **Write the test first** for a bug: a failing test that reproduces it, then the fix.
 - Work on the project's primary branch, or on a workstream branch off it. The pull request into `main` is the owner's
-  to merge. **Push only when the owner says so.**
+  to merge. **Push as the method says:** inside a project with the owner's grant, a workstream pushes its branch and
+  the primary; outside one, ask first.
 
 ## Invariants
 

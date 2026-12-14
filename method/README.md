@@ -4,7 +4,14 @@ A small, versioned set of plain files that says how agentic work is run: which s
 goes through, who does each, what each produces, and what has to be true before it moves on. Theseus is
 built with it (the bootstrap) and will run it for others.
 
-**Version:** `method-v0.3` (2026-11-26). `method-v0.3` adds, together: the **decide, record or park** ladder for
+**Version:** `method-v0.4` (2026-12-14). `method-v0.4` divides the rules: the owner's general rules that were still
+kept only in their own instructions and memory are written here for any team, and what is one company's (its hosts,
+tracker, credentials and layout) goes to that team's own sheet. It adds, together: **Working with the owner**,
+**Changes, checks and credentials**, **Projects and shared machines**, nine coding rules, a wider owner-only rung, a
+merged branch deleted without asking, and **Pipelines**, where every gate says where a rejection goes and a team may
+add its own pipelines. The project file's shape is unchanged, so a project moves up by changing its `Kit:` line.
+
+`method-v0.3` (2026-11-26) added, together: the **decide, record or park** ladder for
 unattended work, and the **branch, worktree and merge conventions** the owner had kept in their own instructions, now
 written for any developer ("Branches, worktrees and merging", and a wider owner-only rung). It does not change the
 project file's shape, so Theseus reads a `Kit:` line of `method-v0.2` or `method-v0.3` alike, and a project moves up
@@ -29,6 +36,8 @@ changes and 17 lessons. `method-v0.2` (2026-11-20) adds, together:
 | [`pipelines/freeform.yaml`](pipelines/freeform.yaml) | Ad hoc work: one stage, no gates. Today's Theseus exactly |
 | [`pipelines/feature.yaml`](pipelines/feature.yaml) | research → spec → plan → implement → verify → review → compound |
 | [`pipelines/bug.yaml`](pipelines/bug.yaml) | reproduce (failing test first) → rule (only when the fix needs one; the owner's gate, as the bug's spec) → fix → verify, then review and compound when the rule stage ran |
+| [`pipelines/examples/migration.yaml`](pipelines/examples/migration.yaml) | An example of a team's own pipeline, not run by Theseus: moving something whole from one place to another, in batches, with a cut-over the owner passes |
+| [`pipelines/examples/duty.yaml`](pipelines/examples/duty.yaml) | An example of a team's own pipeline, not run by Theseus: a recurring duty that looks for work, triages it, and hands each finding to the pipeline that fits it |
 | *(per repo)* | Each repo keeps its own reviewer rubric, drawn from that codebase's dated decisions, and names it in its `AGENTS.md`. The kit has none: a rubric is the repo's, not the method's. Theseus's is `.agents/reviewer-rubric.md`. A rubric adds to the coding rules and never contradicts them |
 
 ## Two modes
@@ -67,9 +76,6 @@ Ad hoc work can be promoted to a project. Its handoff becomes the project's firs
   (resumed-stop P10; guard-mentions and resumed-stop both took three passes.)
 - **New tests go in a new file,** never beside a reproduction test, so "the reproduction test is unchanged since it
   failed" stays a plain diff check. (resumed-stop P9.)
-- **Never rewrite a text file by reading it with Windows PowerShell's `Get-Content` and writing it back.** Version 5.1
-  reads UTF-8 without a BOM as ANSI, so the write-back double-encodes every non-ASCII character. Use the editor tool, or
-  .NET with an explicit UTF-8 encoding. Sub-agent briefs carry this rule. (parked-cores P14.)
 - **Text a user acts on is checked against its source,** not against the code that prints it: an instruction, the name
   of a setting, a cause to check. Compare it with the spec or the vendor's documentation. (parked-cores P17; twice in one
   day a test asserted the implementer's own wrong words.)
@@ -105,6 +111,9 @@ Ad hoc work can be promoted to a project. Its handoff becomes the project's firs
   per workstream, `<logs>/<workstream>.log`, never a session-scoped path, with a banner naming the suite and the time
   at each run, at the runner's most verbose per-test level. Every line a script writes reads
   `[yyyy-MM-dd HH:mm:ss.fff] [<Level>] <<context>> <message>`, the level a full word (`Information`, `Warning`, `Error`).
+  Write it at every event, not at the end, and when it has lapsed, backfill it honestly, marked as backfilled.
+- **Find a handoff by listing, never by building its name.** A missing file at a guessed path is evidence the name was
+  guessed, not that no handoff exists.
 - **A live process is not a healthy build.** Watch the build's own log for its failure signatures, and report a step
   whose log has not grown for 90 seconds as a likely stall.
 - **Draw what prose explains poorly.** A spec, plan, brief, research note or report includes a Mermaid diagram of
@@ -126,9 +135,10 @@ Ad hoc work can be promoted to a project. Its handoff becomes the project's firs
   a project, or without the grant, a session makes no branch or worktree the owner has not named, and asks before
   every push.
 - **Worktrees.** A clone stays on its default branch, clean and pull-only: no work is done or committed there. Work is
-  done in a worktree, `<work>/<workstream>/<repo>`, one per repo, all on the workstream's one branch name. When the
-  primary's pull request completes, the worktrees and branches are cleared away, asking the owner before any is
-  deleted.
+  done in a worktree, `<work>/<workstream>/<repo>`, one per repo, all on the workstream's one branch name; a team or a
+  person may set its own layout. A branch whose work is fully merged is deleted, on the server and locally, with its
+  worktrees, without asking: the system is left clean. Never the trunk or a primary, never a branch with unmerged work,
+  and never one a live session is still working on.
 - **Up to date first.** At a session's start, bring the branch up to date with its base (the primary in a project,
   else the trunk) and say what came in. Merging the base in needs no asking; resolving a conflict that changes someone
   else's work does.
@@ -146,11 +156,16 @@ When a session meets a choice it would otherwise ask about, it goes down this la
 
 1. **Owner-only: never decided by a session.**
    - Completing, approving, abandoning or auto-completing a pull request into the trunk, voting on it or changing its
-     reviewers, bypassing a branch policy, deleting its source branch, and pushing or force-pushing to the trunk, or
+     reviewers, bypassing a branch policy, deleting its source branch as part of completing it, and pushing or force-pushing to the trunk, or
      force-pushing the primary (a guard refuses the trunk's). "Go ahead", "carry on" or "do it" is never this
      authorisation. A session may create a pull request it was asked for, edit its title and description, comment,
      resolve threads it has answered, and read its state.
-   - Deleting anything: branches, worktrees, files, records.
+   - Deleting anything: worktrees, files, records, and every branch except one whose work is fully merged (see
+     "Worktrees").
+   - Queuing, running, re-running or approving a release or a deploy.
+   - Cloning a repository the owner has not asked for.
+   - Killing a process that hosts other sessions (a terminal, an editor), or another session's run.
+   - Decrypting a tool's protected credential cache to get round a broken command; use the tool's own sign-in.
    - Creating a tracker item. An analysis recommending one, an option picked in a plan, a defect found mid-task and
      "carry on" are none of them the owner's say-so. Transitions, worklogs, comments and links on the item the work
      belongs to are fine.
@@ -159,7 +174,8 @@ When a session meets a choice it would otherwise ask about, it goes down this la
    - Machine-wide configuration: drive mappings, PATH and persistent environment variables, the registry, services,
      scheduled tasks, installed software and global tool configuration.
    - Production, secrets, customer data, and every change to shared cloud infrastructure outside its pipeline.
-     Read-only queries are fine. A data fix on a production-like database is a script for a person to run, in a
+     Generating a secret or writing one to a vault is the owner's too. Read-only queries are fine, through the route
+     the team has approved for them. A data fix on a production-like database is a script for a person to run, in a
      transaction with the commit left out, printing counts before and after.
    - A product decision the brief and the project's decisions leave open.
 2. **Decide and record.** Anything else, the session decides: it takes the option it would recommend, provided all of
@@ -194,12 +210,167 @@ Further rules for unattended runs:
   - If `index.lock` exists, wait and retry with a growing delay, up to five tries. Then record it on your card and carry
     on.
   - Never delete a lock file: another session's commit may be running.
+  - If a file you are about to edit is already modified by another session, stop and ask its owner rather than
+    commit their work with yours.
+- **One refusal is not a ban.** An action the rules allow, refused once by an automatic classifier, is tried again;
+  it is not handed to the owner as if it were theirs.
 - **A wait is never a sleep.**
   - A locked test or build run is one command line in its own call, because the lock guard reads only that line.
   - Run anything long in the background and wait for it with a monitor's until-loop, not `sleep`.
   - Meanwhile, do the work that does not depend on it.
 - **A failed turn is not the end of the work.** When a turn ends on a network or API error, the next session to look,
   or Theseus, resumes it with "carry on where you were". The handoff says where that is.
+
+## Working with the owner
+
+- **The ask comes first, short and explicit.** Anything the owner must do is a direct question, or plain to see in the
+  app, never left in a record or at the end of a long report: the owner does not read the records to find it.
+- **One decision per question, and each stands alone.** In plain names and product terms, never a plan number or an
+  internal name for a mechanism, with the concept explained before the choice.
+- **A decision is written out as options with their tradeoffs, then asked with the question tool,** the recommended
+  option first. A choice the session is better placed to make is made and recorded, not handed over.
+- **"Carry on", "go ahead" and "do it" resume the current item.** They never start the next item, name a branch, or
+  authorise anything on the owner-only rung.
+- **State assumptions and surface tradeoffs before building.** The decide, record or park ladder decides whether that becomes a question
+  or a recorded decision.
+- **A passing remark goes into the plan, at its place.** Current work is dropped for it only when the owner says it is
+  urgent. Side work that grows into its own thing is proposed as a new workstream.
+- **Report live state, not remembered state.** After a resume, a compaction or an interruption, check the real stack,
+  locks, claims and destination before reporting them or redoing work; check an approval's live state before saying it
+  still waits on the owner. Search the workstream's own worktree, not a primary clone, before concluding something was
+  never built.
+- **Read how the codebase already does it before putting a choice to the owner.** Most such questions are answered by
+  convention.
+- **A requirement traced only to documents an agent wrote is probably invented.** Check it with the owner before
+  designing around it.
+- **Nothing asked for is dropped without saying so.** A page asked for is reachable; a part left out is named, with why.
+- **Say at once when work stops moving the number that decides done,** and offer the fastest route to it before
+  starting preparatory work.
+
+## Changes, checks and credentials
+
+- **A change is done when its pull request's build is green.** Watch it after every push; a report on a pull request
+  includes its latest builds and why one failed, read from the build's own log, never inferred from its configuration.
+- **Tests are always run.** A change never leaves with its tests unrun or deferred; when a restriction stands in the
+  way, find a way to run them or ask. Before relying on a suite, check that something actually runs it.
+- **A failed build followed by a test run that skips the build tests the previous binaries.** Check the build passed.
+- **A checker's output is checked too.** A failure is never shown as work in flight. A cheaper model's or a tool's
+  answer is checked deterministically, with a sample checked by hand, before it is presented as verified. Review
+  effort follows how the work is verified: what can be run is run; a judgement document gets adversarial review.
+- **One open pull request per repo per workstream.** Follow-up changes join it; worktrees fanned out for one change are
+  merged locally and raised once.
+- **A pull request carries only the change.** No plans, analyses, reports or other agent artefacts go into a code
+  repo.
+- **A defect the change exposes is fixed in it, with a test,** not deferred to another pull request.
+- **Customer-facing material uses invented examples,** never real names or data seen in a session.
+- **Shared scripts and documents assume no folder layout.** Developers organise their machines as they choose.
+- **A design document holds current decisions,** with requirements, the design drawn, and the order of the work;
+  never how it got there.
+- **Credentials are fetched when used, never stored on the machine,** and never written into a command line: an
+  approved command is saved as written. Nothing prints one: `docker compose config` shows build arguments in clear,
+  npm logs its argument list, and a curl or git trace logs headers. A secret committed to a repo is revoked first and
+  removed second.
+
+## Projects and shared machines
+
+- **Finish one objective before starting the next.** Every unticked criterion shows its progress or exactly what it
+  waits on. A criterion deliberately left for later moves to a later objective rather than staying unticked.
+- **A workstream's row sits under one objective.**
+- **Independent work runs in parallel where resources allow;** the lead decides, without asking.
+- **Holding a shared resource's lock means owning all of it.** Start, rebuild or fix whatever it needs, rather than
+  deferring to whoever built that part.
+- **Cap a test runner's parallelism on a shared machine.** A runner left to start a worker per core starves every other
+  session.
+- **Stop a build through its own command,** never by killing its engine's processes.
+- **On Windows with Git Bash:**
+  - `>nul` creates a real file named `nul` that Windows cannot delete normally; use `/dev/null`.
+  - `sed -i` turns a CRLF file into LF, so a one-line edit becomes a whole-file diff.
+  - A Windows path written through a heredoc can turn `\b` and `\f` into control characters.
+  - An environment variable whose value starts with `/` is rewritten into a Windows path for a native program.
+- **Never rewrite a text file through Windows PowerShell 5.1's `Get-Content`.** It reads UTF-8 without a BOM as ANSI,
+  and writing it back double-encodes every non-ASCII character. Use the editor tool, or .NET with an explicit UTF-8
+  encoding. Sub-agent briefs carry this rule.
+- **The method's names:** a project is an Agentic Factory Project, and each piece of work in it an Agentic Factory
+  Workstream.
+
+## Pipelines
+
+A pipeline is a plain file in `pipelines/`: its stages in order, who does each, what each produces, and the gate
+before work moves on. A gate says when it passes and, with `rejected_to`, where work goes when it does not. The owner
+rejecting a spec sends the workstream back to research, because a spec is rejected when the understanding under it is
+wrong; a failed verify or an open review finding goes back to implement.
+
+The feature pipeline, with its rejections:
+
+```mermaid
+flowchart TB
+    R[research] --> S[spec]
+    S --> SG{Owner accepts spec}
+    SG -->|accepted| P[plan]
+    SG -.->|rejected| R
+    P --> I[implement]
+    I --> V[verify]
+    V --> VG{Every result and named scenario passes}
+    VG -->|passes| RV[review]
+    VG -.->|fails| I
+    RV --> RG{No open finding}
+    RG -->|passes| C[compound]
+    RG -.->|open finding| I
+```
+
+The bug pipeline, with its rejections:
+
+```mermaid
+flowchart TB
+    RP[reproduce: failing test first] --> RPG{Test fails for the reported reason}
+    RPG -->|yes| RU[rule, only when the fix needs one]
+    RPG -.->|no| RP
+    RU --> RUG{Owner accepts the rule}
+    RUG -->|accepted| F[fix]
+    RUG -.->|rejected| RP
+    F --> V[verify]
+    V --> VG{Suite green, reproduction test unchanged}
+    VG -->|passes| RV[review]
+    VG -.->|fails| F
+    RV --> RG{No open finding}
+    RG -->|passes| C[compound]
+    RG -.->|open finding| F
+```
+
+**A team may add its own pipelines** for other kinds of work, in the same shape. Two examples ship with the kit, in
+`pipelines/examples/`. Theseus runs only the pipelines in `pipelines/` itself, so these are a pattern for a team's own
+runner, or to copy into `pipelines/` once Theseus runs pipelines a team adds.
+
+`migration.yaml` moves something whole from one place to another (repositories to another host, say) in batches, with
+a cut-over the owner passes:
+
+```mermaid
+flowchart TB
+    IN[inventory] --> PL[plan]
+    PL --> PLG{Owner accepts the plan}
+    PLG -->|accepted| MV[move a batch]
+    PLG -.->|rejected| IN
+    MV --> VF[verify]
+    VF --> VFG{Every item in the batch matches its source}
+    VFG -->|passes| CO[cut-over]
+    VFG -.->|fails| MV
+    CO --> COG{Owner passes the cut-over}
+    COG -->|passed| RT[retire the old place]
+    COG -.->|not yet| MV
+```
+
+`duty.yaml` is a recurring duty (a bug-fixing round, say) that looks for work, triages it, and hands each finding to
+the pipeline that fits it, a bug to `bug.yaml`:
+
+```mermaid
+flowchart TB
+    LK[look] --> TR[triage]
+    TR --> TRG{Each finding placed, with its evidence}
+    TRG -->|passes| HO[hand over each finding]
+    TRG -.->|unplaced| LK
+    HO --> RC[record the round]
+    HO -.-> BUG[[a bug: the bug pipeline]]
+```
 
 ## Decisions recorded here
 
@@ -215,6 +386,10 @@ Further rules for unattended runs:
 | 2026-11-20 | The evidence result block is JSON in a fenced `theseus-evidence` block; its `gates` field is information only, never proof | Owner |
 | 2026-11-26 | The owner's branch, worktree, merge, logging and permission conventions are the method's defaults for everyone (`method-v0.3`); estate-specific rules stay in each team's own sheet, and coding standards in each repo's rubric (coding standards superseded 2026-12-03, below) | Owner |
 | 2026-12-03 | The coding rules live in the method, in one file every review checks, so a colleague installing the method gets the same rules; a repo's AGENTS.md refers to it rather than repeating it | Owner |
+| 2026-12-14 | Rules are divided by a written test: the method holds what holds for any team on any stack; a team's own sheet holds what names its systems, hosts, tracker, layout or credentials; a general rule with a team's figure is split (`method-v0.4`) | Owner |
+| 2026-12-14 | A branch whose work is fully merged is deleted with its worktrees without asking; every other delete still asks | Owner |
+| 2026-12-14 | Read-only queries on production-like data go through the team's approved route; a decision is written as options with tradeoffs and asked with the question tool | Owner |
+| 2026-12-14 | Every gate says where a rejection goes, and a team may add its own pipelines | Owner |
 
 ## Open questions
 

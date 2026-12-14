@@ -44,7 +44,7 @@ public class KitVersionsReadTests
     [Test]
     public void ALaterVersion_IsStillRefused_NamingBoth()
     {
-        Assert.That(Read("method-v0.4").Reason, Does.Contain("it reads method-v0.2 and method-v0.3"));
+        Assert.That(Read("method-v0.5").Reason, Does.Contain("it reads method-v0.2, method-v0.3, method-v0.4"));
     }
 
     [Test]

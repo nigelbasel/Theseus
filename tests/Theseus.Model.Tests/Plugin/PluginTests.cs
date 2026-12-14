@@ -56,6 +56,7 @@ public class PluginTests
         {
             "${CLAUDE_PLUGIN_ROOT}/tools/guards/trunk-guard.js",
             "${CLAUDE_PLUGIN_ROOT}/tools/holdout/holdout-guard.js",
+            "${CLAUDE_PLUGIN_ROOT}/tools/guards/no-nul-redirect-guard.js",
         }));
         Assert.That(commands.Select(hook => hook.GetProperty("onFailure").GetString()), Is.All.EqualTo("block"));
         Assert.That(commands.Select(hook => hook.GetProperty("command").GetString()), Is.All.EqualTo("node"));
@@ -122,7 +123,7 @@ public class PluginTests
             .Select(hook => hook.GetProperty("args")[1].GetString())
             .ToList();
 
-        Assert.That(parts, Is.EqualTo(new[] { "standing", "ladder", "coding" }));
+        Assert.That(parts, Is.EqualTo(new[] { "standing", "ladder", "working", "coding" }));
     }
 
     [Test]

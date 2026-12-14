@@ -452,7 +452,7 @@ Every stage in a pipeline file has the same fields:
 | `inputs` | What it reads |
 | `outputs` | The records and commits it writes, under `work/<slug>/` |
 | `produces` | What the record must say, in prose |
-| `gate` | `kind` (human, evidence or none), `who`, `passes_when`, and whether it `blocks` |
+| `gate` | `kind` (human, evidence or none), `who`, `passes_when`, whether it `blocks`, and `rejected_to`: the stage work goes back to when it does not pass |
 | `skip` | When the stage may be skipped. A stage with no `skip` may not be skipped |
 
 ```mermaid
@@ -461,10 +461,18 @@ flowchart LR
   ST --> OUT[("Outputs:<br/>a record in work/slug/,<br/>commits")]
   OUT --> G{"Gate<br/>kind, who,<br/>passes_when"}
   G -->|passes| NX["Next stage"]
-  G -->|does not pass| ST
+  G -.->|does not pass| BK["The stage rejected_to names,<br/>or this one"]
 ```
 
-Figure 10. One stage. The record is written before the gate is judged, so the gate always has something to judge.
+Figure 10. One stage. The record is written before the gate is judged, so the gate always has something to judge. A
+rejected spec goes back to research, because a spec is rejected when the understanding under it is wrong; a failed
+verify or an open review finding goes back to implement. The Method screen draws each rejection as a dashed edge.
+
+A team may add its own pipelines in the same shape. The kit ships two examples in `method/pipelines/examples/`:
+`migration`, for moving something whole from one place to another in batches with a cut-over the owner passes, and
+`duty`, for a recurring duty that looks for work, triages it and hands each finding to the pipeline that fits it.
+Theseus runs only the pipelines in `method/pipelines/` itself, so the examples are a pattern to follow, not pipelines
+a project can name.
 
 ## The freeform pipeline
 

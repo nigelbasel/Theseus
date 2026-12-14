@@ -1,0 +1,48 @@
+# An example of a team's own pipeline: a recurring duty, such as a round of bug fixing that runs on a schedule. Each
+# round looks for work, triages it, and hands every finding to the pipeline that fits it. A team adds pipelines like
+# this in the same shape as feature.yaml.
+# Paths are relative to the project's home folder. <slug> is the workstream's slug in the project file (method/project.md).
+name: duty
+version: 1  # method-v0.4: added as an example
+mode: project
+artefacts: work/<slug>/
+
+stages:
+  - id: look
+    role: researcher
+    inputs: [the duty's sources, such as a tracker query, failing builds or an error log, and the last round's record]
+    outputs: [work/<slug>/round.md]
+    produces: >
+      What is new since the last round, one row per finding, with where it was seen. Nothing is changed.
+    gate: {kind: none}
+
+  - id: triage
+    role: specifier
+    inputs: [work/<slug>/round.md]
+    outputs: [work/<slug>/round.md, its triage]
+    produces: >
+      For each finding: a duplicate of known work, not ours, or to act on; and for each to act on, the pipeline that
+      fits it (a defect to bug.yaml, a change in behaviour to feature.yaml). A question only the owner can settle is
+      parked with its options.
+    gate:
+      kind: evidence
+      passes_when: every finding has a triage and every finding to act on names its pipeline
+      rejected_to: look
+      blocks: true
+
+  - id: hand-over
+    role: implementer
+    inputs: [work/<slug>/round.md]
+    outputs: [one workstream per finding to act on, each on its own pipeline]
+    produces: >
+      Each finding to act on started as its own workstream, on the pipeline triage named, with the finding as its
+      brief. The duty itself fixes nothing.
+    gate: {kind: none}
+
+  - id: record
+    role: compounder
+    inputs: [work/<slug>/round.md]
+    outputs: [work/<slug>/round.md, its summary]
+    produces: >
+      What this round found, what it started and what it parked, so the next round starts from it.
+    gate: {kind: none}

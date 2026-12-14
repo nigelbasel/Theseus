@@ -14,6 +14,9 @@ public sealed partial class ReadmeRules
         "Rules that hold everywhere",
         "Branches, worktrees and merging",
         "Working unattended: decide, record, or park",
+        "Working with the owner",
+        "Changes, checks and credentials",
+        "Projects and shared machines",
     ];
 
     private readonly RuleCitation _citation = new();

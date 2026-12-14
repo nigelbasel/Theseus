@@ -1,7 +1,8 @@
 // SessionStart hooks: put the method's standing rules, its branch conventions, its decide, record or park ladder and its
 // coding rules into the session, read from method/ so the rules are written once. Plain stdout is added to the session's
-// context; Claude Code caps each hook's output at 10,000 characters, measured hook by hook, so the rules are three hooks:
-// "standing" (the rules and the branch conventions), "ladder", and "coding" (method/coding-rules.md whole). The suite
+// context; Claude Code caps each hook's output at 10,000 characters, measured hook by hook, so the rules are four hooks:
+// "standing" (the rules and the branch conventions), "ladder", "working" (working with the owner, changes and shared
+// machines), and "coding" (method/coding-rules.md whole). The suite
 // checks each part fits. Where a rule came from stays in README.md only: a rule's closing citation in parentheses, and a
 // section's opening paragraph of history.
 
@@ -42,6 +43,19 @@ function rules(part) {
             .trim() + '\n';
     }
 
+    if (part === 'working') {
+        return [
+            `# The agentic factory method (${version}): working with the owner, changes and shared machines`,
+            '',
+            withoutHistory(section(readme, 'Working with the owner')),
+            '',
+            withoutHistory(section(readme, 'Changes, checks and credentials')),
+            '',
+            withoutHistory(section(readme, 'Projects and shared machines')),
+            '',
+        ].join('\n');
+    }
+
     if (part === 'ladder') {
         return [
             `# The agentic factory method (${version}): deciding without the owner`,
@@ -70,8 +84,8 @@ function rules(part) {
         '',
         withoutHistory(section(readme, 'Branches, worktrees and merging')),
         '',
-        'The decide, record or park ladder and the coding rules are in this session too, from the plugin\'s other',
-        'session-start hooks.',
+        'The decide, record or park ladder, the rules for working with the owner and the coding rules are in this',
+        'session too, from the plugin\'s other session-start hooks.',
         '',
     ].join('\n');
 }
