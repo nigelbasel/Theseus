@@ -2249,6 +2249,28 @@
                     <Button x:Name="ProjectFocusLeadTool" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE8A7;" Command="{Binding ProjectFocusLeadCommand}"
                             Tag="Focus lead session (Ctrl+L): bring the lead's terminal forward" AutomationProperties.Name="Focus lead session"
                             controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}" />
+                    <!-- The selected piece of work's actions, from its open box and Properties: one place in the project view. -->
+                    <ItemsControl x:Name="SelectedPieceActions" ItemsSource="{Binding ProjectView.Properties.Actions}" Focusable="False"
+                                  AutomationProperties.Name="Selected piece's actions" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding SpokenLabel}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:PieceActionViewModel}">
+                                <Button Style="{StaticResource LabelledTool}" Command="{Binding Command}" Tag="{Binding ToolTip}"
+                                        AutomationProperties.Name="{Binding SpokenLabel}" controls:OffReason.Text="{Binding Note}">
+                                    <TextBlock Text="{Binding SpokenLabel}" Style="{StaticResource ToolLabel}" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <Button x:Name="ProjectMoreTool" Style="{StaticResource ToolIcon}" Content="&#xE712;" ToolTip="More: the overview report, close, archive or show the properties of this project"
                             AutomationProperties.Name="More project commands" Click="OnProjectMore" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
                         <Button.ContextMenu>

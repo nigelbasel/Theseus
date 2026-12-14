@@ -531,51 +531,21 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <!-- Folded: the one primary action (H38). -->
+                                <!-- The one main action (H38); the rest are on the main toolbar while the piece is selected. -->
                                 <ContentControl x:Name="PrimaryAction" Content="{Binding PrimaryAction}" Margin="0,8,0,0" Focusable="False"
                                                 HorizontalAlignment="Left">
                                     <ContentControl.Style>
                                         <Style TargetType="ContentControl">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
-                                                <MultiDataTrigger>
-                                                    <MultiDataTrigger.Conditions>
-                                                        <Condition Binding="{Binding IsFolded}" Value="True" />
-                                                        <Condition Binding="{Binding HasPrimaryAction}" Value="True" />
-                                                    </MultiDataTrigger.Conditions>
+                                                <DataTrigger Binding="{Binding HasPrimaryAction}" Value="True">
                                                     <Setter Property="Visibility" Value="Visible" />
-                                                </MultiDataTrigger>
+                                                </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </ContentControl.Style>
                                 </ContentControl>
 
-                                <!-- Open: every action (H39), as icons like the board's toolbar, the words in each tooltip, one
-                                     height in the row (walkthrough rows 24, 32; checklist G38, G40, G86, G90, G92; baseline W24, W56). -->
-                                <ItemsControl x:Name="Actions" ItemsSource="{Binding Actions}" Margin="0,8,0,0" Focusable="False"
-                                              ItemTemplate="{DynamicResource BoxAction}" ItemContainerStyle="{StaticResource ItemNamedBySpokenLabel}"
-                                              AutomationProperties.Name="Actions"
-                                              Visibility="{Binding IsOpen, Converter={StaticResource Visible}}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
-                                <!-- Why a disabled action cannot run, in plain view under the row (2026-11-23). -->
-                                <ItemsControl AutomationProperties.Name="Action notes" x:Name="ActionNotes" ItemsSource="{Binding Actions}" Focusable="False"
-                                              ItemContainerStyle="{StaticResource ItemNamedBySpokenLabel}"
-                                              Visibility="{Binding IsOpen, Converter={StaticResource Visible}}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,0,0,4"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                       Visibility="{Binding Note, Converter={StaticResource NotEmpty}}">
-                                                <Run Text="{Binding SpokenLabel, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding Note, Mode=OneWay}" />
-                                            </TextBlock>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -1502,7 +1472,21 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
+                            <!-- A piece's actions are on the main toolbar; here only why one cannot run. -->
+                            <ItemsControl x:Name="ActionNotes" ItemsSource="{Binding Actions}" Focusable="False"
+                                          ItemContainerStyle="{StaticResource ItemNamedBySpokenLabel}" AutomationProperties.Name="Why an action cannot run">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:PieceActionViewModel}">
+                                        <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,0,0,4"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Visibility="{Binding Note, Converter={StaticResource NotEmpty}}">
+                                            <Run Text="{Binding SpokenLabel, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding Note, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <ItemsControl x:Name="PropertyButtons" ItemsSource="{Binding Buttons}" Focusable="False"
+                                          Visibility="{Binding HasActions, Converter={StaticResource NotVisible}}"
                                           ItemContainerStyle="{StaticResource ItemNamedBySpokenLabel}" AutomationProperties.Name="Actions">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>

@@ -181,10 +181,11 @@ row in project.md begins **Added &lt;date&gt;** shows an **Added** tag with the 
 - **Folded** (▸, the first time you open a project), a box shows a strip of its stages, each with the first three
   letters of its name and the gate mark after its spec; hover over one for its state. While its session runs, **Focus**
   brings the terminal forward.
-- **Open** (▾), a box shows its stages by name, joined by ▶, then its actions as icons, each named in its tooltip:
-  **View spec** and **Accept spec…** while a spec waits on you, **Independent check…**, **Focus**, **Start** or
-  **Stop**, and **Open records**. An action that cannot run now is greyed, and a line under the row says why. Start,
-  Stop, Focus and Independent check act on the workstream's current piece of work only.
+- **Open** (▾), a box shows its stages by name, joined by ▶, then its one main action, as folded.
+- **Selected**, a piece of work's actions are on the main toolbar: **View spec** and **Accept spec…** while a spec
+  waits on you, **Independent check…**, **Focus**, **Start** or **Stop**, and **Open records**. An action that cannot
+  run now is greyed, saying why on hover, and Properties says why too. Right-click a stage for its own actions.
+  Start, Stop, Focus and Independent check act on the workstream's current piece of work only.
 
 When another card of the project gives a card work, by starting or resuming it with an instruction, its box says so:
 **← <that card>: <the instruction's first line>, <time>**. While the session that start opened is open, the box reopens
@@ -269,7 +270,7 @@ to a box's name or a stage and press **Enter** or **Space**. The pane on the rig
   editor**, **Open folder**);
 - its **Links** and their state;
 - its **Checks**: its review and its tests, pass by pass, with what each found and the reviewer's comments in full;
-- what you can do;
+- why an action cannot run now, for any that cannot (the actions themselves are on the main toolbar);
 - for a piece of work in an objective, the objective's criteria, ☑ met and ☐ not yet, and **Rename objective…**
   (**Alt+N**).
 

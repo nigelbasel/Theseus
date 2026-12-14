@@ -88,6 +88,20 @@ public class OnePlacePerViewTests
     }
 
     [Test]
+    public void ASelectedPiecesActions_AreOnTheMainToolbar_NotInItsBox()
+    {
+        XElement toolbar = Window.Value.Descendants(Presentation + "ToolBar").First();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Named(Window.Value, "SelectedPieceActions").Attribute("ItemsSource")?.Value, Is.EqualTo("{Binding ProjectView.Properties.Actions}"));
+            Assert.That(toolbar.Descendants().Contains(Named(Window.Value, "SelectedPieceActions")), Is.True);
+            Assert.That(ProjectView.Value.Descendants(Presentation + "ItemsControl").Where(list => (string?)list.Attribute("ItemsSource") == "{Binding Actions}")
+                .Select(list => (string?)list.Attribute(Xaml + "Name")), Is.EqualTo(new[] { "ActionNotes" }));
+        });
+    }
+
+    [Test]
     public void AProposal_IsRejectedOnlyInItsOwnWindow()
     {
         Assert.Multiple(() =>
