@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Theseus.App.ViewModels;
 using Theseus.Model.Links;
 using Theseus.Tests.ViewModels;
@@ -28,7 +27,8 @@ internal sealed class StagedShell : IDisposable
             Shell.Chains = new ChainsViewModel(links, () => [.. Shell.Board.Cards], () => "briefs", () => { }, _ => { });
         }
 
-        Shell.Refresh();
+        Window = new StandInWindow(Fixture.Dispatcher);
+        Window.Run(Shell.Refresh);
         Settle();
     }
 
@@ -36,21 +36,11 @@ internal sealed class StagedShell : IDisposable
 
     public ShellViewModel Shell => Fixture.Shell;
 
+    /// <summary>The test's thread, as the window's.</summary>
+    public StandInWindow Window { get; }
+
     /// <summary>Runs what was posted to the window's thread until it goes quiet: the project files land through it.</summary>
-    public void Settle()
-    {
-        Stopwatch quiet = Stopwatch.StartNew();
-
-        while (quiet.Elapsed < TimeSpan.FromMilliseconds(500))
-        {
-            if (Fixture.Dispatcher.RunAll() > 0)
-            {
-                quiet.Restart();
-            }
-
-            Thread.Sleep(20);
-        }
-    }
+    public void Settle() => Window.Settle(TimeSpan.FromMilliseconds(500));
 
     public void Dispose()
     {

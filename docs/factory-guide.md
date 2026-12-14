@@ -1211,9 +1211,9 @@ Figure 28. Stopping a session with its handover. Requests expire after four hour
 interrupt the next morning.
 
 Some sessions end by themselves once idle for half a minute with no question of their own open: a verifier once it has
-filed its report, a scenario writer once it has written its scenarios, a card that reports back once its report is
-accepted, and, in an unattended project, a card that has filed its report and written its handoff. A project's lead
-never ends by itself.
+filed its report, a scenario writer once it has written its scenarios, and any other card once it has filed every report
+and handover it owes. A project's lead never ends by itself. When you accept a project card's report while its objective
+still has unticked criteria and no other card of that objective is running, the card is started again to carry on.
 
 ## Projects and the project view
 
@@ -1522,9 +1522,9 @@ minutes, when a session's hold has gone idle, or when a test container is runnin
 
 A card can run **headless**: Claude Code in print mode, with no tab, its input and output streamed as JSON, started and
 read by Theseus. A card's run mode is its own choice if it has one, else headless if its objective runs its cards
-headless, else its project's, else headless for verifier, scenario writer, Review and Tests cards (whose work nobody watches), else a tab. A headless run can be followed in its
-output window, or ended and resumed as the same conversation in a tab. At most three headless runs go at once on the
-machine; the rest queue.
+headless, else its project's, else headless for verifier, scenario writer, Review and Tests cards (whose work nobody
+watches), else a tab. A headless run can be followed in its output window, or ended and resumed as the same conversation
+in a tab. At most three headless runs go at once on the machine; the rest queue.
 
 Headless runs can work inside **budgets**, checked before a run starts and watched while it runs. Every limit is off
 until it is set, in Options or for one project:

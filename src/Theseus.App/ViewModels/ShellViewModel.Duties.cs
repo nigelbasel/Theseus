@@ -350,7 +350,7 @@ public sealed partial class ShellViewModel
             IsBlocked = workstream.IsBlocked,
             IsArchived = workstream.IsArchived,
             StoppedByOwner = settings.CardsStoppedByOwner.Contains(card.Key, StringComparer.OrdinalIgnoreCase),
-            StoppedProject = workstream.Project is { } project && new ProjectStanding(settings, project, project, _ => false, _clock.UtcNow).IsHeld ? ProjectTitle(project) : null,
+            StoppedProject = workstream.Project is { } project && new HeldCard(settings).HoldsProject(project) ? ProjectTitle(project) : null,
             IsAsking = card.Question is not null,
             IsStopping = step is not null && _stores.StopRequests.Waiting(step.SessionId) is not null,
             StatusSinceUtc = card.LifecycleSinceUtc,

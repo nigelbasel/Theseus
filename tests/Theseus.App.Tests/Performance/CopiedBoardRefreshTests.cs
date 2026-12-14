@@ -14,6 +14,8 @@ public class CopiedBoardRefreshTests
 {
     private const int Passes = 5;
 
+    private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(1);
+
     [Test]
     public void TheBoardsRefreshAndTheSwitchToAProject_AreTimedOverACopyOfARealBoard()
     {
@@ -21,11 +23,12 @@ public class CopiedBoardRefreshTests
         Assume.That(copy, Is.Not.Null.And.Not.Empty, "THESEUS_MEASURE_COPY names the copy to measure");
 
         using ShellFixture fixture = new(DateTimeOffset.Now, copy);
+        StandInWindow window = new(fixture.Dispatcher);
         RecordingStepLog log = new();
         fixture.Shell.Steps = new StepTimer(TimeProvider.System, log);
 
         fixture.Shell.Refresh();
-        Settle(fixture);
+        window.Settle(Quiet);
         log.Passes.Clear();
 
         List<double> refreshes = [];
@@ -33,24 +36,24 @@ public class CopiedBoardRefreshTests
         for (int pass = 0; pass < Passes; pass++)
         {
             refreshes.Add(Time(fixture.Shell.Refresh));
-            Settle(fixture);
+            window.Settle(Quiet);
         }
 
         fixture.Shell.ReadOffThread = read => Task.Run(read);
 
         for (int pass = 0; pass < Passes; pass++)
         {
-            fixture.Shell.Reconcile.RunInBackground().GetAwaiter().GetResult();
-            Settle(fixture);
+            window.RunToEnd(() => fixture.Shell.Reconcile.RunInBackground());
+            window.Settle(Quiet);
         }
 
         fixture.Shell.ReadOffThread = null;
 
         string project = Environment.GetEnvironmentVariable("THESEUS_MEASURE_PROJECT") ?? fixture.Shell.ProjectTabs.Select(tab => tab.Name).LastOrDefault() ?? string.Empty;
         double open = Time(() => fixture.Shell.OpenProject(project));
-        Settle(fixture);
+        window.Settle(Quiet);
         double close = Time(fixture.Shell.CloseProject);
-        Settle(fixture);
+        window.Settle(Quiet);
 
         TestContext.Out.WriteLine($"Refresh on the calling thread, ms: {string.Join(", ", refreshes.Select(each => each.ToString("0")))}");
         TestContext.Out.WriteLine($"Open project {project}: {open:0} ms; back to the board: {close:0} ms");
@@ -69,20 +72,5 @@ public class CopiedBoardRefreshTests
         action();
 
         return watch.Elapsed.TotalMilliseconds;
-    }
-
-    private static void Settle(ShellFixture fixture)
-    {
-        Stopwatch quiet = Stopwatch.StartNew();
-
-        while (quiet.Elapsed < TimeSpan.FromSeconds(1))
-        {
-            if (fixture.Dispatcher.RunAll() > 0)
-            {
-                quiet.Restart();
-            }
-
-            Thread.Sleep(20);
-        }
     }
 }

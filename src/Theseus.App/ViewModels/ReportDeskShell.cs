@@ -1,3 +1,4 @@
+using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Markdown;
 using Theseus.Model.Projects;
@@ -63,4 +64,8 @@ public sealed class ReportDeskShell
 
     /// <summary>A project's file as read, or null.</summary>
     public required Func<string, ProjectFileReading?> ReadingOf { get; init; }
+
+    public required Func<string, bool> IsRunning { get; init; }
+
+    public required Func<string, WorkstreamRole> RoleOf { get; init; }
 }

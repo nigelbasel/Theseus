@@ -129,7 +129,8 @@ internal sealed class ProjectViews
     /// <summary>BuildYourMarket MCP with its fifteen links and no session, unless cards or links are given.</summary>
     public ProjectViewModel BuildYourMarket(ProjectViewModel? previous = null, ProjectCommands? actions = null,
         IReadOnlyList<PieceCard>? cards = null, IReadOnlyList<Link>? links = null, string? clearUpNotice = null,
-        Func<IReadOnlyList<PieceOfWork>, IReadOnlyList<WaitItem>>? otherWaits = null, IReadOnlyList<string>? underway = null)
+        Func<IReadOnlyList<PieceOfWork>, IReadOnlyList<WaitItem>>? otherWaits = null, IReadOnlyList<string>? underway = null,
+        ProjectCardViewModel? card = null)
     {
         links ??= BuildYourMarketLinks();
         cards ??= BuildYourMarketBoard();
@@ -140,8 +141,8 @@ internal sealed class ProjectViews
             : ProjectOverview.For(reading.File!, pieces, links, [], 0, clearUpNotice: clearUpNotice, underway: underway,
                 otherWaits: otherWaits?.Invoke(pieces));
 
-        return ProjectViewModel.Build(reading, pieces, LinksOn(links, cards), Tabs(ProjectViewFixtures.BuildYourMarket), Settings,
-            actions ?? Actions, null, Edits, previous, overview);
+        return ProjectViewModel.Build(reading, pieces, LinksOn(links, cards), Tabs(ProjectViewFixtures.BuildYourMarket, cardFor: _ => card),
+            Settings, actions ?? Actions, null, Edits, previous, overview);
     }
 
     /// <summary>The one-piece project of <see cref="ProjectViewFixtures.WriteOne"/>, its card in this state.</summary>
@@ -196,6 +197,7 @@ internal sealed class ProjectViews
     }
 
     /// <summary>One tab per project in the folder that reads, this one open.</summary>
-    public IReadOnlyList<ProjectTabViewModel> Tabs(string open, Func<string, System.Windows.Input.ICommand?>? commands = null) =>
-        ProjectTabViewModel.For(new ProjectFileRepository().ReadAll(_folder.Folder), open, commands ?? (_ => null));
+    public IReadOnlyList<ProjectTabViewModel> Tabs(string open, Func<string, System.Windows.Input.ICommand?>? commands = null,
+        Func<string, ProjectCardViewModel?>? cardFor = null) =>
+        ProjectTabViewModel.For(new ProjectFileRepository().ReadAll(_folder.Folder), open, commands ?? (_ => null), cardFor: cardFor);
 }

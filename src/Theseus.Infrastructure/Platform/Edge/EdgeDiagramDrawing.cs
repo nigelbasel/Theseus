@@ -48,7 +48,7 @@ public sealed class EdgeDiagramDrawing : IDiagramDrawing
         {
             RemoveLeftOverProfiles();
             page = _page.Write(diagrams, style);
-            string dump = await _run.RunAsync(edge, ArgumentsFor(page, _profile), cancellation).ConfigureAwait(false);
+            string dump = await _run.RunAsync(edge, ArgumentsFor(page, _profile), EndsTheDump, cancellation).ConfigureAwait(false);
 
             return _results.Read(dump, diagrams.Count);
         }
@@ -58,6 +58,8 @@ public sealed class EdgeDiagramDrawing : IDiagramDrawing
             Remove(page, string.Empty);
         }
     }
+
+    private static bool EndsTheDump(EdgeStream stream, string line) => stream == EdgeStream.Output && line.EndsWith("</html>", StringComparison.Ordinal);
 
     /// <summary>The arguments Edge is run with for a page and a profile.</summary>
     public IReadOnlyList<string> ArgumentsFor(string page, string profile) =>

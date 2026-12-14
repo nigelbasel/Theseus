@@ -78,7 +78,7 @@ public sealed class ProjectStanding
     /// <summary>What its card, tab and All projects row say: "Stopped since 6 Dec", "Stopping: 2 of 3 sessions still to end", or nothing.</summary>
     public string Line => Kind switch
     {
-        ProjectStandingKind.Starting => StillToStart == 1 ? "Starting: 1 session still to start" : $"Starting: {StillToStart} sessions still to start",
+        ProjectStandingKind.Starting => $"Starting: {StillToStartPhrase}",
         ProjectStandingKind.Stopping => $"Stopping: {StillToEnd} of {Sessions} sessions still to end",
         ProjectStandingKind.Stopped => $"Stopped{_sinceText}",
         _ => string.Empty,
@@ -87,11 +87,13 @@ public sealed class ProjectStanding
     /// <summary>What a command it holds says where it was pressed, naming the project and how to release it.</summary>
     public string Hold => Kind switch
     {
-        ProjectStandingKind.Starting => $"{Title} is starting: {Line.Replace("Starting: ", string.Empty, StringComparison.Ordinal)}.",
+        ProjectStandingKind.Starting => $"{Title} is starting: {StillToStartPhrase}.",
         ProjectStandingKind.Stopping => $"{Title} is stopping: {StillToEnd} of {Sessions} sessions still to end.",
         ProjectStandingKind.Stopped => $"{Title} is stopped{_sinceText}: {LetItRun} to start it again.",
         _ => string.Empty,
     };
+
+    private string StillToStartPhrase => StillToStart == 1 ? "1 session still to start" : $"{StillToStart} sessions still to start";
 
     private static string Day(DateTimeOffset when, DateTimeOffset now)
     {

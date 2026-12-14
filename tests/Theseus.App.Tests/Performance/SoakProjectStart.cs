@@ -25,6 +25,7 @@ internal sealed class SoakProjectStart : IDisposable
     private readonly TestProjectsFolder _projects = TestProjectsFolder.Create();
     private readonly IReadOnlyList<string> _keys;
     private readonly ShellFixture _fixture;
+    private ProjectCardViewModel? _card;
 
     public SoakProjectStart(Dispatcher window, SoakLatencies latencies, int cards = 10)
     {
@@ -41,6 +42,11 @@ internal sealed class SoakProjectStart : IDisposable
         }
 
         _fixture.Shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
+        _fixture.Shell.CardStarts.OffThread = open => Task.Run(open);
+        _fixture.Settings.Settings = _fixture.Settings.Settings with
+        {
+            ProjectRunStates = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase) { [Project] = _keys },
+        };
     }
 
     /// <summary>How long each card's terminal takes to open; unset, at once.</summary>
@@ -51,17 +57,18 @@ internal sealed class SoakProjectStart : IDisposable
     }
 
     /// <summary>
-    /// Presses Start the project with every card in its run state, and waits until each card's terminal has opened; the
-    /// time from the press to the last is added as <c>project start</c>. False when they did not all open within
-    /// <paramref name="patience"/>.
+    /// Reads the board until the project offers to start every card in its run state, so a press measures only itself.
+    /// Throws when it never does.
+    /// </summary>
+    public async Task ReadyAsync() => _card = await StartableAsync();
+
+    /// <summary>
+    /// Presses Start the project, once ready, and waits until each card's terminal has opened; the time from the press
+    /// to the last is added as <c>project start</c>. False when they did not all open within <paramref name="patience"/>.
     /// </summary>
     public async Task<bool> PressAsync(TimeSpan patience)
     {
-        _fixture.Settings.Settings = _fixture.Settings.Settings with
-        {
-            ProjectRunStates = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase) { [Project] = _keys },
-        };
-        ProjectCardViewModel card = await StartableAsync();
+        ProjectCardViewModel card = _card ?? await StartableAsync();
         int before = Opened();
         long pressed = Stopwatch.GetTimestamp();
         await _window.InvokeAsync(() => card.StartCommand!.Execute(null));
@@ -72,17 +79,52 @@ internal sealed class SoakProjectStart : IDisposable
     }
 
     /// <summary>
-    /// Presses Start the project every <paramref name="every"/> until <paramref name="until"/>, with each terminal taking
-    /// 70 ms to 1.8 s to open, as they did on the recorded day.
+    /// Presses Start the project every <paramref name="every"/> until <paramref name="until"/>, each time on a project
+    /// of its own, since the cards one press starts stay starting with no session to answer them. Every project is built
+    /// and read at once, in the warm-up, so a press holds the window only for what Start the project does. Each terminal
+    /// takes 70 ms to 1.8 s to open, as they did on the recorded day. A project that never offers to start is recorded,
+    /// not thrown.
     /// </summary>
-    public async Task RunAsync(TimeSpan every, DateTime until)
+    public static async Task EveryAsync(Dispatcher window, SoakLatencies latencies, TimeSpan every, DateTime until)
     {
-        TerminalTakes = () => TimeSpan.FromMilliseconds(Random.Shared.Next(70, 1800));
+        List<SoakProjectStart> starts = [];
 
-        while (DateTime.UtcNow + every < until)
+        try
         {
-            await Task.Delay(every);
-            await PressAsync(TimeSpan.FromMinutes(3));
+            for (DateTime at = DateTime.UtcNow + every; at < until; at += every)
+            {
+                SoakProjectStart start = new(window, latencies)
+                {
+                    TerminalTakes = () => TimeSpan.FromMilliseconds(Random.Shared.Next(70, 1800)),
+                };
+                starts.Add(start);
+                await start.ReadyAsync();
+            }
+
+            DateTime next = DateTime.UtcNow;
+
+            foreach (SoakProjectStart start in starts)
+            {
+                next += every;
+                await Task.Delay(next - DateTime.UtcNow is { Ticks: > 0 } wait ? wait : TimeSpan.Zero);
+
+                if (!await start.PressAsync(TimeSpan.FromMinutes(3)))
+                {
+                    TestContext.Out.WriteLine("A project start did not open every card within 3 minutes.");
+                }
+            }
+        }
+        catch (InvalidOperationException refused)
+        {
+            latencies.Add("project start failed", 0);
+            TestContext.Out.WriteLine(refused.Message);
+        }
+        finally
+        {
+            foreach (SoakProjectStart start in starts)
+            {
+                start.Dispose();
+            }
         }
     }
 

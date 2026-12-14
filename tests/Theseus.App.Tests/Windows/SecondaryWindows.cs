@@ -25,7 +25,7 @@ public static class SecondaryWindows
         ("About", () => new AboutWindow()),
         ("AnswerQuestion", () => new AnswerQuestionWindow(AnswerQuestion())),
         ("AddObjective", () => new AddObjectiveWindow()),
-        ("AddToProject", () => new AddToProjectWindow([new ProjectOption("theseus", "Theseus", [("1.9", "Windows conventions")])], "wg-secondary-windows")),
+        ("AddToProject", () => new AddToProjectWindow([new ProjectOption("theseus", "Theseus", [new ObjectiveOption("1.9", "Windows conventions")])], "wg-secondary-windows")),
         ("Arrange", () => new ArrangeWindow { DataContext = Arrange() }),
         ("Checklist", () => new ChecklistWindow(Checklist())),
         ("DayReport", () => new DayReportWindow()),

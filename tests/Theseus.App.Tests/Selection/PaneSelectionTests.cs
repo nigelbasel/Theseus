@@ -109,6 +109,32 @@ public class PaneSelectionTests
         }
     }
 
+    [TestCase(TextTrimming.CharacterEllipsis)]
+    [TestCase(TextTrimming.WordEllipsis)]
+    public void ADragPastTheEndOfShortenedText_CopiesToItsEnd(TextTrimming trimming)
+    {
+        const string Words = "A title far too long for the room it has";
+        TextBlock title = new() { Text = Words, Width = 100, TextTrimming = trimming, HorizontalAlignment = HorizontalAlignment.Left };
+        (Window window, StackPanel pane, PaneSelection selection) = Pane(title);
+
+        try
+        {
+            Point start = title.TransformToAncestor(pane).Transform(new Point(0, title.ActualHeight / 2));
+
+            selection.SelectBetween(start, start + new Vector(200, 0));
+
+            Assert.That(selection.SelectedText(), Is.EqualTo(Words));
+
+            selection.SelectBetween(start + new Vector(30, 0), start + new Vector(200, 0));
+
+            Assert.That(selection.SelectedText(), Is.Not.EqualTo(Words).And.EndsWith("the room it has"));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [Test]
     public void ACommandButtonsWords_AndAnEditableBox_AreNotCopied()
     {

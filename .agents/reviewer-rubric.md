@@ -35,7 +35,9 @@ and a duty's run: one the owner set, or one a session set on a card
 `start_workstream` lets it act on; and the overnight queue waking an open, idle card of a project whose owner switched
 it on, never starting a stopped one; and, in a project, a stopped card started with the reason the owner gave when
 sending its spec or report back, unless the owner paused or held it, and the parent a report accepted between steps
-reports to, as a confirmed report's parent is (objective 4.3's accepted spec).
+reports to, as a confirmed report's parent is (objective 4.3's accepted spec); and a project's card whose report the
+owner accepted, while its objective has unticked criteria and no other running card works it, unless the owner paused or
+held the card or stopped its project.
 Source: `src/Theseus.App/ViewModels/ChainsViewModel.cs`; `src/Theseus.App/MainWindow.xaml`, chains.
 Descendants: `src/Theseus.Model/Proposals/WorkstreamDescendants.cs`, `src/Theseus.Model/Mcp/McpHandler.cs`.
 

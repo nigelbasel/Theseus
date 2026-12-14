@@ -273,6 +273,8 @@ public sealed partial class McpHandler
     /// <summary>Whether Theseus has read a project yet; unset, every project counts as read.</summary>
     public Func<string, bool>? ProjectRead { get; set; }
 
+    public Func<bool>? ProjectsRead { get; set; }
+
     /// <summary>The instructions for a card, attended or not.</summary>
     public static string InstructionsFor(bool unattended) =>
         unattended ? Instructions.Replace(AskSentence, ParkSentence, StringComparison.Ordinal) : Instructions;
@@ -1516,6 +1518,12 @@ public sealed partial class McpHandler
         if (inProject is { } unread && ProjectRead?.Invoke(unread) == false)
         {
             return Result(string.Format(CultureInfo.InvariantCulture, ProjectTools.NotReadYet, unread), isError: true);
+        }
+
+        // Before the first read, a card the files name may not be known yet: proposing then would make an ad hoc card.
+        if (inProject is null && ProjectsRead?.Invoke() == false)
+        {
+            return Result(ProjectTools.StillReading, isError: true);
         }
 
         ProposalCheckResult check = ProposalCheck.Check(request, session.WorkstreamKey, board, _links.All, _paths, _briefFolderName(),

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Abstractions;
@@ -192,10 +193,10 @@ internal sealed class ShellFixture : IDisposable
         return path;
     }
 
-    /// <summary>Queues what the shell posts to the UI thread.</summary>
+    /// <summary>Queues what the shell posts to the UI thread, from any thread.</summary>
     public sealed class QueuedDispatcher : IUiDispatcher
     {
-        private readonly Queue<Action> _queued = new();
+        private readonly ConcurrentQueue<Action> _queued = new();
 
         /// <summary>How many posts wait.</summary>
         public int Waiting => _queued.Count;

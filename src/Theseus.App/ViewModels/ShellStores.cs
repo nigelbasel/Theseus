@@ -1,3 +1,4 @@
+using Theseus.Model.Domain;
 using System.IO;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Links;
@@ -90,4 +91,9 @@ public sealed class ShellStores
 
     /// <summary>Each session's workflow runs.</summary>
     public WorkflowRunReader WorkflowRuns { get; }
+
+    // Theseus records the ending beside the stop it asks for; the owner's or a lead's stop has no such record.
+    internal bool TheseusAskedToStop(string cardKey, string sessionId) =>
+        (StopRequests.Waiting(sessionId) ?? StopRequests.Delivered(sessionId)) is { } stop
+        && CardEvents.For(cardKey).Any(each => each.Kind == CardEventKind.AskedToEnd && (each.AtUtc - stop.RequestedUtc).Duration() < TimeSpan.FromMinutes(1));
 }

@@ -18,7 +18,7 @@ public sealed class RunLog : IRunLog
     private (IReadOnlyList<string> Lines, IReadOnlyList<SessionRun> Runs)? _read;
 
     /// <summary>Creates a log over a <c>runs.jsonl</c> file.</summary>
-    public RunLog(string path) => _log = new JsonLinesLog<SessionRun>(path);
+    public RunLog(string path) => _log = new JsonLinesLog<SessionRun>(path, onlyWriter: true);
 
     /// <summary>Where it is kept.</summary>
     public string FilePath => _log.FilePath;

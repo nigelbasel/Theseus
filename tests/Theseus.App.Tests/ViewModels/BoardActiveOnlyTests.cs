@@ -160,6 +160,68 @@ public class BoardActiveOnlyTests
     }
 
     [Test]
+    public void UncoveringACardInAFoldedRow_OpensTheRow()
+    {
+        BoardFixture fixture = Board();
+        BoardRowViewModel row = fixture.Board.Rows.First(candidate => candidate.Cells.Any(cell => cell.Cards.Contains(fixture.Card("quiet")!)));
+        fixture.Board.ToggleRow(row);
+
+        fixture.Board.Uncover(fixture.Card("quiet")!);
+
+        Assert.That(row.IsCollapsed, Is.False);
+    }
+
+    [Test]
+    public void UncoveringACardInAFoldedColumn_OpensTheColumn()
+    {
+        BoardFixture fixture = Board();
+        StageHeaderViewModel column = fixture.Board.StageHeaders.First(header => header.Stage == "New");
+        fixture.Board.ToggleStage(column);
+
+        fixture.Board.Uncover(fixture.Card("quiet")!);
+
+        Assert.That(column.IsCollapsed, Is.False);
+    }
+
+    [Test]
+    public void UncoveringACardKeptInAFoldedProjectCard_OpensTheProjectCard()
+    {
+        BoardFixture fixture = Board();
+        fixture.Board.KeepOutOfGrid = card => card.Workstream.Project is not null;
+        fixture.Board.Fold(Project(fixture, "still"), true);
+
+        fixture.Board.Uncover(fixture.Card("other-member")!);
+
+        Assert.That(Project(fixture, "still").IsCollapsed, Is.False);
+    }
+
+    [Test]
+    public void UncoveringACard_SaysWhatHidItAndThatItWasLifted()
+    {
+        BoardFixture fixture = Board();
+        List<string> said = [];
+        fixture.Board.Said = said.Add;
+        fixture.Board.ShowsActiveOnly = true;
+        fixture.Board.ToggleStage(fixture.Board.StageHeaders.First(header => header.Stage == "New"));
+
+        fixture.Board.Uncover(fixture.Card("quiet")!);
+
+        Assert.That(said, Is.EqualTo(new[] { "Active only, the folded New column hid quiet, so they were lifted." }));
+    }
+
+    [Test]
+    public void UncoveringAShownCard_SaysNothing()
+    {
+        BoardFixture fixture = Board();
+        List<string> said = [];
+        fixture.Board.Said = said.Add;
+
+        fixture.Board.Uncover(fixture.Card("live")!);
+
+        Assert.That(said, Is.Empty);
+    }
+
+    [Test]
     public void UncoveringAShownCard_ChangesNoFilter()
     {
         BoardFixture fixture = Board();

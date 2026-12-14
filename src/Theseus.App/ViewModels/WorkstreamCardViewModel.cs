@@ -26,12 +26,6 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     private string _resources = string.Empty;
     private string _resourcesTooltip = string.Empty;
     private bool _stopPending;
-    private bool _isStopping;
-    private bool _isLaunchInFlight;
-    private DateTimeOffset? _stopAskedUtc;
-    private string _shownRunStateLine = string.Empty;
-    private string? _startFailure;
-    private string _stopTooltip = string.Empty;
     private bool _canCloseNow;
     private string _handoffRenameTo = string.Empty;
     private string _runningAs = string.Empty;
@@ -72,7 +66,18 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     private IReadOnlyList<TagMenuItemViewModel> _tagMenu = [];
 
     /// <summary>Creates a card over a workstream.</summary>
-    public WorkstreamCardViewModel(Workstream workstream) => _workstream = workstream;
+    public WorkstreamCardViewModel(Workstream workstream)
+    {
+        _workstream = workstream;
+        Run = new CardRunFace(() => Title);
+        Run.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(CardRunFace.State))
+            {
+                Raise(nameof(PlayTooltip));
+            }
+        };
+    }
 
     /// <summary>The workstream the card shows.</summary>
     public Workstream Workstream
@@ -118,6 +123,8 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
         set => Set(ref _repos, value);
     }
 
+    public CardRepo? WorkingRepo { get; set; }
+
     /// <summary>The card's repos as its pull request and CI status needs them: name, branch and origin (pr-ci-status).</summary>
     public IReadOnlyList<Theseus.Model.CiStatus.CardStatusRepo> StatusRepos { get; set; } = [];
 
@@ -161,7 +168,9 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     /// <summary>What the search reads of the card (item 2): title, key, project, area, Jira keys, tags, branches, repos.</summary>
     public Theseus.Model.Board.SearchableCard Searchable => new(
         Key, Title, _workstream.Project ?? string.Empty, Area, JiraKeys, Tags,
-        [.. _repos.Select(repo => repo.Branch).OfType<string>()], [.. _repos.Select(repo => repo.Name)]);
+        [.. SearchedRepos.Select(repo => repo.Branch).OfType<string>()], [.. SearchedRepos.Select(repo => repo.Name)]);
+
+    private IEnumerable<CardRepo> SearchedRepos => WorkingRepo is { } working ? _repos.Append(working) : _repos;
 
     /// <summary>Whether a search is on that the card does not match, so it is dimmed (item 3, decision 1).</summary>
     public bool IsSearchDimmed
@@ -425,57 +434,10 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
                 Raise(nameof(PauseTooltip));
                 Raise(nameof(IsLive));
                 Raise(nameof(ArchiveTooltip));
-                Raise(nameof(ShowStop));
                 Raise(nameof(IsWorking));
                 Raise(nameof(IsRunning));
                 RaiseStatus();
-
-                if (value is SessionLifecycle.Running or SessionLifecycle.Idle or SessionLifecycle.NeedsAttention)
-                {
-                    _startFailure = null;
-                }
-
-                RaiseRunState();
-            }
-        }
-    }
-
-    /// <summary>Whether a start was asked for and its tab has not yet reported.</summary>
-    public bool IsLaunchInFlight
-    {
-        get => _isLaunchInFlight;
-        set
-        {
-            if (Set(ref _isLaunchInFlight, value))
-            {
-                RaiseRunState();
-            }
-        }
-    }
-
-    /// <summary>When a stop was asked of its session, by its own Stop or its project's; null when none was.</summary>
-    public DateTimeOffset? StopAskedUtc
-    {
-        get => _stopAskedUtc;
-        set
-        {
-            // Set on every refresh, so a stop that has overrun its limit is said even though nothing else changed.
-            if (Set(ref _stopAskedUtc, value) || RunStateLine != _shownRunStateLine)
-            {
-                RaiseRunState();
-            }
-        }
-    }
-
-    /// <summary>Why its last start failed, until it next starts; null when it did not.</summary>
-    public string? StartFailure
-    {
-        get => _startFailure;
-        set
-        {
-            if (Set(ref _startFailure, value))
-            {
-                RaiseRunState();
+                Run.Lifecycle = value;
             }
         }
     }
@@ -486,54 +448,8 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     /// </summary>
     public bool WaitsHeld { get; set; }
 
-    /// <summary>Its run state: what every place showing its Start, Stop, Resume or Let it run reads.</summary>
-    public CardRunState RunState => new(Title, Lifecycle, _isLaunchInFlight,
-        _stopAskedUtc ?? (_isStopping ? DateTimeOffset.UtcNow : null), _stopTooltip, _startFailure, DateTimeOffset.UtcNow);
-
-    /// <summary>"Starting…", "Stopping…", "Stopping: waiting on … to end" or "Failed to start: …"; empty otherwise.</summary>
-    public string RunStateLine => RunState.Line;
-
-    /// <summary>Whether it shows its run-state line.</summary>
-    public bool ShowsRunState => RunStateLine.Length > 0;
-
-    /// <summary>Whether its Start shows: no session and none on its way.</summary>
-    public bool ShowStart => RunState.CanStart;
-
-    /// <summary>Whether its stopping mark shows in place of Stop.</summary>
-    public bool ShowStopping => RunState.Kind == CardRunStateKind.Stopping;
-
-    /// <summary>
-    /// Whether a stop is under way for this card's session, from the moment it is asked until the session exits or
-    /// the request is retired. The Stop icon gives way to a stopping icon that cannot be pressed, so a stop cannot be
-    /// asked twice from the card (close-step AC 5).
-    /// </summary>
-    public bool IsStopping
-    {
-        get => _isStopping;
-        set
-        {
-            if (Set(ref _isStopping, value))
-            {
-                RaiseRunState();
-            }
-        }
-    }
-
-    /// <summary>Whether the card offers its Stop icon: its session runs and no stop is under way.</summary>
-    public bool ShowStop => RunState.CanStop;
-
-    /// <summary>Where the stop under way has got to, in the spec's words (close-step AC 6).</summary>
-    public string StopTooltip
-    {
-        get => _stopTooltip;
-        set
-        {
-            if (Set(ref _stopTooltip, value))
-            {
-                RaiseRunState();
-            }
-        }
-    }
+    /// <summary>Its Start and Stop: its run state and what its face and drawer show of it.</summary>
+    public CardRunFace Run { get; }
 
     /// <summary>
     /// Whether Close now is offered: /exit was tried and typed nothing for certain. It tries once, only when pressed,
@@ -554,7 +470,7 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
         get => _lifecycleSinceUtc;
         set
         {
-            if (Set(ref _lifecycleSinceUtc, value))
+            if (Set(ref _lifecycleSinceUtc, value) || StatusLine != _shownStatusLine)
             {
                 RaiseStatus();
             }
@@ -1094,21 +1010,13 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
 
     private void RaiseStatus()
     {
+        _shownStatusLine = StatusLine;
         Raise(nameof(StatusLine));
         Raise(nameof(StatusToolTip));
     }
 
-    private void RaiseRunState()
-    {
-        _shownRunStateLine = RunStateLine;
-        Raise(nameof(RunState));
-        Raise(nameof(RunStateLine));
-        Raise(nameof(ShowsRunState));
-        Raise(nameof(ShowStop));
-        Raise(nameof(ShowStart));
-        Raise(nameof(ShowStopping));
-        Raise(nameof(PlayTooltip));
-    }
+    // Its age grows with nothing else changing, so a refresh says it again when its words have.
+    private string? _shownStatusLine;
 
     private string Since(string verb)
     {

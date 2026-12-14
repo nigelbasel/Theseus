@@ -1048,6 +1048,7 @@ public sealed partial class ShellViewModel
         }
         catch (ProjectEditRefusedException refused)
         {
+            TheseusLog.Warning(refused, "The project file of {Project} was not edited", project);
             Warn($"{project}: {refused.Message}");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -1092,15 +1093,15 @@ public sealed partial class ShellViewModel
     /// </summary>
     private string? JoinProposersProject(WorkstreamCardViewModel card, Theseus.Model.Proposals.WorkstreamProposal proposal)
     {
-        if (Board.Card(proposal.RequesterKey) is not { Workstream.Project: { } project } || Readable(project)?.File is not { } file)
+        if (ProposersProject(proposal.RequesterKey) is not { } project)
         {
             return null;
         }
 
-        if (ProposalRow.For(file, proposal.Request, card.Key) is not { } placed)
+        if (Readable(project)?.File is not { } file || ProposalRow.For(file, proposal.Request, card.Key) is not { } placed)
         {
             return $"Created {card.Title}, not in {project}: "
-                   + (ProposalRow.WhyNot(file, proposal.Request) ?? "it has no records folder name; add it with Add to project….");
+                   + (WhyCannotApprove(proposal) ?? "it has no records folder name; add it with Add to project….");
         }
 
         if (!EditProject(project, text => ProjectFileEditor.AddRow(text, placed.Objective, placed.Row),
@@ -1303,6 +1304,8 @@ public sealed partial class ShellViewModel
     /// <summary>A card's project and current piece, as the project files last read say; null when no project names it.</summary>
     public ProjectMember? MemberOf(string cardKey) => _projectReads.Members.Of(cardKey);
 
+    public bool ProjectsHaveBeenRead => _projectReads.HasLanded;
+
     /// <summary>A project as last read, by name, for the tools that write its file (1.1f B9); null when there is none.</summary>
     public ProjectFileReading? ProjectReadingOf(string name) =>
         _projectWrites.Latest(_projectReads.Current.FirstOrDefault(reading => string.Equals(reading.Name, name, StringComparison.OrdinalIgnoreCase)));
@@ -1438,7 +1441,7 @@ public sealed partial class ShellViewModel
 
             if (ProjectCardFace.Fill(projectCard, pieces, _settings.Read().ProjectRunStates.GetValueOrDefault(name), _settings.Read().CardsStoppedByOwner, overview, lead,
                     project.Others, new ProjectStanding(_settings.Read(), name, file.Title, key => Board.Card(key)?.IsLive == true, _clock.UtcNow,
-                        [.. pieces.Select(piece => piece.CardKey)], key => Board.Card(key)?.RunState.Kind == CardRunStateKind.Starting)))
+                        [.. pieces.Select(piece => piece.CardKey)], key => Board.Card(key)?.Run.State.Kind == CardRunStateKind.Starting)))
             {
                 _commands.RaiseAll();
             }
@@ -1707,16 +1710,16 @@ public sealed partial class ShellViewModel
     /// <summary>What the project view knows of a board card (1.1d AC 1): its session, marks, role and whether Start would start it.</summary>
     private PieceCard PieceCardOf(WorkstreamCardViewModel card) =>
         new(card.Key, card.Title, card.ColorHex, card.Lifecycle, card.IsBlocked, card.Workstream.Role,
-            StartSelection.IsEligible(card.Workstream, Sessions.Snapshot) && card.RunState.CanStart)
+            StartSelection.IsEligible(card.Workstream, Sessions.Snapshot) && card.Run.State.CanStart)
         {
-            StopLine = card.StopReason?.Line, CanStop = card.RunState.CanStop,
+            StopLine = card.StopReason?.Line, CanStop = card.Run.State.CanStop,
             Question = card.Question,
             Prompt = card.Prompt,
             PausedBy = card.Workstream.PausedBy is { } by ? Board.Card(by)?.Title ?? by : null,
             BranchRulesSince = BranchRulesSince(card.Workstream),
             IsArchived = card.Workstream.IsArchived,
             HasRun = HasRun(card),
-            StartFailure = _verifierStartFailures.GetValueOrDefault(card.Key) ?? card.RunState.FailureReason,
+            StartFailure = _verifierStartFailures.GetValueOrDefault(card.Key) ?? card.Run.State.FailureReason,
             ChecksFor = card.Workstream.ChecksFor,
             ChecksHeld = CheckHolds.OwnerOf(card.Key),
             IsStarting = _launcher.InFlight.IsInFlight(card.Key),

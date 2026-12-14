@@ -22,8 +22,17 @@ public sealed class JsonLinesLog<T>
     private (FileStamp Stamp, IReadOnlyList<string> Lines)? _lines;
     private (FileStamp Stamp, IReadOnlyList<T> Records)? _records;
 
-    /// <summary>Creates a log over a path.</summary>
-    public JsonLinesLog(string filePath) => FilePath = filePath;
+    private readonly bool _onlyWriter;
+
+    /// <summary>
+    /// Creates a log over a path. When this process is its <paramref name="onlyWriter"/>, the file is read once and then
+    /// kept in memory with each append, so a read waits for no disk.
+    /// </summary>
+    public JsonLinesLog(string filePath, bool onlyWriter = false)
+    {
+        FilePath = filePath;
+        _onlyWriter = onlyWriter;
+    }
 
     /// <summary>Where the file is.</summary>
     public string FilePath { get; }
@@ -44,6 +53,14 @@ public sealed class JsonLinesLog<T>
     /// <summary>Every record in the file that can be read, in the order written.</summary>
     public IReadOnlyList<T> Read()
     {
+        lock (_gate)
+        {
+            if (_onlyWriter && _records is { } kept)
+            {
+                return kept.Records;
+            }
+        }
+
         FileStamp stamp = AtomicFile.Stamp(FilePath);
 
         lock (_gate)
@@ -91,6 +108,11 @@ public sealed class JsonLinesLog<T>
     {
         lock (_gate)
         {
+            if (_onlyWriter && _lines is { } kept)
+            {
+                return kept.Lines;
+            }
+
             FileStamp stamp = AtomicFile.Stamp(FilePath);
 
             if (_lines is { } cached && cached.Stamp == stamp)
@@ -130,6 +152,7 @@ public sealed class JsonLinesLog<T>
 
                     file.Seek(0, SeekOrigin.End);
                     file.Write(Encoding.GetBytes(text));
+                    Keep(text);
 
                     return true;
                 }
@@ -140,10 +163,32 @@ public sealed class JsonLinesLog<T>
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     TheseusLog.Warning(exception, "Could not write {Count} record(s) to {Path}", count, FilePath);
+                    _lines = null;
+                    _records = null;
 
                     return false;
                 }
             }
+        }
+    }
+
+    private void Keep(string text)
+    {
+        if (!_onlyWriter)
+        {
+            return;
+        }
+
+        List<string> added = [.. text.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0)];
+
+        if (_lines is { } lines)
+        {
+            _lines = (lines.Stamp, [.. lines.Lines, .. added]);
+        }
+
+        if (_records is { } records)
+        {
+            _records = (records.Stamp, [.. records.Records, .. Parse(added)]);
         }
     }
 

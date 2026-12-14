@@ -21,7 +21,7 @@ public sealed record DutyCard(string Key, string Title, SessionLifecycle Lifecyc
     /// <summary>Whether it is archived.</summary>
     public bool IsArchived { get; init; }
 
-    /// <summary>Whether the owner stopped it by hand while its project ran, or its project is stopped.</summary>
+    /// <summary>Whether the owner stopped it by hand.</summary>
     public bool StoppedByOwner { get; init; }
 
     /// <summary>The title of its project while that is stopped or stopping, or null.</summary>

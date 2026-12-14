@@ -17,24 +17,23 @@ public static class ProjectViewFileEdits
     /// <param name="fileOf">The project's file as last read, or null.</param>
     /// <param name="askObjective">Asks for a new objective's title and criteria, or null when cancelled.</param>
     /// <param name="askText">Asks for a line of text (title, prompt, current value), or null when cancelled.</param>
-    /// <param name="refused">
-    /// Draws the view again from the file as last read, after an edit was refused: a criterion or objective that no
-    /// longer reads as shown means the view is older than the file (PR 4 review, finding 1).
+    /// <param name="redraw">
+    /// Draws the view again from the file as last read: after an edit was refused, since a criterion or objective that no
+    /// longer reads as shown means the view is older than the file, and after a switch that changes no file.
     /// </param>
-    /// <param name="runModes">The objectives' run modes, for Run its cards headless; null offers no switch.</param>
     public static ProjectViewEdits For(string project, Func<string, Func<string, string>, string, bool> editProject,
-        Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action refused, ObjectiveRunModes? runModes = null)
+        Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action redraw, ObjectiveRunModes? runModes = null)
     {
         ArgumentNullException.ThrowIfNull(editProject);
         ArgumentNullException.ThrowIfNull(askObjective);
         ArgumentNullException.ThrowIfNull(askText);
-        ArgumentNullException.ThrowIfNull(refused);
+        ArgumentNullException.ThrowIfNull(redraw);
 
         void Write(Func<string, string> edit, string done)
         {
             if (!editProject(project, edit, done))
             {
-                refused();
+                redraw();
             }
         }
 
@@ -67,7 +66,7 @@ public static class ProjectViewFileEdits
             ToggleHeadless = runModes is null ? null : objective =>
             {
                 runModes.Toggle(project, objective);
-                refused();
+                redraw();
             },
         };
     }

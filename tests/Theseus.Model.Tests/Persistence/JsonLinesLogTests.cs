@@ -37,6 +37,35 @@ public class JsonLinesLogTests
     }
 
     [Test]
+    public void TheOnlyWriter_OnceRead_AnswersFromMemory_WithItsOwnAppends()
+    {
+        File.WriteAllText(_path, "{\"name\":\"a\"}\n");
+        JsonLinesLog<Entry> log = new(_path, onlyWriter: true);
+        _ = log.Read();
+
+        log.Append(new Entry("b"));
+        File.Delete(_path);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(log.Read().Select(entry => entry.Name), Is.EqualTo(new[] { "a", "b" }));
+            Assert.That(log.Lines().Count, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void ALogThatIsNotTheOnlyWriter_SeesWhatAnotherWroteSinceItsLastRead()
+    {
+        JsonLinesLog<Entry> log = new(_path);
+        log.Append(new Entry("a"));
+        _ = log.Read();
+
+        new JsonLinesLog<Entry>(_path).Append(new Entry("b"));
+
+        Assert.That(log.Read().Select(entry => entry.Name), Is.EqualTo(new[] { "a", "b" }));
+    }
+
+    [Test]
     public void ALineCutOffByACrash_IsEnded_SoTheNextRecordIsKept()
     {
         File.WriteAllText(_path, "{\"name\":\"a\"}\n{\"name\":\"cut");

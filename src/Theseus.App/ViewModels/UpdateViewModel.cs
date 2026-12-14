@@ -101,7 +101,6 @@ public sealed class UpdateViewModel : ObservableObject
     /// <summary>Where a check asked for by hand reports: up to date, an update, or that it failed.</summary>
     public Action<string>? Said { get; set; }
 
-    /// <summary>Where finding the latest build, when Update and restart is pressed, is named while it lasts.</summary>
     public BusyLineViewModel? BusyLine { get; set; }
 
     /// <summary>The release on offer, or null.</summary>

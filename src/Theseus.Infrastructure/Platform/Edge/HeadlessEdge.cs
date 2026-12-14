@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace Theseus.Infrastructure.Platform.Edge;
@@ -8,10 +9,13 @@ namespace Theseus.Infrastructure.Platform.Edge;
 /// </summary>
 public sealed class HeadlessEdge
 {
+    private static readonly TimeSpan LongestEnding = TimeSpan.FromMinutes(1);
+
     private readonly string _folder;
     private readonly TimeSpan _timeout;
     private readonly string _doing;
     private readonly Func<string, Exception> _failure;
+    private Task _ending = Task.CompletedTask;
 
     /// <summary>Creates the runner.</summary>
     /// <param name="folder">The folder Edge runs in.</param>
@@ -35,10 +39,17 @@ public sealed class HeadlessEdge
         $"--user-data-dir={profile}",
     ];
 
-    /// <summary>Runs Edge with the arguments and returns what it wrote to its output.</summary>
-    public async Task<string> RunAsync(string edge, IReadOnlyList<string> arguments, CancellationToken cancellation)
+    /// <summary>Runs Edge with the arguments until it finishes its work, and returns what it wrote to its output.</summary>
+    /// <param name="edge">Where msedge.exe is.</param>
+    /// <param name="arguments">What it is run with.</param>
+    /// <param name="finishes">
+    /// Whether a line Edge wrote says its work is complete: Edge can take minutes to exit after that, so it is ended instead.
+    /// </param>
+    /// <param name="cancellation">Stops the run.</param>
+    public async Task<string> RunAsync(string edge, IReadOnlyList<string> arguments, Func<EdgeStream, string, bool> finishes, CancellationToken cancellation)
     {
         ArgumentNullException.ThrowIfNull(arguments);
+        ArgumentNullException.ThrowIfNull(finishes);
 
         ProcessStartInfo start = new(edge)
         {
@@ -54,34 +65,52 @@ public sealed class HeadlessEdge
             start.ArgumentList.Add(argument);
         }
 
+        await _ending.WaitAsync(cancellation).ConfigureAwait(false);
         using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         limit.CancelAfter(_timeout);
-        using Process process = Started(start);
-        Task<string> output = process.StandardOutput.ReadToEndAsync(limit.Token);
-        Task<string> errors = process.StandardError.ReadToEndAsync(limit.Token);
+        Process process = Started(start);
+        ConcurrentQueue<string> output = new ConcurrentQueue<string>();
+        Task<bool> written = ReadAsync(process.StandardOutput, line =>
+        {
+            output.Enqueue(line);
+
+            return finishes(EdgeStream.Output, line);
+        }, limit.Token);
+        Task<bool> errors = ReadAsync(process.StandardError, line => finishes(EdgeStream.Errors, line), limit.Token);
 
         try
         {
-            await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+            Task<bool> first = await Task.WhenAny(written, errors).ConfigureAwait(false);
 
-            return await output.ConfigureAwait(false);
+            if (!await first.ConfigureAwait(false) && !await (first == written ? errors : written).ConfigureAwait(false))
+            {
+                await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+            }
+
+            return string.Join(Environment.NewLine, output);
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {
-            Stop(process);
-
             throw _failure($"Edge took longer than {_timeout.TotalSeconds:0} seconds {_doing}.");
-        }
-        catch (OperationCanceledException)
-        {
-            Stop(process);
-
-            throw;
         }
         finally
         {
-            _ = errors.ContinueWith(_ => { }, TaskScheduler.Default);
+            _ending = Task.Run(() => EndAsync(process), CancellationToken.None);
+            _ = Task.WhenAll(written, errors).ContinueWith(ended => _ = ended.Exception, TaskScheduler.Default);
         }
+    }
+
+    private static async Task<bool> ReadAsync(StreamReader reader, Func<string, bool> finishes, CancellationToken cancellation)
+    {
+        while (await reader.ReadLineAsync(cancellation).ConfigureAwait(false) is { } line)
+        {
+            if (finishes(line))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private Process Started(ProcessStartInfo start)
@@ -96,14 +125,19 @@ public sealed class HeadlessEdge
         }
     }
 
-    private static void Stop(Process process)
+    private static async Task EndAsync(Process process)
     {
-        try
+        using (process)
         {
-            process.Kill(entireProcessTree: true);
-        }
-        catch (InvalidOperationException)
-        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync().WaitAsync(LongestEnding).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or AggregateException
+                or System.ComponentModel.Win32Exception or TimeoutException)
+            {
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Theseus.Model.Domain;
+using Theseus.Model.Projects;
 using Theseus.Model.Settings;
 
 namespace Theseus.Model.Duties;
@@ -84,7 +85,7 @@ public static class DutyScheduler
 
         if (card.StoppedProject is { } project)
         {
-            return Skip(duty, $"its project, {project}, is stopped: {Theseus.Model.Projects.ProjectStanding.LetItRun} to start it again");
+            return Skip(duty, $"its project, {project}, is stopped: {ProjectStanding.LetItRun} to start it again");
         }
 
         if (card.StoppedByOwner)

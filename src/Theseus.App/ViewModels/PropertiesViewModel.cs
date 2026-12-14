@@ -86,6 +86,10 @@ public sealed class PropertiesViewModel
     /// <summary>Whether Rename objective… is offered.</summary>
     public bool CanEditObjective => EditObjectiveCommand is not null;
 
+    public ObjectiveHeadingViewModel? HeadlessSwitch { get; private init; }
+
+    public bool HasHeadlessSwitch => HeadlessSwitch is { CanSwitchHeadless: true };
+
     /// <summary>The pane for a piece of work.</summary>
     internal static PropertiesViewModel ForPiece(PieceNodeViewModel node, IProjectCommands actions, ProjectViewEdits? edits,
         IReadOnlyCollection<string>? ownerNames = null)
@@ -223,6 +227,7 @@ public sealed class PropertiesViewModel
             ObjectiveHeading = "Criteria",
             Criteria = heading.Criteria,
             EditObjectiveCommand = heading.EditObjectiveCommand,
+            HeadlessSwitch = heading,
         };
     }
 

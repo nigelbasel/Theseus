@@ -17,10 +17,8 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
     /// <summary>Rename objective…'s tooltip, on the heading's menu and in Properties.</summary>
     public const string EditObjectiveToolTip = "Rename objective: change its title in project.md. Its criteria's wording is changed in project.md itself";
 
-    /// <summary>The heading's switch that makes the objective's cards run headless.</summary>
     public const string RunHeadlessLabel = "Run its cards headless";
 
-    /// <summary>The heading's switch back, once the objective runs its cards headless.</summary>
     public const string RunAsProjectSaysLabel = "Run its cards as their project says";
 
     private const string RunHeadlessToolTip =
@@ -64,7 +62,9 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
 
         if (Objective is { } switched && edits is { RunsHeadless: { } runsHeadless, ToggleHeadless: { } toggleHeadless })
         {
-            menu.Add(runsHeadless(switched)
+            RunsHeadless = runsHeadless(switched);
+            ToggleHeadlessCommand = new Command(_ => toggleHeadless(switched));
+            menu.Add(RunsHeadless
                 ? new PieceActionViewModel(RunAsProjectSaysLabel, () => toggleHeadless(switched), toolTip: RunAsProjectSaysToolTip)
                 : new PieceActionViewModel(RunHeadlessLabel, () => toggleHeadless(switched), toolTip: RunHeadlessToolTip));
         }
@@ -159,6 +159,12 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
     /// <summary>Rename objective…, or null when the view cannot edit or there is no objective.</summary>
     public ICommand? EditObjectiveCommand { get; private set; }
 
+    public bool RunsHeadless { get; private set; }
+
+    public ICommand? ToggleHeadlessCommand { get; private set; }
+
+    public bool CanSwitchHeadless => ToggleHeadlessCommand is not null;
+
     /// <summary>Its right-click menu: Properties (the default), then Rename objective….</summary>
     public IReadOnlyList<PieceActionViewModel> MenuItems { get; private set; }
 
@@ -234,6 +240,8 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
         Waits = kept.Of(Waits, fresh.Waits);
         Rollup = fresh.Rollup;
         EditObjectiveCommand = fresh.EditObjectiveCommand;
+        RunsHeadless = fresh.RunsHeadless;
+        ToggleHeadlessCommand = fresh.ToggleHeadlessCommand;
         MenuItems = kept.Of(MenuItems, fresh.MenuItems);
         Raise(string.Empty);
     }

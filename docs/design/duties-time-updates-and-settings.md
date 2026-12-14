@@ -1455,11 +1455,13 @@ classDiagram
         +LaterCommand
         +CheckNowCommand
         +CancelDownloadCommand
+        +BusyLine
         +CheckQuietlyAsync()
         +CheckForRefreshAsync()
         +CheckNowAsync()
         +InstallFailed(why)
         -UpdateAsync()
+        -NewestAsync(offered)
         -Consider(latest)
     }
     class IReleaseFeed {
@@ -1520,6 +1522,7 @@ classDiagram
     UpdateViewModel --> IInstallerSignature
     UpdateViewModel ..> UpdatePolicy
     UpdateViewModel ..> UpdateDownloader
+    UpdateViewModel ..> BusyLineViewModel : names finding the latest build
     IReleaseFeed <|.. GitHubReleaseFeed
     IReleaseFeed ..> AvailableRelease
     UpdateDownloader ..> Sha256Sums
@@ -1544,7 +1547,8 @@ stateDiagram-v2
     NoOffer --> Offered : a check finds a newer version not put aside
     Offered --> NoOffer : Later, the version is put aside
     Offered --> NoOffer : a check finds nothing newer
-    Offered --> Downloading : Update
+    Offered --> Finding : Update
+    Finding --> Downloading : the newer of the offer and the latest
     Downloading --> Offered : cancelled or refused, nothing installed
     Downloading --> Preparing : downloaded and verified
     Preparing --> Installing : data snapshot taken
@@ -1616,7 +1620,22 @@ sequenceDiagram
     participant Module as UpdatesModule install delegate
     participant Inst as UpdateInstaller
     participant Helper as PowerShell helper
+    participant Busy as BusyLineViewModel
+    participant Shell as ShellViewModel
     User->>VM: UpdateCommand
+    VM->>Busy: Begin(Finding the latest build of Theseus…)
+    VM->>Feed: LatestAsync(token), off the window's thread
+    alt newer than the offer
+        Feed-->>VM: AvailableRelease
+        VM->>VM: Offer = latest, the banner names it
+    else not newer
+        Feed-->>VM: AvailableRelease
+        VM->>VM: the offered build is kept
+    else failed or none
+        Feed-->>VM: exception or null
+        VM->>Shell: Said, could not check, installing the build on offer
+    end
+    VM->>Busy: scope disposed
     VM->>DL: FetchAsync(feed, release, updates folder, signature, token, progress)
     DL->>Feed: DownloadAsync(SHA256SUMS.txt)
     DL->>Feed: DownloadAsync(installer, progress)

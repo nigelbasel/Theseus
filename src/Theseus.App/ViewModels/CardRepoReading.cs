@@ -1,3 +1,4 @@
+using System.IO;
 using Theseus.Model.CiStatus;
 using Theseus.Model.Domain;
 using Theseus.Model.Repos;
@@ -15,6 +16,8 @@ public sealed record CardRepoReading(
     BranchLine Branch,
     IReadOnlyList<CardStatusRepo> StatusRepos)
 {
+    private readonly CardRepo? _workingRepo;
+
     /// <summary>Reads a card's repos once, for its pull requests, its branch line and, unless archived, its status repos.</summary>
     public CardRepoReading(Workstream workstream, bool isArchived, PullRequestResolver pullRequests,
         Func<string?, IReadOnlyList<CardRepo>, IReadOnlyList<CardStatusRepo>> statusRepos)
@@ -26,6 +29,7 @@ public sealed record CardRepoReading(
     public void ShowOn(WorkstreamCardViewModel card)
     {
         card.Repos = Repos;
+        card.WorkingRepo = _workingRepo;
         card.PullRequests = PullRequests;
         card.Branch = Branch.Text;
         card.BranchTooltip = Branch.Tooltip;
@@ -38,5 +42,7 @@ public sealed record CardRepoReading(
         : this(repos, pullRequests.Resolve(workstream, [.. repos.Select(repo => repo.Path)]), BranchLines.For(workstream.WorkingDirectory, repos),
             isArchived ? [] : statusRepos(workstream.WorkingDirectory, repos))
     {
+        _workingRepo = CardRepos.Read([workstream.WorkingDirectory])
+            .FirstOrDefault(repo => Path.GetFullPath(workstream.WorkingDirectory).StartsWith(repo.Path, StringComparison.OrdinalIgnoreCase));
     }
 }

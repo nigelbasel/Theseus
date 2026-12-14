@@ -4,13 +4,9 @@ using Theseus.Model.Settings;
 
 namespace Theseus.Model.Running;
 
-/// <summary>
-/// The mode a card runs in once its objective is known, and the owner's switch that makes an objective run its cards
-/// headless. Safe to call from any thread: the project readings it is given are replaced whole, never changed in place.
-/// </summary>
+// Safe to call from any thread: the project readings it is given are replaced whole, never changed in place.
 public sealed class ObjectiveRunModes(ISettingsStore settings, Func<string, ProjectMember?> memberOf, Func<string, ProjectFileReading?> readingOf)
 {
-    /// <summary>The mode the card runs in from its next start.</summary>
     public RunMode For(Workstream workstream)
     {
         ArgumentNullException.ThrowIfNull(workstream);
@@ -23,7 +19,6 @@ public sealed class ObjectiveRunModes(ISettingsStore settings, Func<string, Proj
         return RunModeChoice.For(workstream, read.ProjectRunModes, objectiveRunsHeadless);
     }
 
-    /// <summary>Whether the objective runs its cards headless.</summary>
     public bool RunsHeadless(string project, ProjectObjective objective)
     {
         ArgumentNullException.ThrowIfNull(objective);
@@ -31,7 +26,6 @@ public sealed class ObjectiveRunModes(ISettingsStore settings, Func<string, Proj
         return settings.Read().RunsHeadless(project, objective.Title);
     }
 
-    /// <summary>Switches the objective between running its cards headless and as each card's project says; returns the new state.</summary>
     public bool Toggle(string project, ProjectObjective objective)
     {
         ArgumentNullException.ThrowIfNull(objective);

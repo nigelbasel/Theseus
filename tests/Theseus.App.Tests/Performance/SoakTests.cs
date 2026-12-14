@@ -5,7 +5,7 @@ namespace Theseus.Tests.Performance;
 /// tools, a lock queue of twenty taking turns, a board refreshing off the window's thread, headless runs whose children
 /// never read their stdin or are slow to start, a ten-card project started through the shell every two minutes, and,
 /// when THESEUS_SOAK_LOAD is <c>reference</c>, the machine topped up to the recorded working day. It fails on any window
-/// operation over 100 ms, a tool call over 2 s, a lock call or grant over 5 s, or a board still held when it ends.
+/// operation over 100 ms, a tool call over 2 s, a lock call or grant over 5 s, a project start that did not open every card, or a board still held when it ends.
 /// THESEUS_SOAK_REPORT names a file for the report.
 /// </summary>
 [TestFixture]
@@ -29,9 +29,8 @@ public class SoakTests
         using SoakStallWatch stalls = new(latencies);
         DateTime until = DateTime.UtcNow + WarmUp + profile.Duration;
         SoakTraffic traffic = new(client, rig.Port, profile, latencies, until);
-        using SoakProjectStart projectStart = new(rig.Window.Dispatcher, latencies);
 
-        IReadOnlyList<Task> work = [.. traffic.Start(headless), projectStart.RunAsync(ProjectStartEvery, until)];
+        IReadOnlyList<Task> work = [.. traffic.Start(headless), SoakProjectStart.EveryAsync(rig.Window.Dispatcher, latencies, ProjectStartEvery, until)];
         await Task.Delay(WarmUp);
         report.WarmedUp();
         await Task.WhenAll(work);
@@ -46,6 +45,7 @@ public class SoakTests
             Assert.That(Over("lock ", SoakBudgets.Lock), Is.Zero, "lock calls over 5 s");
             Assert.That(Over("grant", SoakBudgets.Lock), Is.Zero, "lock grants over 5 s");
             Assert.That(stillHeld, Is.LessThan(TimeSpan.FromSeconds(5)), "the board was still held when the soak ended");
+            Assert.That(latencies.Of("project start failed").Count, Is.Zero, "project starts that did not open every card");
         });
 
         int Over(string measure, TimeSpan budget) => latencies.Of(measure).Count(each => each > budget.TotalMilliseconds);

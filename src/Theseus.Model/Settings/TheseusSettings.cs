@@ -383,14 +383,11 @@ public sealed record TheseusSettings(
     public IReadOnlyDictionary<string, RunMode> ProjectRunModes { get; init; } =
         new Dictionary<string, RunMode>();
 
-    /// <summary>
-    /// The objectives whose cards run headless when a card has no mode of its own, by project name, each objective by its
-    /// title: a renamed objective's cards go back to their project's mode rather than another objective taking it.
-    /// </summary>
+    // Keyed by title, not number, so renumbering never moves the switch to another objective; a renamed objective's
+    // cards go back to their project's mode.
     public IReadOnlyDictionary<string, IReadOnlyList<string>> HeadlessObjectives { get; init; } =
         new Dictionary<string, IReadOnlyList<string>>();
 
-    /// <summary>Whether a project's objective, by its title, runs its cards headless.</summary>
     public bool RunsHeadless(string project, string objectiveTitle) =>
         HeadlessObjectives.TryGetValue(project, out IReadOnlyList<string>? titles)
         && titles.Contains(objectiveTitle, StringComparer.Ordinal);

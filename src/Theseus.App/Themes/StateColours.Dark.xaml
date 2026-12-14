@@ -69,4 +69,7 @@
     <sys:Double x:Key="ProjectTabTintOpacity">0.3</sys:Double>
     <sys:Double x:Key="ProjectTabHoverOpacity">0.45</sys:Double>
     <sys:Double x:Key="ProjectTabOpenOpacity">1</sys:Double>
+    <!-- The theme's own hover fill is all but white in light, so a button with no fill at rest takes these. -->
+    <SolidColorBrush x:Key="ToolHoverBrush" Color="#1affffff" />
+    <SolidColorBrush x:Key="ToolPressedBrush" Color="#0fffffff" />
 </ResourceDictionary>

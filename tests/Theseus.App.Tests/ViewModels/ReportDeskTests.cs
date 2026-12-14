@@ -1,4 +1,5 @@
 using Theseus.App.ViewModels;
+using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Markdown;
 using Theseus.Model.Projects;
@@ -22,6 +23,9 @@ public class ReportDeskTests
     private List<Link> _links = [];
     private bool _coding;
     private bool _converged;
+    private readonly HashSet<string> _running = [];
+    private WorkstreamRole _role;
+    private ProjectFileReading _reading = Reading();
     private readonly List<string> _notices = [];
     private Func<string, Task<IReadOnlyList<DiagramFault>>>? _diagramFaults;
     private string _folder = string.Empty;
@@ -36,6 +40,9 @@ public class ReportDeskTests
         _links = [];
         _coding = false;
         _converged = false;
+        _running.Clear();
+        _role = WorkstreamRole.None;
+        _reading = Reading();
         _notices.Clear();
         _diagramFaults = null;
     }
@@ -43,8 +50,8 @@ public class ReportDeskTests
     [TearDown]
     public void TearDown() => Directory.Delete(_folder, recursive: true);
 
-    private static ProjectFileReading Reading() => ProjectFileReader.Read("p", TestProjectsFolder.ProjectText("P", body:
-        "## Phase 1: Easy (Under way)\n\n### Objective 1.1: Plan (Under way)\n- [ ] One.\n\n**Pipeline:** freeform\n" + Table
+    private static ProjectFileReading Reading(string criterion = "- [ ] One.") => ProjectFileReader.Read("p", TestProjectsFolder.ProjectText("P", body:
+        $"## Phase 1: Easy (Under way)\n\n### Objective 1.1: Plan (Under way)\n{criterion}\n\n**Pipeline:** freeform\n" + Table
         + "| first | first | nigel/first | Theseus |\n| second | second | nigel/second | Theseus |\n"));
 
     private static Link Report(string from) =>
@@ -81,7 +88,9 @@ public class ReportDeskTests
         CheckStepOf = key => _coding ? new CheckStepFacts(key, key, key, _folder, string.Empty, string.Empty, Nine) : null,
         ChecksConverged = _ => _converged,
         MemberOf = key => new ProjectMember("p", key),
-        ReadingOf = _ => Reading(),
+        ReadingOf = _ => _reading,
+        IsRunning = _running.Contains,
+        RoleOf = _ => _role,
     }, new SentBackBook(Path.Combine(_folder, "sent-back.json")));
 
     [Test]
@@ -150,6 +159,57 @@ public class ReportDeskTests
 
         Assert.That(_acceptedBetween, Is.EqualTo(new[] { "lk-first" }));
     }
+
+    [Test]
+    public void AnAcceptedReport_StartsItsCardAgain_WhileItsObjectiveHasCriteriaLeft()
+    {
+        Desk().Confirmed(AcceptedByTheUser());
+
+        Assert.That(_delivered, Is.EqualTo(new[]
+        {
+            ("first", "The user accepted your report. Objective 1.1 still has unticked criteria, and no other card is working on it: carry on from your handover."),
+        }));
+    }
+
+    [Test]
+    public void AnAcceptedReport_StartsNothing_WhileAnotherCardOfItsObjectiveRuns()
+    {
+        _running.Add("second");
+
+        Desk().Confirmed(AcceptedByTheUser());
+
+        Assert.That(_delivered, Is.Empty);
+    }
+
+    [Test]
+    public void AnAcceptedReport_StartsNothing_WhenItsObjectiveHasNothingLeft()
+    {
+        _reading = Reading("- [x] One.\n  - Evidence: seen");
+
+        Desk().Confirmed(AcceptedByTheUser());
+
+        Assert.That(_delivered, Is.Empty);
+    }
+
+    [Test]
+    public void AReportTheseusAcceptedBetweenSteps_StartsNothing()
+    {
+        Desk().Confirmed(AcceptedByTheUser() with { SatisfiedBy = LinkBook.AcceptedBetweenSteps });
+
+        Assert.That(_delivered, Is.Empty, "the next step is another card's");
+    }
+
+    [Test]
+    public void AnAcceptedVerifiersReport_StartsNothing()
+    {
+        _role = WorkstreamRole.Verifier;
+
+        Desk().Confirmed(AcceptedByTheUser());
+
+        Assert.That(_delivered, Is.Empty, "its job ends with its report");
+    }
+
+    private static Link AcceptedByTheUser() => Report("first") with { SatisfiedUtc = Nine, SatisfiedBy = "board" };
 
     [Test]
     public void TheFinishedReport_IsLeftForTheUser()

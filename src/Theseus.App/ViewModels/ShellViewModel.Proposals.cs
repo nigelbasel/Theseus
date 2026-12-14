@@ -53,12 +53,8 @@ public sealed partial class ShellViewModel
     /// Creates the card for a proposal its session approved when the owner told it to, as Approve in the proposal window does
     /// (0.3), whether or not the composer is open: nothing typed there is touched.
     /// </summary>
-    public Theseus.Model.Proposals.ProposalApproval ApproveFromSession(Theseus.Model.Proposals.WorkstreamProposal proposal, bool startNow)
-    {
-        ArgumentNullException.ThrowIfNull(proposal);
-
-        return Approve(proposal, startNow);
-    }
+    public Theseus.Model.Proposals.ProposalApproval ApproveFromSession(Theseus.Model.Proposals.WorkstreamProposal proposal, bool startNow) =>
+        Approve(proposal ?? throw new ArgumentNullException(nameof(proposal)), startNow);
 
     /// <summary>
     /// Makes the card a project's session proposed, without the owner's approval (sessions-run-the-project item 1): the
@@ -68,7 +64,7 @@ public sealed partial class ShellViewModel
     {
         ArgumentNullException.ThrowIfNull(proposal);
 
-        if (Board.Card(proposal.RequesterKey) is not { Workstream.Project: { } project })
+        if (ProposersProject(proposal.RequesterKey) is not { } project)
         {
             return Theseus.Model.Proposals.ProposalApproval.Refused($"{proposal.RequesterKey} is not in a project, so its proposals wait for the user.");
         }
@@ -115,6 +111,9 @@ public sealed partial class ShellViewModel
                 ? $"{parent.Workstream.WorkingDirectory}, {parent.Title}'s working directory, is not there"
                 : WhyCannotApprove(proposal);
 
+    // The project files place a card before the board does, so they are asked first.
+    private string? ProposersProject(string requesterKey) => MemberOf(requesterKey)?.Project ?? Board.Card(requesterKey)?.Workstream.Project;
+
     private static string? ReadBrief(string path)
     {
         try
@@ -136,7 +135,7 @@ public sealed partial class ShellViewModel
     /// its file, and the file must read.
     /// </summary>
     private string? WhyCannotApprove(Theseus.Model.Proposals.WorkstreamProposal proposal) =>
-        Board.Card(proposal.RequesterKey) is not { Workstream.Project: { } project }
+        ProposersProject(proposal.RequesterKey) is not { } project
             ? null
             : Readable(project) is { File: { } file } reading
                 ? ProposalRow.WhyNot(file, proposal.Request)
@@ -144,9 +143,6 @@ public sealed partial class ShellViewModel
                 : $"{project}'s project.md does not read, so its row cannot be written. Update it first.";
 
     /// <summary>A proposal the owner rejected on the board: its proposer is told, with his note (1.1e AC 27a).</summary>
-    public void ProposalRejected(Theseus.Model.Proposals.WorkstreamProposal proposal, string? note)
-    {
-        ArgumentNullException.ThrowIfNull(proposal);
-        Tell(Board.Card(proposal.RequesterKey), OwnerEvents.Rejected(proposal.Request.Title, note));
-    }
+    public void ProposalRejected(Theseus.Model.Proposals.WorkstreamProposal proposal, string? note) =>
+        Tell(Board.Card((proposal ?? throw new ArgumentNullException(nameof(proposal))).RequesterKey), OwnerEvents.Rejected(proposal.Request.Title, note));
 }

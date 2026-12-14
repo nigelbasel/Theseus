@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Markdown;
 using Theseus.Model.Projects;
@@ -132,35 +133,60 @@ public sealed class ReportDesk
         }
     }
 
-    /// <summary>
-    /// A report was accepted: an objective's finished report ticks what it delivered, and marks the objective Done once
-    /// every criterion is ticked.
-    /// </summary>
     public void Confirmed(Link link)
     {
         ArgumentNullException.ThrowIfNull(link);
 
-        if (link.Kind != LinkKind.ReportsBack || link.LatestReport is not { } report || PlaceOf(link.From) is not { } place
-            || place.Objective is not { } objective || !_gate.IsFinished(link, objective, _shell.Links())
-            || Read(report.Document) is not { } text)
+        if (link.Kind != LinkKind.ReportsBack || link.LatestReport is not { } report || PlaceOf(link.From) is not { Objective: { } objective } place)
         {
             return;
         }
 
+        int left = objective.Criteria.Count - objective.TickedCount;
+        List<string> said = [];
+
+        if (_gate.IsFinished(link, objective, _shell.Links()) && Read(report.Document) is { } text)
+        {
+            (string ticked, int? notTicked) = TickFinished(place.Project, objective, report.Document, text);
+            said.Add(ticked);
+            left = notTicked ?? left;
+        }
+
+        if (left > 0 && IsToCarryOn(link, objective))
+        {
+            said.Add(_shell.Deliver(link.From,
+                $"The user accepted your report. Objective {objective.Number} still has unticked criteria, and no other card is working on it: carry on from your handover."));
+        }
+
+        if (said.Count > 0)
+        {
+            _shell.Notice(string.Join(" ", said));
+        }
+    }
+
+    private (string Said, int? NotTicked) TickFinished(string project, ProjectObjective objective, string document, string text)
+    {
         try
         {
             FinishedReportOutcome outcome = new AcceptFinishedReport(_shell.WriteProjectFile, _shell.PieceEvents())
-                .Accepted(place.Project, objective.Number, report.Document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime));
+                .Accepted(project, objective.Number, document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime));
             string ticked = outcome.Ticks.Ticked.Count.ToString(CultureInfo.InvariantCulture);
-            _shell.Notice(outcome.IsDone
+
+            return (outcome.IsDone
                 ? $"Objective {objective.Number} is Done; {ticked} of its criteria ticked from the report."
-                : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.");
+                : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.",
+                outcome.NotTicked);
         }
         catch (ProjectEditRefusedException refused)
         {
-            _shell.Notice($"The report was accepted, but objective {objective.Number} could not be marked Done: {refused.Message}");
+            return ($"The report was accepted, but objective {objective.Number} could not be marked Done: {refused.Message}", null);
         }
     }
+
+    private bool IsToCarryOn(Link link, ProjectObjective objective) =>
+        link.SatisfiedBy != LinkBook.AcceptedBetweenSteps
+        && _shell.RoleOf(link.From) == WorkstreamRole.None
+        && !objective.Workstreams.Any(row => !Same(row.Workstream, link.From) && _shell.IsRunning(row.Workstream));
 
     /// <summary>Sends a spec or rule back to the card that wrote it; what was done, for the window.</summary>
     public string SendBackSpec(SpecAtGate spec, string reason)

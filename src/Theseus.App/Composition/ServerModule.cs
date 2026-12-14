@@ -53,6 +53,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
 
         mcpHandler.MemberOf = shell.MemberOf;
         mcpHandler.ProjectRead = project => shell.ProjectReadingOf(project) is not null;
+        mcpHandler.ProjectsRead = () => shell.ProjectsHaveBeenRead;
         mcpHandler.ProposalProjectOf = project => shell.ProjectReadingOf(project)?.Folder is { } home
             ? new Theseus.Model.Proposals.ProposalProject(Path.Combine(home, "work"),
                 Theseus.Model.Projects.ProjectBranchRules.GrantedPrimary(project, settings.Read().ProjectBranchRules,
@@ -162,6 +163,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 {
                     ChecksAsked = key => checks.Asked(key, onlyIfNeverChecked: false),
                     Told = TellOnBoard,
+                    ProjectsRead = () => shell.ProjectsHaveBeenRead,
                 },
                 create: (proposal, startNow) => dispatcher.InvokeAsync(() => shell.CreateForSession(proposal, startNow)).Task,
                 askOwner: new Theseus.Model.Mcp.AskOwnerTool(shell.Questions, () => DateTimeOffset.UtcNow,

@@ -11,9 +11,17 @@ internal sealed class TextBlockPiece(TextBlock block) : TextPiece(block)
 
     public override int IndexAt(Point inElement)
     {
-        TextPointer? position = block.GetPositionFromPoint(inElement, snapToText: true);
+        try
+        {
+            TextPointer? position = block.GetPositionFromPoint(inElement, snapToText: true);
 
-        return position is null ? 0 : new TextRange(block.ContentStart, position).Text.Length;
+            return position is null ? 0 : new TextRange(block.ContentStart, position).Text.Length;
+        }
+        catch (ArgumentException)
+        {
+            // WPF throws for a point at or past the ellipsis of shortened text.
+            return Text.Length;
+        }
     }
 
     protected override Rect CaretAt(int index) =>

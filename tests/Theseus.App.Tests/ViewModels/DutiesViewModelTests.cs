@@ -66,6 +66,19 @@ public class DutiesViewModelTests
     }
 
     [Test]
+    public void RunNow_OnADutyTheSchedulerSkips_SaysItWasNotRunAndWhy()
+    {
+        DutiesViewModel model = new(new DutiesActions(_book, key => key == "card" ? "Card" : key, (card, text) => _recorded.Add(text), _ => false,
+            _ => true, [("card", "Card")], () => _book.Skipped(_book.Find("card", "Live check")!.Id, "Project X is stopped: Let it run to run it"),
+            (_, _) => []), "the board", _ => true);
+        model.Rows.Single().IsTicked = true;
+
+        model.RunNowCommand.Execute(null);
+
+        Assert.That(model.Notice, Is.EqualTo("Run now: Live check was not run: Project X is stopped: Let it run to run it."));
+    }
+
+    [Test]
     public void Resume_ResumesIt_AndSaysSo()
     {
         DutiesViewModel model = Model();

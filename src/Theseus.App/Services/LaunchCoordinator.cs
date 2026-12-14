@@ -356,7 +356,6 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     /// <summary>The modes cards run in, their objectives' included; null takes each card's own, its project's or its role's.</summary>
     public ObjectiveRunModes? RunModes { get; set; }
 
-    /// <summary>The mode the card runs in from its next start.</summary>
     public RunMode RunModeOf(Workstream workstream) =>
         RunModes?.For(workstream) ?? RunModeChoice.For(workstream, _settings.Read().ProjectRunModes);
 
