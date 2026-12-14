@@ -24,6 +24,9 @@ public class NoNulRedirectGuardTests
     [TestCase("cmd /c \"dir >nul\"")]
     [TestCase("cat > run.cmd <<'EOF'\ndir >nul\nEOF")]
     [TestCase("ls nul.txt")]
+    [TestCase("cmd /c \"echo a && echo b >nul\"")]
+    [TestCase("git commit -m \"no 2>nul here\"")]
+    [TestCase("echo 'a >nul' && ls")]
     public void EverythingElse_Passes(string command)
     {
         Assert.That(_guard.Decision("Bash", command), Is.Null);

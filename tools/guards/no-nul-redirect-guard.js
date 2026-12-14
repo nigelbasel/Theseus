@@ -2,8 +2,9 @@
 // In cmd and PowerShell `nul` is the null device, but on Windows the Bash tool runs Git Bash, where `nul` is an ordinary
 // file name: MSYS creates a real file called `nul` that Windows then cannot delete or rename normally.
 //
-// Not refused: `>nul` inside a `cmd /c ...` command, which cmd handles correctly, and inside heredoc bodies, the text
-// of a .cmd or .bat file being written, where `>nul` is right.
+// Not refused: `>nul` inside quoted text, which is an argument rather than a redirect (a `cmd /c "..."` command line, or
+// a commit message); after an unquoted `cmd /c`, which cmd handles correctly; and inside heredoc bodies, the text of a
+// .cmd or .bat file being written, where `>nul` is right.
 const REDIRECT_TO_NUL = /(?:[0-9]|&)?>>?[ \t]*nul(?![A-Za-z0-9_.\-/\\])/i;
 const CMD_INVOCATION = /(^|[\s;&|(])cmd(\.exe)?\s+(\/|\/\/)[cCkK]\b/;
 
@@ -27,8 +28,12 @@ function withoutHeredocBodies(command) {
     return kept.join('\n');
 }
 
+function withoutQuotedText(command) {
+    return command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
+}
+
 function offendingSegment(command) {
-    const scanned = withoutHeredocBodies(command);
+    const scanned = withoutQuotedText(withoutHeredocBodies(command));
     for (const segment of scanned.split(/\n|;|&&|\|\|/)) {
         if (CMD_INVOCATION.test(segment)) {
             continue;
