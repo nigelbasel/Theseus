@@ -22,9 +22,24 @@ public sealed class MethodModule(StartupState startup)
     /// <summary>The application resource holding the command that opens the Method window.</summary>
     public const string OpenKey = "OpenMethodWindow";
 
-    private const string PluginName = "agentic-factory";
-
     private MethodWindow? _window;
+
+    /// <summary>
+    /// Where the method is found, and the method files Theseus applies from it: the Method folder setting, else the
+    /// installed plugin Options names, else the copy built in.
+    /// </summary>
+    public void Register(IServiceCollection services)
+    {
+        services.AddSingleton(provider =>
+        {
+            SettingsStore settings = provider.GetRequiredService<SettingsStore>();
+
+            return new MethodFolder(() => settings.Read().MethodFolder,
+                () => InstalledPlugins.Read(startup.Folders.ClaudeConfig)
+                    .FirstOrDefault(plugin => plugin.Name == new MethodMarketplace(settings.Read()).Plugin)?.InstallPath);
+        });
+        services.AddSingleton(provider => new MethodInUse(provider.GetRequiredService<MethodFolder>(), new MethodFolderText(), new BuiltInMethod()));
+    }
 
     /// <summary>Builds the window's model and puts its open command where the main window finds it.</summary>
     public void Wire(IServiceProvider services)
@@ -34,8 +49,7 @@ public sealed class MethodModule(StartupState startup)
         MethodFolderWatcher watcher = new MethodFolderWatcher(TimeSpan.FromMilliseconds(400));
 
         MethodViewModel model = new MethodViewModel(
-            new MethodFolder(() => settings.Read().MethodFolder,
-                () => InstalledPlugins.Read(startup.Folders.ClaudeConfig).FirstOrDefault(plugin => plugin.Name == PluginName)?.InstallPath),
+            services.GetRequiredService<MethodFolder>(),
             new MethodReading(new MethodFolderFiles()),
             watcher,
             new WpfUiDispatcher(startup.Dispatcher),

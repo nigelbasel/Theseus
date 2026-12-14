@@ -35,7 +35,7 @@ public class ProjectUpdateTests
     [Test]
     public void TheUpdatersPrompt_NamesTheFileItsProblemAndTheShape_AndKeepsItToTheShape()
     {
-        ProjectUpdaterCard updater = ProjectUpdaterCard.For("bym", @"<projects>ym", Problem + ".", ProjectStarter.ShapeText());
+        ProjectUpdaterCard updater = ProjectUpdaterCard.For("bym", @"<projects>ym", Problem + ".", ProjectStarter.ShapeText(new Theseus.Model.Method.BuiltInMethod().Read("method/project.md")));
 
         Assert.That(updater.Title, Is.EqualTo("Update the project file of bym"));
         Assert.That(updater.WorkingDirectory, Is.EqualTo(@"<projects>ym"));
@@ -48,7 +48,7 @@ public class ProjectUpdateTests
     [Test]
     public void TheShape_IsTheMethodsDescription_WithWhatIsReadAndTheRules_NotTheGates()
     {
-        string shape = ProjectStarter.ShapeText();
+        string shape = ProjectStarter.ShapeText(new Theseus.Model.Method.BuiltInMethod().Read("method/project.md"));
 
         Assert.That(shape, Does.StartWith("## Shape").And.Contain("## What is read").And.Contain("## Rules").And.Contain("**Pipeline:**"));
         Assert.That(shape, Does.Not.Contain("## The owner's gates"));

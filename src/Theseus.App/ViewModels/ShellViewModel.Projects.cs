@@ -339,7 +339,7 @@ public sealed partial class ShellViewModel
         }
 
         string problem = ProblemOf(reading);
-        ProjectUpdaterCard updater = ProjectUpdaterCard.For(name, folder, problem, ProjectStarter.ShapeText());
+        ProjectUpdaterCard updater = ProjectUpdaterCard.For(name, folder, problem, ProjectStarter.ShapeText(_stores.Method.ProjectFormat));
         WorkstreamCardViewModel? earlier = UpdaterOf(reading);
         string key = earlier?.Key ?? WorkstreamKey.Unique(updater.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
 
@@ -939,7 +939,7 @@ public sealed partial class ShellViewModel
 
         try
         {
-            string home = ProjectStarter.Start(folder, details);
+            string home = ProjectStarter.Start(folder, details, _stores.Method.StarterProject);
             TheseusLog.Information("Started project {Project} in {Folder}", details.Name, home);
             Notice = $"Started project {details.Name} in {home}. Its project card is on the board.";
             _grantSaid = GrantAtStart(details);

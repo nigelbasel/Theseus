@@ -22,6 +22,7 @@ public sealed class FirstRunViewModel : ObservableObject
     private int _index;
     private bool _isOpen;
     private string _hookResult = string.Empty;
+    private MethodPluginViewModel? _methodPlugin;
 
     /// <summary>Creates the setup.</summary>
     /// <param name="settings">Where the folders and the done flag are kept.</param>
@@ -196,8 +197,29 @@ public sealed class FirstRunViewModel : ObservableObject
         private set => Set(ref _hookResult, value);
     }
 
-    /// <summary>What was found of each tool, as the setup opened.</summary>
+    /// <summary>What was found of each tool, as the setup opened or since the plugin was installed.</summary>
     public IReadOnlyList<ToolFinding> Tools => _tools;
+
+    /// <summary>
+    /// The tools step's marketplace and plugin, and its offer to install the plugin; null leaves them out. Set by the app,
+    /// shared with Options.
+    /// </summary>
+    public MethodPluginViewModel? MethodPlugin
+    {
+        get => _methodPlugin;
+        set
+        {
+            _methodPlugin = value;
+
+            if (value is not null)
+            {
+                value.Installed = () => _ = ReadToolsAgain();
+            }
+        }
+    }
+
+    /// <summary>Runs the tools check away from the window's thread. Set by the app; a test leaves it running in place.</summary>
+    public Func<Func<IReadOnlyList<ToolFinding>>, Task<IReadOnlyList<ToolFinding>>> OffThread { get; set; } = check => Task.FromResult(check());
 
     /// <summary>Opens on the steps still missing.</summary>
     public void Open() => Open(null);
@@ -249,6 +271,12 @@ public sealed class FirstRunViewModel : ObservableObject
             IsOpen = true;
             ShowWindow?.Invoke();
         }
+    }
+
+    private async Task ReadToolsAgain()
+    {
+        _tools = await OffThread(_checkTools);
+        Raise(nameof(Tools));
     }
 
     private void Close()

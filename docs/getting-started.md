@@ -46,6 +46,11 @@ Or, inside a Claude Code session, `/plugin marketplace add nigelbasel/Theseus`, 
 
 To install from a branch other than the default one, add it after a `#`: `nigelbasel/Theseus#<branch>`.
 
+**With Theseus**, Tools › Set up Theseus… does this for you: its tools step shows these two commands and runs them only
+if you agree. If your team publishes its own method, set **Method marketplace** (what `claude plugin marketplace add`
+takes, such as `owner/repo`) and **Method plugin** (the plugin's name in it) there or in Options › Folders first; left
+empty, they are this marketplace and `agentic-factory`. Theseus then reads the method from that plugin.
+
 The plugin is installed for you (user scope), so it is in every session you start. Hooks load when a session starts:
 start a new session after installing. `claude plugin update agentic-factory` brings it up to date, and
 `claude plugin disable agentic-factory` turns it off.

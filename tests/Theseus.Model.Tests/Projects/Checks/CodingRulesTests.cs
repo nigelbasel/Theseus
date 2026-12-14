@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Theseus.Model.Method;
 using Theseus.Model.Projects;
 using Theseus.Tests.Architecture;
 
@@ -43,13 +44,13 @@ public class CodingRulesTests
     [Test]
     public void TheBuild_ShipsTheRulesFileAsItIsInTheKit()
     {
-        Assert.That(new CodingRules().Text, Is.EqualTo(RulesFile.ReplaceLineEndings().Trim()));
+        Assert.That(new BuiltInMethod().Read("method/coding-rules.md"), Is.EqualTo(RulesFile));
     }
 
     [Test]
     public void EveryReview_IsGivenEveryRule()
     {
-        string brief = new ReviewBrief("Build the login", @"C:\home\work\login", "main", 1, []).Text;
+        string brief = new ReviewBrief("Build the login", @"C:\home\work\login", "main", 1, [], RulesFile.ReplaceLineEndings().Trim()).Text;
 
         Assert.That(Headings.Where(heading => !brief.Contains($"## {heading}", StringComparison.Ordinal)), Is.Empty);
     }

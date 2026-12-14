@@ -1,3 +1,4 @@
+using Theseus.Model.Instructions;
 using Theseus.Model.Setup;
 
 namespace Theseus.Tests.Setup;
@@ -13,7 +14,7 @@ public class ToolsCheckTests
             ToolsCheck.Node => node,
             ToolsCheck.Git => git,
             _ => null,
-        }, () => plugin).Run();
+        }, () => plugin ? [new InstalledPlugin("agentic-factory", @"C:\plugins\agentic-factory")] : [], "agentic-factory").Run();
 
     [Test]
     public void EverythingInPlace_ReadsAsFourGoodLines()
