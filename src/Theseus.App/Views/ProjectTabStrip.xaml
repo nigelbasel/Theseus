@@ -55,12 +55,12 @@
                                       ToolTip="{Binding Standing.Hold}" />
                             <MenuItem Header="_Start the project" Command="{Binding StartCommand}"
                                       ToolTip="Start the cards that were running when it was stopped, and its duties and queue." />
-                            <MenuItem Header="S_top the project" Command="{Binding StopCommand}"
+                            <MenuItem Header="S_top the project…" Command="{Binding StopCommand}"
                                       ToolTip="Ask its running cards to hand over and stop, pause its duties and queue, and release their locks once they have stopped." />
                             <Separator />
-                            <MenuItem Header="_Close project" Command="{Binding CloseCommand}"
+                            <MenuItem Header="_Close project…" Command="{Binding CloseCommand}"
                                       ToolTip="Stop its cards after their handover, pause its duties and queue, and put it under Archived until you reopen it." />
-                            <MenuItem Header="_Archive project" Command="{Binding ArchiveCommand}"
+                            <MenuItem Header="_Archive project…" Command="{Binding ArchiveCommand}"
                                       ToolTip="As Close, and archive its cards too. project.md and its records stay where they are." />
                         </ContextMenu>
                     </Setter.Value>

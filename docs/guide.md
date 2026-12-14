@@ -370,7 +370,7 @@ runs. A card you stop this way says **Stopped by you**, and nothing in the proje
 
 **To put a project away**, use **Close project**, which asks every running card to hand over, pauses its duties and
 takes it off the board. **Archive project** does the same and archives its cards too. Both keep `project.md` and every
-record. **View > Archive** lists closed and archived projects, with **Reopen**.
+record. **View > Show archived cards** lists closed and archived projects, with **Reopen**.
 
 ## Accept or send back a spec
 

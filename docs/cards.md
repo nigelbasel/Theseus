@@ -116,7 +116,7 @@ A project card's menu also has **Tags**, **Open project.md**, **Add objective…
 **Duties…**, **Close project**, **Archive project** and **Project properties**. **Close project** asks each running card
 to hand over and stop, pauses the project's duties and queue, and takes the project off the board and out of the
 project tabs. **Archive project** does the same and archives its cards too; `project.md` and its records stay where
-they are. A closed or archived project shows only in **View > Archive**, marked Closed or Archived, with **Reopen**,
+they are. A closed or archived project shows only in **View > Show archived cards**, marked Closed or Archived, with **Reopen**,
 which puts it back as it was, with its duties, its queue and its cards. Nothing starts.
 
 ## The buttons on a card

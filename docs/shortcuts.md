@@ -138,7 +138,7 @@ while Delete asks, and **Esc** keeps the card.
 | Group by > Rows by none | Alt+V, G, N |
 | Group by > Project by rounds and work | Alt+V, G, R |
 | Group by > Project by objectives only | Alt+V, G, B |
-| Archive | Alt+V, A |
+| Show archived cards | Alt+V, A |
 | Show all cards | Alt+V, H |
 | Show only projects | Alt+V, P |
 | Show only workstreams | Alt+V, W |

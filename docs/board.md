@@ -135,7 +135,7 @@ everything again. The first and third are also on the toolbar.
 
 ## The archive
 
-**View > Archive** shows what has been put away instead of the working cards. Archiving takes a workstream off the
+**View > Show archived cards** shows what has been put away instead of the working cards. Archiving takes a workstream off the
 board without losing anything: its plan, notes and history stay. **Workstream > Restore selected** puts the selected
 cards back. A closed or archived project is listed under **Archived** as well; see
 [The project view](project-view.md).
@@ -200,7 +200,7 @@ listed in [Keyboard shortcuts](shortcuts.md).
 |---|---|
 | File | New project, New workstream, Time, Day report, Morning standup, Exit |
 | Edit | Select all, Select live, Invert selection, Unselect all, Find cards, Find next, Find previous, Properties |
-| View | The three panels; Group by (columns, rows, and how a project's tab is laid out); Archive; Show all cards, only projects, only workstreams, or just active cards; All projects layout (show closed projects, fold and unfold all rows, reset columns, collapse, expand or show the details of every card); folding; Make lanes even; Toolbar and Status bar; Refresh |
+| View | The three panels; Group by (columns, rows, and how a project's tab is laid out); Show archived cards; Show all cards, only projects, only workstreams, or just active cards; All projects layout (show closed projects, fold and unfold all rows, reset columns, collapse, expand or show the details of every card); folding; Make lanes even; Toolbar and Status bar; Refresh |
 | Go | Back and Forward, then Board, All projects and Open project: the places Theseus shows |
 | Workstream | Start and Stop the selected cards, mark them paused or blocked or clear the marks, Independent check, Archive and Restore the selected cards |
 | Project | Start the project, Stop the project, Focus lead session, View spec and Accept spec (for a spec waiting on you in the open project), New workstream in this project, Close project, Archive project, Properties: the open project's commands |

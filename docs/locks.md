@@ -101,7 +101,7 @@ panel.
 Each resource folds to one line: its name and its state, such as *free*, *held by 2 · 3 waiting* or
 *1 deadlock stopped*. Select a line, or press Right on it, to unfold its holds, its queue and what you can
 do; Left folds it again. The queue under a resource folds on its own, so a long one can be put away. The
-sections below the resources fold the same way. **Expand all** and **Collapse all** at the top of the
+sections below the resources fold the same way. **Unfold all** and **Fold all** at the top of the
 panel open or fold everything, and the panel remembers what you left open.
 
 A hold taken by a session that has been idle for 30 minutes, or whose session has gone, shows amber

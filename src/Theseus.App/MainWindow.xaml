@@ -1815,7 +1815,7 @@
                               controls:OffReason.Text="No project is open." />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Archive" Style="{StaticResource BoardOnlyItem}" IsCheckable="True" IsChecked="{Binding Board.ShowArchived, Mode=TwoWay}"
+                <MenuItem Header="Show _archived cards" Style="{StaticResource BoardOnlyItem}" IsCheckable="True" IsChecked="{Binding Board.ShowArchived, Mode=TwoWay}"
                           ToolTip="Show what has been put away instead of what is being worked on." />
                 <Separator />
                 <MenuItem Header="S_how all cards" Style="{StaticResource BoardOnlyRadio}" IsCheckable="True"
@@ -1860,7 +1860,7 @@
                 <MenuItem Header="Fold cards with _no session" Command="{Binding CollapseInactiveCommand}" Style="{StaticResource BoardOnlyItem}"
                           Tag="Fold every card with no session down to its title."
                           controls:OffReason.Text="{Binding CollapseInactiveCommand.WhyNot}">
-                    <MenuItem.Icon><controls:GlyphText Text="&#xF165;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
+                    <MenuItem.Icon><controls:GlyphText Text="&#xE708;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Fol_d all cards" Command="{Binding FoldAllCommand}" Style="{StaticResource BoardOnlyItem}"
                           Tag="Fold every card down to its title." controls:OffReason.Text="No card is open to fold." />
@@ -2155,7 +2155,8 @@
 
                     <Separator />
 
-                    <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF165;" Tag="Fold cards with no session"
+                    <!-- Quiet hours' moon, not the fold glyph: it folds only the cards with nothing running. -->
+                    <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE708;" Tag="Fold cards with no session"
                             AutomationProperties.Name="Fold cards with no session" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"
                             Command="{Binding CollapseInactiveCommand}" controls:OffReason.Text="{Binding CollapseInactiveCommand.WhyNot}" />
                     <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF164;" Tag="Unfold all cards"
@@ -3229,12 +3230,11 @@
                                      ToolTip="Everything a session is waiting on you for." Command="{Binding Chains.ShowWaitingTabCommand}" />
                     </controls:SelectorGroup>
                     <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                        <!-- Expand all and Collapse all, with the Chains panel's glyphs. -->
-                        <Button x:Name="LocksCollapseAll" Style="{StaticResource PanelIcon}" Content="&#xF165;" Margin="0,0,4,0"
-                                ToolTip="Collapse all: show only the lock names." AutomationProperties.Name="Collapse all"
+                        <Button x:Name="LocksFoldAll" Style="{StaticResource PanelIcon}" Content="&#xF165;" Margin="0,0,4,0"
+                                ToolTip="Fold all: show only the lock names." AutomationProperties.Name="Fold all"
                                 Command="{Binding Locks.CollapseAllCommand}" />
-                        <Button x:Name="LocksExpandAll" Style="{StaticResource PanelIcon}" Content="&#xF164;" Margin="0,0,8,0"
-                                ToolTip="Expand all: show every lock's holds, queue and actions." AutomationProperties.Name="Expand all"
+                        <Button x:Name="LocksUnfoldAll" Style="{StaticResource PanelIcon}" Content="&#xF164;" Margin="0,0,8,0"
+                                ToolTip="Unfold all: show every lock's holds, queue and actions." AutomationProperties.Name="Unfold all"
                                 Command="{Binding Locks.ExpandAllCommand}" />
                         <Button Style="{StaticResource PanelIcon}" Content="&#xE897;" Margin="0,0,8,0"
                                 ToolTip="Locks help, in your browser" AutomationProperties.Name="Locks help"
@@ -4090,7 +4090,8 @@
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
-                        <Button Style="{StaticResource CommandButton}" Grid.Column="4" Content="Close"
+                        <Button x:Name="DrawerClose" Style="{StaticResource PanelIcon}" Grid.Column="4" Content="&#xE8BB;"
+                                ToolTip="Close Properties" AutomationProperties.Name="Close Properties"
                                 Command="{Binding Drawer.CloseCommand}" />
                     </Grid>
 
