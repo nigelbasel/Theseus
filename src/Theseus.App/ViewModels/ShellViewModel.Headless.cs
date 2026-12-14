@@ -265,7 +265,11 @@ public sealed partial class ShellViewModel
             return new RunRefused(refusal.Contains("Stopped at its limit", StringComparison.Ordinal) ? RefusalReason.BudgetReached : RefusalReason.CannotStart, refusal);
         }
 
-        Remember(workstream, sessionId);
+        if (Remember(workstream, sessionId) is { } unsaved)
+        {
+            Warn($"{workstream.Title}: {unsaved}");
+        }
+
         _notYetRegistered[sessionId] = _clock.UtcNow;
         RunCommands.Started(workstream.Key);
         SyncHeadless();

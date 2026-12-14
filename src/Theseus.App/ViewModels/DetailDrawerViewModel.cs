@@ -645,10 +645,9 @@ public sealed class DetailDrawerViewModel : ObservableObject
 
         string key = _card.Key;
 
-        if (_plans.TryRead(key) is { } plan && !string.Equals(plan.Title, Title, StringComparison.Ordinal))
-        {
-            _plans.Write(key, plan with { Title = Title, WrittenAt = DateTimeOffset.Now.ToString("s") });
-        }
+        _plans.Update(key, plan => string.Equals(plan.Title, Title, StringComparison.Ordinal)
+            ? plan
+            : plan with { Title = Title, WrittenAt = DateTimeOffset.Now.ToString("s") });
 
         Workstream held = IsPaused ? _card.Workstream.Pause() : _card.Workstream.Resume();
 
@@ -675,11 +674,13 @@ public sealed class DetailDrawerViewModel : ObservableObject
 
         string key = _card.Key;
 
-        SessionPlan plan = _plans.TryRead(key)
-                   ?? new SessionPlan(BoardOrder, Title, ColorHex, WorkingDirectory, [],
-                       _card.Workstream.LastSessionId, DateTimeOffset.Now.ToString("s"), Prompt);
+        if (_plans.TryRead(key) is null)
+        {
+            _plans.Write(key, new SessionPlan(BoardOrder, Title, ColorHex, WorkingDirectory, [],
+                _card.Workstream.LastSessionId, DateTimeOffset.Now.ToString("s"), Prompt));
+        }
 
-        _plans.Write(key, plan with
+        _plans.Update(key, plan => plan with
         {
             Cwd = WorkingDirectory,
             AddDirs = [.. AddDirectories],

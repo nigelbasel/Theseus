@@ -29,6 +29,29 @@ public class BoardStoreTests
     }
 
     [Test]
+    public void ADeferredBoard_IsReadAtOnce_AndReachesTheFileWhenFlushed()
+    {
+        BoardStore board = new(_path, durability: Durability.Deferred);
+
+        board.Write([Sidecar("contact-forms")]);
+        Assert.That(File.Exists(_path), Is.False);
+        Assert.That(board.Read(), Has.Count.EqualTo(1));
+        board.Flush();
+
+        Assert.That(_store.Read(), Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void ABoardWrittenAtOnce_IsInTheFile_EvenWhenItsChangesMayWait()
+    {
+        BoardStore board = new(_path, durability: Durability.Deferred);
+
+        new BoardWrittenAtOnce(board).Write([Sidecar("contact-forms")]);
+
+        Assert.That(_store.Read(), Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void Write_RoundTripsEverySidecarFieldIncludingSeveralJiraKeys()
     {
         WorkstreamSidecar sidecar = Sidecar("contact-forms") with { JiraKeys = ["PROJ-101", "API-202"], Tags = ["security", "waiting-on-dpo"] };

@@ -56,6 +56,74 @@ public sealed class ShellCharacterisationTests
     }
 
     [Test]
+    public void Start_RecordsTheNewSession_AsTheOneTheCardsPlanResumes()
+    {
+        _fixture.Card("alpha");
+        _fixture.Shell.Refresh();
+        WorkstreamCardViewModel card = _fixture.Shell.Board.Card("alpha")!;
+
+        _fixture.Shell.StartCardCommand.Execute(card);
+
+        Assert.That(_fixture.Plans.TryRead("alpha")?.ResumeSessionId, Is.EqualTo("00000000-0000-0000-0000-000000000001"));
+    }
+
+    [Test]
+    public void Start_OfACardWhosePlanCannotBeWritten_IsStillAStart_ThatOutlastsARefresh_AndSaysSo()
+    {
+        _fixture.Card("alpha", resumes: SessionA);
+        _fixture.Shell.Refresh();
+        WorkstreamCardViewModel card = _fixture.Shell.Board.Card("alpha")!;
+
+        using (new FileStream(_fixture.Plans.PathFor("alpha"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            _fixture.Shell.StartCardCommand.Execute(card);
+            string? notice = _fixture.Shell.Notice;
+            _fixture.Shell.Board.Refresh();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(_fixture.Shell.Board.Card("alpha")!.Workstream.LastSessionId, Is.EqualTo("00000000-0000-0000-0000-000000000001"));
+                Assert.That(_fixture.Shell.Board.Card("alpha")!.Run.StartFailure, Is.Null.Or.Empty);
+                Assert.That(notice, Does.StartWith("Started Card alpha.").And.Contain("plan"));
+            });
+        }
+
+        Assert.That(ResumedOnceRead, Is.EqualTo("00000000-0000-0000-0000-000000000001").After(8000, 50));
+    }
+
+    [Test]
+    public void Adopt_ByACardWhosePlanCannotBeWritten_FollowsTheSession_AndSaysSo()
+    {
+        const string running = "a1b2c3d4-0000-4000-8000-000000000002";
+        _fixture.Card("alpha", resumes: SessionA);
+        _fixture.Live(running, "idle", Nine.AddMinutes(-10));
+        _fixture.Shell.Refresh();
+        AdoptTarget target = _fixture.Shell.Sessions.Find(running)!.AdoptTargets.Single(each => each.Title == "Card alpha");
+
+        using (new FileStream(_fixture.Plans.PathFor("alpha"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            target.Command.Execute(null);
+            string? notice = _fixture.Shell.Notice;
+            _fixture.Shell.Board.Refresh();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(notice, Does.StartWith("Card alpha now follows").And.Contain("plan file could not be updated"));
+                Assert.That(_fixture.Shell.Board.Card("alpha")!.Workstream.LastSessionId, Is.EqualTo(running));
+            });
+        }
+
+        Assert.That(ResumedOnceRead, Is.EqualTo(running).After(8000, 50));
+    }
+
+    private string? ResumedOnceRead()
+    {
+        _fixture.Shell.Board.Refresh();
+
+        return _fixture.Plans.TryRead("alpha")?.ResumeSessionId;
+    }
+
+    [Test]
     public void Stop_OfABusySession_LeavesAStopRequestForItsNextTurn_AndSaysSo()
     {
         _fixture.InstallHook();

@@ -306,8 +306,9 @@ Each repository declares how fresh its data is:
 
 And how durable each write is:
 
-- **Durable** (everything except layout): written before the call returns; a failure undoes the change and refuses it.
-- **Deferred** (board layout and window positions only): coalesced for at most 500 ms, retried on failure, and flushed
+- **Durable** (everything except the board file): written before the call returns; a failure undoes the change and refuses it.
+- **Deferred** (`board.json`, which every board command saves): coalesced for at most 500 ms on a pool thread, retried on
+  failure, and flushed
   when Windows ends the session or the main window closes.
 
 Saves never run on the UI thread. An unreadable file is never read as empty.

@@ -12,13 +12,21 @@ public sealed class ResourceTable
 
     public const string DockerBuild = "docker-build";
 
+    public const string Memory = "memory";
+
+    private const int ManyAtOnce = 1000;
+
+    private static readonly ResourceRule MemoryRow =
+        new(Memory, ManyAtOnce, [], "Runs that wait only for free memory; any number run at once.");
+
     private readonly IReadOnlyList<ResourceRule> _rules;
 
     public ResourceTable(IEnumerable<ResourceRule> rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
 
-        _rules = [.. rules
+        // A table saved before this resource was known would otherwise hold every run that claims it alone.
+        _rules = [.. rules.Prepend(MemoryRow)
             .Select(rule => rule with
             {
                 Name = ResourceClaim.Name(rule.Name),

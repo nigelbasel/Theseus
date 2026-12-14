@@ -7,8 +7,9 @@ public interface IStopRequestStore
     /// Records a request for one session, replacing any it has not yet been given. A request still waiting from this
     /// run of the session keeps its first time; one from an earlier run (asked before
     /// <paramref name="sessionStartedUtc"/>) is reported as unfinished and replaced.
+    /// Whether it was written.
     /// </summary>
-    void Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null);
+    bool Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null);
 
     /// <summary>Withdraws an undelivered request. A request already given cannot be taken back.</summary>
     bool Cancel(string sessionId);
