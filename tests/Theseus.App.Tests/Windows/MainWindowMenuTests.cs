@@ -67,7 +67,7 @@ public partial class MainWindowMenuTests
 
     [Test]
     public void TheViewMenu_FollowsTheW26Map() =>
-        Assert.That(string.Concat(Items(TopLevel("_View")).Select(Key)), Is.EqualTo("SLCFGAHPWJYNDUMVTBR"),
+        Assert.That(string.Concat(Items(TopLevel("_View")).Select(Key)), Is.EqualTo("SLCFEGAHPWJYNDUMVTBR"),
             "W26's map, with J for Show just active cards and Y for All projects layout, every letter of All projects being taken; the places shown are on Go");
 
     [Test]
@@ -233,6 +233,26 @@ public partial class MainWindowMenuTests
         Assert.That(item.Attributes().Single(attribute => attribute.Name.LocalName == "OffReason.Text").Value,
             Is.EqualTo($"{{Binding ProjectMenu.{command}.WhyNot}}"));
     }
+
+    [TestCase("FoldAll")]
+    [TestCase("UnfoldAll")]
+    [TestCase("FoldChains")]
+    [TestCase("UnfoldChains")]
+    [TestCase("AddLink")]
+    [TestCase("FoldLocks")]
+    [TestCase("UnfoldLocks")]
+    public void TheViewMenu_HasTheCommandOnWhatIsShown_GreyedWithItsReason(string command)
+    {
+        XElement item = TopLevel("_View").Descendants(Presentation + "MenuItem")
+            .Single(element => (string?)element.Attribute("Command") == $"{{Binding ViewMenu.{command}}}");
+
+        Assert.That(item.Attributes().Single(attribute => attribute.Name.LocalName == "OffReason.Text").Value,
+            Is.EqualTo($"{{Binding ViewMenu.{command}.WhyNot}}"));
+    }
+
+    [Test]
+    public void TheViewMenu_HasAtMost25Items() =>
+        Assert.That(Items(TopLevel("_View")).Count(), Is.LessThanOrEqualTo(25));
 
     [Test]
     public void TheWorkstreamMenu_HasAtMost25Items_InGroupsOfSevenOrFewer()

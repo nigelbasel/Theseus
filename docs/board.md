@@ -130,7 +130,7 @@ Anything can be folded, and Theseus remembers what you folded when it restarts.
   count and how many have a session running; hover over it for both in words.
 
 **View > Fold cards with no session** folds every card that is not running, leaving live work full size. **View >
-Fold all cards** folds every card. **View > Unfold all cards** and **View > Unfold all rows and columns** open
+Fold all** folds every card. **View > Unfold all** and **View > Unfold all rows and columns** open
 everything again. The first and third are also on the toolbar.
 
 ## The archive
@@ -212,7 +212,7 @@ listed in [Keyboard shortcuts](shortcuts.md).
 
 The toolbar has, from the left: **New** (a workstream; on a project's tab, a workstream in that project), **New
 project**, and **Projects** or **Board**. Then, on the board, **Start**, **Stop** and **Archive** for the selected
-cards, and **Fold cards with no session** and **Unfold all cards**. On a project's tab the same places hold **Start the
+cards, and **Fold cards with no session** and **Unfold all**. On a project's tab the same places hold **Start the
 project**, **Stop the project…**, a **More** menu with Close, Archive and Properties, and **Fold all** and **Unfold
 all**. Then the three panel buttons, **Time**, **Morning standup**, **Arrange windows** and **Refresh**. **Refresh**
 (**F5**) reads the board again and checks for a new version. While it runs, the pointer shows it is busy, the status

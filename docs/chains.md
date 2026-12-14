@@ -29,7 +29,8 @@ on Chains.
 
 - **Ready**: cards whose inputs have arrived, so they can start. Nothing here starts a card.
 - **Chains**: the whole tree of linked cards, each card under the card that handed over to it. **Fold all** shows only
-  the first card of each chain; **Unfold all** shows every card.
+  the first card of each chain; **Unfold all** shows every card. Both, and **Add link…**, are also under **View > Side
+  panels**.
 
 **Find in chains** (**Ctrl+F** while the panel has the focus) finds cards by any part of a title, key, project, area,
 Jira key, tag, branch or repository; **Esc** clears it. **Filter ▾** (**Alt+Down** on it) keeps only part of the tree:

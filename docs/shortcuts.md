@@ -131,6 +131,7 @@ while Delete asks, and **Esc** keeps the card.
 | Locks panel | Alt+V, L, or F8 |
 | Chains panel | Alt+V, C, or F9 |
 | Waiting for you | Alt+V, F |
+| Side panels: Fold all chains, Unfold all chains, Add link…; Fold all locks, Unfold all locks | Alt+V, E, then F, U, A; L, C |
 | Group by > Columns by stage | Alt+V, G, T |
 | Group by > Columns by session state | Alt+V, G, S |
 | Group by > Rows by area | Alt+V, G, A |
@@ -153,8 +154,8 @@ while Delete asks, and **Esc** keeps the card.
 | All projects layout > Expand all cards | Alt+V, Y, E |
 | All projects layout > Show all details | Alt+V, Y, D |
 | Fold cards with no session | Alt+V, N |
-| Fold all cards | Alt+V, D |
-| Unfold all cards | Alt+V, U |
+| Fold all: the board's cards, or a project's pieces of work | Alt+V, D |
+| Unfold all: the board's cards, or a project's pieces of work | Alt+V, U |
 | Unfold all rows and columns | Alt+V, M |
 | Make lanes even | Alt+V, V |
 | Toolbar | Alt+V, T |

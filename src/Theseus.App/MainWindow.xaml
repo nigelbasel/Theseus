@@ -1802,6 +1802,20 @@
                           IsChecked="{Binding Chains.IsWaitingTabShown, Mode=TwoWay}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xEA8F;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
+                <!-- The side panels' own commands, in one submenu: the View menu keeps to 25 items (W33). -->
+                <MenuItem Header="Sid_e panels">
+                    <MenuItem Header="_Fold all chains" Command="{Binding ViewMenu.FoldChains}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Fold every chain in the Chains panel to its first card." controls:OffReason.Text="{Binding ViewMenu.FoldChains.WhyNot}" />
+                    <MenuItem Header="_Unfold all chains" Command="{Binding ViewMenu.UnfoldChains}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Open every chain in the Chains panel." controls:OffReason.Text="{Binding ViewMenu.UnfoldChains.WhyNot}" />
+                    <MenuItem Header="_Add link…" Command="{Binding ViewMenu.AddLink}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Link the card whose chain the Chains panel shows to another card." controls:OffReason.Text="{Binding ViewMenu.AddLink.WhyNot}" />
+                    <Separator />
+                    <MenuItem Header="Fold all _locks" Command="{Binding ViewMenu.FoldLocks}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Fold every lock in the Locks panel to its name." controls:OffReason.Text="{Binding ViewMenu.FoldLocks.WhyNot}" />
+                    <MenuItem Header="Unfold all lo_cks" Command="{Binding ViewMenu.UnfoldLocks}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Open every lock in the Locks panel." controls:OffReason.Text="{Binding ViewMenu.UnfoldLocks.WhyNot}" />
+                </MenuItem>
                 <Separator />
                 <!-- Columns by, Rows by and Group project by, as three radio sets in one submenu (W32, C12, C23, C25). -->
                 <MenuItem x:Name="GroupByMenu" Header="_Group by">
@@ -1878,10 +1892,13 @@
                           controls:OffReason.Text="{Binding CollapseInactiveCommand.WhyNot}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xE708;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Fol_d all cards" Command="{Binding FoldAllCommand}" Style="{StaticResource BoardOnlyItem}"
-                          Tag="Fold every card down to its title." controls:OffReason.Text="No card is open to fold." />
-                <MenuItem Header="_Unfold all cards" Command="{Binding ExpandAllCommand}" Style="{StaticResource BoardOnlyItem}"
-                          Tag="Open every folded card again." controls:OffReason.Text="{Binding ExpandAllCommand.WhyNot}">
+                <!-- What is shown: the board's cards, or the open project's pieces of work and headings. -->
+                <MenuItem Header="Fol_d all" Command="{Binding ViewMenu.FoldAll}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Fold every card, or every piece of work and heading in a project, down to its title."
+                          controls:OffReason.Text="{Binding ViewMenu.FoldAll.WhyNot}" />
+                <MenuItem Header="_Unfold all" Command="{Binding ViewMenu.UnfoldAll}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Open every folded card, or every piece of work and heading in a project, again."
+                          controls:OffReason.Text="{Binding ViewMenu.UnfoldAll.WhyNot}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xF164;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Unfold all rows and colu_mns" Command="{Binding UnfoldGridCommand}" Style="{StaticResource BoardOnlyItem}"
@@ -2281,10 +2298,10 @@
                     <!-- The project's Fold all and Unfold all, moved up from the page's own toolbar (AC 7). -->
                     <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF165;" Tag="Fold all: every piece of work and every heading"
                             AutomationProperties.Name="Fold all" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}"
-                            Command="{Binding ProjectFoldAllCommand}" controls:OffReason.Text="{Binding ProjectFoldAllCommand.WhyNot}" />
+                            Command="{Binding ViewMenu.FoldAll}" controls:OffReason.Text="{Binding ViewMenu.FoldAll.WhyNot}" />
                     <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF164;" Tag="Unfold all: every piece of work into its stages, and every heading"
                             AutomationProperties.Name="Unfold all" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}"
-                            Command="{Binding ProjectUnfoldAllCommand}" controls:OffReason.Text="{Binding ProjectUnfoldAllCommand.WhyNot}" />
+                            Command="{Binding ViewMenu.UnfoldAll}" controls:OffReason.Text="{Binding ViewMenu.UnfoldAll.WhyNot}" />
 
                     <Separator />
 

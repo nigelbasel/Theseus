@@ -51,6 +51,7 @@ internal sealed class FakeShell : System.ComponentModel.INotifyPropertyChanged
             new Command(_ => { }, _ => false), _ => { });
         ProjectMenu = new ProjectMenuCommands(() => null, () => "Open a project's tab to act on it", () => board.ChosenProjects, () => null, new CommandSet(), this,
             _ => "The project cannot start");
+        ViewMenu = new ViewMenuCommands(new CommandSet(), this, () => true, (new Command(_ => { }), new Command(_ => { })), () => null, () => null, () => null);
         Refreshing = new RefreshRun(() => { }, () => RefreshCheck.Task, () => Notice, text => Notice = text, () => Task.CompletedTask);
     }
 
@@ -86,6 +87,8 @@ internal sealed class FakeShell : System.ComponentModel.INotifyPropertyChanged
     public ChosenCardCommands ChosenCard { get; }
 
     public ProjectMenuCommands ProjectMenu { get; }
+
+    public ViewMenuCommands ViewMenu { get; }
 
     public RecordingCommand CloseProjectCommand { get; } = new();
 

@@ -200,7 +200,7 @@ Right-click a stage, or press **Shift+F10** or the Menu key on it, for **Propert
 
 Over the boxes, beside the chips, are two icons: **Focus lead session** and **Open what needs attention**, which opens
 what is busy, waiting on you, stuck or being checked, and the headings on the way to it, and folds the rest. **Fold
-all** and **Unfold all** are on the main toolbar. Each project keeps its boxes and headings as you leave them, across
+all** and **Unfold all** are on the main toolbar and the View menu; **What needs attention** is on the Project menu too. Each project keeps its boxes and headings as you leave them, across
 restarts. Nothing opens or folds by itself: a folded box that starts waiting on you stays folded and says so in its
 status line and strip.
 

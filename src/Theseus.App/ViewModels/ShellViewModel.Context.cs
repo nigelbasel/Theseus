@@ -18,8 +18,7 @@ public sealed partial class ShellViewModel
     private ReasonedCommand? _newInContext;
     private ProjectMenuCommands? _projectMenu;
     private ReasonedCommand? _projectNew;
-    private ReasonedCommand? _projectFoldAll;
-    private ReasonedCommand? _projectUnfoldAll;
+    private ViewMenuCommands? _viewMenu;
 
     /// <summary>
     /// 1.5b's kanban, set by its code: while it is null there is no All projects tab. The main window shows it, through an
@@ -120,13 +119,9 @@ public sealed partial class ShellViewModel
         _ => ViewToggle.WhyNoProject(IsProjectViewShown, IsAllProjectsOpen)
              ?? (NewWorkstream.OpenCommand.CanExecute(null) ? null : "New workstream is open"), this));
 
-    /// <summary>Fold all, on the toolbar in a project: every piece of work and heading.</summary>
-    public ReasonedCommand ProjectFoldAllCommand => _projectFoldAll ??= _commands.Track(new ReasonedCommand(_ => ProjectView?.CollapseAllCommand.Execute(null),
-        _ => ViewToggle.WhyNoProject(IsProjectViewShown, IsAllProjectsOpen), this));
-
-    /// <summary>Unfold all, on the toolbar in a project.</summary>
-    public ReasonedCommand ProjectUnfoldAllCommand => _projectUnfoldAll ??= _commands.Track(new ReasonedCommand(_ => ProjectView?.ExpandAllCommand.Execute(null),
-        _ => ViewToggle.WhyNoProject(IsProjectViewShown, IsAllProjectsOpen), this));
+    /// <summary>The View menu's commands on what is shown, Fold all and Unfold all (also on the toolbar), and the side panels'.</summary>
+    public ViewMenuCommands ViewMenu => _viewMenu ??= new ViewMenuCommands(_commands, this, () => IsBoardShown, (FoldAllCommand, ExpandAllCommand),
+        () => IsProjectOpen ? ProjectView : null, () => Chains, () => Locks);
 
 
     /// <summary>The open project's card, or null on the board and on All projects.</summary>
