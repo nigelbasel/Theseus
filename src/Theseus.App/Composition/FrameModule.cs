@@ -123,6 +123,7 @@ public sealed class FrameModule(StartupState startup)
 
         shell.ReadOffThread = read => Task.Run(read);
         shell.Board.ReadOffThread = read => Task.Run(read);
+        shell.Board.Busy = shell.BusyLine.Begin;
         shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
         shell.WorktreeStarts.Busy = shell.BusyLine.Begin;
         shell.WorktreeStarts.Changed = shell.ShowStarting;

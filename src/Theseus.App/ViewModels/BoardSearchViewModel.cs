@@ -37,6 +37,7 @@ public sealed class BoardSearchViewModel : ObservableObject
         };
         ClearCommand = new Command(_ => Clear(), _ => CanClear, this);
         ClearTagsCommand = new Command(_ => ClearTags(), _ => Filter.Tags.Count > 0, this);
+        WorkedOnMenu = [.. WorkedOn.Choices.Select(choice => new WorkedOnChoiceViewModel(choice, () => _workedOn, chosen => WorkedOn = chosen))];
         FilterByTagCommand = new Command(parameter => FilterByTag(parameter as string), parameter => parameter is string, this);
     }
 
@@ -163,6 +164,8 @@ public sealed class BoardSearchViewModel : ObservableObject
 
     public IReadOnlyList<WorkedOn> WorkedOnChoices => WorkedOn.Choices;
 
+    public IReadOnlyList<WorkedOnChoiceViewModel> WorkedOnMenu { get; }
+
     public WorkedOn WorkedOn
     {
         get => _workedOn;
@@ -170,6 +173,7 @@ public sealed class BoardSearchViewModel : ObservableObject
         {
             if (value is not null && Set(ref _workedOn, value))
             {
+                ShowWorkedOn();
                 Changed();
             }
         }
@@ -328,6 +332,7 @@ public sealed class BoardSearchViewModel : ObservableObject
         Raise(nameof(HideRest));
         _workedOn = WorkedOn.AnyTime;
         Raise(nameof(WorkedOn));
+        ShowWorkedOn();
         TickedTags.Clear();
         Changed();
     }
@@ -356,6 +361,14 @@ public sealed class BoardSearchViewModel : ObservableObject
         IEnumerable<string> parts = filter.Tags.Select(tag => "#" + tag).Concat(filter.Query.Words).Concat(_workedOn.Narrows ? [_workedOn.ToString()] : []);
 
         return $"'{string.Join(' ', parts)}'";
+    }
+
+    private void ShowWorkedOn()
+    {
+        foreach (WorkedOnChoiceViewModel choice in WorkedOnMenu)
+        {
+            choice.ShowChosen();
+        }
     }
 
     private void Changed()

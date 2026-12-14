@@ -127,6 +127,9 @@ public sealed class BoardViewModel : ObservableObject
 
     public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;
 
+    /// <summary>Says on the busy line what the board works out away from the window's thread. Set by the app.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
     /// <summary>How a project's tab shows under the filter.</summary>
     public CardShowing ShowingTab(string project, bool isOpen) => _filtered.ShowingTab(project, isOpen);
 
@@ -139,12 +142,19 @@ public sealed class BoardViewModel : ObservableObject
 
         _current = null;
         Func<BoardFilterReading> read = FilterReading();
-        (await ReadOffThread(() =>
-        {
-            BoardFilterReading reading = read();
+        Action land;
 
-            return () => Land(reading, onceShown);
-        }))();
+        using (Busy?.Invoke("Filtering the board…"))
+        {
+            land = await ReadOffThread(() =>
+            {
+                BoardFilterReading reading = read();
+
+                return () => Land(reading, onceShown);
+            });
+        }
+
+        land();
     }
 
     // A filter changed again since is another reading's to show, and a refresh may have placed this one already.
@@ -178,9 +188,19 @@ public sealed class BoardViewModel : ObservableObject
         }
 
         Dictionary<WorkstreamCardViewModel, FilterableCard> cards = _all.ToDictionary(card => card, Filterable);
+        Dictionary<string, FilterableCard> byKey = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (WorkstreamCardViewModel card in Cards.Where(cards.ContainsKey))
+        {
+            byKey.TryAdd(card.Key, cards[card]);
+        }
+
+        ILookup<string, string> byProject = _all.ToLookup(card => card.Workstream.Project ?? card.ProjectOfRole ?? string.Empty, card => card.Key,
+            StringComparer.OrdinalIgnoreCase);
         Dictionary<ProjectCardViewModel, FilterableProject> projects = _projects.ToDictionary(project => project, project => new FilterableProject(
             new FilterableCard(SearchableOf(project), project.IsLive, !project.ShowsStanding && project.WaitingCount > 0, null),
-            [.. KeysIn(project).Select(Card).OfType<WorkstreamCardViewModel>().Where(cards.ContainsKey).Select(member => cards[member])]));
+            [.. project.MemberKeys.Concat(byProject[project.Name]).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(key => byKey.GetValueOrDefault(key)).OfType<FilterableCard>()]));
 
         return () => new BoardFilterReading(filter, cards, projects);
     }

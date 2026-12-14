@@ -1760,6 +1760,19 @@
                 <MenuItem Header="Find _previous" InputGestureText="Shift+F3" Command="{Binding PreviousMatchCommand}"
                           Style="{StaticResource BoardOnlyItem}" Tag="Go to the card the search found before."
                           controls:OffReason.Text="Only on the board, with something typed in Find cards." />
+                <!-- The filter's choices, also beside Find cards; they apply to the board, the project view and the project tabs alike. -->
+                <MenuItem Header="_Hide the rest" IsCheckable="True" IsChecked="{Binding Board.Search.HideRest, Mode=TwoWay}"
+                          ToolTip="Hide what the filter does not match, and any row or column left empty, instead of dimming it." />
+                <MenuItem Header="_Worked on" ItemsSource="{Binding Board.Search.WorkedOnMenu}"
+                          ToolTip="Show what had a session open in the last day, 3 days, week or month.">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem">
+                            <Setter Property="Header" Value="{Binding Header}" />
+                            <Setter Property="IsCheckable" Value="True" />
+                            <Setter Property="IsChecked" Value="{Binding IsChecked, Mode=TwoWay}" />
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="P_roperties" InputGestureText="Alt+Enter" Command="{Binding PropertiesCommand}"
                           ToolTipService.ShowOnDisabled="True" ToolTip="{Binding PropertiesToolTip}" />

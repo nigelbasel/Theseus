@@ -137,6 +137,50 @@ public class BoardFilterTests
     }
 
     [Test]
+    public void AFilterBeingWorkedOut_IsSaidOnTheBusyLine_UntilItIsShown()
+    {
+        BoardFixture fixture = Board();
+        List<string> busy = [];
+        TaskCompletionSource<Action> done = new();
+        Func<Action>? pending = null;
+        fixture.Board.Busy = what =>
+        {
+            busy.Add(what);
+
+            return new Ending(() => busy.Remove(what));
+        };
+        fixture.Board.ReadOffThread = read =>
+        {
+            pending = read;
+
+            return done.Task;
+        };
+
+        fixture.Board.Search.Text = "old";
+
+        Assert.That(busy, Is.EqualTo(new[] { "Filtering the board…" }));
+
+        done.SetResult(pending!());
+
+        Assert.That(busy, Is.Empty);
+    }
+
+    [Test]
+    public void TheWorkedOnMenu_TicksTheChoiceInUse_AndChoosesOne()
+    {
+        BoardFixture fixture = Board();
+        WorkedOnChoiceViewModel week = fixture.Board.Search.WorkedOnMenu.Single(choice => choice.Choice == LastWeek);
+
+        week.IsChecked = true;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fixture.Board.Search.WorkedOn, Is.EqualTo(LastWeek));
+            Assert.That(fixture.Board.Search.WorkedOnMenu.Where(choice => choice.IsChecked).Select(choice => choice.Header), Is.EqualTo(new[] { "Last _week" }));
+        });
+    }
+
+    [Test]
     public void AFilterThatAsksTheSame_IsNotWorkedOutAgain()
     {
         BoardFixture fixture = Board();
