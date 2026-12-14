@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using Theseus.Model.Projects;
 
 namespace Theseus.App.ViewModels;
 
@@ -165,6 +166,11 @@ public sealed partial class ShellViewModel
         {
             _openProjectName = null;
             ProjectView = null;
+        }
+
+        if (!Walk.IsWalking && !_isAllProjectsOpen)
+        {
+            History.Jump(ViewPlace.AllProjects);
         }
 
         _isAllProjectsOpen = true;

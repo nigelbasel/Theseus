@@ -15,14 +15,15 @@ The first time Theseus opens with no projects folder, **Set up Theseus** opens b
 ## Board and projects
 
 The main area shows the **board**, where every card sits in a grid, **All projects**, every project's pieces of work by
-stage, or **a project's own view**. The toolbar starts with the views you are not in: **All projects** on the board,
-**Board** on All projects, and both on a project's view. **Ctrl+B** or **View > Back to the board** opens the board,
-and **Ctrl+0** or **View > All projects view** opens All projects, from anywhere.
+stage, or **a project's own view**. The toolbar starts with **Back** and **Forward**, then **Board** and **All
+projects**, the one shown pressed. **Ctrl+B** or **View > Back to the board** opens the board, and **Ctrl+0** or
+**View > All projects view** opens All projects, from anywhere.
 
 Over a project's view is a row of tabs, one per project, for moving between them. **Ctrl+1** to **Ctrl+8** opens the
 project tab of that number, **Ctrl+9** the last tab, and **Ctrl+Tab** and **Ctrl+Shift+Tab** the next and previous.
-**Back** and **Forward** at the left of the tabs, **View > Back** and **View > Forward**, **Alt+Left** and **Alt+Right**,
-or the mouse's back and forward buttons, move through the places you have been. Right-click a
+**Back** and **Forward** on the toolbar, **View > Back** and **View > Forward**, **Alt+Left** and **Alt+Right**, or the
+mouse's back and forward buttons, move through the places you have been: the board, All projects, and each project
+with what was selected in it. Right-click a
 project's tab to start, stop, close or archive that project. See [The project view](project-view.md).
 
 The toolbar and the menus act on what is shown. On the board they act on the selected cards. On a project's tab

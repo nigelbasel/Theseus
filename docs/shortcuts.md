@@ -70,7 +70,6 @@ while Delete asks, and **Esc** keeps the card.
 
 | Keys | Does |
 |---|---|
-| Alt+K, Alt+A | Back and Forward, at the left of the tabs |
 | Alt+S | Focus the lead session |
 | Alt+O | Make the project's overview report and open it |
 | Alt+N | Rename objective…, in Properties |

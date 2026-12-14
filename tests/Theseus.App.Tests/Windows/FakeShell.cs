@@ -84,6 +84,10 @@ internal sealed class FakeShell : System.ComponentModel.INotifyPropertyChanged
     /// <summary>The toolbar's All projects, View › All projects and Ctrl+0.</summary>
     public RecordingCommand OpenAllProjectsCommand { get; } = new();
 
+    public RecordingCommand GoBackCommand { get; } = new();
+
+    public RecordingCommand GoForwardCommand { get; } = new();
+
     /// <summary>Whether the project view, a project or All projects, fills the main area.</summary>
     public bool IsProjectViewShown { get; private set; }
 

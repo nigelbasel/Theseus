@@ -20,7 +20,7 @@ says how many ("3 waiting for you"). Closed and archived projects have no tab.
 |---|---|
 | Open a project's tab | Click it, or press **Ctrl+1** to **Ctrl+8** for that tab's number, **Ctrl+9** for the last tab |
 | Go to the next or previous project | **Ctrl+Tab**, **Ctrl+Shift+Tab** |
-| Go back to where you were, or forward again | **Back** and **Forward** at the left of the tabs, **Alt+Left** and **Alt+Right**, or the mouse's back and forward buttons |
+| Go back to where you were, or forward again | **Back** and **Forward** at the left of the toolbar, **Alt+Left** and **Alt+Right**, or the mouse's back and forward buttons |
 | Act on a project | Right-click its tab: **Start the project**, **Stop the project**, **Close project**, **Archive project** |
 
 When the tabs do not fit, **‹** and **›** at either end scroll them.

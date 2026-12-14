@@ -69,7 +69,7 @@ public class ProjectViewLayoutTests
         AllNamed<Border>(control, "Box").Single(box => box.DataContext is PieceNodeViewModel node && node.Name == piece);
 
     [Test]
-    public void TheTabStrip_StartsWithBackAndForward_ThenATabPerProject_AndNoBoardButton()
+    public void TheTabStrip_IsATabPerProject_WithNoButtonsBeforeThem()
     {
         WriteBuildYourMarket(_folder);
         ProjectTabStrip strip = new ProjectTabStrip { DataContext = new TabStripContext(_views.Theseus().Tabs), Width = 1400 };
@@ -78,8 +78,7 @@ public class ProjectViewLayoutTests
         strip.UpdateLayout();
         List<ListBoxItem> tabs = Descendants<ListBoxItem>(strip).Where(item => item.DataContext is ProjectTabViewModel).ToList();
 
-        Assert.That(Descendants<Button>(strip).Select(button => button.Name), Is.EqualTo(new[] { "GoBackButton", "GoForwardButton" }),
-            "Back and Forward, then the tabs; the toolbar's toggle replaces the Board button (project-view-as-tabs AC 5)");
+        Assert.That(Descendants<Button>(strip), Is.Empty, "Back and Forward are in the toolbar, for every view");
         Assert.That(tabs.Select(tab => ((ProjectTabViewModel)tab.DataContext).Title), Is.EquivalentTo(new[]
         {
             "Theseus bootstrap", "BuildYourMarket MCP server",

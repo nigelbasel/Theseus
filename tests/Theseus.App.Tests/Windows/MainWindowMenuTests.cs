@@ -125,12 +125,11 @@ public partial class MainWindowMenuTests
         Assert.That(MenuBar.Descendants(Presentation + "MenuItem")
             .Where(element => ((string?)element.Attribute("Visibility"))?.Contains("{Binding", StringComparison.Ordinal) == true)
             .Select(Label), Is.Empty, "the menu bar never changes shape");
-        // The toolbar shows the commands of what is shown, the board's or the project's, and the views not shown (project-view-as-tabs AC 6, 7; Nigel,
-        // 2026-11-26); within that, a command that cannot run is greyed with its reason.
+        // The toolbar shows the commands of what is shown, the board's or the project's (project-view-as-tabs AC 6, 7); within that, a command
+        // that cannot run is greyed with its reason.
         Assert.That(tools.Select(element => (string?)element.Attribute("Visibility")).Where(visibility => visibility?.Contains("{Binding", StringComparison.Ordinal) == true),
             Is.All.EqualTo("{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}")
-                .Or.EqualTo("{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}")
-                .Or.EqualTo("{Binding IsAllProjectsOpen, Converter={StaticResource NotBoolToVisibility}}"));
+                .Or.EqualTo("{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}"));
     }
 
     [Test]

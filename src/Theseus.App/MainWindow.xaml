@@ -173,6 +173,24 @@
             <Setter Property="Padding" Value="8,0" />
         </Style>
 
+        <!-- A view's button, pressed while that view is shown, as the selected item of a navigation bar is. -->
+        <Style x:Key="BoardViewTool" TargetType="Button" BasedOn="{StaticResource LabelledTool}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBoardShown}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    <Setter Property="AutomationProperties.ItemStatus" Value="Shown" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AllProjectsViewTool" TargetType="Button" BasedOn="{StaticResource LabelledTool}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsAllProjectsOpen}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    <Setter Property="AutomationProperties.ItemStatus" Value="Shown" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- The name beside a toolbar icon: the UI font, since the button's own font is the icon font. -->
         <Style x:Key="ToolLabel" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
@@ -2030,6 +2048,32 @@
             <ToolBarTray Grid.Column="0" IsLocked="True" Background="Transparent"
                          Visibility="{Binding IsToolbarVisible, Converter={StaticResource BoolToVisibility}}">
                 <ToolBar x:Name="MainToolBar" Background="Transparent" Loaded="OnToolBarLoaded">
+                    <Button x:Name="GoBackButton" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE72B;" Command="{Binding GoBackCommand}"
+                            Tag="Back to where you were (Alt+Left)" AutomationProperties.Name="Back" AutomationProperties.AcceleratorKey="Alt+Left"
+                            controls:OffReason.Text="Nowhere to go back to" />
+                    <Button x:Name="GoForwardButton" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE72A;" Command="{Binding GoForwardCommand}"
+                            Tag="Forward again (Alt+Right)" AutomationProperties.Name="Forward" AutomationProperties.AcceleratorKey="Alt+Right"
+                            controls:OffReason.Text="Nowhere to go forward to" />
+                    <!-- Both views are always here, the one shown pressed, so nothing after them moves. -->
+                    <Button x:Name="BoardButton" Style="{StaticResource BoardViewTool}" Command="{Binding CloseProjectCommand}"
+                            Tag="Show the main board (Ctrl+B)" AutomationProperties.Name="Board" AutomationProperties.AcceleratorKey="Ctrl+B"
+                            controls:OffReason.Text="The board is shown">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:GlyphText Text="&#xE80F;" VerticalAlignment="Center" />
+                            <TextBlock Text="Board" Style="{StaticResource ToolLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="AllProjectsButton" Style="{StaticResource AllProjectsViewTool}" Command="{Binding OpenAllProjectsCommand}"
+                            Tag="Show every project's pieces of work by stage (Ctrl+0)" AutomationProperties.Name="All projects"
+                            AutomationProperties.AcceleratorKey="Ctrl+0" controls:OffReason.Text="{Binding OpenAllProjectsCommand.WhyNot}">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:GlyphText Text="&#xF0E2;" VerticalAlignment="Center" />
+                            <TextBlock Text="All projects" Style="{StaticResource ToolLabel}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Separator />
+
                     <!-- New makes its card in the open project when a project's tab is shown (project-view-as-tabs AC 8). -->
                     <Button Style="{StaticResource LabelledTool}" Command="{Binding NewInContextCommand}"
                             Tag="{Binding NewInContextToolTip}" AutomationProperties.Name="New workstream" AutomationProperties.AcceleratorKey="Ctrl+N"
@@ -2041,26 +2085,6 @@
                     </Button>
                     <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE8F4;" AutomationProperties.Name="New project"
                             Command="{Binding NewProjectCommand}" Tag="New project" />
-                    <!-- The other top-level views, never the one shown: All projects on the board, Board on All projects, both on a project. -->
-                    <Button x:Name="BoardButton" Style="{StaticResource LabelledTool}" Command="{Binding CloseProjectCommand}"
-                            Tag="Show the main board (Ctrl+B)" AutomationProperties.Name="Board" AutomationProperties.AcceleratorKey="Ctrl+B"
-                            Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE80F;" VerticalAlignment="Center" />
-                            <TextBlock Text="Board" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="AllProjectsButton" Style="{StaticResource LabelledTool}" Command="{Binding OpenAllProjectsCommand}"
-                            Tag="Show every project's pieces of work by stage (Ctrl+0)" AutomationProperties.Name="All projects"
-                            AutomationProperties.AcceleratorKey="Ctrl+0" controls:OffReason.Text="{Binding OpenAllProjectsCommand.WhyNot}"
-                            Visibility="{Binding IsAllProjectsOpen, Converter={StaticResource NotBoolToVisibility}}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xF0E2;" VerticalAlignment="Center" />
-                            <TextBlock Text="All projects" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-
-                    <Separator />
 
                     <Button Style="{StaticResource LabelledTool}" Command="{Binding StartSelectedCommand}"
                             Tag="Start selected" AutomationProperties.Name="Start selected" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"

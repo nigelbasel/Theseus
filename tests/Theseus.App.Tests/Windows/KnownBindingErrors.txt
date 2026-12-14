@@ -75,8 +75,6 @@ missing | FakeShell.FocusCardCommand
 missing | FakeShell.FocusLeadCommand
 missing | FakeShell.FocusLeadToolTip
 missing | FakeShell.FoldAllCommand
-missing | FakeShell.GoBackCommand
-missing | FakeShell.GoForwardCommand
 missing | FakeShell.HasHeldForInputs
 missing | FakeShell.HasOpenProjectChoices
 missing | FakeShell.HasSpecChoices
