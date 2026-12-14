@@ -95,7 +95,6 @@ public class PluginTests
         Assert.That(ladder.Length, Is.LessThan(10_000), "Claude Code caps each SessionStart hook's output at 10,000 characters");
         Assert.That(standing, Does.Contain("## Rules that hold everywhere"));
         Assert.That(standing, Does.Contain("## Branches, worktrees and merging"));
-        Assert.That(standing, Does.Contain("Without the Theseus tools"));
         Assert.That(ladder, Does.Contain("## Working unattended: decide, record, or park"));
     }
 
@@ -120,7 +119,7 @@ public class PluginTests
             .Select(hook => hook.GetProperty("args")[1].GetString())
             .ToList();
 
-        Assert.That(parts, Is.EqualTo(new[] { "standing", "ladder", "coding" }));
+        Assert.That(parts, Is.EqualTo(new[] { "standing", "ladder", "coding", "theseus" }));
     }
 
     [Test]

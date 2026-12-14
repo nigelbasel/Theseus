@@ -33,8 +33,8 @@ public class StandaloneEquivalentsTests
 
     private static List<string> Unanswered(IEnumerable<string> tools, string printed)
     {
-        HashSet<string> answered = Regex.Matches(printed, @"^- ([a-z_]+(?:, [a-z_]+)*): \S", RegexOptions.Multiline)
-            .SelectMany(line => line.Groups[1].Value.Split(", "))
+        HashSet<string> answered = Regex.Matches(printed, @"^- ([a-z_]+(?:,\s+[a-z_]+)*): \S", RegexOptions.Multiline)
+            .SelectMany(line => line.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries))
             .ToHashSet(StringComparer.Ordinal);
 
         return [.. tools.Where(tool => !answered.Contains(tool))];
