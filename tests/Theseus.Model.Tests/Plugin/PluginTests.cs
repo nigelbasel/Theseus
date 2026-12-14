@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Theseus.Tests.Architecture;
 
 namespace Theseus.Tests.Plugin;
 
@@ -41,7 +39,7 @@ public class PluginTests
             .ToList();
 
         Assert.That(named, Has.Count.GreaterThanOrEqualTo(5));
-        Assert.That(named.Where(path => !File.Exists(Full(path)) && !Directory.Exists(Full(path))), Is.Empty);
+        Assert.That(named.Where(path => !File.Exists(PluginScript.Full(path)) && !Directory.Exists(PluginScript.Full(path))), Is.Empty);
     }
 
     [Test]
@@ -66,7 +64,7 @@ public class PluginTests
     {
         foreach (string? skill in Stages.Concat(Commands))
         {
-            string text = File.ReadAllText(Full($"plugin/skills/{skill}/SKILL.md"));
+            string text = File.ReadAllText(PluginScript.Full($"plugin/skills/{skill}/SKILL.md"));
 
             Assert.That(text, Does.StartWith("---"), skill);
             Assert.That(text, Does.Contain($"\nname: {skill}\n").Or.Contain($"\nname: {skill}\r\n"), skill);
@@ -77,21 +75,21 @@ public class PluginTests
     [Test]
     public void EveryMethodFileASkillNames_Exists()
     {
-        List<string> named = Directory.EnumerateFiles(Full("plugin/skills"), "SKILL.md", SearchOption.AllDirectories)
+        List<string> named = Directory.EnumerateFiles(PluginScript.Full("plugin/skills"), "SKILL.md", SearchOption.AllDirectories)
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"\$\{CLAUDE_PLUGIN_ROOT\}/([^`""\s]+)"))
             .Select(match => match.Groups[1].Value.TrimEnd('/', ')', '.', ','))
             .Distinct()
             .ToList();
 
         Assert.That(named, Is.Not.Empty);
-        Assert.That(named.Where(path => !File.Exists(Full(path)) && !Directory.Exists(Full(path))), Is.Empty);
+        Assert.That(named.Where(path => !File.Exists(PluginScript.Full(path)) && !Directory.Exists(PluginScript.Full(path))), Is.Empty);
     }
 
     [Test]
     public void TheSessionRules_FitClaudeCodesLimitAndCarryEverySection()
     {
-        string standing = Node("plugin/scripts/session-rules.js", string.Empty, "standing");
-        string ladder = Node("plugin/scripts/session-rules.js", string.Empty, "ladder");
+        string standing = PluginScript.Run("plugin/scripts/session-rules.js", string.Empty, "standing");
+        string ladder = PluginScript.Run("plugin/scripts/session-rules.js", string.Empty, "ladder");
 
         Assert.That(standing.Length, Is.LessThan(10_000), "Claude Code caps each SessionStart hook's output at 10,000 characters");
         Assert.That(ladder.Length, Is.LessThan(10_000), "Claude Code caps each SessionStart hook's output at 10,000 characters");
@@ -104,8 +102,8 @@ public class PluginTests
     [Test]
     public void TheCodingRules_ArePrintedWhole_WithinClaudeCodesLimit()
     {
-        string coding = Node("plugin/scripts/session-rules.js", string.Empty, "coding");
-        string file = File.ReadAllText(Full("method/coding-rules.md")).ReplaceLineEndings();
+        string coding = PluginScript.Run("plugin/scripts/session-rules.js", string.Empty, "coding");
+        string file = File.ReadAllText(PluginScript.Full("method/coding-rules.md")).ReplaceLineEndings();
         string firstRuleOnwards = file[file.IndexOf("## ", StringComparison.Ordinal)..].Trim();
 
         Assert.That(coding.Length, Is.LessThan(10_000), "Claude Code caps each SessionStart hook's output at 10,000 characters");
@@ -128,9 +126,9 @@ public class PluginTests
     [Test]
     public void TheSessionRules_LoseNoRuleOfTheirSections()
     {
-        string readme = File.ReadAllText(Full("method/README.md"));
-        string printed = Node("plugin/scripts/session-rules.js", string.Empty, "standing")
-                      + Node("plugin/scripts/session-rules.js", string.Empty, "ladder");
+        string readme = File.ReadAllText(PluginScript.Full("method/README.md"));
+        string printed = PluginScript.Run("plugin/scripts/session-rules.js", string.Empty, "standing")
+                      + PluginScript.Run("plugin/scripts/session-rules.js", string.Empty, "ladder");
         string[] headings = ["Rules that hold everywhere", "Branches, worktrees and merging", "Working unattended: decide, record, or park"];
         List<string> leads = headings
             .Select(heading => Regex.Match(readme, $@"\n## {Regex.Escape(heading)}\r?\n(.*?)(?=\n## |$)", RegexOptions.Singleline).Groups[1].Value)
@@ -144,8 +142,8 @@ public class PluginTests
     [Test]
     public void TheSessionRules_LeaveOutWhereARuleCameFrom()
     {
-        string printed = Node("plugin/scripts/session-rules.js", string.Empty, "standing")
-                      + Node("plugin/scripts/session-rules.js", string.Empty, "ladder");
+        string printed = PluginScript.Run("plugin/scripts/session-rules.js", string.Empty, "standing")
+                      + PluginScript.Run("plugin/scripts/session-rules.js", string.Empty, "ladder");
 
         Assert.That(printed, Does.Not.Match(@"\bP\d+\b"));
         Assert.That(printed, Does.Not.Contain("Added for `method-v0.3`"));
@@ -154,41 +152,13 @@ public class PluginTests
     [Test]
     public void ThePublicPluginFiles_NameNoInternalHost()
     {
-        IEnumerable<string> files = Directory.EnumerateFiles(Full("plugin"), "*", SearchOption.AllDirectories)
-            .Concat(Directory.EnumerateFiles(Full(".claude-plugin")))
-            .Append(Full("docs/getting-started.md"));
+        IEnumerable<string> files = Directory.EnumerateFiles(PluginScript.Full("plugin"), "*", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(PluginScript.Full(".claude-plugin")))
+            .Append(PluginScript.Full("docs/getting-started.md"));
         Regex internalHost = new Regex(@"nurtur|briefyourmarket|atlassian\.net|tfs\.", RegexOptions.IgnoreCase);
 
         Assert.That(files.Where(file => internalHost.IsMatch(File.ReadAllText(file))).Select(Path.GetFileName), Is.Empty);
     }
 
-    private static string Node(string script, string input, string argument = "")
-    {
-        string? node = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-            .Split(Path.PathSeparator)
-            .Select(directory => Path.Combine(directory, "node.exe"))
-            .FirstOrDefault(File.Exists);
-        if (node is null)
-        {
-            Assert.Ignore("Node is not installed here.");
-        }
-
-        ProcessStartInfo start = new ProcessStartInfo(node!, $"\"{Full(script)}\" {argument}".TrimEnd())
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-        };
-
-        using Process process = Process.Start(start)!;
-        process.StandardInput.Write(input);
-        process.StandardInput.Close();
-        string output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit(30_000);
-        return output;
-    }
-
-    private static JsonDocument Json(params string[] parts) => JsonDocument.Parse(File.ReadAllText(Full(Path.Combine(parts))));
-
-    private static string Full(string relative) => Path.GetFullPath(Path.Combine(new SourceTree().Root, relative));
+    private static JsonDocument Json(params string[] parts) => JsonDocument.Parse(File.ReadAllText(PluginScript.Full(Path.Combine(parts))));
 }
