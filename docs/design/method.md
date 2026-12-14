@@ -350,6 +350,7 @@ classDiagram
     +CodingRules : string
     +ProjectFormat : string
     +StarterProject : string
+    +ReadAgain()
   }
   class MethodFolder {
     +Find() MethodLocation
@@ -414,7 +415,8 @@ sequenceDiagram
 ```
 
 The coding rules are read off the window's thread, before a pass's cards are made. The project format and the starter
-are read on it, as a project is started or its updater opened: each is one small file.
+are read in the background, at start-up and every 30 seconds (`ReadAgain`), and held: starting a project or opening its
+updater takes the held copy, so the window's thread never reads the disk for them.
 
 ### M9 The setup installs the method plugin
 

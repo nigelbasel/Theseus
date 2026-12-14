@@ -24,7 +24,10 @@ public sealed class MethodModule(StartupState startup)
     /// <summary>The application resource holding the command that opens the Method window.</summary>
     public const string OpenKey = "OpenMethodWindow";
 
+    private static readonly TimeSpan MethodReadEvery = TimeSpan.FromSeconds(30);
+
     private MethodWindow? _window;
+    private Timer? _methodReads;
 
     /// <summary>
     /// Where the method is found, and the method files Theseus applies from it: the Method folder setting, else the
@@ -45,11 +48,16 @@ public sealed class MethodModule(StartupState startup)
             new ToolProcess(() => provider.GetRequiredService<SettingsStore>().Read().ClaudeExecutablePath));
     }
 
-    /// <summary>Builds the window's model and puts its open command where the main window finds it.</summary>
+    /// <summary>
+    /// Builds the window's model and puts its open command where the main window finds it, and keeps the method files the
+    /// window's thread takes read in the background.
+    /// </summary>
     public void Wire(IServiceProvider services)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
         SettingsStore settings = services.GetRequiredService<SettingsStore>();
+        MethodInUse method = services.GetRequiredService<MethodInUse>();
+        _methodReads = new Timer(_ => method.ReadAgain(), null, TimeSpan.Zero, MethodReadEvery);
         MethodFolderWatcher watcher = new MethodFolderWatcher(TimeSpan.FromMilliseconds(400));
 
         MethodViewModel model = new MethodViewModel(

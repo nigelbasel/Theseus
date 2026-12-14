@@ -20,7 +20,7 @@ The project file:
 
 - tick_criterion, add_objective, set_criteria, record_round: edit the project file by hand, in the shape
   `method/project.md` gives. Adding an objective, setting criteria and recording a round are the owner's acts: do
-  them only when he asks.
+  them only when the owner asks.
 - now_at: needs Theseus. Write the stage you are entering at the top of `work/<slug>/` records as you reach it; the
   stage skills say what each produces.
 
@@ -31,7 +31,7 @@ Reports, workstreams and links:
 - propose_workstream, start_workstream: write the new workstream's brief (/agentic-factory:new-workstream) and give
   the owner the command that starts it. Nothing starts a session by itself.
 - stop_workstream, pause_workstream, resume_workstream: write the handover (/agentic-factory:handoff); the owner
-  stops and starts sessions himself.
+  stops and starts sessions themselves.
 - workstreams, proposal_status, withdraw_proposal, approve_proposal, reject_proposal, link_workstream,
   unlink_workstream: needs Theseus (the board). The briefs and handovers under `work/` are the only links.
 
@@ -46,7 +46,7 @@ Review and tests after each coding step:
 Time and work items:
 
 - start_work, stop_work, time_for: needs Theseus. No time is recorded; never estimate or log a duration yourself.
-  If the owner keeps time in a tracker, he logs it there.
+  If the owner keeps time in a tracker, they log it there.
 - record_work_item, name_work_items: needs Theseus. Name each issue and pull request, with its full URL, in the
   handover instead.
 - standup_note: needs Theseus. Put what the owner should hear tomorrow at the top of the handover.

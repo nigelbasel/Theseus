@@ -37,8 +37,13 @@ public class MethodInUseTests
         Directory.Delete(_plugin, recursive: true);
     }
 
-    private static MethodInUse Method(string setting, string? plugin) =>
-        new(new MethodFolder(() => setting, () => plugin), new MethodFolderText(), new BuiltInMethod());
+    private static MethodInUse Method(string setting, string? plugin)
+    {
+        MethodInUse method = new MethodInUse(new MethodFolder(() => setting, () => plugin), new MethodFolderText(), new BuiltInMethod());
+        method.ReadAgain();
+
+        return method;
+    }
 
     private static string Repo(string path) => File.ReadAllText(Path.Combine(new SourceTree().Root, path));
 
@@ -79,5 +84,17 @@ public class MethodInUseTests
 
         Assert.That(method.CodingRules, Is.EqualTo(Repo("method/coding-rules.md").ReplaceLineEndings().Trim()));
         Assert.That(method.StarterProject, Is.EqualTo(Repo("method/starter/project.md")));
+    }
+
+    [Test]
+    public void BeforeTheFirstRead_TheStarterIsTheBuiltInCopy_AndAReadBringsTheTeamsIn()
+    {
+        MethodInUse method = new MethodInUse(new MethodFolder(() => _team, () => null), new MethodFolderText(), new BuiltInMethod());
+
+        Assert.That(method.StarterProject, Is.EqualTo(Repo("method/starter/project.md")));
+
+        method.ReadAgain();
+
+        Assert.That(method.StarterProject, Does.Contain("Our team's starter."));
     }
 }
