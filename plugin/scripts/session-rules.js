@@ -2,8 +2,9 @@
 // coding rules into the session, read from method/ so the rules are written once. Plain stdout is added to the session's
 // context; Claude Code caps each hook's output at 10,000 characters, measured hook by hook, so the rules are four hooks:
 // "standing" (the rules and the branch conventions), "ladder", "coding" (method/coding-rules.md whole), and "theseus"
-// (plugin/without-theseus.md: what to do instead of each Theseus tool). The suite checks each part fits. Where a rule came from stays in README.md only: a rule's closing citation in parentheses, and a
-// section's opening paragraph of history.
+// (plugin/without-theseus.md: what to do instead of each Theseus tool). The suite checks each part fits. Where a rule
+// came from stays in README.md only: a rule's closing citation in parentheses, and a section's opening paragraph of
+// history.
 
 const fs = require('fs');
 const path = require('path');

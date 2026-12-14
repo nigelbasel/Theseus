@@ -116,6 +116,7 @@ shell used to open itself are given to it in `ShellStores`; each store goes with
 | `Questions`, `Prompts` | Questions |
 | `StartRequests`, `StopRequests`, `WorkflowActivity`, `WorkflowRuns` | Sessions |
 | `RememberedProjects`, `Acceptances`, `Reported`, `PieceIds`, `Method` | Projects |
+| `Tools` | Frame |
 | `LeftPaused` | Time |
 
 ## The refresh

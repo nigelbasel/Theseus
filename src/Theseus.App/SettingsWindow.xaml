@@ -242,7 +242,7 @@
                                         AutomationProperties.Name="Change the method marketplace" />
                             </controls:SettingRow>
                             <controls:SettingRow Label="Method plugin" Value="{Binding PluginValue}"
-                                                 Explanation="The method plugin's name in that marketplace. Theseus reads the method from this plugin when no method folder is set.">
+                                                 Explanation="The method plugin's name in that marketplace. Theseus reads the method from this plugin when no method folder is set, and knows it by its name alone, so give your team's its own.">
                                 <Button Content="Change…" Style="{StaticResource Action}" Click="OnChangeMethodPlugin"
                                         AutomationProperties.Name="Change the method plugin's name" />
                             </controls:SettingRow>

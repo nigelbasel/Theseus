@@ -55,4 +55,25 @@ public class ToolsCheckTests
     {
         Assert.That(Run("something odd", "v22", "git version 2", true)[0].IsOk, Is.False);
     }
+
+    [Test]
+    public void ATeamsPlugin_IsLookedForByTheNameSet_AndTheFindingIsNamedAfterIt()
+    {
+        ToolsCheck check = new ToolsCheck(_ => "2.1.300 (Claude Code)",
+            () => [new InstalledPlugin("agentic-factory", @"C:\plugins\agentic-factory"), new InstalledPlugin("team-method", @"C:\plugins\team-method")],
+            "team-method");
+
+        ToolFinding plugin = check.Run()[^1];
+
+        Assert.That((plugin.Name, plugin.IsOk), Is.EqualTo(("team-method plugin", true)));
+    }
+
+    [Test]
+    public void OnlyTheSamplePluginInstalled_DoesNotCountAsTheTeamsPlugin()
+    {
+        ToolsCheck check = new ToolsCheck(_ => "2.1.300 (Claude Code)",
+            () => [new InstalledPlugin("agentic-factory", @"C:\plugins\agentic-factory")], "team-method");
+
+        Assert.That(check.Run()[^1].IsOk, Is.False);
+    }
 }

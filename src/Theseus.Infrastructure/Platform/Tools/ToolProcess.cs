@@ -1,32 +1,23 @@
 using System.Diagnostics;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Launching;
+using Theseus.Model.Setup;
 
-namespace Theseus.Model.Setup;
+namespace Theseus.Infrastructure.Platform.Tools;
 
 /// <summary>
-/// Runs a tool and waits for it: Claude Code found as launches find it, Node and git on the PATH, as Claude Code's hooks
-/// and Bash find them.
+/// Runs a tool as a process and waits for it: Claude Code found as launches find it, Node and git on the PATH, as Claude
+/// Code's hooks and Bash find them.
 /// </summary>
 /// <param name="claudePath">Claude Code chosen by hand in Options, or empty.</param>
-/// <param name="patience">How long a run may take.</param>
-public sealed class ToolProcess(string? claudePath, TimeSpan patience)
+public sealed class ToolProcess(Func<string?> claudePath) : IToolRunner
 {
-    /// <summary>What <paramref name="program"/> prints for <c>--version</c>, or null when it is not found or does not answer.</summary>
-    /// <param name="program">One of <see cref="ToolsCheck.Claude"/>, <see cref="ToolsCheck.Node"/>, <see cref="ToolsCheck.Git"/>.</param>
-    public string? VersionOf(string program) => Run(program, ["--version"]) is { Succeeded: true } run ? run.Output : null;
-
-    /// <summary>
-    /// Runs <paramref name="program"/> with <paramref name="arguments"/>, each passed as one argument, and waits up to the
-    /// patience given.
-    /// </summary>
-    /// <param name="program">One of <see cref="ToolsCheck.Claude"/>, <see cref="ToolsCheck.Node"/>, <see cref="ToolsCheck.Git"/>.</param>
-    /// <param name="arguments">The arguments.</param>
-    public ToolRun Run(string program, IReadOnlyList<string> arguments)
+    /// <inheritdoc />
+    public ToolRun Run(string program, IReadOnlyList<string> arguments, TimeSpan patience)
     {
         ArgumentNullException.ThrowIfNull(arguments);
 
-        string? executable = program == ToolsCheck.Claude ? new ClaudeLocator(claudePath).Locate() : OnPath(program + ".exe");
+        string? executable = program == ToolsCheck.Claude ? new ClaudeLocator(claudePath()).Locate() : OnPath(program + ".exe");
 
         if (executable is null)
         {

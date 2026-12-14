@@ -3,6 +3,7 @@ using System.IO;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Links;
 using Theseus.Model.Method;
+using Theseus.Model.Setup;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Model.Questions;
@@ -20,9 +21,10 @@ public sealed class ShellStores
 {
     /// <summary>Opens every store under <paramref name="folders"/>, each data file claimed from <paramref name="files"/>.</summary>
     public ShellStores(ShellFolders folders, DataFiles files, IClock clock, StoreHealth health, IProjectRepository projects,
-        IProjectFolderEvents projectFolder, MethodInUse method)
+        IProjectFolderEvents projectFolder, MethodInUse method, IToolRunner tools)
     {
         Method = method;
+        Tools = tools;
         Projects = projects;
         ProjectFolder = projectFolder;
         CardEvents = new CardEventLog(files.Claim("card-events.jsonl"));
@@ -45,6 +47,9 @@ public sealed class ShellStores
 
     /// <summary>The method files Theseus applies: the method in use, else the copy built in.</summary>
     public MethodInUse Method { get; }
+
+    /// <summary>Runs the tools the method needs, for the setup's tools check.</summary>
+    public IToolRunner Tools { get; }
 
     /// <summary>The projects in the projects folder.</summary>
     public IProjectRepository Projects { get; }

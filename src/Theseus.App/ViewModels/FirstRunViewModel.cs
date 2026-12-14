@@ -275,8 +275,15 @@ public sealed class FirstRunViewModel : ObservableObject
 
     private async Task ReadToolsAgain()
     {
-        _tools = await OffThread(_checkTools);
-        Raise(nameof(Tools));
+        try
+        {
+            _tools = await OffThread(_checkTools);
+            Raise(nameof(Tools));
+        }
+        catch (Exception exception)
+        {
+            TheseusLog.Warning("The tools could not be checked again: {Reason}", exception.Message);
+        }
     }
 
     private void Close()

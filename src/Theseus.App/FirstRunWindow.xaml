@@ -167,7 +167,7 @@
                                 AutomationProperties.Name="Change the method marketplace" />
                     </controls:SettingRow>
                     <controls:SettingRow Label="Method plugin" Value="{Binding PluginValue}"
-                                         Explanation="The method plugin's name in that marketplace.">
+                                         Explanation="The method plugin's name in that marketplace. Theseus knows an installed plugin by its name alone, so give your team's its own.">
                         <Button Content="Change…" Style="{StaticResource Action}" Click="OnChangeMethodPlugin"
                                 AutomationProperties.Name="Change the method plugin's name" />
                     </controls:SettingRow>
@@ -179,7 +179,7 @@
                                 AutomationProperties.Name="Install the method plugin"
                                 ToolTip="Shows the two commands first, and runs them only if you agree." />
                     </StackPanel>
-                    <TextBox Text="{Binding Result, Mode=OneWay}" Style="{StaticResource ReadText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                    <TextBox Text="{Binding Result, Mode=OneWay}" Style="{DynamicResource ReadText}" TextWrapping="Wrap" Margin="0,4,0,0"
                              AutomationProperties.Name="What the install came to" />
                 </StackPanel>
                 <TextBlock Style="{StaticResource Note}" Margin="0,8,0,16">

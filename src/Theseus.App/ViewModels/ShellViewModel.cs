@@ -261,7 +261,7 @@ public sealed partial class ShellViewModel : ObservableObject
                 Path.Combine(_folders.Install, "Theseus.Hook.exe")),
             guards,
             () => new Theseus.Model.Setup.ToolsCheck(
-                program => new Theseus.Model.Setup.ToolProcess(settings.Read().ClaudeExecutablePath, TimeSpan.FromSeconds(5)).VersionOf(program),
+                program => new Theseus.Model.Setup.ToolVersion(_stores.Tools).Of(program),
                 () => Theseus.Model.Instructions.InstalledPlugins.Read(_folders.ClaudeConfig),
                 new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin).Run(),
             Refresh);

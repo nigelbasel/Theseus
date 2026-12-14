@@ -372,12 +372,18 @@ classDiagram
     +Commands : string
     +Run() string
   }
+  class IToolRunner {
+    <<interface>>
+    +Run(program, arguments, patience) ToolRun
+  }
+  class ToolProcess
   MethodInUse --> MethodFolder : where the method is
   MethodInUse --> IMethodText : its file
   MethodInUse --> BuiltInMethod : else the copy built in
   MethodFolderText ..|> IMethodText
-  MethodFolder ..> MethodMarketplace : finds the plugin by its name
   PluginInstall --> MethodMarketplace : the two commands
+  PluginInstall ..> IToolRunner : runs claude
+  ToolProcess ..|> IToolRunner
 ```
 
 ### M8 A review or a new project takes a file from the method in use
@@ -407,7 +413,8 @@ sequenceDiagram
   MI-->>C: the text: the Review brief carries it whole, or the new project begins with it
 ```
 
-The coding rules are read off the window's thread, before a pass's cards are made.
+The coding rules are read off the window's thread, before a pass's cards are made. The project format and the starter
+are read on it, as a project is started or its updater opened: each is one small file.
 
 ### M9 The setup installs the method plugin
 

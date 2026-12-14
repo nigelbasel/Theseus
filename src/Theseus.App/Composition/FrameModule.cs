@@ -48,7 +48,7 @@ public sealed class FrameModule(StartupState startup)
                 new RunEndings(DateTimeOffset.UtcNow),
                 startup.Folders, new ShellStores(startup.Folders, startup.Files, shellClock, provider.GetRequiredService<StoreHealth>(),
                     provider.GetRequiredService<IProjectRepository>(), provider.GetRequiredService<IProjectFolderEvents>(),
-                    provider.GetRequiredService<Theseus.Model.Method.MethodInUse>()), shellClock,
+                    provider.GetRequiredService<Theseus.Model.Method.MethodInUse>(), provider.GetRequiredService<IToolRunner>()), shellClock,
                 new Theseus.App.Platform.Dispatching.WpfUiDispatcher(startup.Dispatcher))
             {
                 Steps = startup.Steps,
@@ -103,8 +103,7 @@ public sealed class FrameModule(StartupState startup)
         shell.FirstRun.ConfirmChange = change =>
             new QuestionWindow("Add the stop hook to Claude Code's settings?", change, "_Add hook entry") { Owner = startup.ActiveWindow }.Ask() == true;
         MethodPluginViewModel methodPlugin = new MethodPluginViewModel(services.GetRequiredService<SettingsStore>(),
-            chosen => new PluginInstall(chosen, arguments => new ToolProcess(
-                services.GetRequiredService<SettingsStore>().Read().ClaudeExecutablePath, TimeSpan.FromMinutes(3)).Run(ToolsCheck.Claude, arguments)),
+            chosen => new PluginInstall(chosen, arguments => services.GetRequiredService<IToolRunner>().Run(ToolsCheck.Claude, arguments, TimeSpan.FromMinutes(3))),
             run => Task.Run(run))
         {
             ConfirmInstall = commands => new QuestionWindow("Install the method plugin?",

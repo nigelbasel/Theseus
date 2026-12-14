@@ -144,8 +144,9 @@ public sealed record TheseusSettings(
     public string ClonesFolder { get; init; } = string.Empty;
 
     /// <summary>
-    /// The folder the Method window reads the method from: one holding <c>method/</c> and <c>plugin/</c>, such as a clone of
-    /// Theseus. Empty: the installed method plugin's folder.
+    /// The folder the method is read from, for the Method window, the coding rules a review applies and a new project's
+    /// starter: one holding <c>method/</c> and <c>plugin/</c>, such as a clone of Theseus. Empty: the installed method
+    /// plugin's folder.
     /// </summary>
     public string MethodFolder { get; init; } = string.Empty;
 

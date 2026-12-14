@@ -109,6 +109,10 @@ public sealed class MethodPluginViewModel : ObservableObject
         {
             Result = await _offThread(install.Run);
         }
+        catch (Exception exception)
+        {
+            Result = $"{Chosen.Plugin} was not installed: {exception.Message}";
+        }
         finally
         {
             IsInstalling = false;

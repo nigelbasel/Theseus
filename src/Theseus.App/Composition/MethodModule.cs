@@ -5,9 +5,11 @@ using Theseus.App.Method;
 using Theseus.App.Platform.Dispatching;
 using Theseus.App.ViewModels;
 using Theseus.Infrastructure.Persistence.Method;
+using Theseus.Infrastructure.Platform.Tools;
 using Theseus.Model.Instructions;
 using Theseus.Model.Method;
 using Theseus.Model.Settings;
+using Theseus.Model.Setup;
 using Theseus.ViewModels.Method;
 using Theseus.ViewModels.Primitives;
 
@@ -26,7 +28,7 @@ public sealed class MethodModule(StartupState startup)
 
     /// <summary>
     /// Where the method is found, and the method files Theseus applies from it: the Method folder setting, else the
-    /// installed plugin Options names, else the copy built in.
+    /// installed plugin Options names, else the copy built in; and what runs Claude Code to check and install it.
     /// </summary>
     public void Register(IServiceCollection services)
     {
@@ -39,6 +41,8 @@ public sealed class MethodModule(StartupState startup)
                     .FirstOrDefault(plugin => plugin.Name == new MethodMarketplace(settings.Read()).Plugin)?.InstallPath);
         });
         services.AddSingleton(provider => new MethodInUse(provider.GetRequiredService<MethodFolder>(), new MethodFolderText(), new BuiltInMethod()));
+        services.AddSingleton<IToolRunner>(provider =>
+            new ToolProcess(() => provider.GetRequiredService<SettingsStore>().Read().ClaudeExecutablePath));
     }
 
     /// <summary>Builds the window's model and puts its open command where the main window finds it.</summary>
