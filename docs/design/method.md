@@ -339,7 +339,8 @@ Three of the method's files change what Theseus itself does: the coding rules ev
 format an updater card is given, and the starter a new project begins with. `MethodInUse` reads each from the method
 `MethodFolder` finds, the Method folder setting first and then the installed plugin Options names, and takes the copy
 built into Theseus (`BuiltInMethod`, from the repo's `method/`) only for a file that method does not have, or when no
-method is installed. A team's own method therefore changes its reviews and new projects as soon as it is installed.
+method is installed. A team's own method therefore changes its reviews as soon as it is installed, and its new projects
+at the next background read, at most 30 seconds later.
 
 The plugin's name and the marketplace it comes from are settings (`MethodMarketplace`): empty means Theseus's own
 marketplace and its sample method, so nothing about any one team is written into Theseus.
@@ -391,12 +392,14 @@ classDiagram
 
 ```mermaid
 sequenceDiagram
-  participant C as StepChecks or New project
+  participant S as StepChecks
+  participant R as MethodModule timer
+  participant P as New project
   participant MI as MethodInUse
   participant MF as MethodFolder
   participant T as IMethodText
   participant B as BuiltInMethod
-  C->>MI: CodingRules, or StarterProject
+  S->>MI: CodingRules, off the window's thread
   MI->>MF: Find()
   alt a method folder is set, or the plugin is installed
     MF-->>MI: its folder
@@ -411,7 +414,17 @@ sequenceDiagram
     MF-->>MI: null
     MI->>B: Read(method/coding-rules.md)
   end
-  MI-->>C: the text: the Review brief carries it whole, or the new project begins with it
+  MI-->>S: the rules, which the Review brief carries whole
+  R->>MI: ReadAgain(), at start-up and every 30 seconds
+  MI->>MF: Find(), then each file as for the rules
+  MI->>MI: holds the project format and the starter
+  P->>MI: StarterProject, on the window's thread
+  alt a read has landed
+    MI-->>P: the held starter
+  else before the first read
+    MI->>B: Read(method/starter/project.md)
+    MI-->>P: the copy built in
+  end
 ```
 
 The coding rules are read off the window's thread, before a pass's cards are made. The project format and the starter
