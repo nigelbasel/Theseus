@@ -524,6 +524,19 @@
         <ContextMenu x:Key="CardMenu" x:Shared="False" Opened="OnCardMenuOpened"
                      FontFamily="{x:Static SystemFonts.MessageFontFamily}"
                      DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <!--
+                A right-click menu leaves out what does not apply rather than greying it; the Workstream menu keeps every
+                command, greyed with its reason (W33).
+            -->
+            <ContextMenu.Resources>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                    <Style.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </ContextMenu.Resources>
             <MenuItem Header="P_roperties" InputGestureText="Alt+Enter" FontWeight="SemiBold"
                       Command="{Binding PropertiesCommand}"
                       ToolTip="Rename it, edit its setup, its Jira keys, its links, or delete it." />
@@ -563,19 +576,18 @@
             <Separator />
             <!-- Headless runs: how the card runs, its output, a tab on its conversation, and its breaker. -->
             <MenuItem Header="Headle_ss" ToolTip="How this card runs, its headless run's output, a tab on its conversation, and resuming it after failing runs.">
-                <MenuItem Header="Run _mode" ToolTip="Whether this card's session opens in a tab or runs headless, with no tab.">
-                    <MenuItem Header="_Tab" IsChecked="{Binding RunsInTabByChoice, Mode=OneWay}"
-                              Command="{Binding RunInTabCommand}" ToolTip="Open its session in a Windows Terminal tab, for work you are watching." />
-                    <MenuItem Header="_Headless" IsChecked="{Binding RunsHeadlessByChoice, Mode=OneWay}"
-                              Command="{Binding RunHeadlessCommand}"
-                              ToolTip="Run its session with no tab, inside its budget; its output is on the card and under Output…." />
-                    <MenuItem Header="_Project default" IsChecked="{Binding RunsByDefault, Mode=OneWay}"
-                              Command="{Binding RunByDefaultCommand}"
-                              ToolTip="Take its project's run mode; with none, verifiers and scenario writers run headless and the rest in a tab." />
-                </MenuItem>
+                <MenuItem Header="_Tab" IsChecked="{Binding RunsInTabByChoice, Mode=OneWay}"
+                          Command="{Binding RunInTabCommand}" ToolTip="Open its session in a Windows Terminal tab, for work you are watching." />
+                <MenuItem Header="_Headless" IsChecked="{Binding RunsHeadlessByChoice, Mode=OneWay}"
+                          Command="{Binding RunHeadlessCommand}"
+                          ToolTip="Run its session with no tab, inside its budget; its output is on the card and under Output…." />
+                <MenuItem Header="_Project default" IsChecked="{Binding RunsByDefault, Mode=OneWay}"
+                          Command="{Binding RunByDefaultCommand}"
+                          ToolTip="Take its project's run mode; with none, verifiers and scenario writers run headless and the rest in a tab." />
+                <Separator />
                 <MenuItem Header="Outp_ut…" Command="{Binding ShowOutputCommand}" ToolTipService.ShowOnDisabled="True"
                           ToolTip="What its headless run has written, followed while it goes." />
-                <MenuItem Header="Open in a _tab" Command="{Binding OpenInTabCommand}" ToolTipService.ShowOnDisabled="True"
+                <MenuItem Header="Open in a ta_b" Command="{Binding OpenInTabCommand}" ToolTipService.ShowOnDisabled="True"
                           ToolTip="End its headless run now and resume the same conversation in a tab. The card runs in a tab from then on." />
                 <MenuItem Header="_Resume after failing runs" Command="{Binding ResetBreakerCommand}" ToolTipService.ShowOnDisabled="True"
                           ToolTip="Unpause it, if Theseus paused it after failing runs, and start its count of failed runs again." />
@@ -1918,6 +1930,23 @@
                     <MenuItem.Icon><controls:GlyphText Text="&#xE71A;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
+                <!--
+                    The selected card's own commands, as on its right-click menu: the card ticked on the board, or the card of
+                    the piece selected in a project. Greyed with the reason when there is not exactly one (W13, W31).
+                -->
+                <MenuItem Header="_Focus session" Command="{Binding ChosenCard.Focus}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Bring the selected card's session to the front."
+                          controls:OffReason.Text="{Binding ChosenCard.Focus.WhyNot}" />
+                <MenuItem Header="Res_ume the last conversation" Command="{Binding ChosenCard.Resume}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Start the selected card by reopening its last conversation."
+                          controls:OffReason.Text="{Binding ChosenCard.Resume.WhyNot}" />
+                <MenuItem Header="Start fr_esh from the handoff" Command="{Binding ChosenCard.StartFresh}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="{x:Static launching:StartModeChoice.FreshTooltip}"
+                          controls:OffReason.Text="{Binding ChosenCard.StartFresh.WhyNot}" />
+                <MenuItem Header="E_xit session" Command="{Binding ChosenCard.ExitSession}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Type /exit into the selected card's session once more. Brings its terminal to the front."
+                          controls:OffReason.Text="{Binding ChosenCard.ExitSession.WhyNot}" />
+                <Separator />
                 <MenuItem Header="Mark as _paused" Command="{Binding MarkSelectedPausedCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Mark the ticked cards paused: set aside on purpose, keeping their stage."
                           controls:OffReason.Text="{Binding MarkSelectedPausedCommand.WhyNot}" />
@@ -1927,7 +1956,48 @@
                 <MenuItem Header="_Clear paused and blocked" Command="{Binding ClearSelectedMarksCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Take both marks off the ticked cards."
                           controls:OffReason.Text="{Binding ClearSelectedMarksCommand.WhyNot}" />
+                <MenuItem Header="Reopen to_morrow" IsChecked="{Binding ChosenCard.Card.ReopenTomorrow, Mode=OneWay}"
+                          Command="{Binding ChosenCard.ReopenTomorrow}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Include the selected workstream when the whole board is started."
+                          controls:OffReason.Text="{Binding ChosenCard.ReopenTomorrow.WhyNot}" />
                 <Separator />
+                <!-- One level of submenu at most (W33). -->
+                <MenuItem Header="Head_less" Command="{Binding ChosenCard.OneChosen}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="How the selected card runs, its headless run's output, a tab on its conversation, and resuming it after failing runs."
+                          controls:OffReason.Text="{Binding ChosenCard.OneChosen.WhyNot}">
+                    <MenuItem Header="_Tab" Style="{StaticResource RadioMenuItem}" IsChecked="{Binding ChosenCard.Card.RunsInTabByChoice, Mode=OneWay}"
+                              Command="{Binding ChosenCard.RunInTab}" Tag="Open its session in a Windows Terminal tab, for work you are watching."
+                              controls:OffReason.Text="{Binding ChosenCard.RunInTab.WhyNot}" />
+                    <MenuItem Header="_Headless" Style="{StaticResource RadioMenuItem}" IsChecked="{Binding ChosenCard.Card.RunsHeadlessByChoice, Mode=OneWay}"
+                              Command="{Binding ChosenCard.RunHeadless}"
+                              Tag="Run its session with no tab, inside its budget; its output is on the card and under Output…."
+                              controls:OffReason.Text="{Binding ChosenCard.RunHeadless.WhyNot}" />
+                    <MenuItem Header="_Project default" Style="{StaticResource RadioMenuItem}" IsChecked="{Binding ChosenCard.Card.RunsByDefault, Mode=OneWay}"
+                              Command="{Binding ChosenCard.RunByDefault}"
+                              Tag="Take its project's run mode; with none, verifiers and scenario writers run headless and the rest in a tab."
+                              controls:OffReason.Text="{Binding ChosenCard.RunByDefault.WhyNot}" />
+                    <Separator />
+                    <MenuItem Header="Outp_ut…" Command="{Binding ChosenCard.ShowOutput}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="What its headless run has written, followed while it goes."
+                              controls:OffReason.Text="{Binding ChosenCard.ShowOutput.WhyNot}" />
+                    <MenuItem Header="Open in a ta_b" Command="{Binding ChosenCard.OpenInTab}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="End its headless run now and resume the same conversation in a tab. The card runs in a tab from then on."
+                              controls:OffReason.Text="{Binding ChosenCard.OpenInTab.WhyNot}" />
+                    <MenuItem Header="_Resume after failing runs" Command="{Binding ChosenCard.ResetBreaker}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Unpause it, if Theseus paused it after failing runs, and start its count of failed runs again."
+                              controls:OffReason.Text="{Binding ChosenCard.ResetBreaker.WhyNot}" />
+                </MenuItem>
+                <MenuItem Header="Ta_gs" Command="{Binding ChosenCard.OneChosen}" Style="{StaticResource ExplainsWhenOff}"
+                          ItemsSource="{Binding ChosenCard.Card.TagMenu}" ItemContainerStyle="{StaticResource TagMenuItem}"
+                          Tag="Put a tag on the selected card, or take one off."
+                          controls:OffReason.Text="{Binding ChosenCard.OneChosen.WhyNot}" />
+                <Separator />
+                <MenuItem Header="Spa_wn follow-on…" Command="{Binding ChosenCard.SpawnFollowOn}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Create a new card the selected one hands over to, in the same working directory."
+                          controls:OffReason.Text="{Binding ChosenCard.SpawnFollowOn.WhyNot}" />
+                <MenuItem Header="Re_name handover to match title" Command="{Binding ChosenCard.RenameHandoff}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Rename the selected card's handover file after its title."
+                          controls:OffReason.Text="{Binding ChosenCard.RenameHandoff.WhyNot}" />
                 <MenuItem Command="{Binding VerifySelectedWithHoldoutsCommand}"
                           ToolTipService.ShowOnDisabled="True" ToolTip="{Binding VerifySelectedToolTip}">
                     <MenuItem.Header>
@@ -1939,6 +2009,16 @@
                     </MenuItem.Header>
                 </MenuItem>
                 <Separator />
+                <MenuItem Header="A_dd to project…" Command="{Binding ChosenCard.AddToProject}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Add the selected card to a project: a row naming it under one of the project's objectives in its project.md."
+                          controls:OffReason.Text="{Binding ChosenCard.AddToProject.WhyNot}" />
+                <MenuItem Header="Remo_ve from project" Command="{Binding ChosenCard.RemoveFromProject}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Take the selected card's rows out of its project's project.md. Its records in the project's work folder are kept."
+                          controls:OffReason.Text="{Binding ChosenCard.RemoveFromProject.WhyNot}" />
+                <MenuItem Header="Convert to pro_ject…" Command="{Binding ChosenCard.ConvertToProject}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Start a new project with the selected card as its first workstream, and its handoff as the project's first record."
+                          controls:OffReason.Text="{Binding ChosenCard.ConvertToProject.WhyNot}" />
+                <Separator />
                 <!-- Archive and Restore are a fixed pair; the one that does not apply is disabled with its reason (W30, W31). -->
                 <MenuItem Header="_Archive selected" InputGestureText="Del" Command="{Binding ArchiveSelectedCommand}"
                           Style="{StaticResource ExplainsWhenOff}" Tag="Archive the ticked cards with no session running."
@@ -1948,6 +2028,9 @@
                 <MenuItem Header="_Restore selected" Command="{Binding RestoreSelectedCommand}"
                           Style="{StaticResource ExplainsWhenOff}" Tag="Put the ticked cards back on the board."
                           controls:OffReason.Text="{Binding RestoreSelectedCommand.WhyNot}" />
+                <MenuItem Header="Delete wor_kstream…" Command="{Binding ChosenCard.Delete}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Delete the selected card and its plan file, after asking in its properties. There is no undo: Archive keeps it."
+                          controls:OffReason.Text="{Binding ChosenCard.Delete.WhyNot}" />
             </MenuItem>
 
             <!--
@@ -1969,6 +2052,11 @@
                           Tag="Bring the lead's terminal forward." controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xE8A7;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="_What needs attention" Command="{Binding ProjectMenu.WhatNeedsAttention}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Open what is busy, waiting on you, stuck or waiting for its holdout check, and the headings on the way to it, and fold the rest."
+                          controls:OffReason.Text="{Binding ProjectMenu.WhatNeedsAttention.WhyNot}">
+                    <MenuItem.Icon><controls:GlyphText Text="&#xE7C1;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="_View spec" ItemsSource="{Binding OpenSpecChoices}"
                           ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
@@ -1989,6 +2077,24 @@
                           IsEnabled="{Binding ProjectView.SelectedObjective.CanSwitchHeadless, FallbackValue=False}"
                           Tag="Every card of the selected objective runs headless from its next start, unless a card has a run mode of its own. Ticked: switch back."
                           controls:OffReason.Text="Select an objective's heading in the project view, grouped by objectives" />
+                <MenuItem Header="Rename o_bjective…" Command="{Binding ProjectMenu.RenameObjective}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="{x:Static vm:ObjectiveHeadingViewModel.EditObjectiveToolTip}"
+                          controls:OffReason.Text="{Binding ProjectMenu.RenameObjective.WhyNot}" />
+                <Separator />
+                <!-- These act on the open project or, with none open, the one project ticked (W13, W31). -->
+                <MenuItem Header="Open project._md" Command="{Binding ProjectMenu.OpenFile}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Open the project's project.md in its editor." controls:OffReason.Text="{Binding ProjectMenu.OpenFile.WhyNot}" />
+                <MenuItem Header="A_dd objective…" Command="{Binding ProjectMenu.AddObjective}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Add an objective to the project's project.md." controls:OffReason.Text="{Binding ProjectMenu.AddObjective.WhyNot}" />
+                <MenuItem Header="Ta_gs" Command="{Binding ProjectMenu.OneChosen}" Style="{StaticResource ExplainsWhenOff}"
+                          ItemsSource="{Binding ProjectMenu.Project.TagMenu}" ItemContainerStyle="{StaticResource TagMenuItem}"
+                          Tag="Put a tag on the project, or take one off." controls:OffReason.Text="{Binding ProjectMenu.OneChosen.WhyNot}" />
+                <MenuItem Header="Ma_ke the overview report" Command="{Binding ProjectMenu.MakeOverview}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Make the project's overview report, for a reader new to it, and open it."
+                          controls:OffReason.Text="{Binding ProjectMenu.MakeOverview.WhyNot}" />
+                <MenuItem Header="Ask the _lead to write its prose" Command="{Binding ProjectMenu.AskOverviewProse}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Ask the lead session to write the overview report's prose: how the project fits in, and its decisions in short."
+                          controls:OffReason.Text="{Binding ProjectMenu.AskOverviewProse.WhyNot}" />
                 <Separator />
                 <MenuItem Header="_Close project…" Command="{Binding ProjectCloseCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Stop its cards after their handover, pause its duties and queue, and put it under Archived until you reopen it."
@@ -1996,9 +2102,15 @@
                 <MenuItem Header="_Archive project…" Command="{Binding ProjectArchiveCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="As Close, and archive its cards too. project.md and its records stay where they are."
                           controls:OffReason.Text="{Binding ProjectArchiveCommand.WhyNot}" />
+                <MenuItem Header="Reo_pen project" Command="{Binding ProjectMenu.Reopen}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Bring a closed or archived project back: its cards, duties and queue as they were."
+                          controls:OffReason.Text="{Binding ProjectMenu.Reopen.WhyNot}" />
                 <Separator />
                 <MenuItem Header="P_roperties" Command="{Binding ProjectPropertiesCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Its title, colour, lead and project.md." controls:OffReason.Text="{Binding ProjectPropertiesCommand.WhyNot}" />
+                <MenuItem Header="Not a pro_ject" Command="{Binding ProjectMenu.NotAProject}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Hide this folder's card: it is not a project. Tools &gt; Options lists it, to show it again."
+                          controls:OffReason.Text="{Binding ProjectMenu.NotAProject.WhyNot}" />
             </MenuItem>
 
             <MenuItem Header="Win_dow">

@@ -178,13 +178,30 @@ while Delete asks, and **Esc** keeps the card.
 | Start selected | Alt+W, S |
 | Stop selected | Alt+W, T |
 
+| Focus session | Alt+W, F |
+| Resume the last conversation | Alt+W, U |
+| Start fresh from the handoff | Alt+W, E |
+| Exit session | Alt+W, X |
+
 | Mark as paused | Alt+W, P |
 | Mark as blocked | Alt+W, B |
 | Clear paused and blocked | Alt+W, C |
+| Reopen tomorrow | Alt+W, M |
+
+| Headless: Tab, Headless, Project default; Output…, Open in a tab, Resume after failing runs | Alt+W, L, then T, H, P; U, B, R |
+| Tags | Alt+W, G |
+
+| Spawn follow-on… | Alt+W, W |
+| Rename handover to match title | Alt+W, N |
 | Independent check… | Alt+W, H |
+
+| Add to project… | Alt+W, D |
+| Remove from project | Alt+W, V |
+| Convert to project… | Alt+W, J |
 
 | Archive selected | Alt+W, A, or Del |
 | Restore selected | Alt+W, R |
+| Delete workstream… | Alt+W, K |
 
 ### Project (Alt+P)
 
@@ -193,12 +210,22 @@ while Delete asks, and **Esc** keeps the card.
 | Start the project | Alt+P, S |
 | Stop the project… | Alt+P, T |
 | Focus lead session | Alt+P, F, or Ctrl+L |
+| What needs attention | Alt+P, W |
 | View spec > (a spec) | Alt+P, V |
 | Accept spec > (a spec) | Alt+P, E |
 | New workstream in this project… | Alt+P, N |
+| Run the objective's cards headless | Alt+P, H |
+| Rename objective… | Alt+P, B |
+| Open project.md | Alt+P, M |
+| Add objective… | Alt+P, D |
+| Tags | Alt+P, G |
+| Make the overview report | Alt+P, K |
+| Ask the lead to write its prose | Alt+P, L |
 | Close project… | Alt+P, C |
 | Archive project… | Alt+P, A |
+| Reopen project | Alt+P, P |
 | Properties | Alt+P, R |
+| Not a project | Alt+P, J |
 
 ### Window (Alt+D)
 
@@ -235,7 +262,7 @@ the underlined letter.
 
 | Menu | Commands and their letters |
 |---|---|
-| A workstream card (also ⋯ **More**) | Properties R (Alt+Enter), Duties… D, Resume the last conversation L, Start fresh from the handoff F, Pause P or Unpause U, Exit session X, Block B or Unblock K, Reopen tomorrow M, Headless S (Run mode M: Tab T, Headless H, Project default P; Output… U; Open in a tab T; Resume after failing runs R), Tags T, Spawn follow-on… W, Rename handover to match title N, Independent check… H, Add to project… A, Remove from project E, Convert to project… C |
+| A workstream card (also ⋯ **More**) | Properties R (Alt+Enter), Duties… D, Resume the last conversation L, Start fresh from the handoff F, Pause P or Unpause U, Exit session X, Block B or Unblock K, Reopen tomorrow M, Headless S (Tab T, Headless H, Project default P; Output… U; Open in a tab B; Resume after failing runs R), Tags T, Spawn follow-on… W, Rename handover to match title N, Independent check… H, Add to project… A, Remove from project E, Convert to project… C |
 | A project card | Open O or Update U, Not a project N, Start S, Stop the project… T, Tags A, Open project.md M, Add objective… B, Duties… D, Close project L, Archive project H, Reopen project E, Project properties R |
 | A project's tab | Start the project S, Stop the project T, Close project C, Archive project A |
 | **More** on the toolbar, on a project's tab | Close project… C, Archive project… A, Properties R |

@@ -1,4 +1,3 @@
-using System.Windows.Input;
 using Theseus.Model.Projects;
 
 namespace Theseus.App.ViewModels;
@@ -17,12 +16,7 @@ public sealed partial class ShellViewModel
     private string? _newIntoProject;
     private ReasonedCommand? _openAllProjects;
     private ReasonedCommand? _newInContext;
-    private ReasonedCommand? _projectStart;
-    private ReasonedCommand? _projectStop;
-    private ReasonedCommand? _projectClose;
-    private ReasonedCommand? _projectArchive;
-    private ReasonedCommand? _projectProperties;
-    private ReasonedCommand? _projectFocusLead;
+    private ProjectMenuCommands? _projectMenu;
     private ReasonedCommand? _projectNew;
     private ReasonedCommand? _projectFoldAll;
     private ReasonedCommand? _projectUnfoldAll;
@@ -99,27 +93,27 @@ public sealed partial class ShellViewModel
         : "New workstream (Ctrl+N)";
 
     /// <summary>Start the project, on the toolbar and the Project menu.</summary>
-    public ReasonedCommand ProjectStartCommand => _projectStart ??= ForOpenProject(card => card.StartCommand, card => card.WhyStartCannotRun(_launcher.Impediment));
+    public ReasonedCommand ProjectStartCommand => ProjectMenu.Start;
 
     /// <summary>Stop the project…, on the toolbar and the Project menu.</summary>
-    public ReasonedCommand ProjectStopCommand => _projectStop ??= ForOpenProject(card => card.StopCommand,
-        card => $"Nothing of {card.Title} is running, no duty of it is live and its cards hold no lock");
+    public ReasonedCommand ProjectStopCommand => ProjectMenu.Stop;
 
     /// <summary>Close project…, on the toolbar's More and the Project menu.</summary>
-    public ReasonedCommand ProjectCloseCommand => _projectClose ??= ForOpenProject(card => card.CloseCommand,
-        card => $"{card.Title} cannot be closed just now");
+    public ReasonedCommand ProjectCloseCommand => ProjectMenu.Close;
 
     /// <summary>Archive project…, on the toolbar's More and the Project menu.</summary>
-    public ReasonedCommand ProjectArchiveCommand => _projectArchive ??= ForOpenProject(card => card.ArchiveCommand,
-        card => $"{card.Title} cannot be archived just now");
+    public ReasonedCommand ProjectArchiveCommand => ProjectMenu.Archive;
 
     /// <summary>Project properties, on the toolbar's More and the Project menu.</summary>
-    public ReasonedCommand ProjectPropertiesCommand => _projectProperties ??= ForOpenProject(card => card.PropertiesCommand,
-        card => $"{card.Title} has no properties to show");
+    public ReasonedCommand ProjectPropertiesCommand => ProjectMenu.Properties;
 
     /// <summary>Focus lead session, on the Project menu.</summary>
-    public ReasonedCommand ProjectFocusLeadCommand => _projectFocusLead ??= ForOpenProject(card => card.FocusLeadCommand,
-        card => card.FocusLeadToolTip);
+    public ReasonedCommand ProjectFocusLeadCommand => ProjectMenu.FocusLead;
+
+    /// <summary>The Project menu's commands: the open project's, and those for the open or the one ticked project.</summary>
+    public ProjectMenuCommands ProjectMenu => _projectMenu ??= new ProjectMenuCommands(() => OpenProjectCard,
+        () => ViewToggle.WhyNoProject(IsProjectViewShown, IsAllProjectsOpen), () => Board.ChosenProjects, () => ProjectView, _commands, this,
+        card => card.WhyStartCannotRun(_launcher.Impediment));
 
     /// <summary>New workstream in this project…, on the Project menu.</summary>
     public ReasonedCommand ProjectNewWorkstreamCommand => _projectNew ??= _commands.Track(new ReasonedCommand(_ => NewInContextCommand.Execute(null),
@@ -139,20 +133,6 @@ public sealed partial class ShellViewModel
     private ProjectCardViewModel? OpenProjectCard => IsProjectOpen
         ? Board.ProjectCards.FirstOrDefault(card => string.Equals(card.Name, _openProjectName, StringComparison.OrdinalIgnoreCase))
         : null;
-
-    /// <summary>A command that runs the open project's own command, and says why when there is no project or it cannot.</summary>
-    private ReasonedCommand ForOpenProject(Func<ProjectCardViewModel, ICommand?> command, Func<ProjectCardViewModel, string> why) =>
-        _commands.Track(new ReasonedCommand(_ =>
-            {
-                if (OpenProjectCard is { } card && command(card) is { } run && run.CanExecute(null))
-                {
-                    run.Execute(null);
-                }
-            },
-            _ => ViewToggle.WhyNoProject(IsProjectViewShown, IsAllProjectsOpen)
-                 ?? (OpenProjectCard is not { } card ? "The project is not on the board"
-                     : command(card) is { } run && run.CanExecute(null) ? null
-                     : why(card)), this));
 
     /// <summary>Shows 1.5b's kanban in the All projects tab.</summary>
     public void OpenAllProjects()

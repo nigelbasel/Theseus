@@ -47,6 +47,10 @@ internal sealed class FakeShell : System.ComponentModel.INotifyPropertyChanged
     {
         Board = board;
         Drawer = new DetailDrawerViewModel(plans, new NoRunLog(), new NoWorkflowRuns(), board.Persist);
+        ChosenCard = new ChosenCardCommands(() => board.ChosenCards, () => "Select a workstream first", new CommandSet(), this,
+            new Command(_ => { }, _ => false), _ => { });
+        ProjectMenu = new ProjectMenuCommands(() => null, () => "Open a project's tab to act on it", () => board.ChosenProjects, () => null, new CommandSet(), this,
+            _ => "The project cannot start");
         Refreshing = new RefreshRun(() => { }, () => RefreshCheck.Task, () => Notice, text => Notice = text, () => Task.CompletedTask);
     }
 
@@ -79,6 +83,10 @@ internal sealed class FakeShell : System.ComponentModel.INotifyPropertyChanged
     public RecordingCommand ArchiveSelectedCommand => _archiveSelected ??= Card();
 
     /// <summary>The toolbar's Board, View › Board and Ctrl+B.</summary>
+    public ChosenCardCommands ChosenCard { get; }
+
+    public ProjectMenuCommands ProjectMenu { get; }
+
     public RecordingCommand CloseProjectCommand { get; } = new();
 
     /// <summary>The toolbar's All projects, View › All projects and Ctrl+0.</summary>

@@ -190,6 +190,94 @@ public partial class MainWindowMenuTests
         Assert.That(scope.DescendantsAndSelf().Attributes().Where(attribute => attribute.Value.Contains("Segoe MDL2", StringComparison.Ordinal)), Is.Empty);
     }
 
+    [TestCase("Focus")]
+    [TestCase("Resume")]
+    [TestCase("StartFresh")]
+    [TestCase("ExitSession")]
+    [TestCase("ReopenTomorrow")]
+    [TestCase("RunInTab")]
+    [TestCase("RunHeadless")]
+    [TestCase("RunByDefault")]
+    [TestCase("ShowOutput")]
+    [TestCase("OpenInTab")]
+    [TestCase("ResetBreaker")]
+    [TestCase("SpawnFollowOn")]
+    [TestCase("RenameHandoff")]
+    [TestCase("AddToProject")]
+    [TestCase("RemoveFromProject")]
+    [TestCase("ConvertToProject")]
+    [TestCase("Delete")]
+    public void TheWorkstreamMenu_HasTheSelectedCardsCommand_GreyedWithItsReason(string command)
+    {
+        XElement item = TopLevel("_Workstream").Descendants(Presentation + "MenuItem")
+            .Single(element => (string?)element.Attribute("Command") == $"{{Binding ChosenCard.{command}}}");
+
+        Assert.That(item.Attributes().Single(attribute => attribute.Name.LocalName == "OffReason.Text").Value,
+            Is.EqualTo($"{{Binding ChosenCard.{command}.WhyNot}}"));
+    }
+
+    [TestCase("OpenFile")]
+    [TestCase("AddObjective")]
+    [TestCase("OneChosen")]
+    [TestCase("Reopen")]
+    [TestCase("NotAProject")]
+    [TestCase("WhatNeedsAttention")]
+    [TestCase("RenameObjective")]
+    [TestCase("MakeOverview")]
+    [TestCase("AskOverviewProse")]
+    public void TheProjectMenu_HasTheProjectsCommand_GreyedWithItsReason(string command)
+    {
+        XElement item = TopLevel("_Project").Elements(Presentation + "MenuItem")
+            .Single(element => (string?)element.Attribute("Command") == $"{{Binding ProjectMenu.{command}}}");
+
+        Assert.That(item.Attributes().Single(attribute => attribute.Name.LocalName == "OffReason.Text").Value,
+            Is.EqualTo($"{{Binding ProjectMenu.{command}.WhyNot}}"));
+    }
+
+    [Test]
+    public void TheWorkstreamMenu_HasAtMost25Items_InGroupsOfSevenOrFewer()
+    {
+        List<XElement> entries = [.. TopLevel("_Workstream").Elements().Where(element => element.Name.LocalName is "MenuItem" or "Separator")];
+        List<int> groups = [0];
+
+        foreach (XElement entry in entries)
+        {
+            if (entry.Name.LocalName == "Separator")
+            {
+                groups.Add(0);
+            }
+            else
+            {
+                groups[^1]++;
+            }
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(groups.Sum(), Is.LessThanOrEqualTo(25));
+            Assert.That(groups, Is.All.InRange(1, 7));
+        });
+    }
+
+    [Test]
+    public void TheCardMenu_HasOneLevelOfSubmenuAtMost() =>
+        Assert.That(Items(CardMenu).SelectMany(Items).Where(item => Items(item).Any()).Select(Label), Is.Empty);
+
+    [Test]
+    public void TheCardMenu_LeavesOutWhatCannotRun_RatherThanGreyingIt()
+    {
+        XElement style = CardMenu.Element(Presentation + "ContextMenu.Resources")!.Element(Presentation + "Style")!;
+        XElement trigger = style.Descendants(Presentation + "Trigger").Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((string?)style.Attribute("TargetType"), Is.EqualTo("MenuItem"));
+            Assert.That(((string?)trigger.Attribute("Property"), (string?)trigger.Attribute("Value")), Is.EqualTo(("IsEnabled", "False")));
+            Assert.That(trigger.Elements(Presentation + "Setter").Select(setter => ((string?)setter.Attribute("Property"), (string?)setter.Attribute("Value"))),
+                Is.EqualTo(new[] { ("Visibility", "Collapsed") }));
+        });
+    }
+
     [Test]
     public void TheCardMenusLabels_DoNotChangeWithTheState()
     {

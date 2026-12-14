@@ -17,7 +17,7 @@ into its tab always works.
 One press of **Start** opens the tab. If a tab of the same name is already open with nothing running in it, the new
 tab opens anyway and the status bar says the older one is there, so you can close it.
 
-A card set to run **headless** (its menu's **Headless > Run mode**) starts with no tab. Its session runs inside its
+A card set to run **headless** (its menu's **Headless > Headless**) starts with no tab. Its session runs inside its
 budget, its latest output shows on the card, and **Headless > Output…** shows all it has written. **Open in a tab**
 ends the headless run and carries on the same conversation in a tab. Headless runs share a machine-wide limit; the
 status bar says how many are going and how many wait for a place. With **Project default**, a card takes its

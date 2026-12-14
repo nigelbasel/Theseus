@@ -137,7 +137,8 @@ Hover over any button to see what it does.
 ## The card's menu
 
 Right-click a card, press **Shift+F10** or the Menu key on it, or press ⋯ **More**. Items that do not apply to the card
-as it is are left out.
+as it is are left out. The **Workstream** menu has every one of them for the selected card, greyed with the reason when
+it does not apply.
 
 | Item | What it does |
 |---|---|
@@ -148,7 +149,7 @@ as it is are left out.
 | **Exit session** | As the button of that name, when it shows. |
 | **Block** or **Unblock** | Sets or clears the Blocked mark. |
 | **Reopen tomorrow** | Includes this card when the whole board is started. |
-| **Headless** | **Run mode**: **Tab**, **Headless** (no tab, inside its budget, its output on the card) or **Project default**. **Output…** shows what a headless run has written. **Open in a tab** ends the headless run and carries on the same conversation in a tab. **Resume after failing runs** unpauses a card Theseus paused after several failed runs. |
+| **Headless** | How it runs: **Tab**, **Headless** (no tab, inside its budget, its output on the card) or **Project default**. **Output…** shows what a headless run has written. **Open in a tab** ends the headless run and carries on the same conversation in a tab. **Resume after failing runs** unpauses a card Theseus paused after several failed runs. |
 | **Tags** | Puts a tag on this card, or on the selected cards, or takes one off. |
 | **Spawn follow-on…** | Makes a new card this one hands over to. See [Chains and proposals](chains.md). |
 | **Rename handover to match title** | Shows when the handover file's name no longer matches the card's title. |

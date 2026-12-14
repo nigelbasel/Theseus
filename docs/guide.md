@@ -343,7 +343,7 @@ it has filed its report, a scenario writer once it has written its scenarios, an
 every report and handover it owes. A project's lead never ends by itself. Accepting a project card's report starts it
 again when its objective still has unticked criteria and no other card of that objective is running.
 
-**To run a card without a tab**, set its menu's **Headless > Run mode** to **Headless**. To run all of an objective's
+**To run a card without a tab**, choose **Headless > Headless** on its menu, or on the **Workstream** menu. To run all of an objective's
 cards without a tab, right-click its heading in the project view and choose **Run its cards headless**, or tick that box
 in its Properties. It runs inside its budget, its latest output shows on the card, and **Open in a tab** carries on the
 same conversation in a terminal whenever you want to watch.
