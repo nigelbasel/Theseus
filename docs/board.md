@@ -21,7 +21,7 @@ projects**, the one shown pressed. **Ctrl+B** or **Go > Board** opens the board,
 
 Over a project's view is a row of tabs, one per project, for moving between them. **Ctrl+1** to **Ctrl+8** opens the
 project tab of that number, **Ctrl+9** the last tab, and **Ctrl+Tab** and **Ctrl+Shift+Tab** the next and previous.
-**Back** and **Forward** on the toolbar, **View > Back** and **View > Forward**, **Alt+Left** and **Alt+Right**, or the
+**Back** and **Forward** on the toolbar, **Go > Back** and **Go > Forward**, **Alt+Left** and **Alt+Right**, or the
 mouse's back and forward buttons, move through the places you have been: the board, All projects, and each project
 with what was selected in it. Right-click a
 project's tab to start, stop, close or archive that project. See [The project view](project-view.md).
@@ -202,7 +202,7 @@ listed in [Keyboard shortcuts](shortcuts.md).
 |---|---|
 | File | New project, New workstream, Time, Day report, Morning standup, Exit |
 | Edit | Select all, Select live, Invert selection, Unselect all, Find cards, Find next, Find previous, Properties |
-| View | The three panels; Group by (columns, rows, and how a project's tab is laid out); Show archived cards; Show all cards, only projects, only workstreams, or just active cards; All projects layout (show closed projects, fold and unfold all rows, reset columns, collapse, expand or show the details of every card); folding; Make lanes even; Toolbar and Status bar; Refresh |
+| View | The panels (Sessions, Locks, Chains, Waiting for you) and Side panels (fold and unfold all chains or locks, Add link); Group by (columns, rows, and how a project's tab is laid out); Show archived cards; Show all cards, only projects, only workstreams, or just active cards; All projects layout (show closed projects, fold and unfold all rows, reset columns, collapse, expand or show the details of every card); Fold all and Unfold all (the board's cards, or a project's pieces of work); Make lanes even; Toolbar and Status bar; Refresh |
 | Go | Back and Forward, then Board, All projects and Open project: the places Theseus shows |
 | Workstream | Start and Stop the selected cards, mark them paused or blocked or clear the marks, Archive and Restore them; for the one selected card, or the selected piece's card in a project, every command on its right-click menu, and Delete |
 | Project | Start the project, Stop the project, Focus lead session, View spec and Accept spec (for a spec waiting on you in the open project), New workstream in this project, Close project, Archive project, Properties, What needs attention, Rename objective (for the selected objective), Make the overview report and Ask the lead to write its prose: the open project's commands. Open project.md, Add objective, Tags, Reopen project and Not a project act on the open project or, with none open, the one project ticked |
@@ -210,15 +210,17 @@ listed in [Keyboard shortcuts](shortcuts.md).
 | Tools | Options, Set up Theseus, Duties, Paused after failing runs, Open logs folder, Open data folder |
 | Help | These pages, How your work is laid out, Check for updates, What's new in this version, About Theseus |
 
-The toolbar has, from the left: **New** (a workstream; on a project's tab, a workstream in that project), **New
-project**, and **Projects** or **Board**. Then, on the board, **Start**, **Stop** and **Archive** for the selected
-cards, and **Fold cards with no session** and **Unfold all**. On a project's tab the same places hold **Start the
-project**, **Stop the project…**, a **More** menu with Close, Archive and Properties, and **Fold all** and **Unfold
-all**. Then the three panel buttons, **Time**, **Morning standup**, **Arrange windows** and **Refresh**. **Refresh**
+The toolbar has, from the left: **Back**, **Forward**, **Board** and **All projects**, then **New** (a workstream; on
+a project's tab, a workstream in that project) and **New project**. Then, on the board, **Start**, **Stop**, **Pause**
+and **Archive** for the selected cards, and **Fold cards with no session** and **Unfold all**. On a project's tab the
+same places hold **Start the project**, **Stop the project…**, **Focus lead session**, the selected piece of work's
+actions, a **More** menu with the overview report, Close, Archive and Properties, and **Fold all** and **Unfold all**.
+Then the panel buttons (Sessions, Locks, Chains, Waiting for you), **Time**, **Morning standup**, **Arrange windows**
+and **Refresh**. **Refresh**
 (**F5**) reads the board again and checks for a new version. While it runs, the pointer shows it is busy, the status
 bar says **Refreshing…** and then what it found, and Refresh is off until it ends.
 
-**Start selected** and **Stop selected** start and stop the selected cards. A selected project starts and stops as a
+**Start selected**, **Stop selected** and **Pause selected** act on the selected cards. A selected project starts and stops as a
 whole; see [Cards](cards.md#projects).
 
 The **status bar** shows the latest notice at the left; click it to see the recent ones, with a button to copy them

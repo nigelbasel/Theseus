@@ -143,7 +143,6 @@ while Delete asks, and **Esc** keeps the card.
 | Show only projects | Alt+V, P |
 | Show only workstreams | Alt+V, W |
 | Show just active cards | Alt+V, J, or Ctrl+K |
-
 | All projects layout > Show closed projects | Alt+V, Y, C |
 | All projects layout > Fold all rows | Alt+V, Y, F |
 | All projects layout > Unfold all rows | Alt+V, Y, U |
@@ -176,28 +175,22 @@ while Delete asks, and **Esc** keeps the card.
 |---|---|
 | Start selected | Alt+W, S |
 | Stop selected | Alt+W, T |
-
 | Focus session | Alt+W, F |
 | Resume the last conversation | Alt+W, U |
 | Start fresh from the handoff | Alt+W, E |
 | Exit session | Alt+W, X |
-
 | Mark as paused | Alt+W, P |
 | Mark as blocked | Alt+W, B |
 | Clear paused and blocked | Alt+W, C |
 | Reopen tomorrow | Alt+W, M |
-
 | Headless: Tab, Headless, Project default; Output…, Open in a tab, Resume after failing runs | Alt+W, L, then T, H, P; U, B, R |
 | Tags | Alt+W, G |
-
 | Spawn follow-on… | Alt+W, W |
 | Rename handover to match title | Alt+W, N |
 | Independent check… | Alt+W, H |
-
 | Add to project… | Alt+W, D |
 | Remove from project | Alt+W, V |
 | Convert to project… | Alt+W, J |
-
 | Archive selected | Alt+W, A, or Del |
 | Restore selected | Alt+W, R |
 | Delete workstream… | Alt+W, K |
@@ -261,10 +254,10 @@ the underlined letter.
 
 | Menu | Commands and their letters |
 |---|---|
-| A workstream card (also ⋯ **More**) | Properties R (Alt+Enter), Duties… D, Resume the last conversation L, Start fresh from the handoff F, Pause P or Unpause U, Exit session X, Block B or Unblock K, Reopen tomorrow M, Headless S (Tab T, Headless H, Project default P; Output… U; Open in a tab B; Resume after failing runs R), Tags T, Spawn follow-on… W, Rename handover to match title N, Independent check… H, Add to project… A, Remove from project E, Convert to project… C |
+| A workstream card (also ⋯ **More**) | Properties R (Alt+Enter), Duties… D, Resume the last conversation L, Start fresh from the handoff F, Stop S, Pause P or Unpause U, Exit session X, Block B or Unblock K, Archive V or Bring back G, Reopen tomorrow M, Headless H (Tab T, Headless H, Project default P; Output… U; Open in a tab B; Resume after failing runs R), Tags T, Spawn follow-on… W, Rename handover to match title N, Independent check… C, Add to project… A, Remove from project E, Convert to project… J |
 | A project card | Open O or Update U, Not a project N, Start S, Stop the project… T, Tags A, Open project.md M, Add objective… B, Duties… D, Close project L, Archive project H, Reopen project E, Project properties R |
 | A project's tab | Start the project S, Stop the project T, Close project C, Archive project A |
-| **More** on the toolbar, on a project's tab | Close project… C, Archive project… A, Properties R |
+| **More** on the toolbar, on a project's tab | Make the overview report K, Ask the lead to write its prose L, Close project… C, Archive project… A, Properties R |
 | ⋯ **More** in a card's Properties | Archive A, Restore R, Delete… D |
 | **Filter ▾** in the Chains panel | Active only, Waiting on me, Hide completed, Clear filters |
 | Selectable text | Copy C (Ctrl+C), Select all A (Ctrl+A) |
