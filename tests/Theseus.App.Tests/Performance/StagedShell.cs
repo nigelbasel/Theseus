@@ -42,15 +42,12 @@ internal sealed class StagedShell : IDisposable
     /// <summary>The test's thread, as the window's.</summary>
     public StandInWindow Window { get; }
 
-    /// <summary>
-    /// Runs what was posted to the window's thread until it goes quiet and nothing is still being read: the project files land
-    /// through it, and reading them can take longer than any quiet spell.
-    /// </summary>
     public void Settle()
     {
         Stopwatch waited = Stopwatch.StartNew();
         Window.Settle(TimeSpan.FromMilliseconds(500));
 
+        // Reading the project files can outlast any quiet spell, so the busy line decides when it is done.
         while (Shell.BusyLine.IsBusy)
         {
             if (waited.Elapsed > ReadLimit)
