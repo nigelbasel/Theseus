@@ -28,7 +28,7 @@ public class ProposalBriefTests
         WorkstreamProposal proposal = new WorkstreamProposal("p1", ProposalStatus.Pending, "git-22", "s",
             new ProposalRequest("A follow-up", _brief, false, null, "it is built", [], null), [], DateTimeOffset.UnixEpoch);
         string? shown = null;
-        ProposalRowViewModel row = new ProposalRowViewModel(proposal, "git-22", "#2f80ed", _ => { }, (_, _) => null, path => shown = path);
+        ProposalRowViewModel row = new ProposalRowViewModel(proposal, "git-22", "#2f80ed", _ => { }, path => shown = path);
 
         row.OpenBriefCommand.Execute(null);
 

@@ -133,14 +133,14 @@ public class ProjectViewConventionsTests
     public void TheToolbarIcons_ShareOneHeightOfAtLeast32_WithGroupBy_AndAreNamedForWhatTheyDo()
     {
         ProjectView control = LaidOut(_views.Theseus());
-        string[] icons = ["FocusLeadIcon", "OpenWhatNeedsAttention"];
+        string[] icons = ["OpenWhatNeedsAttention"];
         double groupBy = ((FrameworkElement)control.FindName("GroupByFlow")).ActualHeight;
 
         Assert.That(groupBy, Is.GreaterThanOrEqualTo(32));
         Assert.That(icons.Select(name => ((FrameworkElement)control.FindName(name))?.ActualHeight), Is.All.EqualTo(groupBy));
         Assert.That(Descendants<Button>((DependencyObject)control.FindName("Counts")).Where(chip => chip.Name == "ChipButton").Select(chip => chip.ActualHeight),
             Is.Not.Empty.And.All.EqualTo(groupBy), "the count chips in the toolbar's row too (W56)");
-        Assert.That(icons.Skip(1).Select(name => AutomationProperties.GetName((DependencyObject)control.FindName(name))),
+        Assert.That(icons.Select(name => AutomationProperties.GetName((DependencyObject)control.FindName(name))),
             Is.EqualTo(new[] { "Open what needs attention" }));
         Assert.That(((Button)control.FindName("OpenWhatNeedsAttention")).ToolTip, Is.EqualTo("Open what needs attention"),
             "C21: the label; the explanation is in HelpText");
@@ -155,12 +155,7 @@ public class ProjectViewConventionsTests
         {
             ["UndoClearUp"] = "_Undo", ["DismissClearUp"] = "Dis_miss",
         };
-        ProjectTabStrip strip = Strip([]);
 
-        Assert.That(Descendants<AccessText>((Button)strip.FindName("GoBackButton")).Select(text => text.Text), Does.Contain("Bac_k"));
-        Assert.That(Descendants<AccessText>((Button)strip.FindName("GoForwardButton")).Select(text => text.Text), Does.Contain("Forw_ard"));
-        Assert.That(Descendants<AccessText>(strip).Select(text => char.ToUpperInvariant(text.AccessKey)).Intersect(MainWindowKeys()), Is.Empty,
-            "W26: the strip's keys are none the main window uses either");
 
         foreach ((string name, string label) in expected)
         {

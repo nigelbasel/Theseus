@@ -1,10 +1,11 @@
 using System.Text.RegularExpressions;
+using Theseus.Model.Instructions;
 
 namespace Theseus.Model.Setup;
 
 /// <summary>
-/// The setup's tools step: Claude Code at the minimum Getting started names, Node and git found, and the agentic-factory
-/// plugin installed. It reports and links to Getting started; it never installs anything (first-run-setup brief, out of scope).
+/// The setup's tools step: Claude Code at the minimum Getting started names, Node and git found, and the method plugin
+/// installed. It only reports; the setup offers to install the plugin with <see cref="PluginInstall"/>.
 /// </summary>
 public sealed partial class ToolsCheck
 {
@@ -21,15 +22,18 @@ public sealed partial class ToolsCheck
     public static Version ClaudeMinimum { get; } = new(2, 1, 295);
 
     private readonly Func<string, string?> _versionOf;
-    private readonly Func<bool> _pluginInstalled;
+    private readonly Func<IReadOnlyList<InstalledPlugin>> _installed;
+    private readonly string _plugin;
 
     /// <summary>Creates the check.</summary>
     /// <param name="versionOf">What a tool prints for <c>--version</c>, or null when it is not found.</param>
-    /// <param name="pluginInstalled">Whether the agentic-factory plugin is installed and switched on.</param>
-    public ToolsCheck(Func<string, string?> versionOf, Func<bool> pluginInstalled)
+    /// <param name="installed">The plugins installed and switched on.</param>
+    /// <param name="plugin">The method plugin's name.</param>
+    public ToolsCheck(Func<string, string?> versionOf, Func<IReadOnlyList<InstalledPlugin>> installed, string plugin)
     {
+        _plugin = plugin;
         _versionOf = versionOf;
-        _pluginInstalled = pluginInstalled;
+        _installed = installed;
     }
 
     /// <summary>One finding per tool, in the order Getting started lists them.</summary>
@@ -38,10 +42,12 @@ public sealed partial class ToolsCheck
         ClaudeFinding(_versionOf(Claude)),
         Found("Node", _versionOf(Node), "Node was not found on the PATH: without it every tool call is refused"),
         Found("git", _versionOf(Git), "git was not found on the PATH"),
-        _pluginInstalled()
-            ? new ToolFinding("agentic-factory plugin", true, "The agentic-factory plugin is installed")
-            : new ToolFinding("agentic-factory plugin", false, "The agentic-factory plugin is not installed"),
+        _installed().Any(each => each.Name == _plugin)
+            ? new ToolFinding(PluginFinding, true, $"The {_plugin} plugin is installed")
+            : new ToolFinding(PluginFinding, false, $"The {_plugin} plugin is not installed"),
     ];
+
+    private string PluginFinding => $"{_plugin} plugin";
 
     private static ToolFinding ClaudeFinding(string? output)
     {

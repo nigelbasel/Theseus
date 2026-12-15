@@ -67,19 +67,11 @@ public class ProjectLeadTests
     }
 
     [Test]
-    public void TheToolbarsFocusLeadIcon_SaysItsKeyAndWhatItDoes()
-    {
-        // G78: a hand-written tooltip includes the accelerator.
-        Assert.That(_views.Theseus().FocusLeadIconToolTip, Is.EqualTo("Focus lead session (Ctrl+L): bring git-22's terminal forward"));
-        Assert.That(_views.One("feature").FocusLeadIconToolTip, Is.EqualTo("Focus lead session (Ctrl+L): a-card has no session: start it first"));
-    }
-
-    [Test]
     public void APendingProposal_IsANodeUnderItsProposersCurrentPiece()
     {
         WorkstreamProposal proposal = new WorkstreamProposal("p1", ProposalStatus.Pending, Git22, "s",
             new ProposalRequest("A follow-up", "brief.md", false, null, "it is built", [], null), [], DateTimeOffset.UnixEpoch);
-        ProposalRowViewModel row = new ProposalRowViewModel(proposal, "git-22", "#2f80ed", _ => { }, (_, _) => null);
+        ProposalRowViewModel row = new ProposalRowViewModel(proposal, "git-22", "#2f80ed", _ => { });
         ProjectCommands actions = _views.Actions with { ProposalsOf = key => key == Git22 ? [row] : [] };
         ProjectViewModel view = _views.Theseus(actions: actions);
 

@@ -22,6 +22,7 @@ public sealed class StepChecks
     private readonly ICheckLog _log;
     private readonly IWindowThread _window;
     private readonly RefreshBatch _refreshes;
+    private readonly Func<string> _codingRules;
 
     /// <summary>Creates the checks.</summary>
     /// <param name="stepOf">A building card's coding step, by key, or null for any other card. Called off the window's thread.</param>
@@ -34,10 +35,12 @@ public sealed class StepChecks
     /// <param name="log">Where what the checks did is said.</param>
     /// <param name="window">The window's thread.</param>
     /// <param name="refreshes">The board's refresh, run once for a whole pass's start.</param>
+    /// <param name="codingRules">The coding rules of the method in use, read off the window's thread.</param>
     public StepChecks(Func<string, CheckStepFacts?> stepOf, Func<string, string?> holdOf, Func<string, string> holdoutFolderOf,
         StepCheckRecordBook records, ICheckCards cards, Func<string, string?> codeOf, IScratchWorktrees scratch, ICheckLog log,
-        IWindowThread window, RefreshBatch refreshes)
+        IWindowThread window, RefreshBatch refreshes, Func<string> codingRules)
     {
+        _codingRules = codingRules;
         _log = log;
         _codeOf = codeOf;
         _scratch = scratch;
@@ -79,7 +82,8 @@ public sealed class StepChecks
         }
 
         CheckStepFacts facts = step with { HoldoutFolder = _holdoutFolderOf(builder), Worktree = _codeOf(builder) ?? string.Empty };
-        string said = await _window.Run(() => _refreshes.Once(() => new StepCheckStart(_cards, _records.Of).Run(facts, onlyIfNeverChecked)));
+        string codingRules = _codingRules();
+        string said = await _window.Run(() => _refreshes.Once(() => new StepCheckStart(_cards, _records.Of, codingRules).Run(facts, onlyIfNeverChecked)));
         _log.Did(builder, said);
     }, removeScratchOnFailure: true);
 

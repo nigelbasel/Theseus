@@ -273,8 +273,22 @@ public sealed class ChainsViewModel : ObservableObject
     /// <summary>What waits for the owner: a tab of the side panel beside Locks and Chains.</summary>
     public WaitingForYouViewModel WaitingForYou { get; } = new();
 
-    /// <summary>Whether the side panel shows Waiting for you.</summary>
-    public bool IsWaitingTabShown => _isOpen && _waitingChosen;
+    /// <summary>Whether the side panel shows Waiting for you; set, it opens that tab, and cleared, it closes the panel.</summary>
+    public bool IsWaitingTabShown
+    {
+        get => _isOpen && _waitingChosen;
+        set
+        {
+            if (value)
+            {
+                ShowTab(waiting: true);
+            }
+            else if (IsWaitingTabShown)
+            {
+                IsOpen = false;
+            }
+        }
+    }
 
     /// <summary>Whether the side panel shows the chains.</summary>
     public bool IsChainsTabShown => _isOpen && !_waitingChosen;
@@ -379,8 +393,11 @@ public sealed class ChainsViewModel : ObservableObject
         Ready.Count == 0 ? string.Empty : $"{Ready.Count} ready",
     }.Where(part => part.Length > 0));
 
-    /// <summary>The toolbar's count: everything that waits for the owner.</summary>
-    public int BadgeCount => WaitingForYou.Count;
+    /// <summary>The Waiting for you button's count: everything that waits for the owner.</summary>
+    public int WaitingCount => WaitingForYou.Count;
+
+    /// <summary>The Chains button's count: the chains.</summary>
+    public int ChainCount => _chainCount;
 
     /// <summary>Whether the toolbar's count should turn amber: something waits on the user.</summary>
     public bool IsUrgent => !WaitingForYou.IsEmpty;
@@ -393,7 +410,8 @@ public sealed class ChainsViewModel : ObservableObject
     {
         Raise(nameof(ChainsTabText));
         Raise(nameof(ButtonText));
-        Raise(nameof(BadgeCount));
+        Raise(nameof(WaitingCount));
+        Raise(nameof(ChainCount));
         Raise(nameof(IsUrgent));
     }
 

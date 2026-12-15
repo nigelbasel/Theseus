@@ -5,8 +5,8 @@ using Theseus.Tests.Architecture;
 namespace Theseus.Tests.Repository;
 
 /// <summary>
-/// The rebuilt project view's markup (1.1d AC 16, 22, 25, 29, 35 and the state colours): back to the board by ← Board,
-/// Alt+Left and the View menu, never by Esc; the legend; the stage menu; the splitter; every resource the view needs
+/// The rebuilt project view's markup (1.1d AC 16, 22, 25, 29, 35 and the state colours): back to the board by Board,
+/// Alt+Left and the Go menu, never by Esc; the legend; the stage menu; the splitter; every resource the view needs
 /// defined in the view; and no word a user should not see.
 /// </summary>
 [TestFixture]
@@ -24,7 +24,7 @@ public partial class ProjectViewRedesignMarkupTests
         document.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == name);
 
     [Test]
-    public void BackToTheBoard_IsTheButton_AltLeft_AndTheViewMenu_AndEscIsNotBack()
+    public void BackToTheBoard_IsTheButton_AltLeft_AndTheGoMenu_AndEscIsNotBack()
     {
         XDocument window = Load("MainWindow.xaml");
         List<XElement> bindings = window.Descendants(Presentation + "KeyBinding").ToList();
@@ -34,10 +34,10 @@ public partial class ProjectViewRedesignMarkupTests
             Is.EqualTo("{Binding GoBackCommand}"), "Alt+Left is Back now; Board leaves directly (1.1f I46, replacing 1.1d AC 16)");
         Assert.That((string?)bindings.Single(binding => (string?)binding.Attribute("Gesture") == "Alt+Right").Attribute("Command"),
             Is.EqualTo("{Binding GoForwardCommand}"));
-        Assert.That((string?)window.Descendants(Presentation + "MenuItem").Single(item => (string?)item.Attribute("Header") == "Back to th_e board")
+        Assert.That((string?)window.Descendants(Presentation + "MenuItem").Single(item => (string?)item.Attribute("Header") == "Boar_d")
             .Attribute("InputGestureText"), Is.EqualTo("Ctrl+B"), "Board on the toolbar, and Ctrl+B from anywhere");
-        Assert.That((string?)window.Descendants(Presentation + "MenuItem").Single(item => (string?)item.Attribute("Header") == "Bac_k")
-            .Attribute("InputGestureText"), Is.EqualTo("Alt+Left"), "listed in View, where a user looks for it (C14, G55)");
+        Assert.That((string?)window.Descendants(Presentation + "MenuItem").Single(item => (string?)item.Attribute("Header") == "_Back")
+            .Attribute("InputGestureText"), Is.EqualTo("Alt+Left"), "listed in Go, where a user looks for it (C14, G55)");
         Assert.That((string?)View().Descendants(Presentation + "KeyBinding").Single(binding => (string?)binding.Attribute("Key") == "Escape")
             .Attribute("Command"), Is.EqualTo("{Binding ClearSelectionCommand}"), "Esc in the view clears the selection");
         Assert.That((string?)bindings.Single(binding => (string?)binding.Attribute("Gesture") == "Escape").Attribute("Command"),

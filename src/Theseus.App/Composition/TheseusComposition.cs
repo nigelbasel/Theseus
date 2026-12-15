@@ -68,6 +68,7 @@ public sealed class TheseusComposition
         _projects.Register(services);
         _duties.Register(services);
         _time.Register(services);
+        _method.Register(services);
         _server.Register(services);
 
         return services;

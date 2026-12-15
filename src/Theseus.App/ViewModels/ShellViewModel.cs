@@ -259,9 +259,9 @@ public sealed partial class ShellViewModel : ObservableObject
                 Path.Combine(_folders.Install, "Theseus.Hook.exe")),
             guards,
             () => new Theseus.Model.Setup.ToolsCheck(
-                program => Theseus.Model.Setup.ToolVersions.Of(program, settings.Read().ClaudeExecutablePath),
-                () => Theseus.Model.Instructions.InstalledPlugins.Read(_folders.ClaudeConfig)
-                    .Any(plugin => plugin.Name == "agentic-factory")).Run(),
+                program => new Theseus.Model.Setup.ToolVersion(_stores.Tools).Of(program),
+                () => Theseus.Model.Instructions.InstalledPlugins.Read(_folders.ClaudeConfig),
+                new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin).Run(),
             Refresh);
         FirstRun.FolderTrust = Settings.FolderTrust;
         Settings.OpenProjectHoldouts = OpenProjectHoldouts;
@@ -459,7 +459,6 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// <summary>Back and Forward through the places the owner jumped to (1.1f I46).</summary>
     public ViewHistory History { get; } = new();
-    private bool _goingTo;
 
     // The cards shown, as they are, then every other card on disk (archived, or hidden by the archive view) as not
     // running, so the tools can answer about any card (review of 1.1e PR 3, finding 10).

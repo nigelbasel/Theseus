@@ -65,6 +65,8 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/window-never-freezes | Shell, Frame, Board, Workstreams, Sessions, Runs, Projects, Time, Settings, Questions |
 | nigel/headless-runner | Runs, Projects |
 | nigel/defects-found-in-use | Shell, Frame, Questions, Projects, Proposals, Sessions, Links, Duties, Time, Runs, Settings |
+| nigel/ux-review | Frame, Projects, Board, Workstreams |
+| nigel/method-plugin-works-end-to-end | Shell, Projects |
 <!-- /branches -->
 
 ## The shared fields, and who may delete each
@@ -114,7 +116,8 @@ shell used to open itself are given to it in `ShellStores`; each store goes with
 | `OwnerEvents`, `Tells`, `ReportsOpened` | Links |
 | `Questions`, `Prompts` | Questions |
 | `StartRequests`, `StopRequests`, `WorkflowActivity`, `WorkflowRuns` | Sessions |
-| `RememberedProjects`, `Acceptances`, `Reported`, `PieceIds` | Projects |
+| `RememberedProjects`, `Acceptances`, `Reported`, `PieceIds`, `Method` | Projects |
+| `Tools` | Frame |
 | `LeftPaused` | Time |
 
 ## The refresh

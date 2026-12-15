@@ -11,7 +11,7 @@ namespace Theseus.Tests.Windows;
 
 /// <summary>
 /// The locks panel as the window builds it, over a real lock book: each lock one named line that
-/// unfolds, its queue a fold of its own, Expand all and Collapse all in the header, and nothing a screen reader cannot name.
+/// unfolds, its queue a fold of its own, Unfold all and Fold all in the header, and nothing a screen reader cannot name.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -36,11 +36,11 @@ public class LocksPanelFoldWindowTests
         {
             Window window = Window.GetWindow(pane)!;
 
-            Click((Button)window.FindName("LocksExpandAll"));
+            Click((Button)window.FindName("LocksUnfoldAll"));
             Relayout(pane);
             Assert.That(Shown<TextBlock>(pane).Select(text => text.Text), Does.Contain("Waiting, in order (1)"));
 
-            Click((Button)window.FindName("LocksCollapseAll"));
+            Click((Button)window.FindName("LocksFoldAll"));
             Relayout(pane);
             Assert.That(Shown<TextBlock>(pane).Select(text => text.Text), Does.Not.Contain("Waiting, in order (1)"));
         });
@@ -68,8 +68,8 @@ public class LocksPanelFoldWindowTests
         {
             Window window = Window.GetWindow(pane)!;
 
-            Assert.That(Name((Button)window.FindName("LocksExpandAll")), Is.EqualTo("Expand all"));
-            Assert.That(Name((Button)window.FindName("LocksCollapseAll")), Is.EqualTo("Collapse all"));
+            Assert.That(Name((Button)window.FindName("LocksUnfoldAll")), Is.EqualTo("Unfold all"));
+            Assert.That(Name((Button)window.FindName("LocksFoldAll")), Is.EqualTo("Fold all"));
         });
 
     [Test]

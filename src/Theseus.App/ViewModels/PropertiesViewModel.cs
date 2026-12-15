@@ -71,6 +71,11 @@ public sealed class PropertiesViewModel
     /// <summary>View spec and Accept spec… while it waits, then Open &lt;record&gt; or Open records.</summary>
     public IReadOnlyList<PieceActionViewModel> Buttons { get; private init; } = [];
 
+    /// <summary>The selected piece's actions, which the main toolbar shows; Properties shows only why one cannot run.</summary>
+    public IReadOnlyList<PieceActionViewModel> Actions { get; private init; } = [];
+
+    public bool HasActions => Actions.Count > 0;
+
     /// <summary>"Objective 1.1: Checks shown on cards", "Criteria" for an objective heading, or empty with no objective.</summary>
     public string ObjectiveHeading { get; private init; } = string.Empty;
 
@@ -139,6 +144,7 @@ public sealed class PropertiesViewModel
             })))],
             RecordsNone = PieceRecords.NoneText(piece),
             Buttons = [.. ButtonsOf(node, null, actions)],
+            Actions = node.Actions,
             ObjectiveHeading = ObjectiveHeadingOf(node),
             Criteria = CriteriaOf(node, ownerNames),
             EditObjectiveCommand = EditOf(node, edits),
@@ -189,6 +195,7 @@ public sealed class PropertiesViewModel
             Rows = rows,
             Links = node.LinkLines,
             Buttons = [.. ButtonsOf(node, stage, actions)],
+            Actions = node.Actions,
             ObjectiveHeading = ObjectiveHeadingOf(node),
             Criteria = CriteriaOf(node, ownerNames),
             EditObjectiveCommand = EditOf(node, edits),

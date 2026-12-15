@@ -112,9 +112,6 @@ public sealed class ProjectViewModel : ObservableObject
 
     public string FocusLeadToolTip { get; internal set; } = string.Empty;
 
-    public string FocusLeadIconToolTip => "Focus lead session (Ctrl+L): "
-        + (FocusLeadToolTip.Length == 0 ? "this project has no lead card" : char.ToLowerInvariant(FocusLeadToolTip[0]) + FocusLeadToolTip[1..]);
-
     public bool HasLead => LeadText.Length > 0;
 
     public ProjectStanding? Standing { get; internal set; }
@@ -126,8 +123,6 @@ public sealed class ProjectViewModel : ObservableObject
     public ICommand? StartProjectCommand { get; internal set; }
 
     public string StartProjectLabel => IsHeld ? ProjectStanding.LetItRun : "Start the project";
-
-    public bool OffersStart => IsHeld || (HasLead && FocusLeadCommand?.CanExecute(null) != true && StartProjectCommand is not null);
 
     public ICommand? GoBackCommand => Actions.GoBack;
 

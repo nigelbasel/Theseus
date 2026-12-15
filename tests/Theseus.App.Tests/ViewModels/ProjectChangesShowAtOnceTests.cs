@@ -202,7 +202,7 @@ public class ProjectChangesShowAtOnceTests
         StoreHealth health = new();
 
         _ = new ShellStores(_fixture.Folders, new DataFiles(_fixture.Folders.Data), _fixture.Clock, health, _fixture.Stores.Projects,
-            _fixture.Stores.ProjectFolder);
+            _fixture.Stores.ProjectFolder, _fixture.Stores.Method, new NoTools());
 
         Assert.That(health.Problems.Select(problem => problem.Kind), Is.EqualTo(new[] { StoreProblemKind.EntriesLost }));
         Assert.That(health.Problems.Single().Detail, Does.Contain(copies[0]).And.Contain(copies[1]));
