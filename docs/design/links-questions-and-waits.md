@@ -380,7 +380,7 @@ classDiagram
     ReportDesk ..> ReportWindowViewModel : opens
     ReportGate ..> ReportGateKind
     ReportDeskShell ..> ChainsViewModel : Confirm, Reject, AcceptBetweenSteps
-    ReportDeskShell ..> ShellViewModel : Deliver, WriteProjectFile
+    ReportDeskShell ..> ShellViewModel : Deliver, ChangeProject
     ChainsViewModel ..> ShellViewModel : ReportConfirmed callback
 ```
 
@@ -901,7 +901,7 @@ A session that wants work carried on calls `propose_workstream` with a brief it 
 refuses a missing title, brief or done criteria, a brief that is not a file, a requester that is archived or too deep in
 a chain, and adds warnings the user sees. `ProposalBook` keeps it: at most three from one card wait at once, and a
 second proposal under the same title updates the first rather than filing twice. `ProposalPrompt` turns the request
-into the new card's prompt; `ProposalRow` checks that, in a project, the new card's row can be written to `project.md`.
+into the new card's prompt; `ProposalRow` checks that, in a project, the new card can be added to its plan.
 
 ### Proposals: the state of a proposal
 

@@ -96,7 +96,7 @@ public sealed partial class ShellViewModel
 
         TheseusSettings settings = _settings.Read();
 
-        return new WorktreeRequest(row.Slug, row.Branch, row.Repos, reading.Text ?? ProjectText(reading.Folder), project,
+        return new WorktreeRequest(row.Slug, row.Branch, row.Repos, reading.Text, project,
             file.PrimaryBranch, settings.ClonesFolder, settings.WorktreesFolder);
     }
 
@@ -118,18 +118,6 @@ public sealed partial class ShellViewModel
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return false;
-        }
-    }
-
-    private static string? ProjectText(string? folder)
-    {
-        try
-        {
-            return folder is not null && File.Exists(Path.Combine(folder, "project.md")) ? File.ReadAllText(Path.Combine(folder, "project.md")) : null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return null;
         }
     }
 

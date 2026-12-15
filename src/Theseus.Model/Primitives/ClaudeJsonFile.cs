@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -14,6 +15,9 @@ namespace Theseus.Model.Primitives;
 public sealed class ClaudeJsonFile
 {
     private const int Attempts = 3;
+
+    private static readonly TimeSpan HeldOpenLimit = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan HeldOpenPause = TimeSpan.FromMilliseconds(25);
 
     private static readonly UTF8Encoding Encoding = new(encoderShouldEmitUTF8Identifier: false);
 
@@ -57,8 +61,10 @@ public sealed class ClaudeJsonFile
         ArgumentNullException.ThrowIfNull(apply);
 
         bool previousKept = !_keepsPrevious;
+        Stopwatch elapsed = Stopwatch.StartNew();
+        int attempt = 0;
 
-        for (int attempt = 0; attempt < Attempts; attempt++)
+        while (attempt < Attempts)
         {
             (string? text, string? problem) = Reading();
 
@@ -82,6 +88,8 @@ public sealed class ClaudeJsonFile
 
             if (Reading().Text != text)
             {
+                attempt++;
+
                 continue;
             }
 
@@ -89,6 +97,14 @@ public sealed class ClaudeJsonFile
             {
                 Replace(settings.ToJsonString(written), keepPrevious: !previousKept);
                 previousKept = true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                && elapsed.Elapsed < HeldOpenLimit)
+            {
+                // Claude Code or a virus scanner has it open: the file is read again before the next try, as it may have changed.
+                Thread.Sleep(HeldOpenPause);
+
+                continue;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -99,6 +115,8 @@ public sealed class ClaudeJsonFile
             {
                 return ClaudePatchOutcome.Written;
             }
+
+            attempt++;
         }
 
         return new ClaudePatchOutcome(ClaudePatchKind.Failed, $"{Path} kept changing while Theseus wrote to it, so the change may not have been kept. Try again.");

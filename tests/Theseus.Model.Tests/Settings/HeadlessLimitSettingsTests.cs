@@ -84,6 +84,18 @@ public class HeadlessLimitSettingsTests
         Assert.That(Named("Cost per project per day").Apply(TheseusSettings.Default, "-3"), Is.Null);
     }
 
+    [TestCase("Cost per run")]
+    [TestCase("Cost per card per day")]
+    [TestCase("Cost per project per day")]
+    public void ASpendingLimitTooSmallToBeMet_IsRefused_SayingTheSmallestThatCanBe(string label)
+    {
+        HeadlessLimitSetting setting = Named(label);
+
+        Assert.That(setting.Apply(TheseusSettings.Default, "$0.49"), Is.Null);
+        Assert.That(setting.Refusal, Does.Contain("$0.50"));
+        Assert.That(setting.Apply(TheseusSettings.Default, "0.50"), Is.Not.Null);
+    }
+
     [TestCase("")]
     [TestCase("0")]
     [TestCase("-3")]

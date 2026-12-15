@@ -26,12 +26,12 @@ public class OverviewProofTests
         IDiagramDrawing drawing = new KeptDiagramDrawing(new EdgeDiagramDrawing(Path.Combine(work, "page"), () => edge, TimeSpan.FromSeconds(120)),
             Path.Combine(work, "kept"), DiagramPage.MermaidVersion);
         OverviewPdf pdf = new(drawing, new EdgePdfPrinting(Path.Combine(work, "pdf"), () => edge, TimeSpan.FromSeconds(180)));
-        IReadOnlyList<ProjectFileReading> readings = new ProjectFileRepository().ReadAll(projects);
+        IReadOnlyList<ProjectFileReading> readings = new ProjectFilesOnDisk().ReadAll(projects);
         ProjectSet set = new(readings, ProjectMembers.From(readings), new ProjectBoardFacts([], [], [], links, StageReports.None));
 
         foreach (string name in Needed("THESEUS_PROOF_NAMES").Split(','))
         {
-            Project project = set.Named(name.Trim()) ?? throw new InconclusiveException($"{name} does not read.");
+            BoardProject project = set.Named(name.Trim()) ?? throw new InconclusiveException($"{name} does not read.");
             ProjectOverview overview = project.Overview(new ProjectOverviewFacts([], [], key => key));
             OverviewRequest request = new(project.Reading, project.Pieces, links, overview.Sentence, [.. overview.Waits.Select(wait => wait.Text)])
             {

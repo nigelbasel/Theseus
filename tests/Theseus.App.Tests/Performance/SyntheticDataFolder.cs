@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Theseus.Model.Domain;
@@ -70,6 +71,9 @@ internal sealed class SyntheticDataFolder : IDisposable
 
         return folder;
     }
+
+    /// <summary>A card's session, with an id of the shape Claude Code gives: the stores read no file for any other.</summary>
+    public static string SessionOf(string key) => new Guid(MD5.HashData(Encoding.UTF8.GetBytes(key))).ToString("D");
 
     /// <summary>The working folder of a card.</summary>
     public static string WorkingFolder(string root, string key) => Path.Combine(root, "work", key);

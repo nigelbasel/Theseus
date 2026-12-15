@@ -27,7 +27,8 @@ The pieces:
   a turn, records the question or permission prompt a session is waiting on, and tells a session when Theseus has
   stopped or restarted. It works while the app is down.
 - **The files Theseus keeps**: its own records in its data folder (the board, runs, links, proposals, locks, time,
-  spec acceptances, settings), a plan file per card, and each project's home folder (`project.md` and `work/<slug>/`).
+  spec acceptances, settings, each project's plan), and a plan file per card. It writes each project's plan out to
+  `project.md` in the project's home folder, beside the records in `work/<slug>/`.
   It reads Claude Code's session registry, one file per running session, to find every session on the machine.
 - **The method kit and the plugin**: `method/` holds the pipelines, the project format and the coding rules, as
   plain files. The `agentic-factory` plugin in `plugin/` brings them to Claude Code as skills, a session-start hook
@@ -46,7 +47,7 @@ flowchart TB
   CC -->|"on its events"| H["Hook"]
   H <-->|"stop requests, questions,<br/>status, as files"| D[("Theseus data folder")]
   APP <--> D
-  APP <-->|"watched, read and written"| P[("Project home folder<br/>project.md and work/")]
+  APP -->|"project.md written out,<br/>records read"| P[("Project home folder<br/>project.md and work/")]
   CC -->|"writes its records"| P
   CC -.->|"session registry entry"| APP
   K[("Method kit and plugin<br/>pipelines, skills, guards")] -.->|"loaded by"| CC
@@ -69,7 +70,7 @@ confirmed, a lock held, a time measured) is recorded by Theseus.
 | Shows the board, each project's view, and Waits for you | Plan, research, write specs and plans, build, test and review |
 | Works out each piece's stage and gates from the files in its records folder | Write those records: `research.md`, `spec.md`, `plan.md`, `evidence.md`, `review.md` and the rest |
 | Records the user's acceptance of a spec, by its content, and the user's confirmation of a report | Report with `report_back`, and pass on what the user said in the tab with `accept_spec` |
-| Writes the structured lines of `project.md` through its tools | Call those tools, and write the prose by hand |
+| Keeps each project's plan, changes it through its tools, and writes it out as `project.md` | Call those tools |
 | Makes and starts the Review and Tests cards for each coding step, and the verifier and scenario writer cards | Do the reviewing, testing and verifying in those cards |
 | Shows each question with a button per answer, and delivers the answer as the session's next turn | Ask with the question tool and `ask_owner` |
 | Records tracker issues and pull requests on the card, and shows their CI status; reads trackers, never writes them | Call `record_work_item` for each issue and pull request |
@@ -112,7 +113,8 @@ More: [Board and workstreams](design/board-and-workstreams.md), [Links, question
 Work that is not in a project runs as it always has: a card, a session and a handoff, with no gates. This is the
 `freeform` pipeline. Work in a project follows the method.
 
-**The project** is one file, `project.md`, in the project's home folder, outside any code repo. It names an objective
+**The project** is a plan Theseus keeps, written out as `project.md` in the project's home folder, outside any code
+repo. It names an objective
 and breaks it into phases. Each phase holds objectives, and each objective has acceptance criteria (checkboxes), a
 pipeline, and a table of the workstreams serving it. An objective is done when every criterion under it is ticked.
 

@@ -91,7 +91,7 @@ How this differs from the placement rules in [Architecture](../architecture.md):
 
 - The view models are in `src/Theseus.App/ViewModels`, and `ObservableObject` with them, not in `Theseus.ViewModels`.
 - Time has no `Model/Time` folder: recording is in `Model/Attention`, the Time window's model in `Model/Reporting/Time`.
-- The duty timer, delivery and the mirror into `project.md` are in `ShellViewModel.Duties.cs`, not in a Model use case.
+- The duty timer, delivery and the mirror into the project are in `ShellViewModel.Duties.cs`, not in a Model use case.
 - The MCP tools are in `Model/Mcp`; `Theseus.Server` holds no code.
 - Stores (`DutyStore`, `SettingsDocument`, `AttentionLog`, `WorkLog`) are in Model and write files themselves;
   `GitHubReleaseFeed` and `UpdateDownloader` make web calls and write the installer from Model.
@@ -353,7 +353,7 @@ classDiagram
     ShellViewModel *-- QueueReasons
     ShellViewModel ..> DutyCard : builds from each board card
     ShellViewModel ..> DutyPrompt : words the run
-    ShellViewModel ..> ProjectDutyLines : mirrors into project.md
+    ShellViewModel ..> ProjectDutyLines : mirrors into the project
     ShellViewModel ..> DutyDelivery : returns from Deliver
     DutyScheduler ..> DutyDecision : returns
     DutyScheduler ..> DutySettings : reads
@@ -801,7 +801,7 @@ sequenceDiagram
     participant Sched as DutyScheduler
     participant Reads as BackgroundProjectReads
     participant Book as DutyBook
-    participant File as project.md via WriteProjectFile
+    participant File as the project, via ChangeProject
     Shell->>Sched: Decide(live, cards, settings, now, zone, CriterionTicked)
     opt duty ends on a criterion
         Sched->>Shell: CriterionTicked(duty)

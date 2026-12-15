@@ -16,6 +16,7 @@ public sealed class OverviewDesk
     private readonly OverviewPdf _pdf;
     private readonly Func<string, bool> _isStopped;
     private readonly Func<DateTimeOffset> _now;
+    private readonly HashSet<string> _making = [];
 
     /// <summary>Creates the desk.</summary>
     /// <param name="report">Makes the report.</param>
@@ -39,13 +40,42 @@ public sealed class OverviewDesk
     /// <summary>Says why a report could not be made; set by the app.</summary>
     public Action<string> Notice { get; set; } = _ => { };
 
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
+    /// <summary>Raised when a report starts being made, and when it is done.</summary>
+    public event Action? MakingChanged;
+
+    public bool IsMaking(string projectTitle) => _making.Contains(projectTitle);
+
     /// <summary>Makes the report for a project and shows it.</summary>
     public async Task OpenAsync(OverviewRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (!_making.Add(request.File.Title))
+        {
+            return;
+        }
+
+        MakingChanged?.Invoke();
+
+        try
+        {
+            await MakeAsync(request).ConfigureAwait(true);
+        }
+        finally
+        {
+            _making.Remove(request.File.Title);
+            MakingChanged?.Invoke();
+        }
+    }
+
+    private async Task MakeAsync(OverviewRequest request)
+    {
         OverviewRequest stamped = request with { MadeAt = _now(), IsStopped = _isStopped(request.Reading.Name) };
         OverviewMade made;
+        using IDisposable? busy = Busy?.Invoke($"Making the overview report for {request.File.Title}…");
 
         try
         {

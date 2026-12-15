@@ -251,6 +251,6 @@ public sealed class ShellCharacterisationTests
     public void TheProjectsStep_ReadsOffTheWindowsThread_AsTheOtherReadingStepsDo()
     {
         Assert.That(_fixture.Shell.Reconcile.Steps.OfType<IReadingStep>().Select(step => step.Name),
-            Is.EqualTo(new[] { "board", "sessions", "lifecycles", "projects", "snapshot", "pull requests" }));
+            Is.EqualTo(new[] { "board", "sessions", "lifecycles", "projects", "snapshot", "pull requests", "sweeps" }));
     }
 }

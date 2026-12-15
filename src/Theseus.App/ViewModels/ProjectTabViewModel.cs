@@ -58,6 +58,13 @@ public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen,
     /// <summary>The project's own colour, for the tab's mark (1.1d AC 40), or null, when the mark takes the accent colour.</summary>
     public string? ColourHex { get; init; }
 
+    // Whether it shows and does the same: the other commands go by the project's name, so a new one does as the old did.
+    public bool Equals(ProjectTabViewModel? other) => other is not null
+        && (Name, Title, IsOpen, ColourHex, WaitingCount, Standing?.Hold, Key, StartCommand, StopCommand)
+            == (other.Name, other.Title, other.IsOpen, other.ColourHex, other.WaitingCount, other.Standing?.Hold, other.Key, other.StartCommand, other.StopCommand);
+
+    public override int GetHashCode() => HashCode.Combine(Name, Title, IsOpen);
+
     /// <summary>
     /// One tab per project that reads, in the order given (the order of View › Open project); a project that does not
     /// read has none.

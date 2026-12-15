@@ -69,6 +69,9 @@ public sealed class CiStatusViewModel : ObservableObject, IDisposable
     public CardStatus StatusFor(IReadOnlyList<CardStatusRepo> repos) =>
         CardStatuses.For(repos, _book.Reading, _book.LimitedUntil(_now()), _now(), TimeZoneInfo.Local);
 
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
     /// <summary>Reads every repository that is due; on Refresh, every one unless the calls left are down to the reserve.</summary>
     public async Task PollAsync(bool refresh)
     {
@@ -87,6 +90,7 @@ public sealed class CiStatusViewModel : ObservableObject, IDisposable
         }
 
         _polling = true;
+        using IDisposable? busy = Busy?.Invoke("Reading pull requests and builds from GitHub…");
 
         try
         {

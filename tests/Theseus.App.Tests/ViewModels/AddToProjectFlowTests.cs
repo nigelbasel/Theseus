@@ -38,12 +38,32 @@ public class AddToProjectFlowTests
         Assert.That(addition!.Row.Slug, Is.EqualTo(RedirectAnchoring));
 
         string file = Path.Combine(reading.Folder!, ProjectFile.FileName);
-        File.WriteAllText(file, ProjectFileEditor.AddRow(File.ReadAllText(file), addition.Objective, addition.Row));
+        File.WriteAllText(file, new PlanText(reading.Name, File.ReadAllText(file)).After(plan => plan.AddMember(addition.Objective, addition.Row)));
         ProjectViewModel view = new ProjectViews(_folder).Of(Read(_folder, BuildYourMarket), BuildYourMarketBoard(), BuildYourMarketLinks());
 
         Assert.That(view.Unlisted.SelectMany(heading => heading.Pieces).Select(box => box.Name), Has.None.EqualTo(RedirectAnchoring));
         Assert.That(view.AllObjectives.Single(heading => heading.Number == "1.1").Pieces.Select(box => box.Piece.CardKey),
             Does.Contain(RedirectAnchoring));
+    }
+
+    [Test]
+    public void AskedFromAProject_ThenCancelled_ItSaysTheCardIsNotInIt()
+    {
+        ProjectFileReading reading = WriteBuildYourMarket(_folder);
+
+        AddToProjectFlow.Ask([reading], "a-card", "A card", "repo", reading.Name, (_, _, _) => null, out string? notice);
+
+        Assert.That(notice, Is.EqualTo($"A card was not added to {reading.Name}: adding it was cancelled."));
+    }
+
+    [Test]
+    public void AChosenProjectThatDoesNotRead_IsSaid()
+    {
+        ProjectFileReading reading = WriteBuildYourMarket(_folder);
+
+        AddToProjectFlow.Ask([reading], "a-card", "A card", "repo", null, (_, _, _) => new AddToProjectChoice("gone", "1.1", "a-card"), out string? notice);
+
+        Assert.That(notice, Is.EqualTo("A card was not added to gone: its project.md cannot be read."));
     }
 
     [Test]

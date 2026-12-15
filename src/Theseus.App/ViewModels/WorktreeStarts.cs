@@ -22,6 +22,15 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
     /// <summary>Runs the git work away from the window's thread. Unset, it runs in place.</summary>
     public Func<Func<IReadOnlyList<WorktreePreparation?>>, Task<IReadOnlyList<WorktreePreparation?>>>? OffThread { get; set; }
 
+    /// <summary>Told of a card whose start has begun or ended here.</summary>
+    public Action<string>? Changed { get; set; }
+
+    /// <summary>Whether a card's worktrees are being made.</summary>
+    public bool IsMaking(string key) => _making.Contains(key);
+
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
     /// <summary>
     /// Makes what <paramref name="workstreams"/> need and hands each card and its preparation, null for a card that needs
     /// none, to <paramref name="launch"/>: at once, or once git is done when it was put off the window's thread.
@@ -67,12 +76,15 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         foreach (Workstream workstream in workstreams)
         {
             _making.Add(workstream.Key);
+            Changed?.Invoke(workstream.Key);
         }
+
+        using IDisposable? busy = Busy?.Invoke($"Making the worktrees for {Titles(workstreams)}…");
 
         try
         {
             IReadOnlyList<WorktreePreparation?> prepared = await making;
-            _making.ExceptWith(workstreams.Select(workstream => workstream.Key));
+            Made(workstreams);
             List<(Workstream Card, WorktreePreparation? Prepared)> still = [];
 
             foreach ((Workstream card, WorktreePreparation? preparation) in workstreams.Zip(prepared))
@@ -94,8 +106,17 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         }
         catch (Exception failure) when (failure is not OutOfMemoryException)
         {
-            _making.ExceptWith(workstreams.Select(workstream => workstream.Key));
+            Made(workstreams);
             failed($"Not started: {Titles(workstreams)} could not be started once its worktrees were asked for ({failure.Message}).");
+        }
+    }
+
+    private void Made(IReadOnlyList<Workstream> workstreams)
+    {
+        foreach (Workstream workstream in workstreams)
+        {
+            _making.Remove(workstream.Key);
+            Changed?.Invoke(workstream.Key);
         }
     }
 

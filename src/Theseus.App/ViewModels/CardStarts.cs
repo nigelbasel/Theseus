@@ -15,6 +15,12 @@ public sealed class CardStarts(BusyLineViewModel busy)
     /// <summary>Runs a launch away from the window's thread. Unset, every launch runs in place.</summary>
     public Func<Func<LaunchOutcome>, Task<LaunchOutcome>>? OffThread { get; set; }
 
+    /// <summary>Told of a card whose start has begun or ended here.</summary>
+    public Action<string>? Changed { get; set; }
+
+    /// <summary>Whether a card waits to open.</summary>
+    public bool IsStarting(string key) => _starting.Contains(key);
+
     /// <summary>
     /// Opens <paramref name="asked"/> in order, telling <paramref name="started"/> how each went and then
     /// <paramref name="finished"/>: at once when <paramref name="inPlace"/>, or as each opens when put off the window's thread.
@@ -53,6 +59,11 @@ public sealed class CardStarts(BusyLineViewModel busy)
         using BusyScope scope = busy.Begin(Saying(starts, 0));
         _starting.UnionWith(starts.Select(start => start.Workstream.Key));
 
+        foreach (CardStart start in starts)
+        {
+            Changed?.Invoke(start.Workstream.Key);
+        }
+
         for (int index = 0; index < starts.Count; index++)
         {
             CardStart start = starts[index];
@@ -69,6 +80,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
             }
 
             _starting.Remove(start.Workstream.Key);
+            Changed?.Invoke(start.Workstream.Key);
             started(start, outcome);
         }
 

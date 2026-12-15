@@ -265,12 +265,7 @@ public sealed partial class ShellViewModel
         try
         {
             IReadOnlyList<ClearedRow> taken = [];
-            WriteProjectFile(reading.Name, text =>
-            {
-                (string? edited, taken) = ProjectFileEditor.TakeRows(text, due);
-
-                return edited;
-            });
+            ChangeProject(reading.Name, plan => taken = plan.TakeMembers(due));
             clearUp.TookRows(taken);
             _settings.Write(_settings.Read() with { VerifierClearUp = clearUp.Record });
             TheseusLog.Information("Took the rows of {Cards} out of the project file of {Project}, cleared up", string.Join(", ", due),
@@ -295,7 +290,7 @@ public sealed partial class ShellViewModel
         }
 
         if (clearUp.Rows.Count > 0
-            && !EditProject(project, text => ProjectFileEditor.PutBackRows(text, clearUp.Rows), $"Put back {clearUp.Rows.Count} row(s) in {project}."))
+            && !EditProject(project, plan => plan.PutBackMembers(clearUp.Rows), $"Put back {clearUp.Rows.Count} row(s) in {project}."))
         {
             return;
         }

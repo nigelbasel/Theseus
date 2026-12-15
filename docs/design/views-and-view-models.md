@@ -684,8 +684,7 @@ shows.
 A command's `Refresh()` asks for a background pass after a change (`afterAChange`), which also moves the generation
 on: the reading under way began before the command wrote. A watcher's ask does not, so a stream of them cannot keep a
 pass from finishing. A command that reads the card it has just written next calls `BoardViewModel.ShowWritten`, which
-puts that one plan on the board at once with the others as last read, and asks for the rest in the background. Only the
-first draw at start-up runs a pass in place.
+puts that one plan on the board at once with the others as last read, and asks for the rest in the background.
 
 ### Work in the background is shown
 
@@ -727,20 +726,24 @@ sequenceDiagram
     Comp->>Frame: BuildShell(services)
     Frame->>DI: ShellViewModel singleton, with BoardViewModel and SessionsViewModel
     Comp->>Modules: Links, Workstreams, Proposals, Sessions, Guards, Settings Wire
-    Comp->>Frame: FirstDraw(services)
-    Frame->>Shell: ReadOffThread = Task.Run
-    Frame->>Shell: Reconcile.Run(), every step in place
-    Frame->>Shell: ApplyTheme()
-    Comp->>Modules: WatchRegistry, Machine, Locks, Projects, Duties, Time, Server, Updates
     Comp->>Frame: ShowWindow(services)
-    Frame->>Main: new MainWindow with DataContext Shell
+    Frame->>Shell: ReadOffThread = Task.Run
+    Frame->>Shell: ApplyTheme()
+    Frame->>Main: new MainWindow with DataContext Shell, not enabled
     Frame->>Shell: dialog delegates such as ConfirmFlaggedStart, AskAnswer
     Frame->>Main: Show()
+    Comp->>Frame: FirstDraw(services)
+    Frame->>Shell: Reconcile.RunInBackground(), awaited
+    Comp->>Modules: WatchRegistry, Machine, Locks, Projects, Duties, Time, Server, Updates
+    Comp->>Frame: Ready(services)
+    Frame->>Shell: RaiseEverything()
+    Frame->>Main: enabled
 ```
 
 `TheseusComposition.Start` wires the features in a fixed order. A store opens only after the start-up snapshot, the
 board is built only after the migration that may rewrite its settings, and the first draw happens before any watcher
-starts, so the first refresh is never raced by a change event. The splash shows each `Doing` line while this runs.
+starts, so the first refresh is never raced by a change event. The splash shows each `Doing` line until the window is
+drawn, and the window then shows what it is reading.
 
 ### V2. Start pressed on a board card
 
@@ -1197,7 +1200,8 @@ Most dialogs are asked for through a delegate property on the shell or on a chil
 module sets to open a window owned by whichever window is active. The shell never sees a window type, and a test can
 set the delegate to answer for the user. Plain dialogs such as `QuestionWindow` and `TextPromptWindow` take only their
 text. The project view's own control opens the full list of waits. `SplashWindow` runs on a thread of its own so
-start-up progress shows while the window's thread is busy.
+start-up progress shows while the window's thread is busy: the step, how far through it is, and, once a step runs well
+past its usual time, that it has. Usual is the middle of the last ten starts, kept in `start-times.jsonl`.
 
 ### V13. A modeless window opens from a flag
 

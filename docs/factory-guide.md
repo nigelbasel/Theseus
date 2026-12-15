@@ -580,8 +580,8 @@ Home folders sit side by side in one **projects folder**, outside every code rep
 a merge or a pull request, and every session sees the same copy at once. Keep the projects folder in a local git
 repository with no remote, so every version of every spec is kept.
 
-`project.md` is prose with a fixed shape: people read it, agents read it, and Theseus reads the lines that have a fixed
-form. A file that does not follow the shape is shown as unreadable, with the line and the reason, never guessed at.
+`project.md` is prose with a fixed shape: people read it and agents read it. With Theseus, Theseus keeps the plan and
+writes the file; it reads the file once, when the project is new to it. A file that does not follow the shape is shown as unreadable, with the line and the reason, never guessed at.
 Without Theseus, the shape is kept by hand, and `/agentic-factory:check <home>` checks its main lines.
 
 ```mermaid
@@ -700,9 +700,9 @@ Figure 16. A criterion's life. With Theseus, a Waiting line on the owner puts it
 
 ### Who writes which lines
 
-**Needs Theseus.** With Theseus, **Theseus writes the structured lines; sessions write the prose.** Every line Theseus
-reads is written through its tools, never by hand, so a session cannot leave the file unreadable. Each tool is refused,
-with its reason, when the file changed since Theseus read it, or when the edit would not read. Without Theseus, a
+**Needs Theseus.** With Theseus, **Theseus writes the file.** The plan is changed through its tools, never by hand: a file
+changed by hand is kept aside and written over. Each tool is refused, with its reason, when what it changes is not as the
+session says. Without Theseus, a
 session edits these lines by hand, keeping the shape `method/project.md` gives.
 
 ```mermaid
@@ -715,11 +715,11 @@ flowchart LR
   S -->|record_decision| T
   S -->|propose_workstream<br/>in a project| T
   O(["Owner accepts<br/>a report"]) -->|"Delivers line"| T
-  T -->|"checks the file has not<br/>changed since it read it"| F[("project.md")]
-  S -.prose by hand:<br/>descriptions, notes.-> F
+  T --> P[("the plan")]
+  P -->|"written out"| F["project.md"]
 ```
 
-Figure 17. Structured lines go through Theseus's tools; prose is written by hand.
+Figure 17. The plan is changed through Theseus's tools and written out as `project.md`.
 
 | Tool | Writes |
 |---|---|

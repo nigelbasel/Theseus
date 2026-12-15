@@ -110,8 +110,11 @@ public sealed class ProjectWaitLines
                 }
             }),
             (WaitAnswerAction.NotNow, WaitKind.Decide) when CanEdit && int.TryParse(answer.Value, out int phase) => new Command(_ =>
-                _edits!.EditFile!(text => ProjectFileEditor.AddDecision(WaitEdits.Later(text, item.Criteria, phase), Today(),
-                    $"Not now, asked again when phase {phase} starts: {question.Question}", "owner"), $"Moved to Later in {_view.Title}.")),
+                _edits!.EditFile!(plan =>
+                {
+                    plan.HoldAsks(item.Criteria, phase);
+                    plan.RecordDecision(Today(), $"Not now, asked again when phase {phase} starts: {question.Question}", Project.Owner);
+                }, $"Moved to Later in {_view.Title}.")),
             (WaitAnswerAction.Choose, WaitKind.Answer) when card is not null =>
                 Run(ProjectCommand.AnswerQuestion, () => _actions.AnswerQuestion(card, answer.Value)),
             (WaitAnswerAction.OwnWords, WaitKind.Answer) when card is not null => Run(ProjectCommand.AnswerQuestion, () => _actions.AnswerQuestion(card, null)),
@@ -168,6 +171,9 @@ public sealed class ProjectWaitLines
 
     // An answer to a criterion's ask clears it from every criterion it covers, and is recorded so it is not asked again.
     private void Record(WaitItem item, string question, string answer) =>
-        _edits!.EditFile!(text => ProjectFileEditor.AddDecision(WaitEdits.Clear(text, item.Criteria), Today(),
-            $"{WaitEdits.AnsweredPrefix}{question} → {answer}", "owner"), $"Recorded your answer in {_view.Title}.");
+        _edits!.EditFile!(plan =>
+        {
+            plan.ClearAsks(item.Criteria);
+            plan.RecordDecision(Today(), $"{Project.AnsweredPrefix}{question} → {answer}", Project.Owner);
+        }, $"Recorded your answer in {_view.Title}.");
 }

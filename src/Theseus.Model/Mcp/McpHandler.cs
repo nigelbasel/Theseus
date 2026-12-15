@@ -647,7 +647,7 @@ public sealed partial class McpHandler
                 {
                     ["phase"] = new JsonObject { ["type"] = "integer", ["description"] = "The phase's number." },
                     ["after"] = Property("Optional: the number of the objective of that phase it follows, such as 4.1. It takes the next number and the rest move down one."),
-                    ["state"] = Property("Optional: Done, Under way, Next or Later, written in its heading. Later in a phase marked Later, else Next, when left out."),
+                    ["state"] = Property("Optional: Later to put it off. Theseus works out every other state from its criteria and cards."),
                     ["title"] = Property("The objective's title."),
                     ["criteria"] = new JsonObject
                     {

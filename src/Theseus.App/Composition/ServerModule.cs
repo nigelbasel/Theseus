@@ -114,7 +114,10 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             shell.ChecksHoldOf, shell.HoldoutFolderOf, shell.CheckRecords, shell.CheckCards,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? scratchWorktrees.SourceOf(builder) : null,
             scratchWorktrees, shell, new DispatcherWindowThread(dispatcher), shell.Refreshes,
-            () => provider.GetRequiredService<Theseus.Model.Method.MethodInUse>().CodingRules);
+            () => provider.GetRequiredService<Theseus.Model.Method.MethodInUse>().CodingRules)
+        {
+            Busy = shell.BusyLine.Begin,
+        };
         shell.StalledChecks = new StalledChecks(key => _ = checks.Asked(key, onlyIfNeverChecked: false), shell.ChecksHoldOf,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null, shell.CheckRecords,
             shell.Board.Card, shell, shell.Refresh);
@@ -159,7 +162,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 // read (review of PR 6, finding 2).
                 events: shell.EventsFor,
                 projectTools: new Theseus.Model.Mcp.ProjectTools(shell.MemberOf, shell.ProjectReadingOf, stageReports,
-                    () => DateTimeOffset.UtcNow, zone: null, write: (project, edit) => Task.Run(() => shell.WriteProjectFileFromTool(project, edit)),
+                    () => DateTimeOffset.UtcNow, zone: null, write: (project, change) => Task.Run(() => shell.ChangeProjectFromTool(project, change)),
                     pieceEvents: provider.GetRequiredService<Theseus.Model.Projects.PieceEvents>())
                 {
                     ChecksAsked = key => checks.Asked(key, onlyIfNeverChecked: false),

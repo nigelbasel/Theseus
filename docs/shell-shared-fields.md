@@ -62,11 +62,13 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/reports-read-before-accepting | Links, Projects, Frame |
 | nigel/project-overview | Projects |
 | nigel/verifier-card | Board, Projects, Questions, Proposals, Sessions |
-| nigel/window-never-freezes | Shell, Frame, Board, Workstreams, Sessions, Runs, Projects, Time, Settings |
+| nigel/window-never-freezes | Shell, Frame, Board, Workstreams, Sessions, Runs, Projects, Time, Settings, Questions |
 | nigel/headless-runner | Runs, Projects |
 | nigel/defects-found-in-use | Projects, Proposals, Sessions, Links, Duties, Time |
 | nigel/ux-review | Frame, Projects, Board, Workstreams |
 | nigel/method-plugin-works-end-to-end | Shell, Projects |
+| nigel/project-store | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
+| nigel/plan-reshaped-through-tools | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
 <!-- /branches -->
 
 ## The shared fields, and who may delete each

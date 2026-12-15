@@ -168,7 +168,11 @@ public sealed partial class ShellViewModel
     /// <summary>Re-reads the plans, the board and the live sessions in the background, after a command has changed them.</summary>
     public void Refresh() => Refreshes.Request();
 
-    internal Theseus.App.Services.RefreshBatch Refreshes => _refreshes ??= new Theseus.App.Services.RefreshBatch(async () => await Reconcile.RunInBackground(afterAChange: true));
+    internal Theseus.App.Services.RefreshBatch Refreshes => _refreshes ??= new Theseus.App.Services.RefreshBatch(async () =>
+    {
+        ShowProjects();
+        await Reconcile.RunInBackground(afterAChange: true);
+    });
 
     /// <summary>Re-reads as Refresh does, with the reading off the window's thread, for a trigger that does not read the board next.</summary>
     public async void RefreshInBackground() => await Reconcile.RunInBackground();
@@ -217,12 +221,7 @@ public sealed partial class ShellViewModel
         // changes both. Without this it would still name a session that had gone.
         new ReconcileStep("stops", "Sessions", StopsChanged, isProjection: true),
         new ReconcileStep("account", "Frame", () => SyncAccount()),
-        new ReconcileStep("sweeps", "Sessions", () =>
-        {
-            _stores.StopRequests.Sweep(_clock.UtcNow, _closed.IsFinished);
-            Tells.Waiting.Sweep(_clock.UtcNow, _ => true);
-            LapseStartRequests();
-        }),
+        new ReadingStep("sweeps", "Sessions", () => new ExpirySweep(_stores, _closed.IsFinished, LapseStartRequests).Reading(_clock.UtcNow)),
 
         // Last, once lifecycles and the projects' running state are set, which its words read.
         new ReconcileStep("drawer", "Workstreams", Drawer.RefreshStart, isProjection: true),

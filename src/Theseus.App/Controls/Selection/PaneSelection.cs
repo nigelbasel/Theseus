@@ -55,7 +55,7 @@ public sealed class PaneSelection
         pane.CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy, (_, e) => { Copy(); e.Handled = true; }, (_, e) => { e.CanExecute = HasSelection; e.Handled = true; }));
         pane.CommandBindings.Add(new CommandBinding(ApplicationCommands.SelectAll, (_, e) => { SelectAll(); e.Handled = true; }, (_, e) => { e.CanExecute = true; e.Handled = true; }));
         pane.Loaded += (_, _) => WatchScrolling();
-        pane.LayoutUpdated += (_, _) => FollowLayout();
+        pane.LayoutUpdated += (_, _) => FollowLayoutOrForget();
     }
 
     /// <summary>Whether any text is selected.</summary>
@@ -251,6 +251,22 @@ public sealed class PaneSelection
     }
 
     private FrameworkElement? ElementOf(TextSpot spot) => spot.Line < _lines.Lines.Count ? _lines.Lines[spot.Line].Element : null;
+
+    // Forgotten rather than cleared, since the redraw may be what failed, and the next layout would fail on it again.
+    private void FollowLayoutOrForget()
+    {
+        try
+        {
+            FollowLayout();
+        }
+        catch
+        {
+            EndDrag();
+            (_anchor, _end) = (default, default);
+
+            throw;
+        }
+    }
 
     // The pane's text moves when it is laid out again: a refresh of the board, a fold, a resize. The selection follows its
     // two ends while both are still shown, and clears once either goes.

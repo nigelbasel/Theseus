@@ -14,7 +14,15 @@ public sealed class ProjectsModule(StartupState startup)
     /// <summary>Registers the projects' objects.</summary>
     public void Register(IServiceCollection services)
     {
-        services.AddSingleton<Theseus.Model.Projects.IProjectRepository, ProjectFileRepository>();
+        string copies = Path.Combine(startup.Files.Directory, "projects");
+        services.AddSingleton<Theseus.Model.Projects.IProjectRepository>(provider =>
+            new ProjectDocumentRepository(startup.Files, provider.GetRequiredService<StoreHealth>()));
+        services.AddSingleton<Theseus.Model.Projects.IProjectImport>(_ => new ProjectFileImport(copies, () => DateTimeOffset.UtcNow));
+        services.AddSingleton<Theseus.Model.Projects.IProjectExport>(_ => new ProjectFileExport(copies, () => DateTimeOffset.UtcNow));
+        services.AddSingleton<ProjectIntake>();
+        services.AddSingleton<Theseus.Model.Projects.IProjectReadings>(provider => new StoredProjects(
+            provider.GetRequiredService<Theseus.Model.Projects.IProjectRepository>(), provider.GetRequiredService<ProjectIntake>(),
+            provider.GetRequiredService<Theseus.Model.Projects.IProjectExport>(), () => DateTimeOffset.UtcNow));
         services.AddSingleton<Theseus.Model.Projects.IProjectFolderEvents>(_ =>
             new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)));
         services.AddSingleton(provider => new Theseus.Model.Projects.StageReportBook(
@@ -41,6 +49,8 @@ public sealed class ProjectsModule(StartupState startup)
             ? shell.PieceIds.IdOf(card, shell.MemberOf, services.GetRequiredService<LinkBook>().Active)
             : null;
     }
+
+    public void ReadStores(IServiceProvider services) => services.GetRequiredService<Theseus.Model.Projects.StageReportBook>();
 
     /// <summary>Gives the shell the stage reports and piece events, and forgets a card's stage when it is launched.</summary>
     public void Wire(IServiceProvider services)

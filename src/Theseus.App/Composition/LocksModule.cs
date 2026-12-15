@@ -53,13 +53,17 @@ public sealed class LocksModule(StartupState startup)
         });
     }
 
+    public void ReadStores(IServiceProvider services)
+    {
+        services.GetRequiredService<LockHistory>();
+        services.GetRequiredService<LockBook>();
+    }
+
     /// <summary>Starts the sweep, and gives the shell the lock strip, which shares the right-hand side with the chains.</summary>
     public void Wire(IServiceProvider services)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
         ChainsViewModel chains = services.GetRequiredService<ChainsViewModel>();
-        services.GetRequiredService<DockerTestContainers>();
-        services.GetRequiredService<LockHistory>();
         LockBook locks = services.GetRequiredService<LockBook>();
         BoardSnapshotSource snapshots = services.GetRequiredService<BoardSnapshotSource>();
         LockGrantTells tells = new LockGrantTells(new NextTurnTells(new StopRequestStore(startup.Folders.Tells)),
@@ -72,6 +76,7 @@ public sealed class LocksModule(StartupState startup)
         startup.LockSweep = new Timer(_ => locks.Sweep(), null, TimeSpan.Zero, TimeSpan.FromSeconds(15));
         LocksViewModel strip = services.GetRequiredService<LocksViewModel>();
         startup.Locks = strip;
+        strip.ShowBusy = shell.BusyLine.Begin;
         shell.Locks = strip;
         shell.LockBook = locks;
 

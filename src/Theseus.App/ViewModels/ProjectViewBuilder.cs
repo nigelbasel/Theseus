@@ -326,6 +326,5 @@ internal sealed class ProjectViewBuilder
     }
 
     private static bool SameTabs(IReadOnlyList<ProjectTabViewModel> shown, IReadOnlyList<ProjectTabViewModel> fresh) =>
-        shown.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount, tab.Standing?.Hold))
-            .SequenceEqual(fresh.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount, tab.Standing?.Hold)));
+        shown.SequenceEqual(fresh);
 }

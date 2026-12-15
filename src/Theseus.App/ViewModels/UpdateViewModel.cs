@@ -231,6 +231,7 @@ public sealed class UpdateViewModel : ObservableObject
     public async Task<string> CheckNowAsync(CancellationToken cancellationToken = default)
     {
         string answer;
+        using BusyScope? shown = BusyLine?.Begin("Looking for a newer Theseus…");
 
         try
         {

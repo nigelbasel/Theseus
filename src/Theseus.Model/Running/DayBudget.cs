@@ -57,6 +57,15 @@ public static class DayBudget
             (cost, kind, full) = (projectDay - projectSpent, BudgetLimit.ProjectDay, projectDay);
         }
 
+        if (cost < BudgetSettings.SmallestCostLimitUsd)
+        {
+            string smallest = $"the smallest limit a run can keep to is {Money.Usd(BudgetSettings.SmallestCostLimitUsd)}";
+
+            return Refused(kind, kind == BudgetLimit.RunCost
+                ? $"Stopped at its limit: it may spend {Money.Usd(cost.Value)} a run, and {smallest}."
+                : $"Stopped at its limit: {Money.Usd(cost.Value)} is left today of {Money.Usd(full!.Value)} a day, and {smallest}.");
+        }
+
         return new BudgetVerdict(
             new RunLimits(cost, settings.RunTokenLimit, settings.RunTimeLimitMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : null, kind, full,
                 settings.StopAtPercent),

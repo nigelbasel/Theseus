@@ -3,7 +3,7 @@ namespace Theseus.Model.Projects;
 /// <summary>Every readable project, each read once from its file and the board, and where every card is among them.</summary>
 public sealed class ProjectSet
 {
-    private readonly Dictionary<string, Project> _byName;
+    private readonly Dictionary<string, BoardProject> _byName;
 
     /// <summary>Reads every project that reads; those that do not are left out.</summary>
     /// <param name="readings">The projects as read.</param>
@@ -19,13 +19,13 @@ public sealed class ProjectSet
             .GroupBy(card => card.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First().ChecksFor!, StringComparer.OrdinalIgnoreCase);
         Places = new CardPlaces(members, board.Links, checksFor.GetValueOrDefault);
-        All = [.. readings.Where(reading => reading.IsReadable).Select(reading => new Project(reading, board, Places))];
+        All = [.. readings.Where(reading => reading.IsReadable).Select(reading => new BoardProject(reading, board, Places))];
         _byName = All.GroupBy(project => project.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Every readable project, in the order read.</summary>
-    public IReadOnlyList<Project> All { get; }
+    public IReadOnlyList<BoardProject> All { get; }
 
     /// <summary>Where every card is.</summary>
     public CardPlaces Places { get; }
@@ -34,5 +34,5 @@ public sealed class ProjectSet
     public IReadOnlyList<ProjectClash> Clashes => Places.Members.CardClashes;
 
     /// <summary>A readable project by name, or null.</summary>
-    public Project? Named(string name) => _byName.GetValueOrDefault(name);
+    public BoardProject? Named(string name) => _byName.GetValueOrDefault(name);
 }

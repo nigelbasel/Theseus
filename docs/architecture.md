@@ -285,7 +285,7 @@ Each shared file has exactly one writer per field.
 | File | Writers | Readers | Protocol |
 |---|---|---|---|
 | A card's plan file | the app | sessions, the hook | shared: watched, re-read by stamp; card order moves out of it into the board's record |
-| A project's `project.md` | the app; the session working on the project, by hand | the app, sessions | shared: watched, re-read by stamp; writes compare stamps and retry on a mismatch |
+| A project's `project.md` | the app | sessions, people | written out from the project's document and never read back; a file changed outside is kept aside and written again |
 | Question and permission-prompt files | the app owns question state | the hook writes new fact files only | per-session inbox: each fact file created new with a unique name; the app applies and removes it |
 | Stop requests addressed to a session | the app | the hook | claim by move, with unique temporary names |
 | The status file and the status-seen file | the app | the hook | versioned schema in `Contracts/Sessions` |
@@ -299,7 +299,7 @@ running.
 Each repository declares how fresh its data is:
 
 - **Owned:** only the app writes the file. It is loaded once, and memory is authoritative.
-- **Shared:** others write it too (plan files, `project.md`, the inbox). One debounced watcher per file; on a change,
+- **Shared:** others write it too (plan files, the inbox). One debounced watcher per file; on a change,
   only that file's stamp is checked and only the entity behind it is reloaded. The app's own writes never trigger a
   reload. A missed event is caught by a 30-second stamp scan.
 - **External:** read only, such as Claude Code's session registry: a cached snapshot, invalidated by a watcher.

@@ -39,6 +39,35 @@ public class ClaudeJsonFileTests
     }
 
     [Test]
+    public async Task AFileBrieflyHeldOpen_IsStillPatched()
+    {
+        File.WriteAllText(_path, """{ "model": "opus" }""");
+        FileStream held = new(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Task letGo = Task.Run(async () =>
+        {
+            await Task.Delay(200);
+            await held.DisposeAsync();
+        });
+
+        ClaudePatchOutcome outcome = new ClaudeJsonFile(_path, "the settings").Patch(Editable, settings => settings["mine"] = true, Written);
+        await letGo;
+
+        Assert.That(outcome, Is.EqualTo(ClaudePatchOutcome.Written));
+        Assert.That(File.ReadAllText(_path), Does.Contain("mine"));
+    }
+
+    [Test]
+    public void AFileHeldOpenThroughout_IsSaidNotToBeWritten()
+    {
+        File.WriteAllText(_path, """{ "model": "opus" }""");
+        using FileStream held = new(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        ClaudePatchOutcome outcome = new ClaudeJsonFile(_path, "the settings").Patch(Editable, settings => settings["mine"] = true, Written);
+
+        Assert.That((outcome.Kind, outcome.Problem), Is.EqualTo((ClaudePatchKind.Failed, $"Could not write {_path}: Access to the path is denied.")));
+    }
+
+    [Test]
     public void APatchThatChangesNothing_DoesNotWrite()
     {
         File.WriteAllText(_path, """{ "mine": true }""");

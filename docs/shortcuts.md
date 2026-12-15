@@ -255,7 +255,7 @@ the underlined letter.
 | Menu | Commands and their letters |
 |---|---|
 | A workstream card (also ⋯ **More**) | Properties R (Alt+Enter), Duties… D, Resume the last conversation L, Start fresh from the handoff F, Stop S, Pause P or Unpause U, Exit session X, Block B or Unblock K, Archive V or Bring back G, Reopen tomorrow M, Headless H (Tab T, Headless H, Project default P; Output… U; Open in a tab B; Resume after failing runs R), Tags T, Spawn follow-on… W, Rename handover to match title N, Independent check… C, Add to project… A, Remove from project E, Convert to project… J |
-| A project card | Open O or Update U, Not a project N, Start S, Stop the project… T, Tags A, Open project.md M, Add objective… B, Duties… D, Close project L, Archive project H, Reopen project E, Project properties R |
+| A project card | Open O or Update U, Not a project N, or Retry Y, Restore backup B, Import again I, Start S, Stop the project… T, Tags A, Open project.md M, Add objective… B, Duties… D, Close project L, Archive project H, Reopen project E, Project properties R |
 | A project's tab | Start the project S, Stop the project T, Close project C, Archive project A |
 | **More** on the toolbar, on a project's tab | Make the overview report K, Ask the lead to write its prose L, Close project… C, Archive project… A, Properties R |
 | ⋯ **More** in a card's Properties | Archive A, Restore R, Delete… D |

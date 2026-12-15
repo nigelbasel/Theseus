@@ -424,21 +424,14 @@ public sealed partial class ShellViewModel
                 }
             }
 
-            string text = reading.Text!;
-
-            if (byObjective.Count == 0 && !text.Contains(ProjectDutyLines.Prefix, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (string.Equals(ProjectDutyLines.Write(text, byObjective), text, StringComparison.Ordinal))
+            if (ProjectDutyLines.AreAs(reading.Text!, byObjective))
             {
                 continue;
             }
 
             try
             {
-                WriteProjectFile(reading.Name, current => ProjectDutyLines.Write(current, byObjective));
+                ChangeProject(reading.Name, plan => plan.SetDuties(byObjective));
                 TheseusLog.Information("Wrote the duty lines of {Project}", reading.Name);
             }
             catch (ProjectEditRefusedException refused)

@@ -20,6 +20,7 @@ public sealed class OwnerQuestionStore : IOwnerQuestionBook
     private readonly string _root;
     private readonly HookInbox? _inbox;
     private readonly Lock _gate = new();
+    private readonly Lock _sweeping = new();
     private readonly Dictionary<string, int> _missing = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Creates the store over the folder that holds the questions.</summary>
@@ -141,6 +142,14 @@ public sealed class OwnerQuestionStore : IOwnerQuestionBook
     {
         ArgumentNullException.ThrowIfNull(runningSessionIds);
 
+        lock (_sweeping)
+        {
+            Sweep(runningSessionIds, writtenBeforeUtc, keepAsked);
+        }
+    }
+
+    private void Sweep(IEnumerable<string> runningSessionIds, DateTimeOffset writtenBeforeUtc, IEnumerable<string>? keepAsked)
+    {
         foreach (string session in _inbox?.Sessions() ?? [])
         {
             Apply(session);

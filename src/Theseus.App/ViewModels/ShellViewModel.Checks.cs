@@ -153,6 +153,11 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     /// <summary>"Leave it paused" on a paused card's question: recorded, and the question is not asked again for this pause.</summary>
     public void LeavePaused(string cardKey, DateTimeOffset pausedUtc)
     {
+        if (_stores.LeftPaused.IsLeft(cardKey, pausedUtc))
+        {
+            return;
+        }
+
         _stores.LeftPaused.Leave(cardKey, pausedUtc);
         _stores.OwnerEvents.Add(new OwnerEvent(cardKey, "The owner chose to leave you paused.", _clock.UtcNow));
         Notice = $"{Board.Card(cardKey)?.Title ?? cardKey} stays paused.";

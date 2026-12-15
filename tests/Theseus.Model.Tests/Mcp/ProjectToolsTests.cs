@@ -31,10 +31,10 @@ public class ProjectToolsTests
             + "| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n| other | look | none | r |\n");
 
     private ProjectFileReading? ReadingOf(string name) =>
-        new ProjectFileRepository().ReadAll(_folder.Folder).SingleOrDefault(reading => reading.Name == name);
+        new ProjectFilesOnDisk().ReadAll(_folder.Folder).SingleOrDefault(reading => reading.Name == name);
 
-    private string WriteDirectly(string project, Func<string, string> edit) =>
-        new ProjectFileRepository().Apply(ReadingOf(project) ?? throw new ProjectEditRefusedException($"{project} does not read"), edit);
+    private ProjectFileReading WriteDirectly(string project, Action<Theseus.Model.Projects.Project> change) =>
+        new ProjectFilesOnDisk().Change(ReadingOf(project) ?? throw new ProjectEditRefusedException($"{project} does not read"), change);
 
     [SetUp]
     public void SetUp()
@@ -43,7 +43,7 @@ public class ProjectToolsTests
         _folder.Write($"{Project}/project.md", Text);
         _book = new StageReportBook(Path.Combine(_folder.Folder, "stage-skips.json"));
         _session = new McpSession("s1", "card", "Card");
-        _tools = new ProjectTools(key => ProjectMembers.From(new ProjectFileRepository().ReadAll(_folder.Folder)).Of(key),
+        _tools = new ProjectTools(key => ProjectMembers.From(new ProjectFilesOnDisk().ReadAll(_folder.Folder)).Of(key),
             ReadingOf, _book, () => Now, TimeZoneInfo.Utc, (project, edit) => Task.FromResult(WriteDirectly(project, edit)));
     }
 
@@ -132,7 +132,9 @@ public class ProjectToolsTests
             {
                 written.Add(project);
 
-                return Task.FromResult(edit(Text));
+                edit(new Theseus.Infrastructure.Formats.Projects.ProjectMarkdownImport(Project, Text).As(new Theseus.Model.Primitives.ProjectId("p")));
+
+                return Task.CompletedTask;
             });
 
         tools.Call("record_decision", _session, new JsonObject { ["decision"] = "x", ["by"] = "Nigel" });
@@ -211,36 +213,6 @@ public class ProjectToolsTests
     }
 
     [Test]
-    public void EditsAfterAFinalLineWithNoNewline_NeverJoinIt()
-    {
-        string bare = TestProjectsFolder.ProjectText("P", body: "## Phase 0: Start\n\n### Objective 0.1: Build it\n- [ ] Last.\n\n"
-            + "**Pipeline:** feature\n| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n| card | build-it | owner/b | r |\n\n"
-            + "## Decisions\n\n| Date | Decision | By |\n|---|---|---|\n| 2026-11-01 | a | Nigel |");
-
-        string decided = ProjectFileEditor.AddDecision(bare, new DateOnly(2026, 11, 22), "b", "Ana");
-
-        Assert.That(decided, Does.EndWith("| 2026-11-01 | a | Nigel |\n| 2026-11-22 | b | Ana |"));
-
-        string criterionLast = bare[..bare.IndexOf("\n\n**Pipeline:**", StringComparison.Ordinal)];
-        string noted = ProjectFileEditor.SetCriterionNote(criterionLast + "\n\n**Pipeline:** feature\n| Workstream | Slug | Branch | Repos |\n|---|---|---|---|",
-            "0.1", 0, "Last.", CriterionWaiting.Label, "owner: x");
-
-        Assert.That(ProjectFileReader.Read("p", noted).File!.Objectives[0].Criteria[0].Waiting, Is.EqualTo(new CriterionWaiting(true, "x")));
-    }
-
-    [Test]
-    public void AddRound_PutsTheRoundLineUnderTheRealHeading_NotAFencedExample()
-    {
-        string text = TestProjectsFolder.ProjectText("P", body: "An example:\n\n```\n### Objective 0.1: Example\n```\n\n## Phase 0: Start\n\n"
-            + "### Objective 0.1: Build it\n- [ ] One.\n\n**Pipeline:** feature\n| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n");
-
-        (string? edited, int _) = ProjectFileEditor.AddRound(text, "Two", "why", "Nigel", new DateOnly(2026, 11, 22), ["0.1"]);
-
-        Assert.That(edited, Does.Contain("```\n### Objective 0.1: Example\n```"));
-        Assert.That(ProjectFileReader.Read("p", edited).File!.Objectives[0].Round, Is.EqualTo(2));
-    }
-
-    [Test]
     public void NowAt_ForAFreeformPiece_TakesOnlyWork()
     {
         McpSession other = new McpSession("s2", "other", "Other");
@@ -314,20 +286,6 @@ public class ProjectToolsTests
     }
 
     [Test]
-    public void AnEdit_IsRefused_WhenTheFileChangedSinceTheseusReadIt()
-    {
-        ProjectFileReading stale = ProjectViewFixtures.Read(_folder, Project);
-        ProjectTools tools = new ProjectTools(_ => new ProjectMember(Project, "build-it"), _ => stale, _book, () => Now, TimeZoneInfo.Utc,
-            (_, edit) => Task.FromResult(new ProjectFileRepository().Apply(stale, edit)));
-        _folder.Write($"{Project}/project.md", Text + "\nA note.\n");
-
-        ProjectToolOutcome outcome = tools.Call("record_decision", _session, new JsonObject { ["decision"] = "x", ["by"] = "Nigel" });
-
-        Assert.That(outcome.IsError, Is.True);
-        Assert.That(outcome.Text, Does.Contain("changed since Theseus read it"));
-    }
-
-    [Test]
     public void TickCriterion_TicksIt_AndKeepsTheEvidenceBesideIt()
     {
         ProjectToolOutcome outcome = Call("tick_criterion", new JsonObject
@@ -392,7 +350,7 @@ public class ProjectToolsTests
         Assert.That(outcome.Text, Is.EqualTo("Added objective 0.2: Check it, after 0.1. Renumbered 0.2 to 0.3, and recorded the move as a decision."));
         Assert.That(file.Objectives.Select(objective => (objective.Number, objective.Title)),
             Is.EqualTo(new[] { ("0.1", "Build it"), ("0.2", "Check it"), ("0.3", "Look into it") }));
-        Assert.That(file.Objectives[1].State, Is.EqualTo(PlanState.UnderWay));
+        Assert.That(file.Objectives[1].State, Is.EqualTo(PlanState.Next));
         Assert.That(text, Does.Contain("| 2026-11-22 | Objective 0.2, Check it, inserted after 0.1; renumbered 0.2 to 0.3 | card |"));
     }
 
