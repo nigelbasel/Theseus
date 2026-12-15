@@ -148,7 +148,8 @@ public sealed class PlanShapeMenuTests
                 edit(written);
 
                 return true;
-            }, () => null, (_, _, _) => "a reason", () => { }, choose: (_, _, _) => 4, fileOf: () => File);
+            }, () => null, (_, _, _) => "a reason", () => { }, choose: (_, _, _) => 4, fileOf: () => File,
+            today: () => new DateOnly(2026, 12, 15));
 
         edits.ShapeItems!(File.Objectives[1]).Single(item => item.Label == "Move objective…").Command.Execute(null);
 

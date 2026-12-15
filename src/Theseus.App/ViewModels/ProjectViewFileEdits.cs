@@ -22,9 +22,10 @@ public static class ProjectViewFileEdits
     /// </param>
     /// <param name="choose">Asks to choose one of a list, for the plan's shape menu; none is offered when null.</param>
     /// <param name="fileOf">The project's plan as last read, for the plan's shape menu.</param>
+    /// <param name="today">The day a change to the plan's shape is dated.</param>
     public static ProjectViewEdits For(string project, Func<string, Action<Project>, string, bool> editProject,
         Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action redraw, ObjectiveRunModes? runModes = null,
-        Func<string, string, IReadOnlyList<string>, int?>? choose = null, Func<ProjectFile?>? fileOf = null)
+        Func<string, string, IReadOnlyList<string>, int?>? choose = null, Func<ProjectFile?>? fileOf = null, Func<DateOnly>? today = null)
     {
         ArgumentNullException.ThrowIfNull(editProject);
         ArgumentNullException.ThrowIfNull(askObjective);
@@ -59,9 +60,9 @@ public static class ProjectViewFileEdits
         {
             EditFile = Write,
             AskText = askText,
-            ShapeItems = choose is null || fileOf is null ? null : objective => fileOf() is { } file
+            ShapeItems = choose is null || fileOf is null || today is null ? null : objective => fileOf() is { } file
                 ? new PlanShapeMenu(objective, file, new PlanShapeAsks(choose, askText),
-                    (change, done) => Write(plan => plan.Reshape(change, DateOnly.FromDateTime(DateTime.Now)).OrRefuse(), done)).Items
+                    (change, done) => Write(plan => plan.Reshape(change, today()).OrRefuse(), done)).Items
                 : [],
             RunsHeadless = runModes is null ? null : objective => runModes.RunsHeadless(project, objective),
             ToggleHeadless = runModes is null ? null : objective =>
