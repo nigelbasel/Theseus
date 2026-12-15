@@ -176,6 +176,11 @@ Reading is split by file kind, so each reader knows one format. A file that does
 on the book rather than an error: every other part still shows, and the page for the broken file says what is wrong
 and on which line.
 
+A pipeline's gate may name, with `rejected_to`, the stage a rejection sends work back to. `PipelineReading` refuses a
+name that is not a stage of the same pipeline, as a format error on that stage's line, and `MethodDiagrams` draws each
+rejection as a dashed edge from the gate back to its stage. Only `pipelines/*.yaml` is read: the files in
+`pipelines/examples/` are patterns for a team's own pipelines, not pipelines Theseus runs.
+
 ## States
 
 ```mermaid

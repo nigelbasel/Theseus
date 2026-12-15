@@ -5,16 +5,18 @@
 //   completing, merging, approving, abandoning or auto-completing a pull request, or bypassing a branch policy
 //   (gh pr merge, gh pr review --approve, az repos pr update/set-vote, a REST call that sets a pull request's status,
 //   an MCP tool that merges or approves one);
-//   pushing to main, master or trunk, or force-pushing to one.
+//   pushing to main, master or trunk, force-pushing to one, or deleting one.
 // Asked of the owner, so an unattended card parks instead of doing it:
-//   deleting a branch, local or remote;
+//   deleting a branch, local or remote, whose tip a trunk does not already hold, or that a worktree has checked out;
 //   force-pushing any other branch, --force-with-lease included.
-// Everything else passes, including an ordinary push of a workstream branch or a project's primary.
+// Everything else passes, including an ordinary push of a workstream branch or a project's primary, and deleting a
+// branch whose work a trunk, local or remote, already holds. A remote branch is judged by the tip the remote holds now.
 //
 // A tripwire for cooperating sessions, like the lock and holdout guards: it reads the command line, not what a script
 // it runs does.
 
 const { execFileSync } = require('child_process');
+const path = require('path');
 
 const SHELLS = new Set(['Bash', 'PowerShell']);
 const TRUNKS = new Set(['main', 'master', 'trunk']);
@@ -62,30 +64,93 @@ function branchOf(ref) {
     return target.replace(/^\+/, '').replace(/^refs\/heads\//, '');
 }
 
+function repository(folder, cwd) {
+    return folder ? path.resolve(cwd || '.', folder) : (cwd || '.');
+}
+
 function currentBranch(folder, cwd) {
     try {
-        return execFileSync('git', ['-C', folder || cwd || '.', 'symbolic-ref', '--short', 'HEAD'],
+        return execFileSync('git', ['-C', repository(folder, cwd), 'symbolic-ref', '--short', 'HEAD'],
             { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim();
     } catch {
         return '';
     }
 }
 
+function runGit(folder, cwd, args, timeout) {
+    return execFileSync('git', ['-C', repository(folder, cwd), ...args],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout });
+}
+
+function inATrunk(commit, folder, cwd) {
+    try {
+        return runGit(folder, cwd, ['for-each-ref', '--format=%(refname)', '--contains', commit, 'refs/heads', 'refs/remotes'], 5000)
+            .split(/\r?\n/).filter(Boolean)
+            .some(holder => /^refs\/(heads|remotes\/[^/]+)\/(main|master|trunk)$/i.test(holder));
+    } catch {
+        return false;
+    }
+}
+
+function checkedOut(branches, folder, cwd) {
+    try {
+        const held = new Set(runGit(folder, cwd, ['worktree', 'list', '--porcelain'], 5000)
+            .split(/\r?\n/).filter(line => line.startsWith('branch refs/heads/')).map(line => line.slice('branch refs/heads/'.length)));
+        return branches.filter(branch => held.has(branch));
+    } catch {
+        return [];
+    }
+}
+
+function remoteTip(remote, branch, folder, cwd) {
+    try {
+        const line = runGit(folder, cwd, ['ls-remote', remote, `refs/heads/${branch}`], 10000).trim();
+        return line ? line.split(/\s+/)[0] : null;
+    } catch {
+        return null;
+    }
+}
+
+function checkDeletion(branches, tipOf, folder, cwd, where) {
+    const trunk = branches.find(branch => TRUNKS.has(branch.toLowerCase()));
+    if (trunk) {
+        deny(`Deleting ${trunk} removes the trunk.`);
+    }
+    const inUse = checkedOut(branches, folder, cwd);
+    if (inUse.length > 0) {
+        ask(`Deleting a branch checked out in a worktree, such as a project's primary, is the owner's call: ${inUse.join(', ')}.`);
+    }
+    const unmerged = branches.filter(branch => {
+        const tip = tipOf(branch);
+        return !tip || !inATrunk(tip, folder, cwd);
+    });
+    if (unmerged.length > 0 || branches.length === 0) {
+        ask(`Deleting ${where} branch whose work is not in the trunk is the owner's call: ${unmerged.join(', ') || 'no branch named'}.`);
+    }
+}
+
 function checkPush(rest, folder, cwd) {
     const options = rest.filter(word => word.startsWith('-'));
     const positional = rest.filter(word => !word.startsWith('-'));
+    const remote = positional[0] || 'origin';
     const refs = positional.slice(1);
     const forced = options.some(option => /^(--force(-with-lease)?(=.*)?|--force-if-includes|-[a-z]*f[a-z]*)$/.test(option))
         || refs.some(ref => ref.startsWith('+'));
+    const deleting = options.some(option => option === '--delete' || /^-[a-z]*d[a-z]*$/.test(option));
+    const deleted = deleting ? refs.map(branchOf) : refs.filter(ref => ref.startsWith(':')).map(ref => branchOf(ref.slice(1)));
+    const pushed = deleting ? [] : refs.filter(ref => !ref.startsWith(':'));
 
-    if (options.some(option => option === '--delete' || /^-[a-z]*d[a-z]*$/.test(option)) || refs.some(ref => ref.startsWith(':'))) {
-        ask('Deleting a remote branch is the owner\'s call.');
+    if (deleted.length > 0 || deleting) {
+        checkDeletion(deleted, branch => remoteTip(remote, branch, folder, cwd), folder, cwd, 'a remote');
+        if (pushed.length === 0) {
+            return;
+        }
     }
     if (options.some(option => option === '--mirror' || option === '--all')) {
         deny('A push of every branch at once can reach the trunk.');
     }
 
-    const targets = refs.length > 0 ? refs.map(branchOf) : [currentBranch(folder, cwd)];
+    const targets = pushed.length > 0 ? pushed.map(branchOf) : [currentBranch(folder, cwd)];
     const trunk = targets.find(target => TRUNKS.has(target.toLowerCase()));
 
     if (trunk) {
@@ -107,7 +172,8 @@ function checkGit(words, cwd) {
         checkPush(rest, git.folder, cwd);
     }
     if (verb === 'branch' && rest.some(word => /^(-[a-zA-Z]*[dD][a-zA-Z]*|--delete)$/.test(word))) {
-        ask('Deleting a branch is the owner\'s call.');
+        const branches = rest.filter(word => !word.startsWith('-'));
+        checkDeletion(branches, branch => `refs/heads/${branch}`, git.folder, cwd, 'a');
     }
 }
 

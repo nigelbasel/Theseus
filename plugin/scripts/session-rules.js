@@ -1,10 +1,10 @@
 // SessionStart hooks: put the method's standing rules, its branch conventions, its decide, record or park ladder and its
 // coding rules into the session, read from method/ so the rules are written once. Plain stdout is added to the session's
-// context; Claude Code caps each hook's output at 10,000 characters, measured hook by hook, so the rules are four hooks:
-// "standing" (the rules and the branch conventions), "ladder", "coding" (method/coding-rules.md whole), and "theseus"
-// (plugin/without-theseus.md: what to do instead of each Theseus tool). The suite checks each part fits. Where a rule
-// came from stays in README.md only: a rule's closing citation in parentheses, and a section's opening paragraph of
-// history.
+// context; Claude Code caps each hook's output at 10,000 characters, measured hook by hook, so the rules are five hooks:
+// "standing" (the rules and the branch conventions), "ladder", "working" (working with the owner, changes and shared
+// machines), "coding" (method/coding-rules.md whole), and "theseus" (plugin/without-theseus.md: what to do instead of
+// each Theseus tool). The suite checks each part fits. Where a rule came from stays in README.md only: a rule's closing
+// citation in parentheses, and a section's opening paragraph of history.
 
 const fs = require('fs');
 const path = require('path');
@@ -43,6 +43,19 @@ function rules(part) {
             .trim() + '\n';
     }
 
+    if (part === 'working') {
+        return [
+            `# The agentic factory method (${version}): working with the owner, changes and shared machines`,
+            '',
+            withoutHistory(section(readme, 'Working with the owner')),
+            '',
+            withoutHistory(section(readme, 'Changes, checks and credentials')),
+            '',
+            withoutHistory(section(readme, 'Projects and shared machines')),
+            '',
+        ].join('\n');
+    }
+
     if (part === 'theseus') {
         return fs.readFileSync(path.join(root, 'plugin', 'without-theseus.md'), 'utf8').replace(/\r\n/g, '\n').trim() + '\n';
     }
@@ -66,8 +79,8 @@ function rules(part) {
         '',
         withoutHistory(section(readme, 'Branches, worktrees and merging')),
         '',
-        'The decide, record or park ladder, the coding rules, and what to do without the Theseus tools are in this',
-        'session too, from the plugin\'s other session-start hooks.',
+        'The decide, record or park ladder, the rules for working with the owner, the coding rules, and what to do',
+        'without the Theseus tools are in this session too, from the plugin\'s other session-start hooks.',
         '',
     ].join('\n');
 }

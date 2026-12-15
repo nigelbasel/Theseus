@@ -139,7 +139,7 @@ public static partial class ProjectFileReader
             }
 
             string readKit = MethodKits.Readable(kit)
-                          ?? throw new RefusalException(kitLine, $"kit {kit} is not one this Theseus reads (it reads {string.Join(" and ", MethodKits.Read)})");
+                          ?? throw new RefusalException(kitLine, $"kit {kit} is not one this Theseus reads (it reads {string.Join(", ", MethodKits.Read)})");
 
             if (primary is null)
             {
