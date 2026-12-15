@@ -7,7 +7,8 @@ namespace Theseus.Infrastructure.Platform.Edge;
 
 /// <summary>
 /// Prints a page to PDF in Microsoft Edge, headless and offline, as the diagrams are drawn. The page is written to a
-/// folder of Theseus's own and removed once printed, so nothing but the PDF lands beside the report.
+/// folder of Theseus's own and removed once printed, so nothing but the PDF lands beside the report; what Edge still
+/// holds then is removed before the next print.
 /// </summary>
 public sealed partial class EdgePdfPrinting : IPdfPrinting
 {
@@ -41,6 +42,7 @@ public sealed partial class EdgePdfPrinting : IPdfPrinting
 
         try
         {
+            await Task.Run(() => EdgeLeftovers.OnThisMachine.Sweep(_folder), cancellation).ConfigureAwait(false);
             Directory.CreateDirectory(run);
             await File.WriteAllTextAsync(page, html, cancellation).ConfigureAwait(false);
             await _run.RunAsync(edge, ArgumentsFor(page, Path.Combine(run, "profile"), printed),
@@ -82,24 +84,13 @@ public sealed partial class EdgePdfPrinting : IPdfPrinting
     [GeneratedRegex(@"^(\d+) bytes written to file ")]
     private static partial Regex BytesWritten();
 
-    // Windows can hold the files of an Edge just ended for a moment after it has gone.
+    // Windows can hold the files of an Edge just ended for a moment after it has gone, and Edge can hold its profile
+    // for minutes; what is still held is left for the next print's sweep, so the PDF never waits on it.
     private static async Task RemoveAsync(string folder)
     {
-        for (Stopwatch waited = Stopwatch.StartNew(); waited.Elapsed < TimeSpan.FromMinutes(1);)
+        for (Stopwatch waited = Stopwatch.StartNew(); !EdgeLeftovers.TryRemove(folder) && waited.Elapsed < TimeSpan.FromSeconds(2);)
         {
-            try
-            {
-                if (Directory.Exists(folder))
-                {
-                    Directory.Delete(folder, recursive: true);
-                }
-
-                return;
-            }
-            catch (Exception held) when (held is IOException or UnauthorizedAccessException)
-            {
-                await Task.Delay(100).ConfigureAwait(false);
-            }
+            await Task.Delay(100).ConfigureAwait(false);
         }
     }
 }

@@ -26,18 +26,42 @@ public class EdgePdfPrintingTests
         }
     }
 
+    // The work folder outlives the test, as Theseus's own does, so what Edge still held is swept by the next run here.
     [Test]
-    public async Task APage_PrintsToAPdf_AndItsWorkingFilesAreRemoved()
+    public async Task APage_PrintsToAPdf_AndWhatEarlierPrintsLeftIsRemoved()
     {
         string edge = new EdgeExecutable().Find() ?? throw new InconclusiveException("Microsoft Edge is not installed here.");
-        string work = Path.Combine(_folder, "work");
+        string work = Path.Combine(TestContext.CurrentContext.WorkDirectory, "edge-pdf-work");
+        string earlier = Path.Combine(work, "earlier", "profile", "Default");
         string pdf = Path.Combine(_folder, "out", "OVERVIEW.pdf");
+        Directory.CreateDirectory(earlier);
+        File.WriteAllText(Path.Combine(earlier, "load_statistics.db"), "left by an earlier print");
 
         await new EdgePdfPrinting(work, () => edge, TimeSpan.FromMinutes(2))
             .PrintAsync("<!DOCTYPE html><html><body><h1>Overview</h1><p>Selectable words.</p></body></html>", pdf, CancellationToken.None);
 
         Assert.That(Encoding.ASCII.GetString(File.ReadAllBytes(pdf)[..5]), Is.EqualTo("%PDF-"));
-        Assert.That(Directory.EnumerateFileSystemEntries(work), Is.Empty);
+        Assert.That(Directory.Exists(Path.Combine(work, "earlier")), Is.False);
+    }
+
+    [Test]
+    public void TheSweep_RemovesEarlierRuns_AndLeavesTheOneARunningEdgeNames()
+    {
+        string work = Path.Combine(_folder, "work");
+        string ended = Path.Combine(work, "ended");
+        string running = Path.Combine(work, "running");
+        Directory.CreateDirectory(Path.Combine(ended, "profile"));
+        Directory.CreateDirectory(Path.Combine(running, "profile"));
+
+        new EdgeLeftovers(() => [$"msedge.exe --headless=new --user-data-dir={Path.Combine(running, "profile")}"]).Sweep(work);
+
+        Assert.That((Directory.Exists(ended), Directory.Exists(running)), Is.EqualTo((false, true)));
+    }
+
+    [Test]
+    public void TheSweep_OfAFolderNotYetMade_DoesNothing()
+    {
+        Assert.DoesNotThrow(() => new EdgeLeftovers(() => throw new AssertionException("no Edge need be asked")).Sweep(Path.Combine(_folder, "none")));
     }
 
     [Test]
