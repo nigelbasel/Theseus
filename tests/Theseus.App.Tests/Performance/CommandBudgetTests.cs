@@ -132,6 +132,7 @@ public class CommandBudgetTests
         nameof(WorkstreamCardViewModel) => Card,
         nameof(ProjectCardViewModel) => Shell.Board.ProjectCards.First(),
         nameof(ProjectViewModel) => Shell.ProjectView ?? throw new AssertionException("No project is open on the test board."),
+        nameof(ViewMenuCommands) => Shell.ViewMenu,
         _ => throw new AssertionException($"The tests have no {type} to press a command of."),
     };
 
