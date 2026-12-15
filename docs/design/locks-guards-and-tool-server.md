@@ -1306,6 +1306,7 @@ flowchart LR
     end
     subgraph Projects
         P1["now_at, record_round, tick_criterion,<br/>add_objective, set_criteria,<br/>record_decision, set_waiting"] --> PT["ProjectTools"]
+        P5["move_objective, move_criterion,<br/>merge_criterion, remove_criterion,<br/>merge_objectives, remove_objective"] --> PS["PlanShapeTools, then ProjectTools"]
         P2["gates, accept_spec"] --> SG["ISpecGates"]
         P3["record_review, record_tests"] --> CT["CheckTools"]
         P4["standup_note"] --> PE["PieceEvents"]
@@ -1323,7 +1324,7 @@ This component view maps each tool to the model piece behind it. Tools that only
 through `--allowedTools`. These are asked about in the session's tab first, because they change the board or put a
 session's words in front of the user: `report_back`, `propose_workstream`, `withdraw_proposal`, `link_workstream`,
 `unlink_workstream`, `approve_proposal`, `reject_proposal`, the four workstream controls, `accept_spec`,
-`add_objective`, `set_criteria`, `record_round`, `rule_resource`, `set_duty`, `pause_duty`, `end_duty` and
+`add_objective`, `set_criteria`, `record_round`, the six tools that change the plan's shape, `rule_resource`, `set_duty`, `pause_duty`, `end_duty` and
 `standup_note`. Reports, proposals and questions are drawn on [Links, questions and waits](links-questions-and-waits.md);
 the project tools on [Projects](projects.md); duties and time on
 [Duties, time, updates and settings](duties-time-updates-and-settings.md).

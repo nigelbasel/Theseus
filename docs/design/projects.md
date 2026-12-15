@@ -31,10 +31,10 @@ flowchart TD
         Pieces["Pieces: PieceOfWork, StageNode, PieceTree"]
         Gates["Gates: SpecGates, ReportGate, stores"]
         Life["Lifecycle: overview, waits, start requests"]
-        Uses["UseCases: AcceptReport,<br/>ProjectRun, StepCheckStart, StepCheckEnd"]
+        Uses["UseCases: AcceptReport,<br/>ProjectRun, StepCheckStart, StepCheckEnd,<br/>MoveObjective, MergeObjectives, ..."]
         Checks["Checks: CheckHistory, StepCheckRecords"]
     end
-    Mcp["Model/Mcp: ProjectTools, CheckTools"]
+    Mcp["Model/Mcp: ProjectTools, PlanShapeTools, CheckTools"]
     Kanban["Model/Kanban"]
     Infra["Theseus.Infrastructure<br/>StoredProjects, ProjectDocumentRepository,<br/>ProjectMarkdown, ProjectFolderWatcher,<br/>OverviewRecordFiles, Edge"]
     Views --> VMs
@@ -493,6 +493,85 @@ flowchart LR
     P --> R["IProjectReadings<br/>load, change, save"]
     R --> S[("the project's document")]
     R --> F["project.md, written out"]
+```
+
+### Reshaping the plan
+
+```mermaid
+classDiagram
+    class IPlanReshaping {
+        <<interface>>
+        +Decide(Project) ProjectDecision~PlanReshape~
+    }
+    class Project {
+        +Reshape(IPlanReshaping, date) ProjectDecision~PlanReshape~
+    }
+    class PlanReshape {
+        +Sections
+        +ProjectChangeKind Kind
+        +string Decision
+        +string Renumbered
+    }
+    class ReshapedPlan {
+        +Take(objective)
+        +Put(objective, phase, index)
+        +Replace(objective)
+        +Merged(gone, into)
+        +Sections
+    }
+    class ShownPlan {
+        +Objective(number, shownTitle)
+        +Criterion(objective, index, shown)
+        +Named(objective)
+    }
+    IPlanReshaping <|.. MoveObjective
+    IPlanReshaping <|.. MoveCriterion
+    IPlanReshaping <|.. MergeCriterion
+    IPlanReshaping <|.. RemoveCriterion
+    IPlanReshaping <|.. MergeObjectives
+    IPlanReshaping <|.. RemoveObjective
+    Project ..> IPlanReshaping : asks it to decide
+    MoveObjective ..> ShownPlan : finds as shown
+    MoveObjective ..> ReshapedPlan : renumbers
+    ReshapedPlan ..> ObjectiveMoves : moves references
+    IPlanReshaping ..> PlanReshape : returns
+```
+
+Moving an objective, and moving, merging or removing a criterion or an empty objective, are use cases in
+`Projects/UseCases`, one record each. Each finds what it changes as the caller saw it (`ShownPlan`), refuses with a
+`ProjectRefusal` when it is not there or reads otherwise, and builds the plan as it would be with `ReshapedPlan`: an
+objective taken out closes its gap, one put in opens a place, gaps the plan already had are kept, and `ObjectiveMoves`
+carries every renumbered number in Waiting, Evidence and Round lines and the Rounds table with its objective. A merged
+objective's number maps to the one it went into. Decisions rows are history and are never renumbered.
+
+`Project.Reshape` is the one way in: it applies the plan the use case built, records the change in the history, and adds
+a dated decision row naming the places by title. The six tools (`PlanShapeTools`, read by `ProjectTools`) and the
+objective's menu in the project view (`PlanShapeMenu`) both make these records, so a change and its decision row are
+the same whoever makes it.
+
+```mermaid
+flowchart LR
+    S[Session] -->|move_objective etc.| T["ProjectTools,<br/>PlanShapeTools"]
+    B["Board: objective menu,<br/>PlanShapeMenu"] --> U
+    T --> U["Use case:<br/>MoveObjective, ..."]
+    U --> P["Project.Reshape"]
+    P --> R["IProjectReadings:<br/>the store, then project.md"]
+    P --> D["Decision row naming<br/>both places by title"]
+```
+
+```mermaid
+sequenceDiagram
+    participant Lead as Lead session
+    participant Tool as move_objective
+    participant Plan as Project
+    participant Case as MoveObjective
+    Lead->>Tool: move "Plain words" after 4.26
+    Tool->>Plan: Reshape(MoveObjective, today)
+    Plan->>Case: Decide(project)
+    Case-->>Plan: sections renumbered, decision text
+    Plan->>Plan: apply, history, decision row
+    Plan-->>Tool: PlanReshape
+    Tool-->>Lead: moved, with its decision row
 ```
 
 ### Pieces of work and stage nodes
