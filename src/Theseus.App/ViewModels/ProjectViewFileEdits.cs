@@ -14,15 +14,17 @@ public static class ProjectViewFileEdits
     /// <summary>The edits for one project.</summary>
     /// <param name="project">The project's name.</param>
     /// <param name="editProject">Writes an edit to the project's file, saying <c>done</c> in the status bar; false when refused.</param>
-    /// <param name="fileOf">The project's file as last read, or null.</param>
     /// <param name="askObjective">Asks for a new objective's title and criteria, or null when cancelled.</param>
     /// <param name="askText">Asks for a line of text (title, prompt, current value), or null when cancelled.</param>
     /// <param name="redraw">
     /// Draws the view again from the file as last read: after an edit was refused, since a criterion or objective that no
     /// longer reads as shown means the view is older than the file, and after a switch that changes no file.
     /// </param>
+    /// <param name="choose">Asks to choose one of a list, for the plan's shape menu; none is offered when null.</param>
+    /// <param name="fileOf">The project's plan as last read, for the plan's shape menu.</param>
     public static ProjectViewEdits For(string project, Func<string, Action<Project>, string, bool> editProject,
-        Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action redraw, ObjectiveRunModes? runModes = null)
+        Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action redraw, ObjectiveRunModes? runModes = null,
+        Func<string, string, IReadOnlyList<string>, int?>? choose = null, Func<ProjectFile?>? fileOf = null)
     {
         ArgumentNullException.ThrowIfNull(editProject);
         ArgumentNullException.ThrowIfNull(askObjective);
@@ -57,6 +59,10 @@ public static class ProjectViewFileEdits
         {
             EditFile = Write,
             AskText = askText,
+            ShapeItems = choose is null || fileOf is null ? null : objective => fileOf() is { } file
+                ? new PlanShapeMenu(objective, file, new PlanShapeAsks(choose, askText),
+                    (change, done) => Write(plan => plan.Reshape(change, DateOnly.FromDateTime(DateTime.Now)).OrRefuse(), done)).Items
+                : [],
             RunsHeadless = runModes is null ? null : objective => runModes.RunsHeadless(project, objective),
             ToggleHeadless = runModes is null ? null : objective =>
             {

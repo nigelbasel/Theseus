@@ -60,6 +60,11 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
             menu.Add(new PieceActionViewModel("Rename objective…", () => edit.Execute(null), toolTip: EditObjectiveToolTip));
         }
 
+        if (Objective is { } shaped && edits?.ShapeItems is { } shapeItems)
+        {
+            menu.AddRange(shapeItems(shaped));
+        }
+
         if (Objective is { } switched && edits is { RunsHeadless: { } runsHeadless, ToggleHeadless: { } toggleHeadless })
         {
             RunsHeadless = runsHeadless(switched);

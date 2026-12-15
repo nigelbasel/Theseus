@@ -25,4 +25,7 @@ public sealed record ProjectViewEdits(
     public Func<ProjectObjective, bool>? RunsHeadless { get; init; }
 
     public Action<ProjectObjective>? ToggleHeadless { get; init; }
+
+    /// <summary>An objective's menu items that move, merge or remove it or its criteria; null where the view cannot change the plan.</summary>
+    public Func<ProjectObjective, IReadOnlyList<PieceActionViewModel>>? ShapeItems { get; init; }
 }

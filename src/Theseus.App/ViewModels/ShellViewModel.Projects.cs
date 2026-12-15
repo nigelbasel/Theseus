@@ -828,8 +828,8 @@ public sealed partial class ShellViewModel
     /// <summary>Asks for a new project's details, from a name, a title and a card's row; null when cancelled. Set by the app.</summary>
     public Func<string, string, CardRowGuess?, NewProjectDetails?>? AskNewProject { get; set; }
 
-    /// <summary>Asks for a new objective. Set by the app.</summary>
-    public Func<NewObjective?>? AskObjective { get; set; }
+    /// <summary>Asks for a new objective, and to choose where the plan changes. Set by the app.</summary>
+    public PlanAsks? PlanAsks { get; set; }
 
     /// <summary>
     /// Asks which project, objective and slug a card joins, from the readable projects, with one project chosen first
@@ -1166,9 +1166,8 @@ public sealed partial class ShellViewModel
     /// written by <see cref="EditProject"/>.
     /// </summary>
     private ProjectViewEdits EditsOf(string project) =>
-        ProjectViewFileEdits.For(project, EditProject, () => AskObjective?.Invoke(),
-            (title, prompt, current) => AskText?.Invoke(title, prompt, current),
-            () => WireProjectChoices(), _launcher.RunModes);
+        ProjectViewFileEdits.For(project, EditProject, () => PlanAsks?.Objective(), (title, prompt, current) => AskText?.Invoke(title, prompt, current),
+            () => WireProjectChoices(), _launcher.RunModes, PlanAsks?.Choose, () => Readable(project)?.File);
 
     /// <summary>
     /// Reads the projects in the projects folder; the cards they name are put in them when the read lands. With no folder
