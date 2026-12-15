@@ -238,26 +238,26 @@ phase is Done when every objective not put off is Done, and Under way when any i
 Headings fold and open with their chevron, **Enter** or **Space**; a phase or objective that is Done starts
 folded, and the view opens at the first phase that is not Done. Click an objective heading to show it in Properties: its
 pieces of work, its criteria, and **Rename objective…**, which changes its title. Click a phase heading to see its exit
-gate and objectives, with **Add objective…**, which adds one at the end of that phase. An objective heading's menu also
-has **Run its cards headless**, as do its Properties (a box, ticked while it is on) and the Project menu, which acts on
-the selected objective heading: every card of the objective then runs with no tab from its next start, unless a card has
-a run mode of its own. The switch is kept by the objective's title, so a renamed objective's cards go back to their
-project's mode.
+gate and objectives, with **Add objective…**, which adds one at the end of that phase. Sessions add work where it
+belongs instead: after the objective it follows, with the rest of the phase renumbered and the move recorded in the
+Decisions table. An objective heading's menu also has **Run its cards headless**, as do its Properties (a box, ticked
+while it is on) and the Project menu, which acts on the selected objective heading: every card of the objective then
+runs with no tab from its next start, unless a card has a run mode of its own. The switch is kept by the objective's
+title, so a renamed objective's cards go back to their project's mode.
 
 An objective heading's menu also changes the plan's shape. Each asks with a list, offers only what can be done, and
 records the change as a dated row of the Decisions table naming the places by title:
 
 - **Move objective…** moves it to the start of a phase, or after another objective. The objectives around both places
-  are renumbered, and their numbers in Waiting, Evidence and Round lines follow them. Rows already in the Decisions table
-  are not changed.
+  are renumbered, and their numbers in Waiting, Evidence and Round lines follow them. Rows already in the Decisions
+  table are not changed.
 - **Merge into objective…**, for an objective with no cards: its criteria, ticks and prose go to the one chosen.
 - **Remove objective…**, for an objective with no cards and no criteria.
-- **Move a criterion…**, **Merge a criterion…** and **Remove a criterion…**: a criterion goes to another objective with its
-  tick, is folded into another that says the same, or is removed, with the reason you give.
+- **Move a criterion…**, **Merge a criterion…** and **Remove a criterion…**: a criterion goes to another objective with
+  its tick, is folded into another that says the same, or is removed, with the reason you give.
+- A criterion's wording is still edited in project.md.
 
-A criterion's wording is still edited in project.md, but moving, merging or removing one is done from this menu. Sessions add work where it belongs instead: after the objective it follows, with the rest of the phase
-renumbered and the move recorded in the Decisions table. Right-click a heading, or press **Shift+F10** or the Menu key
-on it, for the same.
+Right-click a heading, or press **Shift+F10** or the Menu key on it, for the same.
 
 ## The links
 

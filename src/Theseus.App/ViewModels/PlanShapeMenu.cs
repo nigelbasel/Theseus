@@ -33,20 +33,20 @@ public sealed class PlanShapeMenu
     {
         get
         {
-            bool empty = _objective.Workstreams.Count == 0;
+            bool hasNoCards = _objective.Workstreams.Count == 0;
             bool hasCriteria = _objective.Criteria.Count > 0;
             List<PieceActionViewModel> items =
             [
                 new("Move objective…", AskMoveObjective, toolTip: "Move this objective to another phase or place; what follows is renumbered"),
             ];
 
-            if (empty && Others.Count > 0)
+            if (hasNoCards && Others.Count > 0)
             {
                 items.Add(new PieceActionViewModel("Merge into objective…", AskMergeObjectives,
                     toolTip: "Give this objective's criteria to another and take it out of the plan"));
             }
 
-            if (empty && !hasCriteria)
+            if (hasNoCards && !hasCriteria)
             {
                 items.Add(new PieceActionViewModel("Remove objective…", AskRemoveObjective, toolTip: "Take this empty objective out of the plan"));
             }
@@ -56,6 +56,7 @@ public sealed class PlanShapeMenu
                 items.Add(new PieceActionViewModel("Move a criterion…", AskMoveCriterion, isEnabled: Others.Count > 0,
                     toolTip: "Move one of this objective's criteria to another objective, with its tick"));
                 items.Add(new PieceActionViewModel("Merge a criterion…", AskMergeCriterion,
+                    isEnabled: _file.Objectives.Sum(each => each.Criteria.Count) > 1,
                     toolTip: "Fold one of this objective's criteria into another that says the same"));
                 items.Add(new PieceActionViewModel("Remove a criterion…", AskRemoveCriterion, toolTip: "Take one of this objective's criteria out"));
             }

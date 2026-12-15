@@ -47,6 +47,24 @@ public sealed class PlanShapeMenuTests
     }
 
     [Test]
+    public void TheOnlyCriterionInThePlan_CannotBeMerged_ForThereIsNoneToMergeItInto()
+    {
+        ProjectFile plan = new("p", "P", "kit", "main",
+        [
+            new ProjectPhase(1, "Build", string.Empty, [Objective("1.1", "Sell", 1), Objective("1.2", "Spare")], 1),
+        ]);
+        PlanShapeMenu menu = new(plan.Objectives[0], plan, new PlanShapeAsks((_, _, _) => null, (_, _, _) => null), (_, _) => { });
+
+        Assert.That(menu.Items.Single(item => item.Label == "Merge a criterion…").IsEnabled, Is.False);
+    }
+
+    [Test]
+    public void AnObjectiveWhoseCriteriaHaveOthersInThePlan_CanMergeOne()
+    {
+        Assert.That(Menu("1.3").Items.Single(item => item.Label == "Merge a criterion…").IsEnabled, Is.True);
+    }
+
+    [Test]
     public void AnEmptyObjective_OffersToMergeOrRemoveIt()
     {
         Assert.That(Menu("1.2").Items.Select(item => item.Label), Is.EqualTo(new[] { "Move objective…", "Merge into objective…", "Remove objective…" }));
