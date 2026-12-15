@@ -66,6 +66,18 @@ public sealed class PlanShapeMenu
 
     private string Named => $"objective {_objective.Number}, {_objective.Title}";
 
+    // The place it is in now, as MoveObjective names it: first, or after the objective before it.
+    private (int Phase, string After) WhereItIs
+    {
+        get
+        {
+            ProjectPhase phase = _file.Phases.First(each => each.Objectives.Any(one => one.Number == _objective.Number));
+            int at = phase.Objectives.ToList().FindIndex(each => each.Number == _objective.Number);
+
+            return (phase.Number, at == 0 ? MoveObjective.First : phase.Objectives[at - 1].Number);
+        }
+    }
+
     private List<ProjectObjective> Others => [.. _file.Objectives.Where(each => each.Number != _objective.Number)];
 
     private void AskMoveObjective()
@@ -74,6 +86,8 @@ public sealed class PlanShapeMenu
             new[] { ($"Phase {phase.Number}, {phase.Name}: first", phase.Number, MoveObjective.First) }
                 .Concat(phase.Objectives.Where(each => each.Number != _objective.Number)
                     .Select(each => ($"Phase {phase.Number}, {phase.Name}: after {each.Number} {each.Title}", phase.Number, each.Number))))];
+        (int Phase, string After) here = WhereItIs;
+        places.RemoveAll(place => place.Phase == here.Phase && place.After == here.After);
 
         if (_asks.Choose("Move objective", $"Where {Named} goes", [.. places.Select(place => place.Label)]) is { } chosen)
         {

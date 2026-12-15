@@ -137,8 +137,12 @@ public sealed class ProjectMarkdownTests
         Assert.That(Written(Imported(Written(Imported()))), Is.EqualTo(Written(Imported())));
 
     [Test]
-    public void WindowsLineEndings_AreBroughtInTheSame() =>
-        Assert.That(Written(Imported(Text.Replace("\n", "\r\n", StringComparison.Ordinal))), Is.EqualTo(Written(Imported())));
+    public void WindowsLineEndings_AreBroughtInTheSame()
+    {
+        string unix = Text.ReplaceLineEndings("\n");
+
+        Assert.That(Written(Imported(unix.Replace("\n", "\r\n", StringComparison.Ordinal))), Is.EqualTo(Written(Imported(unix))));
+    }
 
     [Test]
     public void ALineThatDidNotComeAcross_IsNamed()

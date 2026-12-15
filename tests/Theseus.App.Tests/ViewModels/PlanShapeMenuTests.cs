@@ -55,11 +55,30 @@ public sealed class PlanShapeMenuTests
     [Test]
     public void MoveObjective_ListsEachPhasesFirstPlaceAndEachObjectiveToFollow_AndMakesTheMove()
     {
-        _choices.Enqueue(4);
+        _choices.Enqueue(3);
 
         Run("1.2", "Move objective…");
 
         Assert.That(_made.Single(), Is.EqualTo(new MoveObjective("1.2", "Spare", 2, "2.1")));
+    }
+
+    [Test]
+    public void MoveObjective_DoesNotOfferWhereItIsAlready()
+    {
+        List<string> offered = [];
+        PlanShapeMenu menu = new(File.Objectives[1], File, new PlanShapeAsks((_, _, items) =>
+        {
+            offered.AddRange(items);
+
+            return null;
+        }, (_, _, _) => null), (_, _) => { });
+
+        menu.Items[0].Command.Execute(null);
+
+        Assert.That(offered, Is.EqualTo(new[]
+        {
+            "Phase 1, Build: first", "Phase 1, Build: after 1.3 Post", "Phase 2, Grow: first", "Phase 2, Grow: after 2.1 Lessons",
+        }));
     }
 
     [Test]
@@ -148,7 +167,7 @@ public sealed class PlanShapeMenuTests
                 edit(written);
 
                 return true;
-            }, () => null, (_, _, _) => "a reason", () => { }, choose: (_, _, _) => 4, fileOf: () => File,
+            }, () => null, (_, _, _) => "a reason", () => { }, choose: (_, _, _) => 3, fileOf: () => File,
             today: () => new DateOnly(2026, 12, 15));
 
         edits.ShapeItems!(File.Objectives[1]).Single(item => item.Label == "Move objective…").Command.Execute(null);

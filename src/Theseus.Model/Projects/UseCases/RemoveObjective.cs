@@ -38,9 +38,6 @@ public sealed record RemoveObjective(string Objective, string Title, string? Why
         string why = string.IsNullOrWhiteSpace(Why) ? string.Empty : $": {Why.Trim()}";
         string decision = $"Removed the empty objective {named}{why}{plan.Renumbered(shaped)}";
 
-        return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.ObjectiveRemoved, Objective, decision)
-        {
-            Renumbered = shaped.Renumbered,
-        });
+        return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.ObjectiveRemoved, Objective, decision));
     }
 }

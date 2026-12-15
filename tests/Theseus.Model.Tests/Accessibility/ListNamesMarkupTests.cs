@@ -16,7 +16,7 @@ public class ListNamesMarkupTests
     private static readonly HashSet<string> Lists = new(StringComparer.Ordinal) { "ItemsControl", "ListBox", "ListView", "TreeView", "ComboBox" };
 
     // Lists whose items are strings or enum values, by file and binding: each is read as what the list shows, so it needs no
-    // container style. Add to project's objective box is filled in code, with strings.
+    // container style. Add to project's objective box and the choice window's list are filled in code, with strings.
     private static readonly HashSet<(string File, string Source)> StringItems =
     [
         ("MainWindow.xaml", "{Binding Tags}"), ("MainWindow.xaml", "{Binding Suggestions}"), ("MainWindow.xaml", "{Binding Drawer.JiraKeys}"),
@@ -25,7 +25,7 @@ public class ListNamesMarkupTests
         ("SettingsWindow.xaml", "{Binding HiddenProjectFolders}"), ("Views/ProjectView.xaml", "{Binding CrossMarks}"),
         ("Views/ProjectView.xaml", "{Binding Tallies}"), ("Views/ProjectView.xaml", "{Binding Links}"),
         ("MainWindow.xaml", "{Binding History}"), ("NewWorkstreamWindow.xaml", "{Binding NewWorkstream.Stages}"),
-        ("NewWorkstreamWindow.xaml", "{Binding NewWorkstream.Areas}"), ("AddToProjectWindow.xaml", string.Empty),
+        ("NewWorkstreamWindow.xaml", "{Binding NewWorkstream.Areas}"), ("AddToProjectWindow.xaml", string.Empty), ("ChoiceWindow.xaml", string.Empty),
         ("ArrangeWindow.xaml", "{Binding Kinds}"),
     ];
 

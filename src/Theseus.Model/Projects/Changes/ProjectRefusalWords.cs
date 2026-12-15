@@ -33,7 +33,7 @@ public sealed class ProjectRefusalWords(ProjectRefusal refusal)
             $"the owner already answered \"{refusal.Text}\": {refusal.Answer}. Act on that answer rather than asking again",
         ProjectRefusalKind.TitleChangedSince =>
             $"objective {refusal.Objective} is now \"{refusal.Text}\": it changed since it was shown; it is shown again as the project has it",
-        ProjectRefusalKind.SamePlace => $"objective {refusal.Objective} is already there: name another place",
+        ProjectRefusalKind.SamePlace => $"that is where it is already, in objective {refusal.Objective}: name another place",
         ProjectRefusalKind.HasCards =>
             $"objective {refusal.Objective} has cards, so it is not empty: move or remove its cards first",
         ProjectRefusalKind.HasCriteria =>

@@ -25,9 +25,6 @@ public sealed record RemoveCriterion(string Objective, int Index, string Text, s
         string why = string.IsNullOrWhiteSpace(Why) ? string.Empty : $": {Why.Trim()}";
         string decision = $"Removed criterion '{removed!.Text}' from objective {plan.Named(source)}{why}";
 
-        return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.CriterionRemoved, $"{Objective} #{Index + 1}", decision)
-        {
-            Number = source.Number,
-        });
+        return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.CriterionRemoved, $"{Objective} #{Index + 1}", decision));
     }
 }

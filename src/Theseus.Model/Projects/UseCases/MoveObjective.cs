@@ -21,10 +21,14 @@ public sealed record MoveObjective(string Objective, string Title, int Phase, st
 
         ShownPlan plan = new(project);
 
-        if (plan.Objective(Objective, Title) is not { Found: { } moved })
+        (Objective? found, ProjectRefusal? refusal) = plan.Objective(Objective, Title);
+
+        if (refusal is not null)
         {
-            return new ProjectDecision<PlanReshape>(plan.Objective(Objective, Title).Refusal!);
+            return new ProjectDecision<PlanReshape>(refusal);
         }
+
+        Objective moved = found!;
 
         if (plan.Phase(Phase) is not { } to)
         {
@@ -35,22 +39,22 @@ public sealed record MoveObjective(string Objective, string Title, int Phase, st
 
         if (After is not null && !string.Equals(After, First, StringComparison.OrdinalIgnoreCase))
         {
-            if (plan.Objective(After) is not { Found: { } found })
+            if (plan.Objective(After) is not { Found: { } named })
             {
                 return new ProjectDecision<PlanReshape>(new ProjectRefusal(ProjectRefusalKind.NoSuchObjective) { Objective = After });
             }
 
-            if (!to.Objectives.Any(each => each.Id == found.Id))
+            if (!to.Objectives.Any(each => each.Id == named.Id))
             {
                 return new ProjectDecision<PlanReshape>(new ProjectRefusal(ProjectRefusalKind.NotInPhase) { Objective = After, Phase = Phase });
             }
 
-            if (found.Id == moved.Id)
+            if (named.Id == moved.Id)
             {
                 return new ProjectDecision<PlanReshape>(new ProjectRefusal(ProjectRefusalKind.SamePlace) { Objective = Objective });
             }
 
-            after = found;
+            after = named;
         }
 
         Phase source = plan.PhaseOf(moved);
@@ -67,15 +71,11 @@ public sealed record MoveObjective(string Objective, string Title, int Phase, st
             return new ProjectDecision<PlanReshape>(new ProjectRefusal(ProjectRefusalKind.SamePlace) { Objective = Objective });
         }
 
-        shaped.Put(moved, Phase, index);
+        shaped.Put(source.IsLater ? moved with { IsLater = to.IsLater } : moved, Phase, index);
         string was = left == 0 ? "first" : $"after '{source.Objectives[left - 1].Title}'";
         string now = after is not null ? $"after '{after.Title}'" : After is null ? "at its end" : "first";
         string decision = $"Moved objective '{moved.Title}' from {plan.Named(source)}, {was}, to {plan.Named(to)}, {now}{plan.Renumbered(shaped)}";
 
-        return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.ObjectiveMoved, moved.Number, decision)
-        {
-            Renumbered = shaped.Renumbered,
-            Number = shaped.NumberOf(moved),
-        });
+        return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.ObjectiveMoved, moved.Number, decision));
     }
 }

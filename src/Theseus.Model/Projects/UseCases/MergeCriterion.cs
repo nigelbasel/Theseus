@@ -37,9 +37,6 @@ public sealed record MergeCriterion(string Objective, int Index, string Text, st
         shaped.Replace(target with { Criteria = [.. target.Criteria.Select(each => each.Id == kept.Id ? each.Absorbing(gone) : each)] });
         string decision = $"Merged criterion '{gone.Text}' of objective {plan.Named(source)} into criterion '{kept.Text}' of objective {plan.Named(to!)}";
 
-        return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.CriteriaMerged, $"{Objective} #{Index + 1}", decision)
-        {
-            Number = to!.Number,
-        });
+        return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.CriteriaMerged, $"{Objective} #{Index + 1}", decision));
     }
 }

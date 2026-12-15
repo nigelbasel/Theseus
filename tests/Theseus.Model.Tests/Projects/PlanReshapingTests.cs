@@ -301,4 +301,82 @@ public sealed class PlanReshapingTests
     {
         Assert.That(Refusal(new MergeObjectives("1.1", "Sell", "1.2", "Post")), Is.EqualTo(ProjectRefusalKind.HasCards));
     }
+
+    [Test]
+    public void AMoveToStart_OfTheObjectiveFirstAlready_IsRefused()
+    {
+        Assert.That(Refusal(new MoveObjective("1.1", "Sell", 1, MoveObjective.First)), Is.EqualTo(ProjectRefusalKind.SamePlace));
+    }
+
+    [Test]
+    public void AMoveToTheEnd_OfTheObjectiveLastAlready_IsRefused()
+    {
+        Assert.That(Refusal(new MoveObjective("2.2", "Lessons", 2, null)), Is.EqualTo(ProjectRefusalKind.SamePlace));
+    }
+
+    [Test]
+    public void AnObjectiveMovedOutOfALaterPhase_TakesTheStateOfThePhaseItGoesTo()
+    {
+        Project project = new(Example().State with
+        {
+            Sections = [.. Example().State.Sections.Select(section => section is Phase { Number: 2 } phase ? phase with { IsLater = true } : section)],
+        });
+        project.Reshape(new MoveObjective("2.1", "Advertise", 1, null), _today).OrRefuse();
+
+        Assert.That(project.Objectives.Single(each => each.Title == "Advertise").IsLater, Is.False);
+    }
+
+    [Test]
+    public void AnObjectivePutOffInItsOwnPhase_StaysPutOffWhenMoved()
+    {
+        Project project = new(Example().State with
+        {
+            Sections = [.. Example().State.Sections.Select(section => section is Phase { Number: 1 } phase
+                ? phase with { Objectives = [.. phase.Objectives.Select(each => each.Number == "1.2" ? each with { IsLater = true } : each)] }
+                : section)],
+        });
+        project.Reshape(new MoveObjective("1.2", "Post", 2, null), _today).OrRefuse();
+
+        Assert.That(project.Objectives.Single(each => each.Title == "Post").IsLater, Is.True);
+    }
+
+    [Test]
+    public void ARenumbering_LeavesNumbersThatAreNotReferences_SuchAsAVersion()
+    {
+        Project project = new(Example().State with
+        {
+            Sections = [.. Example().State.Sections.Select(section => section is Phase { Number: 1 } phase
+                ? phase with { Objectives = [.. phase.Objectives.Select(each => each.Number == "1.2"
+                    ? each with { Criteria = [new Criterion("c9", "It posts") { IsMet = true, Evidence = "v1.3 of the client, see 1.3" }] }
+                    : each)] }
+                : section)],
+        });
+        project.Reshape(new MoveObjective("1.1", "Sell", 2, null), _today).OrRefuse();
+
+        Assert.That(project.Objectives.Single(each => each.Title == "Post").Criteria[0].Evidence, Is.EqualTo("v1.3 of the client, see 1.2"));
+    }
+
+    [TestCase(0, 1, "It ships")]
+    [TestCase(1, 0, "It sells")]
+    public void ACriterionMergedIntoAnotherOfItsOwnObjective_LeavesTheKeptOne(int gone, int kept, string left)
+    {
+        string[] texts = ["It sells", "It ships"];
+        Project project = Reshaped(new MergeCriterion("1.1", gone, texts[gone], "1.1", kept, texts[kept]));
+
+        Assert.That(project.Objectives[0].Criteria.Select(each => each.Text), Is.EqualTo(new[] { left }));
+    }
+
+    [Test]
+    public void AMoveInAPhaseWithAGap_KeepsTheNumbersOfObjectivesItDoesNotPass()
+    {
+        Project project = new(Example().State with
+        {
+            Sections = [.. Example().State.Sections.Select(section => section is Phase { Number: 2 } phase
+                ? phase with { Objectives = [phase.Objectives[0], phase.Objectives[1] with { Number = "2.5" }] }
+                : section)],
+        });
+        project.Reshape(new MoveObjective("1.4", "Empty", 2, null), _today).OrRefuse();
+
+        Assert.That(Numbered(project), Is.EqualTo("1.1 Sell, 1.2 Post, 1.3 Price, 2.1 Advertise, 2.5 Lessons, 2.6 Empty"));
+    }
 }

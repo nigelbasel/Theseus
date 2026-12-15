@@ -57,6 +57,6 @@ public sealed partial class ObjectiveMoves
         })],
     };
 
-    [GeneratedRegex(@"(?<![\d.])\d+\.\d+(?!\d|\.\d)")]
+    [GeneratedRegex(@"(?<![\w.])\d+\.\d+(?!\w|\.\d)")]
     private static partial Regex Reference();
 }

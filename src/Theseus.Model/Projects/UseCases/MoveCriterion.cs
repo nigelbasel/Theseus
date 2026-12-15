@@ -44,9 +44,6 @@ public sealed record MoveCriterion(string Objective, int Index, string Text, str
         string met = moved!.IsMet ? ", met, with its evidence," : string.Empty;
         string decision = $"Moved criterion '{moved.Text}'{met} from objective {plan.Named(source)} to objective {plan.Named(to)}";
 
-        return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.CriterionMoved, $"{Objective} #{Index + 1}", decision)
-        {
-            Number = to.Number,
-        });
+        return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.CriterionMoved, $"{Objective} #{Index + 1}", decision));
     }
 }

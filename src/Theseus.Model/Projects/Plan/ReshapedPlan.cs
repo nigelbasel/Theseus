@@ -5,7 +5,8 @@ namespace Theseus.Model.Projects;
 /// <summary>
 /// A plan being reshaped: objectives taken out of their phase and put into another place, the rest of each phase
 /// renumbered around them, and every reference Theseus writes to a renumbered objective moved with it. An objective taken
-/// out closes its gap; one put in opens a place; gaps the plan already had are kept.
+/// out moves those after it up one; one put in takes the number after the one it follows and moves those after it down
+/// one.
 /// </summary>
 public sealed class ReshapedPlan
 {
@@ -71,16 +72,6 @@ public sealed class ReshapedPlan
         ArgumentNullException.ThrowIfNull(into);
 
         _mergedInto[gone.Number] = into.Id;
-    }
-
-    /// <summary>The number an objective has now.</summary>
-    public string NumberOf(Objective objective)
-    {
-        ArgumentNullException.ThrowIfNull(objective);
-
-        (int phase, int minor) = _places[objective.Id];
-
-        return string.Create(CultureInfo.InvariantCulture, $"{phase}.{minor}");
     }
 
     /// <summary>"4.2 to 4.3, 4.3 to 4.4" for every objective still there whose number changed; empty when none did.</summary>
