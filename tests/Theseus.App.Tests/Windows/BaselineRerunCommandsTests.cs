@@ -36,7 +36,6 @@ public class BaselineRerunCommandsTests
     }
 
     [TestCase("{Binding DataContext.FocusCardCommand, RelativeSource={RelativeSource AncestorType=Window}}")]
-    [TestCase("{Binding FocusCardCommand}")]
     public void AFocusButton_SaysWhyItIsOff(string command)
     {
         XElement button = Window().Descendants(Presentation + "Button").Single(each => (string?)each.Attribute("Command") == command);

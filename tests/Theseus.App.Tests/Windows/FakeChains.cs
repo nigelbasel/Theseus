@@ -22,7 +22,17 @@ internal sealed class FakeChains
     public bool IsChainsTabShown { get; set; } = true;
 
     /// <summary>Whether the Waiting for you tab shows.</summary>
-    public bool IsWaitingTabShown => !IsChainsTabShown;
+    public bool IsWaitingTabShown
+    {
+        get => !IsChainsTabShown;
+        set => IsChainsTabShown = !value;
+    }
+
+    /// <summary>The Chains button's count.</summary>
+    public int ChainCount => Roots.Count;
+
+    /// <summary>The Waiting for you button's count.</summary>
+    public int WaitingCount { get; set; }
 
     /// <summary>What waits for the owner.</summary>
     public WaitingForYouViewModel WaitingForYou { get; } = new();

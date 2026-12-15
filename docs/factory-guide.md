@@ -1269,7 +1269,7 @@ passing evidence block or once the step's review and tests have settled, and rev
 other stage passes once a later one is reached. A card that writes past an unaccepted spec stays shown at the spec,
 marked "ahead of your gate".
 
-**The overview report.** **Overview report** (Alt+O) writes one document a reader new to the project can follow, made
+**The overview report.** **Make the overview report** (Alt+P, K) writes one document a reader new to the project can follow, made
 from its records and the board as they stand: what it is for, how it fits in, the plan at a glance as two diagrams,
 every phase and objective with its criteria and each workstream's report, the design decisions, the diagrams the
 workstreams drew, what blocks it, and what is next. It is written as `overview\OVERVIEW.md` in the project's home

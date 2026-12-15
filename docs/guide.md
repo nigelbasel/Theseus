@@ -304,7 +304,7 @@ objective, with **n of m criteria met**.
 words, who acts next and why, its records (spec, plan, evidence and so on, each opening in a window), its links, and its
 review and test passes in full.
 
-**To get a document someone new can read**, press **Overview report** (**Alt+O**). Theseus writes one document from
+**To get a document someone new can read**, use **Make the overview report**, on the **Project** menu or under the toolbar's **More** (**Alt+P, K**). Theseus writes one document from
 the project's records: what it is for, the plan as diagrams, every objective with its criteria and reports, the design
 decisions, what blocks it and what is next. **Save as PDF** prints it. [The project view](project-view.md) describes
 every part of the page.
@@ -343,7 +343,7 @@ it has filed its report, a scenario writer once it has written its scenarios, an
 every report and handover it owes. A project's lead never ends by itself. Accepting a project card's report starts it
 again when its objective still has unticked criteria and no other card of that objective is running.
 
-**To run a card without a tab**, set its menu's **Headless > Run mode** to **Headless**. To run all of an objective's
+**To run a card without a tab**, choose **Headless > Headless** on its menu, or on the **Workstream** menu. To run all of an objective's
 cards without a tab, right-click its heading in the project view and choose **Run its cards headless**, or tick that box
 in its Properties. It runs inside its budget, its latest output shows on the card, and **Open in a tab** carries on the
 same conversation in a terminal whenever you want to watch.
@@ -370,7 +370,7 @@ runs. A card you stop this way says **Stopped by you**, and nothing in the proje
 
 **To put a project away**, use **Close project**, which asks every running card to hand over, pauses its duties and
 takes it off the board. **Archive project** does the same and archives its cards too. Both keep `project.md` and every
-record. **View > Archive** lists closed and archived projects, with **Reopen**.
+record. **View > Show archived cards** lists closed and archived projects, with **Reopen**.
 
 ## Accept or send back a spec
 
@@ -454,7 +454,7 @@ A session that thinks part of its work belongs in a separate workstream writes a
 - **In a project**, the card is made at once under the objective it names, because inside a project the cards are the
   sessions' to manage. You review the objectives and the specs, not the cards.
 - **On the ordinary board**, nothing exists until you approve. The proposal shows in **Proposed** with **Review…**,
-  **Open brief** and **Reject…**.
+  which opens it to approve or reject, and **Open brief**.
 
 Approving a proposal never gives permission for a tracker item, a branch, a push or a pull request beyond what the
 project's own branch rules already grant. [Chains and proposals](chains.md) explains links, hand-overs and proposals.
