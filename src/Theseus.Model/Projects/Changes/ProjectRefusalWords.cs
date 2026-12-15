@@ -31,6 +31,13 @@ public sealed class ProjectRefusalWords(ProjectRefusal refusal)
                                            + "answering in his own words is a last resort",
         ProjectRefusalKind.AlreadyAnswered =>
             $"the owner already answered \"{refusal.Text}\": {refusal.Answer}. Act on that answer rather than asking again",
+        ProjectRefusalKind.TitleChangedSince =>
+            $"objective {refusal.Objective} is now \"{refusal.Text}\": it changed since it was shown; it is shown again as the project has it",
+        ProjectRefusalKind.SamePlace => $"objective {refusal.Objective} is already there: name another place",
+        ProjectRefusalKind.HasCards =>
+            $"objective {refusal.Objective} has cards, so it is not empty: move or remove its cards first",
+        ProjectRefusalKind.HasCriteria =>
+            $"objective {refusal.Objective} has criteria, which removing it would lose: move, merge or remove them first, or merge the objective into another",
         _ => throw new InvalidOperationException($"{refusal.Kind} has no words"),
     };
 

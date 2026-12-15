@@ -224,11 +224,7 @@ public sealed class Project
         }
 
         IReadOnlyList<Criterion> written = NewCriteria([.. clean.Select(criterion => OneLine(criterion, "a criterion"))], waits);
-        Change(objective, each => each with
-        {
-            Criteria = [.. each.Criteria, .. written],
-            Intro = each.Criteria.Count == 0 ? WithoutPlaceholder(each.Intro) : each.Intro,
-        });
+        Change(objective, each => each.WithCriteriaAdded(written));
         Record(ProjectChangeKind.CriteriaAdded, objective);
 
         return new ProjectDecision<CriteriaAddition>(new CriteriaAddition(objective, criteria, waits) { First = found.Criteria.Count });
@@ -342,6 +338,26 @@ public sealed class Project
         ReplaceAsks(criteria, criterion => string.IsNullOrWhiteSpace(who)
             ? new WaitingAsk(true, criterion.Asked)
             : new WaitingAsk(false, criterion.Asked) { On = who.Trim() });
+    }
+
+    /// <summary>
+    /// Changes the plan's shape: moves, merges or removes an objective or a criterion, renumbering what follows, and
+    /// records the change as a decision row dated <paramref name="date"/>. Refused as the change says.
+    /// </summary>
+    public ProjectDecision<PlanReshape> Reshape(IPlanReshaping change, DateOnly date)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        ProjectDecision<PlanReshape> decided = change.Decide(this);
+
+        if (decided.Change is { } reshape)
+        {
+            State = State with { Sections = reshape.Sections };
+            Record(reshape.Kind, reshape.Subject);
+            RecordDecision(date, reshape.Decision, _by);
+        }
+
+        return decided;
     }
 
     /// <summary>Records a dated decision.</summary>
@@ -622,11 +638,6 @@ public sealed class Project
 
         return criteria >= 0 ? criteria + 1 : phase < 0 ? sections.Count : phase;
     }
-
-    private static string WithoutPlaceholder(string prose) =>
-        string.Join('\n', prose.Split('\n').Select(line => line.TrimEnd().EndsWith(CriteriaPlaceholder, StringComparison.Ordinal)
-            ? line.TrimEnd()[..^CriteriaPlaceholder.Length].TrimEnd()
-            : line)).Trim('\n');
 
     private static string Place(string objective, int index) => string.Create(CultureInfo.InvariantCulture, $"{objective} #{index + 1}");
 

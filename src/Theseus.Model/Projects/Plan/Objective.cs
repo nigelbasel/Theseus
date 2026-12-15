@@ -41,6 +41,22 @@ public sealed record Objective(string Id, string Number, string Title)
     [JsonIgnore]
     public int Minor => int.Parse(Number[(Number.IndexOf('.', StringComparison.Ordinal) + 1)..], CultureInfo.InvariantCulture);
 
+    /// <summary>It with criteria added after its own, and its placeholder for criteria gone when it had none.</summary>
+    public Objective WithCriteriaAdded(IEnumerable<Criterion> criteria) => this with
+    {
+        Criteria = [.. Criteria, .. criteria],
+        Intro = Criteria.Count == 0 ? WithoutPlaceholder(Intro) : Intro,
+    };
+
+    /// <summary>Its prose with the placeholder for criteria not yet written taken out.</summary>
+    [JsonIgnore]
+    public string IntroWithoutPlaceholder => WithoutPlaceholder(Intro);
+
     /// <summary>It with one criterion replaced.</summary>
     public Objective With(int index, Criterion criterion) => this with { Criteria = [.. Criteria.Select((each, at) => at == index ? criterion : each)] };
+
+    private static string WithoutPlaceholder(string prose) =>
+        string.Join('\n', prose.Split('\n').Select(line => line.TrimEnd().EndsWith(Project.CriteriaPlaceholder, StringComparison.Ordinal)
+            ? line.TrimEnd()[..^Project.CriteriaPlaceholder.Length].TrimEnd()
+            : line)).Trim('\n');
 }

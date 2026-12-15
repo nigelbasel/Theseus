@@ -41,4 +41,22 @@ public enum ProjectChangeKind
 
     /// <summary>A card left it.</summary>
     MemberRemoved,
+
+    /// <summary>An objective was moved to another place.</summary>
+    ObjectiveMoved,
+
+    /// <summary>An empty objective was removed.</summary>
+    ObjectiveRemoved,
+
+    /// <summary>An objective was merged into another.</summary>
+    ObjectivesMerged,
+
+    /// <summary>A criterion was moved to another objective.</summary>
+    CriterionMoved,
+
+    /// <summary>A criterion was removed.</summary>
+    CriterionRemoved,
+
+    /// <summary>A criterion was merged into another.</summary>
+    CriteriaMerged,
 }

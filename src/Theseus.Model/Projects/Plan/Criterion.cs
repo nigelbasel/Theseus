@@ -20,4 +20,12 @@ public sealed record Criterion(string Id, string Text)
     /// <summary>What it waits on, read; null when it waits on no one.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public CriterionWaiting? Wait => Waiting is null ? null : CriterionWaiting.Parse($"{CriterionWaiting.Label} {Waiting}");
+
+    /// <summary>
+    /// It with another criterion folded into it: it keeps its own words, tick and evidence, and takes the other's tick and
+    /// evidence only when it is not met and the other is.
+    /// </summary>
+    public Criterion Absorbing(Criterion other) => !IsMet && other is { IsMet: true }
+        ? this with { IsMet = true, Evidence = other.Evidence, Waiting = null }
+        : this;
 }

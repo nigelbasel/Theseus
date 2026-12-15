@@ -4,8 +4,7 @@ using System.Text.RegularExpressions;
 namespace Theseus.Model.Projects;
 
 /// <summary>
-/// The objectives of a phase that move down one to make room for another, and the references to their numbers that move
-/// with them.
+/// The objectives whose numbers change, and the references to their numbers that move with them.
 /// </summary>
 public sealed partial class ObjectiveMoves
 {
@@ -21,6 +20,14 @@ public sealed partial class ObjectiveMoves
             .OrderBy(objective => objective.Minor)
             .ToDictionary(objective => objective.Number,
                 objective => string.Create(CultureInfo.InvariantCulture, $"{phase.Number}.{objective.Minor + 1}"), StringComparer.Ordinal);
+    }
+
+    /// <summary>Moves each objective numbered as a key to the number beside it.</summary>
+    public ObjectiveMoves(IReadOnlyDictionary<string, string> moves)
+    {
+        ArgumentNullException.ThrowIfNull(moves);
+
+        _moves = new Dictionary<string, string>(moves, StringComparer.Ordinal);
     }
 
     /// <summary>"4.2 to 4.3, 4.3 to 4.4", or empty when nothing moves.</summary>
