@@ -17,6 +17,7 @@ public class NoNulRedirectGuardTests
     [TestCase("ls missing 2>nul")]
     [TestCase("cat <<< \"x\"\necho hi > nul")]
     [TestCase("cmd /c dir | sort > nul")]
+    [TestCase("cmd /c dir >nul")]
     [TestCase("ls & echo hi >nul")]
     public void ARedirectToNulInGitBash_IsRefused(string command)
     {
