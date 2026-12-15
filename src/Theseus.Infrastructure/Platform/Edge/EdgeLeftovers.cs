@@ -44,7 +44,7 @@ public sealed class EdgeLeftovers
     }
 
     /// <summary>Removes the folder, and says whether it is gone.</summary>
-    public static bool TryRemove(string folder)
+    public bool TryRemove(string folder)
     {
         try
         {

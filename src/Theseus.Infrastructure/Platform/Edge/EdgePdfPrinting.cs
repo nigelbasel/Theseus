@@ -88,7 +88,7 @@ public sealed partial class EdgePdfPrinting : IPdfPrinting
     // for minutes; what is still held is left for the next print's sweep, so the PDF never waits on it.
     private static async Task RemoveAsync(string folder)
     {
-        for (Stopwatch waited = Stopwatch.StartNew(); !EdgeLeftovers.TryRemove(folder) && waited.Elapsed < TimeSpan.FromSeconds(2);)
+        for (Stopwatch waited = Stopwatch.StartNew(); !EdgeLeftovers.OnThisMachine.TryRemove(folder) && waited.Elapsed < TimeSpan.FromSeconds(2);)
         {
             await Task.Delay(100).ConfigureAwait(false);
         }
