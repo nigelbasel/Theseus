@@ -92,8 +92,9 @@ public sealed partial class McpHandler
         + "In a project, starting a card the user paused waits for their Allow, and events() tells you their answer. "
         + "In a project, call now_at(stage, doing) on entering each stage, doing in under 80 characters; a skipped stage "
         + "is now_at(stage, \"skipped: <reason>\"). Theseus writes project.md's structured lines through record_round, "
-        + "tick_criterion, add_objective, set_criteria, record_decision and set_waiting; write prose by hand, never those "
-        + "lines. "
+        + "tick_criterion, add_objective, set_criteria, record_decision and set_waiting, and reshapes the plan through "
+        + "move_objective, move_criterion, merge_criterion, remove_criterion, merge_objectives and remove_objective; write "
+        + "prose by hand, never those lines, and never move, merge or remove an objective or criterion by editing the file. "
         + "To tell the owner's morning standup something the records cannot show, such as a Jira status, call standup_note. "
         + AskSentence
         + LastSentence;
@@ -344,6 +345,11 @@ public sealed partial class McpHandler
     private JsonObject ToolsFor(string sessionId)
     {
         JsonObject tools = ToolsList();
+
+        foreach (JsonObject definition in new PlanShapeToolList().Definitions)
+        {
+            ((JsonArray)tools["tools"]!).Add(definition);
+        }
 
         if (IsArbiter(_sessions(sessionId)))
         {
