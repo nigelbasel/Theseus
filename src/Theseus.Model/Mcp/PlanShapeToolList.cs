@@ -8,7 +8,6 @@ public sealed class PlanShapeToolList
     private const string Recorded =
         " Theseus records the change as a dated decision row that names both places by title; never edit project.md by hand to do this.";
 
-    /// <summary>The six definitions.</summary>
     public IReadOnlyList<JsonObject> Definitions { get; } =
     [
         Tool(PlanShapeTools.MoveObjectiveName,

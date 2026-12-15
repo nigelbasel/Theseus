@@ -297,6 +297,13 @@ public sealed class PlanReshapingTests
     }
 
     [Test]
+    public void AnEmptyObjectiveMerged_LeavesADecisionRowThatNamesNoCriteria()
+    {
+        Assert.That(Reshaped(new MergeObjectives("1.4", "Empty", "1.3", "Price")).Decisions[^1].Text, Is.EqualTo(
+            "Merged objective 'Empty' in phase 1, Build into 'Price' in phase 1, Build"));
+    }
+
+    [Test]
     public void AnObjectiveWithCards_IsNotMerged()
     {
         Assert.That(Refusal(new MergeObjectives("1.1", "Sell", "1.2", "Post")), Is.EqualTo(ProjectRefusalKind.HasCards));

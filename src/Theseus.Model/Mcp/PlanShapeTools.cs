@@ -10,25 +10,18 @@ namespace Theseus.Model.Mcp;
 /// </summary>
 public sealed class PlanShapeTools
 {
-    /// <summary>move_objective.</summary>
     public const string MoveObjectiveName = "move_objective";
 
-    /// <summary>move_criterion.</summary>
     public const string MoveCriterionName = "move_criterion";
 
-    /// <summary>remove_criterion.</summary>
     public const string RemoveCriterionName = "remove_criterion";
 
-    /// <summary>merge_criterion.</summary>
     public const string MergeCriterionName = "merge_criterion";
 
-    /// <summary>remove_objective.</summary>
     public const string RemoveObjectiveName = "remove_objective";
 
-    /// <summary>merge_objectives.</summary>
     public const string MergeObjectivesName = "merge_objectives";
 
-    /// <summary>The tools' names.</summary>
     public static IReadOnlyList<string> Names { get; } =
         [MoveObjectiveName, MoveCriterionName, RemoveCriterionName, MergeCriterionName, RemoveObjectiveName, MergeObjectivesName];
 

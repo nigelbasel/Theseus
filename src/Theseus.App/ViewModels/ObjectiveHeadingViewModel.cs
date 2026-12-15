@@ -170,7 +170,6 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
 
     public bool CanSwitchHeadless => ToggleHeadlessCommand is not null;
 
-    /// <summary>Its right-click menu: Properties (the default), then Rename objective….</summary>
     public IReadOnlyList<PieceActionViewModel> MenuItems { get; private set; }
 
     /// <summary>Its right-click menu as drawn: each item with the access key the menu gave it (W26, C9).</summary>

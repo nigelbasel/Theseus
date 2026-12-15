@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 using Theseus.Infrastructure.Persistence.Projects;
 using Theseus.Model.Mcp;
 using Theseus.Model.Projects;
+using Theseus.Model.Running;
+using Theseus.Model.Sessions;
 using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.Mcp;
@@ -156,5 +158,16 @@ public sealed class PlanShapeToolsTests
     {
         Assert.That(new PlanShapeToolList().Definitions.Select(tool => tool["description"]!.GetValue<string>()),
             Has.All.Contain("Example: {").And.All.Contain("never edit project.md by hand"));
+    }
+
+    [Test]
+    public void EveryPlanShapeTool_IsOffered_AsksThePersonInTheTab_AndCountsAsProgress()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(TheseusMcp.ToolNames, Is.SupersetOf(PlanShapeTools.Names));
+            Assert.That(TheseusMcp.PreApproved, Has.None.AnyOf([.. PlanShapeTools.Names]));
+            Assert.That(RunProgress.RecordTools, Is.SupersetOf(PlanShapeTools.Names));
+        });
     }
 }

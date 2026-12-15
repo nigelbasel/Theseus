@@ -45,14 +45,34 @@ public sealed class ShownPlan(Project project)
     public Phase? Phase(int number) => project.Phases.FirstOrDefault(each => each.Number == number);
 
     /// <summary>The phase an objective is in.</summary>
-    public Phase PhaseOf(Objective objective) => project.Phases.First(phase => phase.Objectives.Any(each => each.Id == objective?.Id));
+    public Phase PhaseOf(Objective objective)
+    {
+        ArgumentNullException.ThrowIfNull(objective);
+
+        return project.Phases.First(phase => phase.Objectives.Any(each => each.Id == objective.Id));
+    }
 
     /// <summary>"phase 4, Build" for a decision row.</summary>
-    public string Named(Phase phase) => string.Create(CultureInfo.InvariantCulture, $"phase {phase?.Number}, {phase?.Name}");
+    public string Named(Phase phase)
+    {
+        ArgumentNullException.ThrowIfNull(phase);
+
+        return string.Create(CultureInfo.InvariantCulture, $"phase {phase.Number}, {phase.Name}");
+    }
 
     /// <summary>"'Sell' in phase 1, Build" for a decision row.</summary>
-    public string Named(Objective objective) => $"'{objective?.Title}' in {Named(PhaseOf(objective!))}";
+    public string Named(Objective objective)
+    {
+        ArgumentNullException.ThrowIfNull(objective);
+
+        return $"'{objective.Title}' in {Named(PhaseOf(objective))}";
+    }
 
     /// <summary>"; renumbered 4.2 to 4.3", or empty when nothing was.</summary>
-    public string Renumbered(ReshapedPlan shaped) => shaped?.Renumbered is { Length: > 0 } moved ? $"; renumbered {moved}" : string.Empty;
+    public string Renumbered(ReshapedPlan shaped)
+    {
+        ArgumentNullException.ThrowIfNull(shaped);
+
+        return shaped.Renumbered is { Length: > 0 } moved ? $"; renumbered {moved}" : string.Empty;
+    }
 }

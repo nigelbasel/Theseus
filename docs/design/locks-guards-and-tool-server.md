@@ -1306,7 +1306,7 @@ flowchart LR
     end
     subgraph Projects
         P1["now_at, record_round, tick_criterion,<br/>add_objective, set_criteria,<br/>record_decision, set_waiting"] --> PT["ProjectTools"]
-        P5["move_objective, move_criterion,<br/>merge_criterion, remove_criterion,<br/>merge_objectives, remove_objective"] --> PS["PlanShapeTools, then ProjectTools"]
+        P5["move_objective, move_criterion,<br/>merge_criterion, remove_criterion,<br/>merge_objectives, remove_objective"] --> PS["ProjectTools,<br/>reading with PlanShapeTools"]
         P2["gates, accept_spec"] --> SG["ISpecGates"]
         P3["record_review, record_tests"] --> CT["CheckTools"]
         P4["standup_note"] --> PE["PieceEvents"]

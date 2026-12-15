@@ -43,11 +43,11 @@ public sealed record MergeObjectives(string Objective, string Title, string Into
         shaped.Merged(gone, kept);
         string criteria = gone.Criteria.Count switch
         {
-            0 => "no criteria",
-            1 => "its criterion",
-            _ => $"its {gone.Criteria.Count} criteria",
+            0 => string.Empty,
+            1 => ", with its criterion",
+            _ => $", with its {gone.Criteria.Count} criteria",
         };
-        string decision = $"Merged objective {named} into {into}, with {criteria}{plan.Renumbered(shaped)}";
+        string decision = $"Merged objective {named} into {into}{criteria}{plan.Renumbered(shaped)}";
 
         return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.ObjectivesMerged, Objective, decision));
     }
