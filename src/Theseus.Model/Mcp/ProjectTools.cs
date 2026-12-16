@@ -368,14 +368,14 @@ public sealed class ProjectTools
             return ProjectToolOutcome.Refused(usage);
         }
 
-        PlanReshape? done = null;
-        Write(session, reading, tool, project => done = project.Reshape(change, Today()).OrRefuse(), () =>
+        string decision = string.Empty;
+        Write(session, reading, tool, project => decision = project.Reshape(change, Today()).OrRefuse().Decision, () =>
         {
-            Log(session, reading, done!.Decision);
-            _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.Decision, done.Decision, detail: session.WorkstreamKey);
+            Log(session, reading, decision);
+            _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.Decision, decision, detail: session.WorkstreamKey);
         });
 
-        return new ProjectToolOutcome($"Done, and recorded as a decision: {done!.Decision}.");
+        return new ProjectToolOutcome($"Done, and recorded as a decision: {decision}.");
     }
 
     private static (string Objective, int Index, string Text)? Criterion(JsonObject arguments)

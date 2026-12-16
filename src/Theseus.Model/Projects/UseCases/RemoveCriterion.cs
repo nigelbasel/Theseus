@@ -13,17 +13,15 @@ public sealed record RemoveCriterion(string Objective, int Index, string Text, s
         ArgumentNullException.ThrowIfNull(project);
 
         ShownPlan plan = new(project);
-        (Objective? source, Criterion? removed, ProjectRefusal? refusal) = plan.Criterion(Objective, Index, Text);
-
-        if (refusal is not null)
+        if (!plan.TryCriterion(Objective, Index, Text, out Objective? source, out Criterion? removed, out ProjectRefusal? refusal))
         {
             return new ProjectDecision<PlanReshape>(refusal);
         }
 
         ReshapedPlan shaped = new(project.State.Sections);
-        shaped.Replace(source! with { Criteria = [.. source.Criteria.Where(each => each.Id != removed!.Id)] });
+        shaped.Replace(source with { Criteria = [.. source.Criteria.Where(each => each.Id != removed.Id)] });
         string why = string.IsNullOrWhiteSpace(Why) ? string.Empty : $": {Why.Trim()}";
-        string decision = $"Removed criterion '{removed!.Text}' from objective {plan.Named(source)}{why}";
+        string decision = $"Removed criterion '{removed.Text}' from objective {plan.Named(source)}{why}";
 
         return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.CriterionRemoved, $"{Objective} #{Index + 1}", decision));
     }

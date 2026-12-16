@@ -520,8 +520,8 @@ classDiagram
         +Sections
     }
     class ShownPlan {
-        +Objective(number, shownTitle)
-        +Criterion(objective, index, shown)
+        +TryObjective(number, shownTitle) bool
+        +TryCriterion(objective, index, shown) bool
         +Named(objective)
     }
     IPlanReshaping <|.. MoveObjective

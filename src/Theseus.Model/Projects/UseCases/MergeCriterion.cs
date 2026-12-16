@@ -18,24 +18,26 @@ public sealed record MergeCriterion(string Objective, int Index, string Text, st
         ArgumentNullException.ThrowIfNull(project);
 
         ShownPlan plan = new(project);
-        (Objective? source, Criterion? gone, ProjectRefusal? refusal) = plan.Criterion(Objective, Index, Text);
-        (Objective? to, Criterion? kept, ProjectRefusal? intoRefusal) = plan.Criterion(Into, IntoIndex, IntoText);
-
-        if ((refusal ?? intoRefusal) is { } refused)
+        if (!plan.TryCriterion(Objective, Index, Text, out Objective? source, out Criterion? gone, out ProjectRefusal? refusal))
         {
-            return new ProjectDecision<PlanReshape>(refused);
+            return new ProjectDecision<PlanReshape>(refusal);
         }
 
-        if (gone!.Id == kept!.Id)
+        if (!plan.TryCriterion(Into, IntoIndex, IntoText, out Objective? to, out Criterion? kept, out ProjectRefusal? intoRefusal))
+        {
+            return new ProjectDecision<PlanReshape>(intoRefusal);
+        }
+
+        if (gone.Id == kept.Id)
         {
             return new ProjectDecision<PlanReshape>(new ProjectRefusal(ProjectRefusalKind.SamePlace) { Objective = Into });
         }
 
         ReshapedPlan shaped = new(project.State.Sections);
-        shaped.Replace(source! with { Criteria = [.. source.Criteria.Where(each => each.Id != gone.Id)] });
-        Objective target = shaped.In(plan.PhaseOf(to!).Number).First(each => each.Id == to!.Id);
+        shaped.Replace(source with { Criteria = [.. source.Criteria.Where(each => each.Id != gone.Id)] });
+        Objective target = shaped.In(plan.PhaseOf(to).Number).First(each => each.Id == to.Id);
         shaped.Replace(target with { Criteria = [.. target.Criteria.Select(each => each.Id == kept.Id ? each.Absorbing(gone) : each)] });
-        string decision = $"Merged criterion '{gone.Text}' of objective {plan.Named(source)} into criterion '{kept.Text}' of objective {plan.Named(to!)}";
+        string decision = $"Merged criterion '{gone.Text}' of objective {plan.Named(source)} into criterion '{kept.Text}' of objective {plan.Named(to)}";
 
         return new ProjectDecision<PlanReshape>(new PlanReshape(shaped.Sections, ProjectChangeKind.CriteriaMerged, $"{Objective} #{Index + 1}", decision));
     }

@@ -17,15 +17,17 @@ public sealed record MergeObjectives(string Objective, string Title, string Into
         ArgumentNullException.ThrowIfNull(project);
 
         ShownPlan plan = new(project);
-        (Objective? gone, ProjectRefusal? refusal) = plan.Objective(Objective, Title);
-        (Objective? kept, ProjectRefusal? intoRefusal) = plan.Objective(Into, IntoTitle);
-
-        if ((refusal ?? intoRefusal) is { } refused)
+        if (!plan.TryObjective(Objective, Title, out Objective? gone, out ProjectRefusal? refusal))
         {
-            return new ProjectDecision<PlanReshape>(refused);
+            return new ProjectDecision<PlanReshape>(refusal);
         }
 
-        if (gone!.Id == kept!.Id)
+        if (!plan.TryObjective(Into, IntoTitle, out Objective? kept, out ProjectRefusal? intoRefusal))
+        {
+            return new ProjectDecision<PlanReshape>(intoRefusal);
+        }
+
+        if (gone.Id == kept.Id)
         {
             return new ProjectDecision<PlanReshape>(new ProjectRefusal(ProjectRefusalKind.SamePlace) { Objective = Into });
         }

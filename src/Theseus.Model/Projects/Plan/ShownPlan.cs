@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace Theseus.Model.Projects;
@@ -10,35 +11,56 @@ namespace Theseus.Model.Projects;
 public sealed class ShownPlan(Project project)
 {
     /// <summary>The objective numbered so, or why not: there is none, or its title is no longer the one shown.</summary>
-    public (Objective? Found, ProjectRefusal? Refusal) Objective(string number, string shownTitle)
+    public bool TryObjective(string number, string shownTitle, [NotNullWhen(true)] out Objective? found,
+        [NotNullWhen(false)] out ProjectRefusal? refusal)
     {
-        if (project.Objectives.FirstOrDefault(each => each.Number == number) is not { } found)
+        if (!TryObjective(number, out found, out refusal))
         {
-            return (null, new ProjectRefusal(ProjectRefusalKind.NoSuchObjective) { Objective = number });
+            return false;
         }
 
-        return string.Equals(found.Title, shownTitle?.Trim(), StringComparison.Ordinal)
-            ? (found, null)
-            : (null, new ProjectRefusal(ProjectRefusalKind.TitleChangedSince) { Objective = number, Text = found.Title });
+        if (string.Equals(found.Title, shownTitle?.Trim(), StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        refusal = new ProjectRefusal(ProjectRefusalKind.TitleChangedSince) { Objective = number, Text = found.Title };
+        found = null;
+
+        return false;
     }
 
     /// <summary>The objective numbered so, or why not: there is none.</summary>
-    public (Objective? Found, ProjectRefusal? Refusal) Objective(string number) =>
-        project.Objectives.FirstOrDefault(each => each.Number == number) is { } found
-            ? (found, null)
-            : (null, new ProjectRefusal(ProjectRefusalKind.NoSuchObjective) { Objective = number });
+    public bool TryObjective(string number, [NotNullWhen(true)] out Objective? found, [NotNullWhen(false)] out ProjectRefusal? refusal)
+    {
+        found = project.Objectives.FirstOrDefault(each => each.Number == number);
+        refusal = found is null ? new ProjectRefusal(ProjectRefusalKind.NoSuchObjective) { Objective = number } : null;
+
+        return found is not null;
+    }
 
     /// <summary>The criterion at a place of an objective, from 0, or why not: either is not there, or it no longer reads as shown.</summary>
-    public (Objective? Owner, Criterion? Found, ProjectRefusal? Refusal) Criterion(string objective, int index, string shown)
+    public bool TryCriterion(string objective, int index, string shown, [NotNullWhen(true)] out Objective? owner,
+        [NotNullWhen(true)] out Criterion? found, [NotNullWhen(false)] out ProjectRefusal? refusal)
     {
-        if (project.Objectives.FirstOrDefault(each => each.Number == objective) is not { } owner)
+        found = null;
+
+        if (!TryObjective(objective, out owner, out refusal))
         {
-            return (null, null, new ProjectRefusal(ProjectRefusalKind.NoSuchObjective) { Objective = objective });
+            return false;
         }
 
-        return owner.Criteria.ElementAtOrDefault(index) is { } found && string.Equals(found.Text, shown?.Trim(), StringComparison.Ordinal)
-            ? (owner, found, null)
-            : (null, null, new ProjectRefusal(ProjectRefusalKind.ChangedSince) { Objective = objective, Criterion = index + 1, Text = shown });
+        if (owner.Criteria.ElementAtOrDefault(index) is { } at && string.Equals(at.Text, shown?.Trim(), StringComparison.Ordinal))
+        {
+            found = at;
+
+            return true;
+        }
+
+        owner = null;
+        refusal = new ProjectRefusal(ProjectRefusalKind.ChangedSince) { Objective = objective, Criterion = index + 1, Text = shown };
+
+        return false;
     }
 
     /// <summary>The phase numbered so, or null.</summary>

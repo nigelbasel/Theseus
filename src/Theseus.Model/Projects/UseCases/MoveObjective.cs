@@ -21,14 +21,10 @@ public sealed record MoveObjective(string Objective, string Title, int Phase, st
 
         ShownPlan plan = new(project);
 
-        (Objective? found, ProjectRefusal? refusal) = plan.Objective(Objective, Title);
-
-        if (refusal is not null)
+        if (!plan.TryObjective(Objective, Title, out Objective? moved, out ProjectRefusal? refusal))
         {
             return new ProjectDecision<PlanReshape>(refusal);
         }
-
-        Objective moved = found!;
 
         if (plan.Phase(Phase) is not { } to)
         {
@@ -39,9 +35,9 @@ public sealed record MoveObjective(string Objective, string Title, int Phase, st
 
         if (After is not null && !string.Equals(After, First, StringComparison.OrdinalIgnoreCase))
         {
-            if (plan.Objective(After) is not { Found: { } named })
+            if (!plan.TryObjective(After, out Objective? named, out ProjectRefusal? afterRefusal))
             {
-                return new ProjectDecision<PlanReshape>(new ProjectRefusal(ProjectRefusalKind.NoSuchObjective) { Objective = After });
+                return new ProjectDecision<PlanReshape>(afterRefusal);
             }
 
             if (!to.Objectives.Any(each => each.Id == named.Id))
