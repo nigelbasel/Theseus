@@ -12,9 +12,10 @@ and Linux. It gives every session:
 - **the method's coding rules** (`method/coding-rules.md`), which every change keeps and every review checks;
 - **a skill per stage**: `research`, `spec`, `plan`, `implement`, `verify` and `review`;
 - **commands**: `new-project`, `new-workstream`, `handoff`, `report`, `verifier` and `check`;
-- **two guards** on every tool call. The **trunk guard** refuses pushes to `main`, `master` or `trunk`, and merging,
-  approving or abandoning a pull request, and asks before a branch is deleted or force-pushed. The **holdout guard**
-  keeps a builder out of the holdout scenarios that judge its work.
+- **three guards**. On every tool call, the **trunk guard** refuses pushes to `main`, `master` or `trunk`, and merging,
+  approving or abandoning a pull request, and asks before a branch is deleted or force-pushed; the **holdout guard**
+  keeps a builder out of the holdout scenarios that judge its work. On every shell call, the **secrets guard** holds a
+  push that carries a key, token or connection string and names the file and line; you can answer to push anyway.
 
 On Windows, **Theseus** adds a board on top: cards, the project view, locks, verifier cards started for you, and
 gates you approve with a click. It is optional. Sections 1 to 4 work without it, on any system. Section 5 says what

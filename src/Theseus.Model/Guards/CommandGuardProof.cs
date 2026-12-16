@@ -43,13 +43,18 @@ public static class CommandGuardProof
 
         try
         {
+            if (check.Fixture is { } script && !Made(node, script, fixture, timeout, errors))
+            {
+                return new GuardOutcome(false, "Could not make the fixture folder the check runs in.");
+            }
+
             string? refused = Decision(node, guardPath, fixture, check.Refused, check.Environment, timeout, errors);
             if (refused is null)
             {
                 return NoAnswer(timeout);
             }
 
-            if (refused != "deny")
+            if (refused != check.RefusedAs)
             {
                 return new GuardOutcome(false, $"Checked on a fixture folder: the installed guard did not refuse {check.RefusedSaid}, so it protects nothing.");
             }
@@ -71,9 +76,15 @@ public static class CommandGuardProof
         {
             try
             {
+                // Git makes the files of its objects read-only, and a read-only file is not deleted.
+                foreach (string file in Directory.EnumerateFiles(fixture, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+
                 Directory.Delete(fixture, recursive: true);
             }
-            catch (IOException)
+            catch (Exception held) when (held is IOException or UnauthorizedAccessException)
             {
                 // A fixture left in the temp folder harms nothing.
             }
@@ -82,6 +93,39 @@ public static class CommandGuardProof
 
     private static GuardOutcome NoAnswer(TimeSpan timeout) =>
         new(false, $"Checked on a fixture folder: the installed guard did not answer within {timeout.TotalSeconds:0} seconds.");
+
+    // Runs the fixture script given on Node's standard input, in the fixture folder; whether it finished without error.
+    private static bool Made(string node, string script, string fixture, TimeSpan timeout, List<string> errors)
+    {
+        ProcessStartInfo start = new ProcessStartInfo(node)
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = fixture,
+        };
+        start.ArgumentList.Add("-");
+
+        using Process process = Process.Start(start) ?? throw new InvalidOperationException("Node did not start.");
+        process.StandardInput.Write(script);
+        process.StandardInput.Close();
+        Task<string> output = process.StandardOutput.ReadToEndAsync();
+        Task<string> error = process.StandardError.ReadToEndAsync();
+
+        if (!process.WaitForExit(timeout))
+        {
+            process.Kill(entireProcessTree: true);
+
+            return false;
+        }
+
+        _ = output.Result;
+        errors.Add(error.Result);
+
+        return process.ExitCode == 0;
+    }
 
     // What the guard decided for a Bash call of the command: deny, ask, or allow when it said neither; null when it did
     // not answer in time.

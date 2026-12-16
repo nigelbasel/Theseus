@@ -1704,6 +1704,7 @@ runs it. Each of the other states is one `GuardProblem` the set-up check reports
 flowchart TD
     Call(["A session is about to run a tool"]) --> Which{"Which PreToolUse hooks match?"}
     Which -->|"Bash or PowerShell"| Tests["tests-lock guard"]
+    Which -->|"Bash or PowerShell"| Secrets["secrets guard"]
     Which -->|"every tool"| Trunk["trunk guard"]
     Which -->|"every tool"| Holdout["holdout guard"]
     Which -->|"mcp__theseus__*, launched sessions"| Status["Theseus.Hook: StatusHook"]
@@ -1711,14 +1712,15 @@ flowchart TD
     Tests --> T1["Deny: container-backed test runs, compose builds<br/>and solution builds not run through the lock script"]
     Trunk --> T2["Deny: pushing to main, master or trunk,<br/>merging, approving or abandoning a pull request"]
     Trunk --> T3["Ask: deleting a branch, force-pushing"]
+    Secrets --> T7["Ask: a push whose new commits carry a key, token<br/>or connection string, naming each file and line"]
     Holdout --> T4["Deny: reading or writing a project's holdout folder,<br/>except as the card's role allows"]
     Status --> T5["Deny with the reason<br/>when Theseus is not running"]
     Parked --> T6["Deny the question tool:<br/>ask with ask_owner and carry on"]
 ```
 
 This activity shows every refusal that happens before a tool runs. The shipped guards are registered in the user's own
-Claude Code settings, so they reach every session on the machine, launched by Theseus or not. The tests-lock guard
-matches the shell tools; the trunk and holdout guards are registered on every tool. `Theseus.Hook.exe` is registered
+Claude Code settings, so they reach every session on the machine, launched by Theseus or not. The tests-lock and secrets guards
+match the shell tools; the trunk and holdout guards are registered on every tool. `Theseus.Hook.exe` is registered
 only in the settings Theseus gives a session it launches. The holdout guard's rules are drawn on
 [Links, questions and waits](links-questions-and-waits.md).
 

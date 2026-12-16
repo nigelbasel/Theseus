@@ -46,7 +46,8 @@ public class PluginTests
     public void TheGuards_RunOnEveryToolAndBlockWhenTheyCannotRun()
     {
         using JsonDocument hooks = Json("plugin", "hooks", "hooks.json");
-        JsonElement guards = hooks.RootElement.GetProperty("hooks").GetProperty("PreToolUse").EnumerateArray().Single();
+        JsonElement guards = hooks.RootElement.GetProperty("hooks").GetProperty("PreToolUse").EnumerateArray()
+            .Single(group => group.GetProperty("matcher").GetString() == "*");
         List<JsonElement> commands = guards.GetProperty("hooks").EnumerateArray().ToList();
 
         Assert.That(guards.GetProperty("matcher").GetString(), Is.EqualTo("*"));
@@ -58,6 +59,18 @@ public class PluginTests
         }));
         Assert.That(commands.Select(hook => hook.GetProperty("onFailure").GetString()), Is.All.EqualTo("block"));
         Assert.That(commands.Select(hook => hook.GetProperty("command").GetString()), Is.All.EqualTo("node"));
+    }
+
+    [Test]
+    public void TheSecretsGuard_RunsOnEveryShellCall_AndBlocksWhenItCannotRun()
+    {
+        using JsonDocument hooks = Json("plugin", "hooks", "hooks.json");
+        JsonElement shell = hooks.RootElement.GetProperty("hooks").GetProperty("PreToolUse").EnumerateArray()
+            .Single(group => group.GetProperty("matcher").GetString() == "Bash|PowerShell");
+        JsonElement guard = shell.GetProperty("hooks").EnumerateArray().Single();
+
+        Assert.That(guard.GetProperty("args")[0].GetString(), Is.EqualTo("${CLAUDE_PLUGIN_ROOT}/tools/guards/secrets-guard.js"));
+        Assert.That(guard.GetProperty("onFailure").GetString(), Is.EqualTo("block"));
     }
 
     [Test]
