@@ -79,7 +79,7 @@ public sealed class ShellStores
     public StartRequestBook StartRequests { get; }
 
     /// <summary>Stop requests, shared with the hook.</summary>
-    public StopRequestStore StopRequests { get; }
+    public IStopRequestStore StopRequests { get; internal set; }
 
     /// <summary>Text waiting for a session's next turn.</summary>
     public StopRequestStore Tells { get; }
