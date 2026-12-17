@@ -52,7 +52,7 @@ public partial class ReportWindow : Window
     {
         if (_model.IsLoaded)
         {
-            FlowDocument document = MarkdownRenderer.Render(_model.Blocks);
+            FlowDocument document = MarkdownRenderer.RenderToFill(_model.Blocks);
             List<DiagramView> diagrams = DiagramsIn(document);
             _model.DiagramsWaiting = diagrams.Count(diagram => !diagram.IsResolved);
 

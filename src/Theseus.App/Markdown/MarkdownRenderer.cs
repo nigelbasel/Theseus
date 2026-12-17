@@ -16,15 +16,22 @@ public static class MarkdownRenderer
     /// <summary>The monospace face for code.</summary>
     public static readonly FontFamily Mono = new("Cascadia Mono, Consolas, Courier New");
 
-    /// <summary>A document of blocks <see cref="MarkdownParser.Blocks"/> parsed, which a window may do off its own thread.</summary>
-    public static FlowDocument Render(IReadOnlyList<MarkdownBlock> blocks)
+    private const double ReadingWidth = 640;
+
+    /// <summary>A document of blocks <see cref="MarkdownParser.Blocks"/> parsed, no wider than a reading column.</summary>
+    public static FlowDocument Render(IReadOnlyList<MarkdownBlock> blocks) => Render(blocks, ReadingWidth);
+
+    /// <summary>A document of blocks <see cref="MarkdownParser.Blocks"/> parsed, as wide as the window that shows it.</summary>
+    public static FlowDocument RenderToFill(IReadOnlyList<MarkdownBlock> blocks) => Render(blocks, double.PositiveInfinity);
+
+    private static FlowDocument Render(IReadOnlyList<MarkdownBlock> blocks, double widest)
     {
         ArgumentNullException.ThrowIfNull(blocks);
 
         FlowDocument document = new FlowDocument
         {
             PagePadding = new Thickness(4),
-            MaxPageWidth = 640,
+            MaxPageWidth = widest,
             FontFamily = TypeRamp.UiFont,
             FontSize = TypeRamp.Body,
             TextAlignment = TextAlignment.Left,

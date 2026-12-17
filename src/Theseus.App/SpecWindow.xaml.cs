@@ -148,7 +148,7 @@ public partial class SpecWindow : Window
         _previewFrom = null;
         Title = _model.Title;
         SourceView.Text = _model.Text;
-        FlowDocument document = MarkdownRenderer.Render(MarkdownParser.Blocks(_model.Text));
+        FlowDocument document = MarkdownRenderer.RenderToFill(MarkdownParser.Blocks(_model.Text));
         List<DiagramView> diagrams = [.. document.Blocks.OfType<BlockUIContainer>().Select(container => container.Child).OfType<DiagramView>()];
         _model.DiagramsNotDrawing = string.Empty;
 
