@@ -484,9 +484,17 @@ public sealed class TimeViewModel : ObservableObject
     {
         if (isNew)
         {
+            TimeFilter asked = table.Query.Filter;
             _data = data;
             _loadedFor = range;
             FillChoices();
+
+            if (Query().Filter != asked)
+            {
+                Recompute();
+
+                return;
+            }
         }
 
         _table = table;

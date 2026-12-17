@@ -98,6 +98,14 @@ public sealed class TimeTotalsTests
     [Test]
     public void AProjectWithNoTime_HasNone() => Assert.That(TimeTotals.None.ForProject("atlas"), Is.EqualTo(TimeSpent.None));
 
+    [Test]
+    public void TwoPiecesGivenOneId_DoNotStopTheFigures()
+    {
+        TimeTotals totals = new(Data(Facts(Lines())), [.. Pieces, new PieceIdEntry("p1", "atlas", "copy", [])]);
+
+        Assert.That(totals.ForCard("cache").MachineHours, Is.EqualTo(2));
+    }
+
     private static IReadOnlyList<AttentionInterval> Day1() =>
         [Machine("auth", At(9).AddDays(-1), At(11).AddDays(-1)), Attended("auth", At(9).AddDays(-1), At(10).AddDays(-1))];
 

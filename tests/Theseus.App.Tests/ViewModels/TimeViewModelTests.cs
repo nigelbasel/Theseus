@@ -170,4 +170,22 @@ public class TimeViewModelTests
 
         Assert.That(shown, Is.EqualTo(new[] { "newer" }));
     }
+
+    [Test]
+    public void ACardFilterTheNewRangeHasNoTimeFor_IsLetGo_AndTheTableFollows()
+    {
+        TimeData today = Reporting.Time.TimeFixtures.Data(Reporting.Time.TimeFixtures.Facts(
+            [Reporting.Time.TimeFixtures.Machine("cache", Reporting.Time.TimeFixtures.At(9), Reporting.Time.TimeFixtures.At(10))]));
+        TimeData yesterday = Reporting.Time.TimeFixtures.Data(Reporting.Time.TimeFixtures.Facts(
+            [Reporting.Time.TimeFixtures.Machine("auth", Reporting.Time.TimeFixtures.At(9).AddDays(-1), Reporting.Time.TimeFixtures.At(11).AddDays(-1), "s2")]));
+        TimeViewModel model = new(range => range.First == Reporting.Time.TimeFixtures.Day ? today : yesterday, () => Reporting.Time.TimeFixtures.Day);
+        model.Refresh();
+        model.Card = model.Cards.Single(card => card.Value == "cache");
+
+        model.PreviousCommand.Execute(null);
+
+        Assert.That(model.Card.Value, Is.Null);
+        Assert.That(model.Table!.Query.Filter.Card, Is.Null);
+        Assert.That(model.Table.Total[TimeMeasure.Machine].Value, Is.EqualTo(2));
+    }
 }

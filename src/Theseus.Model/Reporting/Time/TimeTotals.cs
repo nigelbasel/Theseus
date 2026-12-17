@@ -15,7 +15,8 @@ public sealed class TimeTotals
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(pieces);
 
-        Dictionary<string, PieceIdEntry> byId = pieces.ToDictionary(piece => piece.Id, StringComparer.Ordinal);
+        Dictionary<string, PieceIdEntry> byId = pieces.GroupBy(piece => piece.Id, StringComparer.Ordinal)
+            .ToDictionary(same => same.Key, same => same.First(), StringComparer.Ordinal);
 
         _byCard = Sums(data.Facts, fact => fact.Card, data.Breaks);
         _byPiece = data.Facts.Where(fact => fact.Project is not null)

@@ -172,8 +172,9 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
             {
                 await shell.Figures.ReadAsync();
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+            catch (Exception exception)
             {
+                // A timer's async handler that throws ends the app; the figures wait for the next minute instead.
                 startup.Warning(exception, "The recorded time could not be added up for the cards");
             }
         };
