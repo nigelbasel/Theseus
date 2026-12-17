@@ -28,16 +28,17 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The kit's starter files ship inside Theseus, so a new project gets the kit this build reads (1.1b AC 8). -->
-    <EmbeddedResource Include="..\..\method\starter\project.md" LogicalName="Theseus.Model.Starter.project.md" />
-    <!-- The kit's description of project.md, which an updater is given (1.1e AC 19). -->
-    <EmbeddedResource Include="..\..\method\project.md" LogicalName="Theseus.Model.Method.project.md" />
-    <!-- The method's coding rules, which every Review card is given whatever repo it reviews. -->
-    <EmbeddedResource Include="..\..\method\coding-rules.md" LogicalName="Theseus.Model.Method.coding-rules.md" />
+    <!-- The method's files Theseus reads, built in for when no method is installed: the starter, the project format and the coding rules. -->
+    <EmbeddedResource Include="..\..\method\starter\project.md" LogicalName="Theseus.Model.BuiltIn/method/starter/project.md" />
+    <EmbeddedResource Include="..\..\method\project.md" LogicalName="Theseus.Model.BuiltIn/method/project.md" />
+    <EmbeddedResource Include="..\..\method\coding-rules.md" LogicalName="Theseus.Model.BuiltIn/method/coding-rules.md" />
     <!-- The holdout guard Options installs, so the installed guard is the one this build's board agrees with. -->
     <EmbeddedResource Include="..\..\tools\holdout\holdout-guard.js" LogicalName="Theseus.Model.Holdout.holdout-guard.js" />
     <!-- The trunk and tests-lock guards and the lock script, installed from Options the same way, so a new machine gets every guard. -->
     <EmbeddedResource Include="..\..\tools\guards\trunk-guard.js" LogicalName="Theseus.Model.Guards.trunk-guard.js" />
+    <EmbeddedResource Include="..\..\tools\guards\secrets-guard.js" LogicalName="Theseus.Model.Guards.secrets-guard.js" />
+    <!-- What the secrets guard's check pushes, made by Node in the check's fixture folder. -->
+    <EmbeddedResource Include="..\..\tools\guards\secrets-guard-fixture.js" LogicalName="Theseus.Model.Guards.secrets-guard-fixture.js" />
     <EmbeddedResource Include="..\..\tools\locks\ndc-test-lock-guard.js" LogicalName="Theseus.Model.Locks.ndc-test-lock-guard.js" />
     <EmbeddedResource Include="..\..\tools\locks\ndc-test-lock.sh" LogicalName="Theseus.Model.Locks.ndc-test-lock.sh" />
     <!-- The command classes the tests-lock guard and Theseus both read, installed beside the guard. -->

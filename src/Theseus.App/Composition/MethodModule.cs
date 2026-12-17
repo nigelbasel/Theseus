@@ -5,9 +5,11 @@ using Theseus.App.Method;
 using Theseus.App.Platform.Dispatching;
 using Theseus.App.ViewModels;
 using Theseus.Infrastructure.Persistence.Method;
+using Theseus.Infrastructure.Platform.Tools;
 using Theseus.Model.Instructions;
 using Theseus.Model.Method;
 using Theseus.Model.Settings;
+using Theseus.Model.Setup;
 using Theseus.ViewModels.Method;
 using Theseus.ViewModels.Primitives;
 
@@ -22,20 +24,44 @@ public sealed class MethodModule(StartupState startup)
     /// <summary>The application resource holding the command that opens the Method window.</summary>
     public const string OpenKey = "OpenMethodWindow";
 
-    private const string PluginName = "agentic-factory";
+    private static readonly TimeSpan MethodReadEvery = TimeSpan.FromSeconds(30);
 
     private MethodWindow? _window;
+    private Timer? _methodReads;
 
-    /// <summary>Builds the window's model and puts its open command where the main window finds it.</summary>
+    /// <summary>
+    /// Where the method is found, and the method files Theseus applies from it: the Method folder setting, else the
+    /// installed plugin Options names, else the copy built in; and what runs Claude Code to check and install it.
+    /// </summary>
+    public void Register(IServiceCollection services)
+    {
+        services.AddSingleton(provider =>
+        {
+            SettingsStore settings = provider.GetRequiredService<SettingsStore>();
+
+            return new MethodFolder(() => settings.Read().MethodFolder,
+                () => InstalledPlugins.Read(startup.Folders.ClaudeConfig)
+                    .FirstOrDefault(plugin => plugin.Name == new MethodMarketplace(settings.Read()).Plugin)?.InstallPath);
+        });
+        services.AddSingleton(provider => new MethodInUse(provider.GetRequiredService<MethodFolder>(), new MethodFolderText(), new BuiltInMethod()));
+        services.AddSingleton<IToolRunner>(provider =>
+            new ToolProcess(() => provider.GetRequiredService<SettingsStore>().Read().ClaudeExecutablePath));
+    }
+
+    /// <summary>
+    /// Builds the window's model and puts its open command where the main window finds it, and keeps the method files the
+    /// window's thread takes read in the background.
+    /// </summary>
     public void Wire(IServiceProvider services)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
         SettingsStore settings = services.GetRequiredService<SettingsStore>();
+        MethodInUse method = services.GetRequiredService<MethodInUse>();
+        _methodReads = new Timer(_ => method.ReadAgain(), null, TimeSpan.Zero, MethodReadEvery);
         MethodFolderWatcher watcher = new MethodFolderWatcher(TimeSpan.FromMilliseconds(400));
 
         MethodViewModel model = new MethodViewModel(
-            new MethodFolder(() => settings.Read().MethodFolder,
-                () => InstalledPlugins.Read(startup.Folders.ClaudeConfig).FirstOrDefault(plugin => plugin.Name == PluginName)?.InstallPath),
+            services.GetRequiredService<MethodFolder>(),
             new MethodReading(new MethodFolderFiles()),
             watcher,
             new WpfUiDispatcher(startup.Dispatcher),

@@ -49,6 +49,7 @@ internal sealed class ProjectViewBuilder
         FillLead(file, source);
         ProjectTabViewModel? own = source.Tabs.FirstOrDefault(tab => string.Equals(tab.Name, source.Reading.Name, StringComparison.OrdinalIgnoreCase));
         _view.Standing = own?.Standing;
+        _view.Unstopped = own?.Unstopped ?? [];
         _view.StartProjectCommand = own?.StartCommand;
         _view.OverviewRequest = new OverviewRequest(source.Reading, source.Pieces, source.Links.Links, source.Overview.Sentence,
             [.. source.Overview.Waits.Select(wait => wait.Text)])

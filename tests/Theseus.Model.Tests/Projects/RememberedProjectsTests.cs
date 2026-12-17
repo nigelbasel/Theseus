@@ -21,7 +21,23 @@ public class RememberedProjectsTests
     }
 
     [TearDown]
-    public void TearDown() => Directory.Delete(_directory, recursive: true);
+    public void TearDown()
+    {
+        // A request with no projects folder saves what it remembers in the background, and may still hold the file here.
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(_directory, recursive: true);
+
+                return;
+            }
+            catch (IOException) when (attempt < 50)
+            {
+                Thread.Sleep(20);
+            }
+        }
+    }
 
     private RememberedProjects Store() => new(Path.Combine(_directory, "project-members.json"));
 
@@ -74,12 +90,27 @@ public class RememberedProjectsTests
         RememberedProjects store = Store();
         store.Remember(ProjectMembers.From([Naming("theseus", "git-22", "a-slug")]));
         using SemaphoreSlim posted = new SemaphoreSlim(0);
-        BackgroundProjectReads reads = Reads(store, [], posted);
+        int? savedBeforeTheNextRead = null;
+        BackgroundProjectReads reads = new(new FakeProjectRepository(_ =>
+        {
+            savedBeforeTheNextRead = Store().Load().ByCard.Count;
+
+            return [];
+        }), action =>
+        {
+            action();
+            posted.Release();
+        }, store);
 
         reads.Request(null);
 
         Assert.That((reads.Members.ByCard.Count, reads.ReadableNames.Count), Is.EqualTo((0, 0)),
             "the first refresh with no projects folder lands at once (1.1b AC 13)");
+
+        // The next read starts once the save in the background has finished, so nothing is written after this test ends.
+        reads.Request(Folder);
+        Assert.That(posted.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(savedBeforeTheNextRead, Is.Zero);
     }
 
     [Test]

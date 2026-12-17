@@ -43,6 +43,23 @@ public static class GuardCatalog
             "dotnet test Sample.UnitTests", "a unit test run",
             new Dictionary<string, string> { ["THESEUS_LOCKS_URL"] = "http://localhost:1/locks" })));
 
+    /// <summary>
+    /// Holds a session's push that carries a key, token or connection string until the owner answers, naming each file
+    /// and line. Only sessions' commands reach it, so the owner's own pushes are never checked.
+    /// </summary>
+    public static GuardDefinition Secrets { get; } = new(
+        "secrets guard",
+        "Holds a session's push that carries a key, token or connection string, .env, .mcp.json and .claude files included, and names the file and line; you can answer to push anyway. Your own pushes are not checked.",
+        new GuardFile("secrets-guard.js", "Theseus.Model.Guards.secrets-guard.js"),
+        [],
+        ["Bash", "PowerShell"],
+        guard => CommandGuardProof.Run(guard, new CommandGuardCheck(
+            "git -C planted push origin work", "a push carrying a planted test token",
+            "git -C clean push origin work", "a push of an ordinary change",
+            new Dictionary<string, string>(),
+            "ask",
+            new GuardFile("secrets-guard-fixture.js", "Theseus.Model.Guards.secrets-guard-fixture.js").Text)));
+
     /// <summary>Every guard, in the order Options shows them.</summary>
-    public static IReadOnlyList<GuardDefinition> All { get; } = [Holdout, Trunk, TestsLock];
+    public static IReadOnlyList<GuardDefinition> All { get; } = [Holdout, Trunk, TestsLock, Secrets];
 }

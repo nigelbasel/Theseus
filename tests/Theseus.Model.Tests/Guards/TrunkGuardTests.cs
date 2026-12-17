@@ -1,7 +1,3 @@
-using System.Diagnostics;
-using System.Text.Json;
-using Theseus.Tests.Architecture;
-
 namespace Theseus.Tests.Guards;
 
 /// <summary>
@@ -96,58 +92,8 @@ public class TrunkGuardTests
         Assert.That(Run("Bash", "git push", cwd: repo), Is.Null);
     }
 
-    private static void Git(string folder, params string[] arguments)
-    {
-        ProcessStartInfo start = new ProcessStartInfo("git") { WorkingDirectory = folder, UseShellExecute = false };
-        foreach (string argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
+    private static void Git(string folder, params string[] arguments) => GuardRun.Git(folder, arguments);
 
-        using Process process = Process.Start(start)!;
-        process.WaitForExit(30_000);
-    }
-
-    // The decision the guard gave, "deny" or "ask", or null when it let the call through.
-    private static string? Run(string tool, string value, string field = "command", string? cwd = null)
-    {
-        string? node = FindNode();
-        if (node is null)
-        {
-            Assert.Ignore("Node is not installed here.");
-        }
-
-        string script = Path.Combine(new SourceTree().Root, "tools", "guards", "trunk-guard.js");
-        ProcessStartInfo start = new ProcessStartInfo(node!, $"\"{script}\"")
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-        };
-
-        using Process process = Process.Start(start)!;
-        process.StandardInput.Write(JsonSerializer.Serialize(new
-        {
-            tool_name = tool,
-            tool_input = new Dictionary<string, string> { [field] = value },
-            cwd = cwd ?? Path.GetTempPath(),
-        }));
-        process.StandardInput.Close();
-        string output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit(30_000);
-
-        if (output.Length == 0)
-        {
-            return null;
-        }
-
-        using JsonDocument decision = JsonDocument.Parse(output);
-        return decision.RootElement.GetProperty("hookSpecificOutput").GetProperty("permissionDecision").GetString();
-    }
-
-    private static string? FindNode() =>
-        (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
-            .Split(Path.PathSeparator)
-            .Select(directory => Path.Combine(directory, "node.exe"))
-            .FirstOrDefault(File.Exists);
+    private static string? Run(string tool, string value, string field = "command", string? cwd = null) =>
+        new GuardRun("tools/guards/trunk-guard.js").Decision(tool, value, field, cwd);
 }

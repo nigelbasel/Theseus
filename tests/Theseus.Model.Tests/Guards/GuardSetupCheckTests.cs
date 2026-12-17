@@ -31,6 +31,7 @@ public class GuardSetupCheckTests
             "The holdout guard is not installed.",
             "The trunk guard is not installed.",
             "The tests-lock guard is not installed.",
+            "The secrets guard is not installed.",
         }));
         Assert.That(Check().IsReady, Is.False);
     }

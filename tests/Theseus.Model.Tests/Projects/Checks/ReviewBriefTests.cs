@@ -6,7 +6,7 @@ namespace Theseus.Tests.Projects.Checks;
 [TestFixture]
 public class ReviewBriefTests
 {
-    private static string Brief => new ReviewBrief("Build the login", @"C:\home\work\login", "nigel/theseus", 1, []).Text;
+    private static string Brief => new ReviewBrief("Build the login", @"C:\home\work\login", "nigel/theseus", 1, [], "The coding rules.").Text;
 
     [TestCase(FindingKind.Naming, "clear names and structure")]
     [TestCase(FindingKind.ClassSize, "small classes")]

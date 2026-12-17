@@ -13,6 +13,7 @@ public sealed partial class ShellViewModel
 {
     private readonly PullRequestResolver _pullRequests;
     private readonly HashSet<string> _handoffWriteFailures = new(StringComparer.OrdinalIgnoreCase);
+    private ChosenCardCommands? _chosenCard;
 
     /// <summary>Opens a Jira issue in the browser.</summary>
     public Command OpenJiraCommand { get; }
@@ -25,6 +26,14 @@ public sealed partial class ShellViewModel
 
     /// <summary>Restores the ticked cards, while the archive is showing: Archive's fixed pair (W30).</summary>
     public ReasonedCommand RestoreSelectedCommand { get; }
+
+    public ChosenCardCommands ChosenCard => _chosenCard ??= new ChosenCardCommands(Chosen,
+        () => ProjectView is not null ? "Select a piece of work that has a workstream" : ProjectSelection.ToolTip(Board, "Select a workstream first"),
+        _commands, this, FocusCardCommand, card =>
+        {
+            ShowCard(card);
+            Drawer.DeleteCommand.Execute(null);
+        });
 
     /// <summary>
     /// Shows a card that has just been clicked in the properties panel, if that panel is open, so it

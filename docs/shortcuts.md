@@ -15,7 +15,7 @@ opening the menu.
 | Ctrl+J | Time |
 | Ctrl+Shift+J | Morning standup |
 | Ctrl+Shift+M | The method |
-| Ctrl+B | Back to the board |
+| Ctrl+B | The board |
 | Ctrl+0 | All projects |
 | Ctrl+1 to Ctrl+8 | The project tab of that number |
 | Ctrl+9 | The last project tab |
@@ -70,9 +70,6 @@ while Delete asks, and **Esc** keeps the card.
 
 | Keys | Does |
 |---|---|
-| Alt+K, Alt+A | Back and Forward, at the left of the tabs |
-| Alt+S | Focus the lead session |
-| Alt+O | Make the project's overview report and open it |
 | Alt+N | Rename objective…, in Properties |
 | Ctrl+A, Ctrl+C | Select all of the part last clicked, and copy it |
 | Esc | Clear selected text; otherwise close Properties when it is open over the view; otherwise clear the selection, or with nothing selected the state filter |
@@ -131,6 +128,8 @@ while Delete asks, and **Esc** keeps the card.
 | Live sessions panel | Alt+V, S, or F7 |
 | Locks panel | Alt+V, L, or F8 |
 | Chains panel | Alt+V, C, or F9 |
+| Waiting for you | Alt+V, F |
+| Side panels: Fold all chains, Unfold all chains, Add link…; Fold all locks, Unfold all locks | Alt+V, E, then F, U, A; L, C |
 | Group by > Columns by stage | Alt+V, G, T |
 | Group by > Columns by session state | Alt+V, G, S |
 | Group by > Rows by area | Alt+V, G, A |
@@ -139,16 +138,11 @@ while Delete asks, and **Esc** keeps the card.
 | Group by > Rows by none | Alt+V, G, N |
 | Group by > Project by rounds and work | Alt+V, G, R |
 | Group by > Project by objectives only | Alt+V, G, B |
-| Archive | Alt+V, A |
+| Show archived cards | Alt+V, A |
 | Show all cards | Alt+V, H |
 | Show only projects | Alt+V, P |
 | Show only workstreams | Alt+V, W |
 | Show just active cards | Alt+V, J, or Ctrl+K |
-| Open project > (a project) | Alt+V, O |
-| All projects view | Alt+V, I, or Ctrl+0 |
-| Back to the board | Alt+V, E, or Ctrl+B |
-| Back | Alt+V, K, or Alt+Left |
-| Forward | Alt+V, F, or Alt+Right |
 | All projects layout > Show closed projects | Alt+V, Y, C |
 | All projects layout > Fold all rows | Alt+V, Y, F |
 | All projects layout > Unfold all rows | Alt+V, Y, U |
@@ -157,13 +151,23 @@ while Delete asks, and **Esc** keeps the card.
 | All projects layout > Expand all cards | Alt+V, Y, E |
 | All projects layout > Show all details | Alt+V, Y, D |
 | Fold cards with no session | Alt+V, N |
-| Fold all cards | Alt+V, D |
-| Unfold all cards | Alt+V, U |
+| Fold all: the board's cards, or a project's pieces of work | Alt+V, D |
+| Unfold all: the board's cards, or a project's pieces of work | Alt+V, U |
 | Unfold all rows and columns | Alt+V, M |
 | Make lanes even | Alt+V, V |
 | Toolbar | Alt+V, T |
 | Status bar | Alt+V, B |
 | Refresh | Alt+V, R, or F5 |
+
+### Go (Alt+G)
+
+| Command | Keys |
+|---|---|
+| Back | Alt+G, B, or Alt+Left |
+| Forward | Alt+G, F, or Alt+Right |
+| Board | Alt+G, D, or Ctrl+B |
+| All projects | Alt+G, A, or Ctrl+0 |
+| Open project > (a project) | Alt+G, O |
 
 ### Workstream (Alt+W)
 
@@ -171,15 +175,25 @@ while Delete asks, and **Esc** keeps the card.
 |---|---|
 | Start selected | Alt+W, S |
 | Stop selected | Alt+W, T |
-| Focus lead session | Alt+W, F, or Ctrl+L |
+| Focus session | Alt+W, F |
+| Resume the last conversation | Alt+W, U |
+| Start fresh from the handoff | Alt+W, E |
+| Exit session | Alt+W, X |
 | Mark as paused | Alt+W, P |
 | Mark as blocked | Alt+W, B |
 | Clear paused and blocked | Alt+W, C |
+| Reopen tomorrow | Alt+W, M |
+| Headless: Tab, Headless, Project default; Output…, Open in a tab, Resume after failing runs | Alt+W, L, then T, H, P; U, B, R |
+| Tags | Alt+W, G |
+| Spawn follow-on… | Alt+W, W |
+| Rename handover to match title | Alt+W, N |
 | Independent check… | Alt+W, H |
-| View spec > (a spec) | Alt+W, V |
-| Accept spec > (a spec) | Alt+W, E |
+| Add to project… | Alt+W, D |
+| Remove from project | Alt+W, V |
+| Convert to project… | Alt+W, J |
 | Archive selected | Alt+W, A, or Del |
 | Restore selected | Alt+W, R |
+| Delete workstream… | Alt+W, K |
 
 ### Project (Alt+P)
 
@@ -187,11 +201,23 @@ while Delete asks, and **Esc** keeps the card.
 |---|---|
 | Start the project | Alt+P, S |
 | Stop the project… | Alt+P, T |
-| Focus lead session | Alt+P, F |
+| Focus lead session | Alt+P, F, or Ctrl+L |
+| What needs attention | Alt+P, W |
+| View spec > (a spec) | Alt+P, V |
+| Accept spec > (a spec) | Alt+P, E |
 | New workstream in this project… | Alt+P, N |
+| Run the objective's cards headless | Alt+P, H |
+| Rename objective… | Alt+P, B |
+| Open project.md | Alt+P, M |
+| Add objective… | Alt+P, D |
+| Tags | Alt+P, G |
+| Make the overview report | Alt+P, K |
+| Ask the lead to write its prose | Alt+P, L |
 | Close project… | Alt+P, C |
 | Archive project… | Alt+P, A |
+| Reopen project | Alt+P, P |
 | Properties | Alt+P, R |
+| Not a project | Alt+P, J |
 
 ### Window (Alt+D)
 
@@ -228,10 +254,10 @@ the underlined letter.
 
 | Menu | Commands and their letters |
 |---|---|
-| A workstream card (also ⋯ **More**) | Properties R (Alt+Enter), Duties… D, Resume the last conversation L, Start fresh from the handoff F, Pause P or Unpause U, Exit session X, Block B or Unblock K, Reopen tomorrow M, Headless S (Run mode M: Tab T, Headless H, Project default P; Output… U; Open in a tab T; Resume after failing runs R), Tags T, Spawn follow-on… W, Rename handover to match title N, Independent check… H, Add to project… A, Remove from project E, Convert to project… C |
+| A workstream card (also ⋯ **More**) | Properties R (Alt+Enter), Duties… D, Resume the last conversation L, Start fresh from the handoff F, Stop S, Pause P or Unpause U, Exit session X, Block B or Unblock K, Archive V or Bring back G, Reopen tomorrow M, Headless H (Tab T, Headless H, Project default P; Output… U; Open in a tab B; Resume after failing runs R), Tags T, Spawn follow-on… W, Rename handover to match title N, Independent check… C, Add to project… A, Remove from project E, Convert to project… J |
 | A project card | Open O or Update U, Not a project N, or Retry Y, Restore backup B, Import again I, Start S, Stop the project… T, Tags A, Open project.md M, Add objective… B, Duties… D, Close project L, Archive project H, Reopen project E, Project properties R |
 | A project's tab | Start the project S, Stop the project T, Close project C, Archive project A |
-| **More** on the toolbar, on a project's tab | Close project… C, Archive project… A, Properties R |
+| **More** on the toolbar, on a project's tab | Make the overview report K, Ask the lead to write its prose L, Close project… C, Archive project… A, Properties R |
 | ⋯ **More** in a card's Properties | Archive A, Restore R, Delete… D |
 | **Filter ▾** in the Chains panel | Active only, Waiting on me, Hide completed, Clear filters |
 | Selectable text | Copy C (Ctrl+C), Select all A (Ctrl+A) |

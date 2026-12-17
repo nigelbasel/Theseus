@@ -87,10 +87,10 @@ public sealed partial class ShellViewModel
         workstreams =>
         {
             string before = Notice;
-            StartMany(workstreams, trigger: "StartProject");
+            StartMany(workstreams, trigger: "StartProject", byOwner: true);
             _projectStartSaid = !string.Equals(before, Notice, StringComparison.Ordinal);
         },
-        keys => BeginStop(StepsFor(Board.CardsOf(keys))),
+        keys => BeginStop(StepsFor(Board.CardsOf(keys)), cutShortWaits: true),
         text =>
         {
             Extend(_projectStartSaid && !string.IsNullOrWhiteSpace(Notice) ? $"{Notice} {text}" : text);
@@ -326,7 +326,7 @@ public sealed partial class ShellViewModel
         }
 
         string problem = ProblemOf(reading);
-        ProjectUpdaterCard updater = ProjectUpdaterCard.For(name, folder, problem, ProjectStarter.ShapeText());
+        ProjectUpdaterCard updater = ProjectUpdaterCard.For(name, folder, problem, ProjectStarter.ShapeText(_stores.Method.ProjectFormat));
         WorkstreamCardViewModel? earlier = UpdaterOf(reading);
         string key = earlier?.Key ?? WorkstreamKey.Unique(updater.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
 
@@ -549,7 +549,7 @@ public sealed partial class ShellViewModel
         _conventions.Remember(conventions);
         _holdouts.Apply(reading, project => _conventions.Of(conventions, project));
 
-        if (HoldoutFolderFile.Write(Path.Combine(_folders.Data, HoldoutFolderFile.FileName), _holdouts.GuardedEntries))
+        if (!reading.IsListed && HoldoutFolderFile.Write(_folders.HoldoutList, _holdouts.GuardedEntries, _holdouts.LastListed, _stores.HoldoutListWasDamaged))
         {
             TheseusLog.Information("Wrote the holdout folders in force: {Folders}",
                 string.Join("; ", _holdouts.Entries.Select(entry => $"{entry.Project}: {entry.Folder} ({entry.HowFound})")));
@@ -903,7 +903,7 @@ public sealed partial class ShellViewModel
 
         try
         {
-            string home = ProjectStarter.Start(folder, details);
+            string home = ProjectStarter.Start(folder, details, _stores.Method.StarterProject);
             TheseusLog.Information("Started project {Project} in {Folder}", details.Name, home);
             Notice = $"Started project {details.Name} in {home}. Its project card is on the board.";
             _grantSaid = GrantAtStart(details);
@@ -1191,7 +1191,7 @@ public sealed partial class ShellViewModel
         IReadOnlyDictionary<string, string> chosen = _settings.Read().ProjectHoldoutFolders;
         IRunLedger? ledger = readStores ? RunLedger : null;
 
-        return () => new ProjectsReading(conventions, _holdouts.Read(chosen, conventions.Of, cards),
+        return () => new ProjectsReading(conventions, _holdouts.Read(chosen, conventions.Of, cards).ComparedWith(_folders.HoldoutList),
             readStores ? new ProjectStoreReading(_stores, _runs) : ProjectStoreReading.Empty, ledger?.Read());
     }
 
@@ -1638,7 +1638,7 @@ public sealed partial class ShellViewModel
         IReadOnlyList<ProjectTabViewModel> tabs, ProjectOverview overview, string? lead, ProjectViewModel? previous) =>
         ProjectViewModel.Build(reading, pieces, Chains?.Status ?? new LinkStatus([], []), tabs, _settings,
             _projectActions ??= ProjectViewCommands.For(Board.Card, FocusCardCommand, StartCardCommand, StopCardCommand, OpenSpec,
-                AcceptSpec, OpenFile, text => Notice = text, (card, project) => AddToProject(card, project), WhyNot, Refuse, place => { GoTo(place); Jumped(place.Selection); }) with
+                AcceptSpec, OpenFile, text => Notice = text, (card, project) => AddToProject(card, project), WhyNot, Refuse, place => { Walk.Show(place); Jumped(place.Selection); }) with
             {
                 ShowRecords = ShowRecordsWindow is { } show ? (piece, stage) => show(new RecordsViewModel(piece, stage, OpenFile)) : null,
                 OpenLinks = key => ShowCardLinksCommand.Execute(Board.Card(key)),
@@ -1792,7 +1792,7 @@ public sealed partial class ShellViewModel
     /// <summary>Back to the board, from ← Board, Alt+Left or View › Back to the board (1.1d AC 16).</summary>
     public void CloseProject()
     {
-        if (!_goingTo && _openProjectName is not null)
+        if (!Walk.IsWalking && (_openProjectName is not null || _isAllProjectsOpen))
         {
             History.Jump(ViewPlace.Board);
         }

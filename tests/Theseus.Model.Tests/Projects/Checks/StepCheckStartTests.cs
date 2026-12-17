@@ -26,7 +26,7 @@ public class StepCheckStartTests
         new("builder", "Build the login", "login", _folder, "nigel/theseus", holdout, new DateTimeOffset(2026, 12, 4, 9, 30, 0, TimeSpan.Zero));
 
     private string Run(CheckStepFacts step, bool onlyIfNeverChecked = false) =>
-        new StepCheckStart(_cards, folder => new StepCheckRecords(folder)).Run(step, onlyIfNeverChecked);
+        new StepCheckStart(_cards, folder => new StepCheckRecords(folder), "The coding rules.").Run(step, onlyIfNeverChecked);
 
     [Test]
     public void AStepReady_StartsItsReviewAndItsTests_AsPassOne()

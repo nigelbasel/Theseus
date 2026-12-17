@@ -300,7 +300,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        bool projectRunning = !settings.ProjectRunStates.ContainsKey(project);
+        bool projectRunning = !new HeldCard(settings).HoldsProject(project);
 
         foreach (PieceOfWork? piece in pieces.Where(piece => piece.IsCurrentPiece && piece.Card is not null))
         {

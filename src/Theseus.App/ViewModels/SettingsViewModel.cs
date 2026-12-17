@@ -378,7 +378,10 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     /// <summary>The method folder as Options shows it.</summary>
-    public string MethodFolderValue => string.IsNullOrWhiteSpace(_methodFolder) ? "The installed agentic-factory plugin's" : _methodFolder.Trim();
+    public string MethodFolderValue => string.IsNullOrWhiteSpace(_methodFolder) ? "The installed method plugin's" : _methodFolder.Trim();
+
+    /// <summary>The marketplace and plugin the method comes from, shared with the setup's tools step. Set by the app.</summary>
+    public MethodPluginViewModel? MethodPlugin { get; set; }
 
     /// <summary>Whether Check for updates also offers the pre-releases built from a project's primary branch.</summary>
     public bool IncludePreReleases
@@ -729,6 +732,7 @@ public sealed class SettingsViewModel : ObservableObject
             WorktreesFolder = settings.WorktreesFolder;
             ClonesFolder = settings.ClonesFolder;
             MethodFolder = settings.MethodFolder;
+            MethodPlugin?.Reload();
             ShowsProjectsIntro = string.IsNullOrWhiteSpace(settings.ProjectsFolder);
             IncludePreReleases = settings.IncludePreReleases;
             SessionPreamble = settings.SessionPreamble;

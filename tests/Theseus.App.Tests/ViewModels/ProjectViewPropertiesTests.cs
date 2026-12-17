@@ -49,6 +49,20 @@ public class ProjectViewPropertiesTests
     }
 
     [Test]
+    public void TheToolbarsPieceActions_AreThoseOfTheSelectedPiece_OrOfAStagesPiece_AndNoneWithNothingSelected()
+    {
+        ProjectViewModel view = _views.Theseus();
+        PieceNodeViewModel box = Box(view, "project-view");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(view.Properties.Actions, Is.Empty);
+            Assert.That(Selected(view, box).Actions, Is.SameAs(box.Actions).And.Not.Empty);
+            Assert.That(Selected(view, box.Stages[0]).Actions, Is.SameAs(box.Actions));
+        });
+    }
+
+    [Test]
     public void APiece_ShowsItsStatusAndRows()
     {
         ProjectViewModel view = _views.Theseus();

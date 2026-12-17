@@ -142,6 +142,30 @@ public sealed class ProjectRun
         return changed;
     }
 
+    /// <summary>
+    /// A card made to start at once while its project is stopped or stopping joins the stop instead: it is added to the run
+    /// state, so Start the project starts it with the others. False, and nothing changed, when the project runs.
+    /// </summary>
+    public bool Join(string project, string key)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(key);
+
+        TheseusSettings read = _settings.Read();
+
+        if (!new HeldCard(read).HoldsProject(project))
+        {
+            return false;
+        }
+
+        Dictionary<string, IReadOnlyList<string>> states = new(read.ProjectRunStates, StringComparer.OrdinalIgnoreCase);
+        states[project] = [.. (states.GetValueOrDefault(project) ?? []).Union([key], StringComparer.OrdinalIgnoreCase)];
+        _settings.Write(read with { ProjectRunStates = states });
+        _changed?.Invoke();
+
+        return true;
+    }
+
     /// <summary>What Start selected starts: the selected cards no selected project covers, then each project's cards.</summary>
     public IReadOnlyList<Workstream> ChooseSelected(IReadOnlyList<Workstream> cards, IReadOnlyList<ProjectOnBoard> projects)
     {

@@ -43,9 +43,6 @@ public sealed class OverviewDesk
     /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
     public Func<string, IDisposable>? Busy { get; set; }
 
-    /// <summary>Raised when a report starts being made, and when it is done.</summary>
-    public event Action? MakingChanged;
-
     public bool IsMaking(string projectTitle) => _making.Contains(projectTitle);
 
     /// <summary>Makes the report for a project and shows it.</summary>
@@ -58,8 +55,6 @@ public sealed class OverviewDesk
             return;
         }
 
-        MakingChanged?.Invoke();
-
         try
         {
             await MakeAsync(request).ConfigureAwait(true);
@@ -67,7 +62,6 @@ public sealed class OverviewDesk
         finally
         {
             _making.Remove(request.File.Title);
-            MakingChanged?.Invoke();
         }
     }
 

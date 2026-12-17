@@ -2,6 +2,8 @@ using Theseus.Model.Domain;
 using System.IO;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Links;
+using Theseus.Model.Method;
+using Theseus.Model.Setup;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Model.Questions;
@@ -17,10 +19,19 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 public sealed class ShellStores
 {
+    private readonly ShellFolders _folders;
+    private readonly StoreHealth _health;
+    private readonly GuardedFile _holdoutList;
+
     /// <summary>Opens every store under <paramref name="folders"/>, each data file claimed from <paramref name="files"/>.</summary>
     public ShellStores(ShellFolders folders, DataFiles files, IClock clock, StoreHealth health, IProjectReadings projects,
-        IProjectFolderEvents projectFolder)
+        IProjectFolderEvents projectFolder, MethodInUse method, IToolRunner tools)
     {
+        _folders = folders;
+        _health = health;
+        _holdoutList = new GuardedFile(folders.HoldoutList, "the holdout folders", StoreFailureMode.ReadOnly);
+        Method = method;
+        Tools = tools;
         Projects = projects;
         ProjectFolder = projectFolder;
         CardEvents = new CardEventLog(files.Claim("card-events.jsonl"));
@@ -39,7 +50,18 @@ public sealed class ShellStores
         LeftPaused = new LeftPaused(files.Claim("left-paused.json"), health);
         WorkflowActivity = new WorkflowActivityReader(folders.ClaudeProjects);
         WorkflowRuns = new WorkflowRunReader(folders.ClaudeProjects);
+
+        if (folders.DamagedHoldoutLists.Count > 0)
+        {
+            HoldoutListWasDamaged();
+        }
     }
+
+    /// <summary>The method files Theseus applies: the method in use, else the copy built in.</summary>
+    public MethodInUse Method { get; }
+
+    /// <summary>Runs the tools the method needs, for the setup's tools check.</summary>
+    public IToolRunner Tools { get; }
 
     /// <summary>The projects in the projects folder.</summary>
     public IProjectReadings Projects { get; }
@@ -91,6 +113,10 @@ public sealed class ShellStores
 
     /// <summary>Each session's workflow runs.</summary>
     public WorkflowRunReader WorkflowRuns { get; }
+
+    internal void HoldoutListWasDamaged() => _health.Report(new StoreProblem(_holdoutList, StoreProblemKind.EntriesLost,
+        "The list of holdout folders was damaged, so Theseus made it again. A folder added by hand may be missing, and then the guard no longer protects it. "
+        + $"Compare {_holdoutList.Path} with each damaged copy ({string.Join(", ", _folders.DamagedHoldoutLists)}), then delete the copies: this shows at each start until you do."));
 
     // Theseus records the ending beside the stop it asks for; the owner's or a lead's stop has no such record.
     internal bool TheseusAskedToStop(string cardKey, string sessionId) =>

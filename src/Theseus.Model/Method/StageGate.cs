@@ -4,7 +4,8 @@ namespace Theseus.Model.Method;
 /// <param name="Kind">The file's kind: <c>none</c>, <c>human</c> or <c>evidence</c>, or whatever else it says.</param>
 /// <param name="Who">Who passes it, for a human gate.</param>
 /// <param name="PassesWhen">When it passes, in the file's words.</param>
-public sealed record StageGate(string Kind, string? Who, string? PassesWhen)
+/// <param name="RejectedTo">The stage work goes back to when the gate does not pass; null when the file names none.</param>
+public sealed record StageGate(string Kind, string? Who, string? PassesWhen, string? RejectedTo = null)
 {
     /// <summary>No gate.</summary>
     public static StageGate None { get; } = new("none", null, null);

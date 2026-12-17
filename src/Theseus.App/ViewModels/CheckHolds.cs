@@ -30,7 +30,7 @@ public sealed class CheckHolds(BoardViewModel board, TheseusSettings settings, b
             PausedByTitle = card?.PausedBy is { } by ? board.Card(by)?.Title : null,
             StoppedByOwner = settings.CardsStoppedByOwner.Contains(builder, StringComparer.OrdinalIgnoreCase),
             ProjectTitle = card?.Project is { } project ? projectTitle(project) : null,
-            ProjectStopped = card?.Project is { } stopped && settings.ProjectRunStates.ContainsKey(stopped),
+            ProjectStopped = new HeldCard(settings).HoldsProject(card?.Project),
         };
     }
 }

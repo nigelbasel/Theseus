@@ -2,7 +2,7 @@
 # Paths are relative to the project's home folder. <slug> is the workstream's slug in the project file (method/project.md).
 # <repos> are every repo the workstream changes, on one branch name, one worktree each.
 name: feature
-version: 1  # method-v0.2: plan and review are evidence gates inside a project
+version: 2  # method-v0.4: every gate says where a rejection goes; method-v0.2: plan and review are evidence gates inside a project
 mode: project
 artefacts: work/<slug>/
 
@@ -28,6 +28,7 @@ stages:
       decide. What is out of scope. Which holdout scenarios apply, by name only.
     gate:
       kind: human
+      rejected_to: research
       who: owner
       passes_when: the owner approves spec.md
     skip: never
@@ -47,6 +48,7 @@ stages:
       kind: evidence
       passes_when: plan.md exists and the implement stage has been reached
       blocks: false
+      rejected_to: plan
 
   - id: implement
     role: implementer
@@ -76,6 +78,7 @@ stages:
       change is checked against the code again first (close-step P20).
     gate:
       kind: evidence
+      rejected_to: implement
       passes_when: >
         every repo has a result, every result passes, and every holdout scenario the spec names has been run by
         an independent verifier and passed. A named scenario nobody could run keeps the stage open (P18).
@@ -93,6 +96,7 @@ stages:
     # An evidence gate inside a project from method-v0.2, as the plan's is.
     gate:
       kind: evidence
+      rejected_to: implement
       passes_when: review.md has no open finding (each is fixed in code or accepted by the owner), and the compound stage has been reached
       blocks: true
 
