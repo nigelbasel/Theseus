@@ -390,9 +390,10 @@ on every tool call.
 - **Guards**, as PreToolUse hooks on every tool call. The **trunk guard** refuses pushing to `main`, `master` or
   `trunk` and merging, approving, voting on, completing or abandoning a pull request, and asks before a branch is
   deleted or force-pushed. The **holdout guard** keeps a session out of the holdout scenarios unless its role allows.
-  The **secrets guard**, on every shell call, holds a push that carries a key, token or connection string, `.env`,
-  `.mcp.json` and `.claude/` files included, naming each file and line; the owner can answer to push anyway. All three
-  are Node scripts: if Node is missing, every tool call is refused rather than run unguarded.
+  The **null-device guard** refuses a Bash command that redirects to `nul`, which in Git Bash makes a file Windows
+  cannot delete. The **secrets guard**, on every shell call, holds a push that carries a key, token or connection
+  string, `.env`, `.mcp.json` and `.claude/` files included, naming each file and line; the owner can answer to push
+  anyway. All four are Node scripts: if Node is missing, every tool call is refused rather than run unguarded.
 - **Diagrams**: `plugin/scripts/diagrams.js <file>` draws every Mermaid diagram in a Markdown file the way Theseus does,
   and names any that does not draw. It draws in Microsoft Edge, found through the Windows registry, so it runs on
   Windows only; elsewhere it exits saying the diagrams cannot be drawn.

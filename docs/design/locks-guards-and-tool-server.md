@@ -1612,7 +1612,7 @@ classDiagram
     GuardViewModel --> GuardInstallation
 ```
 
-Theseus ships three guards. Each is a Node script embedded in the Model from `tools/`, with any files it needs beside
+Theseus ships four guards: holdout, trunk, tests-lock and secrets. Each is a Node script embedded in the Model from `tools/`, with any files it needs beside
 it: the tests-lock guard brings the lock script and the command classes. `GuardInstallation` writes a guard into
 Claude Code's `bin` folder, keeping the old copy for Undo, and proves it by running it on one command it must refuse and
 one it must let through. A guard's version is read from its text, so an installed copy older than the one this Theseus

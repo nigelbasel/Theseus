@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Theseus.Model.Guards;
 
 namespace Theseus.Tests.Plugin;
 
@@ -59,6 +60,38 @@ public class PluginTests
         }));
         Assert.That(commands.Select(hook => hook.GetProperty("onFailure").GetString()), Is.All.EqualTo("block"));
         Assert.That(commands.Select(hook => hook.GetProperty("command").GetString()), Is.All.EqualTo("node"));
+    }
+
+    [Test]
+    public void TheGettingStartedGuide_CountsAndNamesEveryGuardThePluginRuns()
+    {
+        Dictionary<string, string> names = new()
+        {
+            ["trunk-guard.js"] = "trunk guard",
+            ["holdout-guard.js"] = "holdout guard",
+            ["no-nul-redirect-guard.js"] = "null-device guard",
+            ["secrets-guard.js"] = "secrets guard",
+        };
+        using JsonDocument hooks = Json("plugin", "hooks", "hooks.json");
+        List<string> guards = [.. hooks.RootElement.GetProperty("hooks").GetProperty("PreToolUse").EnumerateArray()
+            .SelectMany(group => group.GetProperty("hooks").EnumerateArray())
+            .Select(hook => Path.GetFileName(hook.GetProperty("args")[0].GetString()!))];
+        string guide = File.ReadAllText(PluginScript.Full("docs/getting-started.md")).ReplaceLineEndings(" ");
+        string[] counted = ["no", "one", "two", "three", "four", "five", "six", "seven"];
+
+        Assert.That(guards, Is.SubsetOf(names.Keys), "a guard the plugin runs has no name here");
+        Assert.That(guide, Does.Contain($"- **{counted[guards.Count]} guards**."));
+        Assert.That(guards.Where(guard => !guide.Contains($"**{names[guard]}**", StringComparison.Ordinal)), Is.Empty, "named in the guide");
+    }
+
+    [Test]
+    public void TheGettingStartedGuide_NamesEveryGuardOptionsInstalls()
+    {
+        string guide = File.ReadAllText(PluginScript.Full("docs/getting-started.md")).ReplaceLineEndings(" ");
+        string line = Regex.Match(guide, @"\*\*The guards\*\*: the ([^,]+(?:, [^,]+)*?) guards, each").Groups[1].Value;
+
+        Assert.That(GuardCatalog.All.Select(guard => guard.Name.Replace(" guard", string.Empty, StringComparison.Ordinal))
+            .Where(name => !Regex.IsMatch(line, $@"\b{Regex.Escape(name)}\b")), Is.Empty, $"named in: {line}");
     }
 
     [Test]

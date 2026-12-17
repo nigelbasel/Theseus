@@ -12,10 +12,12 @@ and Linux. It gives every session:
 - **the method's coding rules** (`method/coding-rules.md`), which every change keeps and every review checks;
 - **a skill per stage**: `research`, `spec`, `plan`, `implement`, `verify` and `review`;
 - **commands**: `new-project`, `new-workstream`, `handoff`, `report`, `verifier` and `check`;
-- **three guards**. On every tool call, the **trunk guard** refuses pushes to `main`, `master` or `trunk`, and merging,
+- **four guards**. On every tool call, the **trunk guard** refuses pushes to `main`, `master` or `trunk`, and merging,
   approving or abandoning a pull request, and asks before a branch is deleted or force-pushed; the **holdout guard**
-  keeps a builder out of the holdout scenarios that judge its work. On every shell call, the **secrets guard** holds a
-  push that carries a key, token or connection string and names the file and line; you can answer to push anyway.
+  keeps a builder out of the holdout scenarios that judge its work; and the **null-device guard** refuses a Bash command
+  that redirects to `nul`, which in Git Bash makes a file Windows cannot delete. On every shell call, the
+  **secrets guard** holds a push that carries a key, token or connection string and names the file and line; you can
+  answer to push anyway.
 
 On Windows, **Theseus** adds a board on top: cards, the project view, locks, verifier cards started for you, and
 gates you approve with a click. It is optional. Sections 1 to 4 work without it, on any system. Section 5 says what
@@ -103,7 +105,7 @@ project's file as well: `/agentic-factory:check <home folder>`.
    - **The stop hook**, which lets Stop ask a session for its handover. The step shows the exact entry; **Add the hook
      entry…** shows the change to `%USERPROFILE%\.claude\settings.json` again and makes it only if you agree, keeping the
      old file beside it as `settings.json.previous`.
-   - **The guards**: the holdout, trunk and tests-lock guards, each with the same **Install** and hook entry as
+   - **The guards**: the holdout, trunk, tests-lock and secrets guards, each with the same **Install** and hook entry as
      **Tools > Options > Guards**. Until every guard is set up, Theseus names the ones missing or out of date in its
      status bar.
    - **Folder trust**: the base folders Theseus keeps trusted in Claude Code, so a session is not asked to trust each
@@ -145,7 +147,7 @@ project's file as well: `/agentic-factory:check <home folder>`.
 
 Theseus is a Windows app. On macOS or Linux, or on Windows without Theseus, there is no board: install the plugin as
 in section 2, work through section 4, and run the gates yourself. Everything the plugin gives (the standing rules, the
-coding rules, the stage skills, the commands and both guards) works the same on every system.
+coding rules, the stage skills, the commands and the guards) works the same on every system.
 
 These parts are **Theseus only**. The right-hand column says what to do instead.
 The plugin tells every session the same, tool by tool, from `plugin/without-theseus.md`; a test fails when Theseus
