@@ -1,10 +1,9 @@
 namespace Theseus.Model.Projects;
 
 /// <summary>
-/// Writes project files one at a time, on the caller's thread, so a tool's write never waits for the window's thread and a
-/// reader never waits for the disk.
-/// Until the board's reading of a project shows the last write, <see cref="Latest"/> gives the reading as written, so the
-/// next write and every reader see the file as it now is.
+/// Makes changes to the stored plans one at a time, on the caller's thread, so a tool's change never waits for the window's
+/// thread. Until the board's reading of a project shows the last change, <see cref="Latest"/> gives the reading after it,
+/// so the next change and every reader see the plan as it now is.
 /// </summary>
 public sealed class ProjectFileWrites(IProjectReadings projects)
 {
@@ -39,8 +38,8 @@ public sealed class ProjectFileWrites(IProjectReadings projects)
     }
 
     /// <summary>
-    /// Applies an edit to the file as last written over <paramref name="board"/> and gives the reading as written.
-    /// Throws <see cref="ProjectEditRefusedException"/> when the file changed under it.
+    /// Applies a change to the plan as last changed over <paramref name="board"/> and gives the reading after it.
+    /// Throws <see cref="ProjectEditRefusedException"/> when the plan refuses the change or it could not be saved.
     /// </summary>
     public ProjectFileReading Write(ProjectFileReading board, Action<Project> change)
     {

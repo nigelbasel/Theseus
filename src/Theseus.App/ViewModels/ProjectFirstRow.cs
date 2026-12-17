@@ -12,7 +12,7 @@ public sealed class ProjectFirstRow(IProjectReadings projects)
     /// </summary>
     public string Add(string home, string project, string key, string repos, string? branch)
     {
-        ProjectFileReading reading = projects.Read(Path.GetDirectoryName(home)!, Path.GetFileName(home))
+        ProjectFileReading reading = projects.Read(Path.GetDirectoryName(home) ?? throw new ProjectEditRefusedException($"{home} is not in a projects folder"), Path.GetFileName(home))
                                      ?? throw new ProjectEditRefusedException($"{project} has no project.md");
         ProjectFile file = reading.File ?? throw new ProjectEditRefusedException($"the new project.md does not read: {reading.Reason}");
         ProjectObjective first = file.Objectives.FirstOrDefault()

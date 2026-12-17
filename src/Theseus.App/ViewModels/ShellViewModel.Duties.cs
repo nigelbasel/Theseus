@@ -407,24 +407,22 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void MirrorDutiesToProjects(IReadOnlyList<Duty> live)
     {
-        foreach (ProjectFileReading? reading in _projectReads.Current.Where(reading => reading.IsReadable && reading.File is not null && reading.Text is not null))
+        foreach (ProjectFileReading reading in _projectReads.Current)
         {
-            Dictionary<string, IReadOnlyList<string>> byObjective = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-
-            foreach (ProjectObjective objective in reading.File!.Objectives)
+            if (reading is not { IsReadable: true, File: { } file, Text: { } text })
             {
-                HashSet<string> cards = objective.Workstreams.Select(row => row.Workstream).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                IReadOnlyList<string> lines = [.. live.Where(duty => cards.Contains(duty.Card))
-                    .OrderBy(duty => TitleOf(duty.Card)).ThenBy(duty => duty.Name)
-                    .Select(duty => ProjectDutyLines.Line(duty, TitleOf(duty.Card)))];
-
-                if (lines.Count > 0)
-                {
-                    byObjective[objective.Number] = lines;
-                }
+                continue;
             }
 
-            if (ProjectDutyLines.AreAs(reading.Text!, byObjective))
+            Dictionary<string, IReadOnlyList<string>> byObjective = file.Objectives
+                .Select(objective => (objective.Number, Cards: objective.Workstreams.Select(row => row.Workstream).ToHashSet(StringComparer.OrdinalIgnoreCase)))
+                .Select(each => (each.Number, Lines: (IReadOnlyList<string>)[.. live.Where(duty => each.Cards.Contains(duty.Card))
+                    .OrderBy(duty => TitleOf(duty.Card)).ThenBy(duty => duty.Name).Select(duty => ProjectDutyLines.Line(duty, TitleOf(duty.Card)))]))
+                .Where(each => each.Lines.Count > 0)
+                .DistinctBy(each => each.Number)
+                .ToDictionary(each => each.Number, each => each.Lines, StringComparer.Ordinal);
+
+            if (ProjectDutyLines.AreAs(text, byObjective))
             {
                 continue;
             }

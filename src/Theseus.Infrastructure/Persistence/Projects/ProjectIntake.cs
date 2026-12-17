@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Theseus.Model.Primitives;
 using Theseus.Model.Projects;
 
@@ -6,6 +7,8 @@ namespace Theseus.Infrastructure.Persistence.Projects;
 /// <summary>Takes a project home into the list of projects, once.</summary>
 public sealed class ProjectIntake(IProjectRepository projects, IProjectImport import)
 {
+    private readonly ConcurrentDictionary<string, (DateTime Written, long Length)?> _triedAt = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The project in a home folder, brought in now when it has not been.</summary>
     /// <exception cref="ProjectEditRefusedException">The list of projects does not read or could not be saved.</exception>
     public ListedProject Take(string home)
@@ -17,7 +20,13 @@ public sealed class ProjectIntake(IProjectRepository projects, IProjectImport im
 
         ListedProject? listed = projects.List().FirstOrDefault(each => Same(each.Home, home));
 
-        return listed is { NotMoved: null } ? listed : Returned(home) ?? BringIn(listed ?? new ListedProject(NewId(), home));
+        // One that could not be brought in is tried again only once its file has changed.
+        if (listed is { NotMoved: null } || (listed is not null && _triedAt.TryGetValue(home, out (DateTime, long)? tried) && tried == Stamp(home)))
+        {
+            return listed;
+        }
+
+        return Returned(home) ?? BringIn(listed ?? new ListedProject(NewId(), home));
     }
 
     /// <summary>Brings a project in again from the file in its home, under the id it has.</summary>
@@ -29,6 +38,17 @@ public sealed class ProjectIntake(IProjectRepository projects, IProjectImport im
         if (BringIn(project) is { NotMoved: { } reason })
         {
             throw new ProjectEditRefusedException(reason);
+        }
+    }
+
+    /// <summary>Lists the project in a home folder as not moved, with why.</summary>
+    public void NotMoved(string home, string reason)
+    {
+        ListedProject? listed = projects.List().FirstOrDefault(each => Same(each.Home, home));
+
+        if (listed is not { NotMoved: null })
+        {
+            PutIf(true, (listed ?? new ListedProject(NewId(), home)) with { NotMoved = reason });
         }
     }
 
@@ -44,6 +64,7 @@ public sealed class ProjectIntake(IProjectRepository projects, IProjectImport im
         }
 
         ListedProject result = project with { NotMoved = imported.Reason };
+        _triedAt[project.Home] = Stamp(project.Home);
 
         PutIf(!projects.List().Contains(result), result);
 
@@ -73,6 +94,13 @@ public sealed class ProjectIntake(IProjectRepository projects, IProjectImport im
         project.MovedTo(Path.GetFileName(Path.TrimEndingDirectorySeparator(home)));
 
         return projects.Save(project) && projects.Put(returned) ? returned : throw new ProjectEditRefusedException($"{project.Name} could not be saved");
+    }
+
+    private static (DateTime Written, long Length)? Stamp(string home)
+    {
+        FileInfo file = new(Path.Combine(home, ProjectFile.FileName));
+
+        return file.Exists ? (file.LastWriteTimeUtc, file.Length) : null;
     }
 
     private static ProjectId NewId() => new(Guid.NewGuid().ToString("N")[..12]);

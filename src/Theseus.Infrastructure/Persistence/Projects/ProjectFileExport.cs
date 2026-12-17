@@ -6,8 +6,6 @@ using Theseus.Model.Projects;
 namespace Theseus.Infrastructure.Persistence.Projects;
 
 /// <summary>Writes a project out as the project file in its home folder.</summary>
-/// <param name="copies">The folder copies are kept in.</param>
-/// <param name="now">The time.</param>
 public sealed class ProjectFileExport(string copies, Func<DateTimeOffset> now) : IProjectExport
 {
     private const int CopiesKept = 10;
@@ -28,16 +26,16 @@ public sealed class ProjectFileExport(string copies, Func<DateTimeOffset> now) :
                 return ProjectExportOutcome.Unchanged;
             }
 
-            bool isOutside = found is not null && !new ExportedProjectFile(found).IsAsWritten && !IsTheOriginal(id, found);
+            string? outside = found is not null && !new ExportedProjectFile(found).IsAsWritten && !IsTheOriginal(id, found) ? found : null;
 
-            if (isOutside)
+            if (outside is not null)
             {
-                Keep(id, found!);
+                Keep(id, outside);
             }
 
             AtomicFile.WriteAllText(path, whole);
 
-            return isOutside ? ProjectExportOutcome.WrittenOverAnOutsideChange : ProjectExportOutcome.Written;
+            return outside is not null ? ProjectExportOutcome.WrittenOverAnOutsideChange : ProjectExportOutcome.Written;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

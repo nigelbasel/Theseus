@@ -3,10 +3,8 @@ using System.Text.Json.Serialization;
 
 namespace Theseus.Model.Projects;
 
-/// <summary>An objective of the plan.</summary>
 /// <param name="Id">Its id, which no renumbering changes.</param>
 /// <param name="Number">Its number, such as 1.2.</param>
-/// <param name="Title">Its title.</param>
 public sealed record Objective(string Id, string Number, string Title)
 {
     /// <summary>Whether the owner put it off.</summary>
@@ -24,7 +22,6 @@ public sealed record Objective(string Id, string Number, string Title)
     /// <summary>What must be true for it to be met.</summary>
     public IReadOnlyList<Criterion> Criteria { get; init; } = [];
 
-    /// <summary>The cards that work on it.</summary>
     public IReadOnlyList<Member> Members { get; init; } = [];
 
     /// <summary>The duties of its cards, one line each.</summary>

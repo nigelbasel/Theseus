@@ -93,8 +93,9 @@ public sealed partial class McpHandler
         + "In a project, call now_at(stage, doing) on entering each stage, doing in under 80 characters; a skipped stage "
         + "is now_at(stage, \"skipped: <reason>\"). Theseus writes project.md's structured lines through record_round, "
         + "tick_criterion, add_objective, set_criteria, record_decision and set_waiting, and reshapes the plan through "
-        + "move_objective, move_criterion, merge_criterion, remove_criterion, merge_objectives and remove_objective; write "
-        + "prose by hand, never those lines, and never move, merge or remove an objective or criterion by editing the file. "
+        + "move_objective, move_criterion, merge_criterion, remove_criterion, merge_objectives and remove_objective. Never "
+        + "edit project.md: Theseus keeps the plan and writes the file, so an edit is kept aside and written over. Prose you "
+        + "would have added goes in your handover or report, and to the owner. "
         + "To tell the owner's morning standup something the records cannot show, such as a Jira status, call standup_note. "
         + AskSentence
         + LastSentence;

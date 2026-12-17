@@ -238,7 +238,7 @@ classDiagram
         +At
         +By
         +ProjectChangeKind Kind
-        +string What
+        +string Subject
     }
     class ProjectStates {
         +Of(objective, phase) PlanState
@@ -1367,7 +1367,10 @@ sequenceDiagram
     Recovery->>Reads: MarkStale(project), Request(folder)
 ```
 
-While a stored plan does not read, nothing writes its `project.md`, so the file is there to import again.
+While a stored plan does not read, nothing writes its `project.md`, so the file is there to import again. The damaged
+plan is kept aside once, not at every read, and is read again only once its file has changed. Restore backup and Import
+again are refused on a plan that reads. Import again moves the damaged plan aside before saving, so the last good backup
+stays as it was.
 
 ### The projects move into the store
 
@@ -1382,11 +1385,13 @@ sequenceDiagram
     Start->>Move: Move(projects folder)
     loop each home folder with a project.md
         Move->>Intake: Take(home)
-        Intake->>Import: read project.md, keep a copy as it was
+        Intake->>Store: list it as being brought in
+        Intake->>Import: read project.md
         Import->>Check: every fact and line is still there
         alt it is
-            Intake->>Store: Save(project), then list it
-        else it is not, or the file does not read
+            Import->>Import: keep a copy of project.md as it was
+            Intake->>Store: Save(project), then list it as moved
+        else it is not, or the file does not read or cannot be opened
             Intake->>Store: list it as not moved, with the reason
         end
     end
@@ -1394,7 +1399,8 @@ sequenceDiagram
 
 A home is listed before it is brought in and marked when it has been, so a start that dies part way carries on at the
 next under the same id, and one already in is left alone. A project that was not moved
-is tried again whenever it is read, and its `project.md` is left as it is. `project.md` is first written out when the
+is tried again when it is read after its `project.md` has changed, and the file is left as it is. A file that cannot be
+opened at the first start is passed over, so it never stops Theseus starting. `project.md` is first written out when the
 board reads the project, not by the migration.
 
 ### Creating a project
