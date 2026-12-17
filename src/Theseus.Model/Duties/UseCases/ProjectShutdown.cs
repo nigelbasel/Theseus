@@ -54,6 +54,12 @@ public sealed class ProjectShutdown
     /// <summary>Releases a stopped card's releasable tickets, by key and session; how many ended.</summary>
     public Func<string, string?, int> Release { get; init; } = (_, _) => 0;
 
+    /// <summary>
+    /// Asks a card's session to stop once it has registered, unless it has its stop already: true when the card is settled
+    /// (asked, already asked, or its session gone), false while its session is still opening.
+    /// </summary>
+    public Func<string, bool> AskOnceRegistered { get; init; } = _ => true;
+
     /// <summary>Called when a project was stopped or started, so the board shows it at once; null does nothing.</summary>
     public Action? Changed { get; init; }
 
@@ -126,7 +132,7 @@ public sealed class ProjectShutdown
         }
 
         _settings.Write(ProjectStops.Stop(_settings.Read(), project.Name,
-            new ProjectStopping(_now()) { PausedDuties = paused, PendingLockCards = members.Keys }));
+            new ProjectStopping(_now()) { PausedDuties = paused, PendingLockCards = members.Keys, StillToAsk = [.. (project.StopPlan?.Keys ?? []).Union(others, StringComparer.OrdinalIgnoreCase)] }));
 
         ReleaseDue(project.Name, project.MemberKeys);
         _notice($"Stopping {project.Title}: its cards hand over and stop, and their locks are released as each one does.");
@@ -170,6 +176,33 @@ public sealed class ProjectShutdown
         if (done.Count > 0)
         {
             _settings.Write(ProjectStops.Released(_settings.Read(), name, done));
+        }
+    }
+
+    /// <summary>
+    /// Asks each session the stop covers that has registered since without its stop, such as one still opening when the
+    /// stop was pressed, once, and takes it off the list. Run on each refresh while the list is not empty.
+    /// </summary>
+    public void AskDue(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        TheseusSettings read = _settings.Read();
+
+        if (!ProjectStops.IsStopped(read, name) || ProjectStops.Of(read, name) is not { StillToAsk.Count: > 0 } stopping)
+        {
+            return;
+        }
+
+        List<string> left = [.. stopping.StillToAsk.Where(key => !AskOnceRegistered(key))];
+
+        if (left.Count < stopping.StillToAsk.Count)
+        {
+            Dictionary<string, ProjectStopping> stopped = new(read.StoppedProjects, StringComparer.OrdinalIgnoreCase)
+            {
+                [name] = stopping with { StillToAsk = left },
+            };
+            _settings.Write(read with { StoppedProjects = stopped });
         }
     }
 

@@ -151,6 +151,9 @@ internal sealed class ShellFixture : IDisposable
         _registry.Sessions.Add(new LiveSession(NoSuchProcess, sessionId, null, $"tab-{Guid.NewGuid():N}", status, "cli", since,
             Clock.UtcNow, since));
 
+    /// <summary>Says a Claude Code session has ended, as the session registry would once its process exits.</summary>
+    public void Gone(string sessionId) => _registry.Sessions.RemoveAll(session => session.SessionId == sessionId);
+
     /// <summary>Registers Theseus's stop hook in the temporary Claude Code settings, so a stop is asked of the session.</summary>
     public void InstallHook() =>
         File.WriteAllText(Folders.HookSettings, HookInstallation.Snippet(Path.Combine(Folders.Install, "Theseus.Hook.exe")));

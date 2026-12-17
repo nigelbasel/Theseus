@@ -8,7 +8,8 @@ namespace Theseus.Model.Stopping;
 /// The distinction that matters is between a session that will take another turn on its own and one
 /// that will not. A working session ends its turn soon and the hook is waiting there; an idle one
 /// will sit for ever unless something starts a turn. A session waiting on its user is neither: it
-/// is at a prompt, and a keystroke there answers a question rather than writing a message.
+/// is at a prompt, and a keystroke there answers a question rather than writing a message, so it is
+/// left to be answered, unless its project's stop cuts the wait short, since that answer may never come.
 /// </summary>
 public static class StopRouting
 {
@@ -35,8 +36,12 @@ public static class StopRouting
     /// <param name="alreadyDelivered">
     /// Whether this session has already been handed a stop it has not finished. It is then not asked again.
     /// </param>
+    /// <param name="cutShortAWait">
+    /// Whether a session waiting on its user is cut short rather than left to be answered: a project's stop asks it, since
+    /// the answer it waits for may never come.
+    /// </param>
     public static StopRoute For(SessionLifecycle lifecycle, bool hookInstalled, bool alreadyAsked = false,
-        bool alreadyDelivered = false)
+        bool alreadyDelivered = false, bool cutShortAWait = false)
     {
         if (lifecycle is not (SessionLifecycle.Running or SessionLifecycle.Idle
             or SessionLifecycle.NeedsAttention or SessionLifecycle.Launching))
@@ -56,6 +61,7 @@ public static class StopRouting
 
         return lifecycle switch
         {
+            SessionLifecycle.NeedsAttention when cutShortAWait => StopRoute.Interrupt,
             SessionLifecycle.NeedsAttention => StopRoute.AnswerItFirst,
             SessionLifecycle.Idle => StopRoute.Nudge,
             _ when alreadyAsked => StopRoute.Interrupt,

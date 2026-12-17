@@ -116,6 +116,11 @@ public sealed class ProjectViewModel : ObservableObject
 
     public bool IsHeld => Standing is { IsHeld: true };
 
+    /// <summary>The project's cards not yet stopped, each with why and Stop now, while it is stopped or stopping.</summary>
+    public IReadOnlyList<UnstoppedCardViewModel> Unstopped { get; internal set; } = [];
+
+    public bool HasUnstopped => Unstopped.Count > 0;
+
     public ICommand? StartProjectCommand { get; internal set; }
 
     public string StartProjectLabel => IsHeld ? ProjectStanding.LetItRun : "Start the project";

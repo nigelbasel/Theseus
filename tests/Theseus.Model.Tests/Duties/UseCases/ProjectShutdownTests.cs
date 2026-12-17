@@ -243,7 +243,41 @@ public class ProjectShutdownTests
     private ProjectRun Runner() => new(_board.Card, _settings, _ => { },
         keys => _stopped.AddRange(keys), _ => { });
 
-    private ProjectShutdown Stopper() => new(_settings, _board.Card, project => Runner().Stop(project), _duties,
+    [Test]
+    public void Stop_RecordsTheSessionsItCovers_SoEachIsAskedOnceItHasRegistered()
+    {
+        _live.UnionWith([Host, Config]);
+
+        Stopper().Stop(Project());
+
+        Assert.That(ProjectStops.Of(_settings.Read(), BuildYourMarket)!.StillToAsk, Is.EquivalentTo(new[] { Host, Config }));
+    }
+
+    [Test]
+    public void AskDue_AsksEachCoveredSessionOnce_AndKeepsOneStillOpening()
+    {
+        _live.UnionWith([Host, Config]);
+        Stopper().Stop(Project());
+        List<string> asked = [];
+        ProjectShutdown stopper = Stopper(key =>
+        {
+            asked.Add(key);
+
+            return key != Host;
+        });
+
+        stopper.AskDue(BuildYourMarket);
+        stopper.AskDue(BuildYourMarket);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((asked.Count(key => key == Host), asked.Count(key => key == Config)), Is.EqualTo((2, 1)),
+                "the one still opening is tried again; the other is settled once");
+            Assert.That(ProjectStops.Of(_settings.Read(), BuildYourMarket)!.StillToAsk, Is.EqualTo(new[] { Host }));
+        });
+    }
+
+    private ProjectShutdown Stopper(Func<string, bool>? askOnceRegistered = null) => new(_settings, _board.Card, project => Runner().Stop(project), _duties,
         (caption, question, action) =>
         {
             _asked.Add((caption, question, action));
@@ -253,6 +287,7 @@ public class ProjectShutdownTests
         _ => { }, () => Nine)
     {
         Tickets = () => _tickets,
+        AskOnceRegistered = askOnceRegistered ?? (_ => true),
         Release = (card, _) =>
         {
             _released.Add(card);

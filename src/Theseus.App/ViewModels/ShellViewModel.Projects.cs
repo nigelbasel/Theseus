@@ -87,10 +87,10 @@ public sealed partial class ShellViewModel
         workstreams =>
         {
             string before = Notice;
-            StartMany(workstreams, trigger: "StartProject");
+            StartMany(workstreams, trigger: "StartProject", byOwner: true);
             _projectStartSaid = !string.Equals(before, Notice, StringComparison.Ordinal);
         },
-        keys => BeginStop(StepsFor(Board.CardsOf(keys))),
+        keys => BeginStop(StepsFor(Board.CardsOf(keys)), cutShortWaits: true),
         text =>
         {
             Extend(_projectStartSaid && !string.IsNullOrWhiteSpace(Notice) ? $"{Notice} {text}" : text);

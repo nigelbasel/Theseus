@@ -25,7 +25,7 @@ public sealed partial class ShellViewModel
         Changed = Refresh,
         OthersOf = name => [.. Board.Cards.Where(card => string.Equals(card.Workstream.Project, name, StringComparison.OrdinalIgnoreCase))
             .Select(card => card.Key)],
-        StopCards = keys => BeginStop(StepsFor(Board.CardsOf(keys))),
+        StopCards = keys => BeginStop(StepsFor(Board.CardsOf(keys)), cutShortWaits: true),
     };
 
     private bool IsProjectClosed(string project) => ProjectClosures.IsClosed(_settings.Read(), project);

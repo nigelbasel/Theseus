@@ -329,6 +329,13 @@ public sealed partial class ShellViewModel : ObservableObject
                     Tell(Board.Card(approved.RequesterKey), OwnerEvents.Approved(approved.Request.Title, card.Title, card.Key));
                 }
 
+                if (created.StartNow && card.Workstream.Project is { } stopped && Runner.Join(stopped, card.Key))
+                {
+                    Notice = $"{joined ?? $"Created {card.Title}."} {ProjectTitle(stopped)} is stopped, so it starts when the project does.";
+
+                    return;
+                }
+
                 if (created.StartNow)
                 {
                     StartMany([card.Workstream], explain: !created.BySession);

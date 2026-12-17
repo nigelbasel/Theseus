@@ -374,6 +374,7 @@ TimeViewModel.ToggleMeasureCommand = not measured
 UnownedContainerViewModel.AskRemoveCommand = not measured
 UnownedContainerViewModel.ConfirmRemoveCommand = not measured
 UnownedContainerViewModel.KeepCommand = not measured
+UnstoppedCardViewModel.StopNowCommand = not measured
 UpdateViewModel.CancelDownloadCommand = not measured
 UpdateViewModel.CheckNowCommand = not measured
 UpdateViewModel.LaterCommand = not measured

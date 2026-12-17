@@ -1111,6 +1111,30 @@
                             ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding StartProjectLabel}"
                             Content="{Binding StartProjectLabel}" />
                 </WrapPanel>
+                <!-- While it is stopped or stopping: each card not yet stopped, why, and Stop now, which asks again and cuts a turn or a wait short. -->
+                <ItemsControl x:Name="Unstopped" ItemsSource="{Binding Unstopped}" Margin="0,4,0,0" Focusable="False"
+                              AutomationProperties.Name="Cards not yet stopped"
+                              Visibility="{Binding HasUnstopped, Converter={StaticResource Visible}}">
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,4,0,0">
+                                <Button DockPanel.Dock="Right" Command="{Binding StopNowCommand}" Style="{StaticResource CommandButton}"
+                                        Margin="8,0,0,0" Content="Stop now" AutomationProperties.Name="{Binding Title, StringFormat=Stop {0} now}"
+                                        ToolTip="Ask it again: a turn or a wait for an answer is cut short, and it hands over and stops." />
+                                <TextBlock FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                    <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <Run Text="·" />
+                                    <Run Text="{Binding Why, Mode=OneWay}" />
+                                </TextBlock>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <TextBlock x:Name="Sentence" local:LinkedText.Text="{Binding Sentence}" FontSize="18" TextWrapping="Wrap" Margin="0,12,0,0"
                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                 <!-- A clear-up's notice: it asks nothing of him, so it is not under Waits for you, and lapses with its Undo. -->
