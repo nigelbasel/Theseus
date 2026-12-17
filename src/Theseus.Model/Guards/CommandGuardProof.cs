@@ -95,41 +95,26 @@ public static class CommandGuardProof
         new(false, $"Checked on a fixture folder: the installed guard did not answer within {timeout.TotalSeconds:0} seconds.");
 
     // Runs the fixture script given on Node's standard input, in the fixture folder; whether it finished without error.
-    private static bool Made(string node, string script, string fixture, TimeSpan timeout, List<string> errors)
-    {
-        ProcessStartInfo start = new ProcessStartInfo(node)
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WorkingDirectory = fixture,
-        };
-        start.ArgumentList.Add("-");
-
-        using Process process = Process.Start(start) ?? throw new InvalidOperationException("Node did not start.");
-        process.StandardInput.Write(script);
-        process.StandardInput.Close();
-        Task<string> output = process.StandardOutput.ReadToEndAsync();
-        Task<string> error = process.StandardError.ReadToEndAsync();
-
-        if (!process.WaitForExit(timeout))
-        {
-            process.Kill(entireProcessTree: true);
-
-            return false;
-        }
-
-        _ = output.Result;
-        errors.Add(error.Result);
-
-        return process.ExitCode == 0;
-    }
+    private static bool Made(string node, string script, string fixture, TimeSpan timeout, List<string> errors) =>
+        Node(node, "-", fixture, script, new Dictionary<string, string>(), timeout, errors) is { ExitCode: 0 };
 
     // What the guard decided for a Bash call of the command: deny, ask, or allow when it said neither; null when it did
     // not answer in time.
     private static string? Decision(string node, string guardPath, string fixture, string command,
+        IReadOnlyDictionary<string, string> environment, TimeSpan timeout, List<string> errors)
+    {
+        string input = JsonSerializer.Serialize(new
+        {
+            cwd = fixture,
+            tool_name = "Bash",
+            tool_input = new { command },
+        });
+
+        return Node(node, guardPath, fixture, input, environment, timeout, errors) is { } ran ? new GuardVerdict(ran.Output).Decision : null;
+    }
+
+    // Runs Node on a script, or on its standard input for "-", in the fixture folder; null when it did not finish in time.
+    private static (int ExitCode, string Output)? Node(string node, string script, string fixture, string input,
         IReadOnlyDictionary<string, string> environment, TimeSpan timeout, List<string> errors)
     {
         ProcessStartInfo start = new ProcessStartInfo(node)
@@ -141,7 +126,7 @@ public static class CommandGuardProof
             CreateNoWindow = true,
             WorkingDirectory = fixture,
         };
-        start.ArgumentList.Add(guardPath);
+        start.ArgumentList.Add(script);
 
         foreach ((string? name, string? value) in environment)
         {
@@ -149,12 +134,7 @@ public static class CommandGuardProof
         }
 
         using Process process = Process.Start(start) ?? throw new InvalidOperationException("Node did not start.");
-        process.StandardInput.Write(JsonSerializer.Serialize(new
-        {
-            cwd = fixture,
-            tool_name = "Bash",
-            tool_input = new { command },
-        }));
+        process.StandardInput.Write(input);
         process.StandardInput.Close();
         Task<string> output = process.StandardOutput.ReadToEndAsync();
         Task<string> error = process.StandardError.ReadToEndAsync();
@@ -168,7 +148,7 @@ public static class CommandGuardProof
 
         errors.Add(error.Result);
 
-        return new GuardVerdict(output.Result).Decision;
+        return (process.ExitCode, output.Result);
     }
 
     // What a guard wrote to its error output is said with the outcome, which Options shows and logs.
