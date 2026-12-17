@@ -251,11 +251,24 @@ classDiagram
         +Load(id) Project
         +Save(project) bool
         +RestoreBackup(id) bool
+        +SetAside(id) bool
+    }
+    class ObjectiveMembers {
+        cards and their duties
+    }
+    class CriterionAsks {
+        what criteria wait on
+    }
+    class PlanRecords {
+        rounds and decisions
     }
     class ProjectDocumentRepository {
         projects.json, projects/id.json
     }
     Project --> ProjectState
+    Project ..> ObjectiveMembers : passes calls to
+    Project ..> CriterionAsks : passes calls to
+    Project ..> PlanRecords : passes calls to
     ProjectState *-- "many" PlanSection
     ProjectState *-- "many" HistoryEntry
     PlanSection <|-- Phase
@@ -269,7 +282,9 @@ classDiagram
 
 `Project` is the plan and its rules; its state is never changed in place. Each project has its own document, and
 `projects.json` lists every project's id and home folder. Whether an objective is Done, Under way or Next is never kept:
-`ProjectStates` works it out from its criteria and the cards at work. Only Later is kept.
+`ProjectStates` works it out from its criteria and the cards at work. Only Later is kept. `Project` is the one way in;
+it passes the changes to its cards, to what its criteria wait on, and to its rounds and decisions on to the class that
+keeps each. Each kind of section renumbers its own objectives when the plan is reshaped.
 
 ### Reading and changing a project
 
