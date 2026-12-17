@@ -17,14 +17,14 @@ public sealed class WorkedOnChoiceViewModel : ObservableObject
 
     public WorkedOn Choice { get; }
 
-    /// <summary>The choice's words with an access key on their last word: "Last _week".</summary>
+    /// <summary>The choice's words with an access key on the second: "Last _week", "Last _3 days".</summary>
     public string Header
     {
         get
         {
-            int last = Choice.Label.LastIndexOf(' ') + 1;
+            int second = Choice.Label.IndexOf(' ') + 1;
 
-            return Choice.Label[..last] + "_" + Choice.Label[last..];
+            return Choice.Label[..second] + "_" + Choice.Label[second..];
         }
     }
 

@@ -119,6 +119,8 @@ while Delete asks, and **Esc** keeps the card.
 | Find cards | Alt+E, F, or Ctrl+F |
 | Find next | Alt+E, N, or F3 |
 | Find previous | Alt+E, P, or Shift+F3 |
+| Hide the rest | Alt+E, H, or Alt+R beside Find cards |
+| Worked on | Alt+E, W, then T (any time), D (last day), 3 (last 3 days), W (last week) or M (last month) |
 | Properties | Alt+E, R, or Alt+Enter |
 
 ### View (Alt+V)

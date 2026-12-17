@@ -181,6 +181,16 @@ public class BoardFilterTests
     }
 
     [Test]
+    public void EachWorkedOnChoice_HasAnAccessKeyOfItsOwn()
+    {
+        BoardFixture fixture = Board();
+
+        IEnumerable<char> keys = fixture.Board.Search.WorkedOnMenu.Select(choice => char.ToUpperInvariant(choice.Header[choice.Header.IndexOf('_') + 1]));
+
+        Assert.That(keys, Is.Unique);
+    }
+
+    [Test]
     public void AFilterThatAsksTheSame_IsNotWorkedOutAgain()
     {
         BoardFixture fixture = Board();
