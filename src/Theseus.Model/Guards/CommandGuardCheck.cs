@@ -6,9 +6,13 @@ namespace Theseus.Model.Guards;
 /// <param name="Passed">A command the guard must pass.</param>
 /// <param name="PassedSaid">The passed command in words.</param>
 /// <param name="Environment">Variables the guard is run with, so the check reaches nothing real.</param>
+/// <param name="RefusedAs">How the guard must refuse: "deny", or "ask" for what the owner may let through.</param>
+/// <param name="Fixture">A Node script run in the fixture folder before the guard, to make what the commands need; null for nothing.</param>
 public sealed record CommandGuardCheck(
     string Refused,
     string RefusedSaid,
     string Passed,
     string PassedSaid,
-    IReadOnlyDictionary<string, string> Environment);
+    IReadOnlyDictionary<string, string> Environment,
+    string RefusedAs = "deny",
+    string? Fixture = null);

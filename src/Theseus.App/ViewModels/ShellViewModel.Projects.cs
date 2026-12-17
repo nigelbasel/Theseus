@@ -87,10 +87,10 @@ public sealed partial class ShellViewModel
         workstreams =>
         {
             string before = Notice;
-            StartMany(workstreams, trigger: "StartProject");
+            StartMany(workstreams, trigger: "StartProject", byOwner: true);
             _projectStartSaid = !string.Equals(before, Notice, StringComparison.Ordinal);
         },
-        keys => BeginStop(StepsFor(Board.CardsOf(keys))),
+        keys => BeginStop(StepsFor(Board.CardsOf(keys)), cutShortWaits: true),
         text =>
         {
             Extend(_projectStartSaid && !string.IsNullOrWhiteSpace(Notice) ? $"{Notice} {text}" : text);
@@ -549,7 +549,7 @@ public sealed partial class ShellViewModel
         _conventions.Remember(conventions);
         _holdouts.Apply(reading, project => _conventions.Of(conventions, project));
 
-        if (HoldoutFolderFile.Write(Path.Combine(_folders.Data, HoldoutFolderFile.FileName), _holdouts.GuardedEntries))
+        if (!reading.IsListed && HoldoutFolderFile.Write(_folders.HoldoutList, _holdouts.GuardedEntries, _holdouts.LastListed, _stores.HoldoutListWasDamaged))
         {
             TheseusLog.Information("Wrote the holdout folders in force: {Folders}",
                 string.Join("; ", _holdouts.Entries.Select(entry => $"{entry.Project}: {entry.Folder} ({entry.HowFound})")));
@@ -1191,7 +1191,7 @@ public sealed partial class ShellViewModel
         IReadOnlyDictionary<string, string> chosen = _settings.Read().ProjectHoldoutFolders;
         IRunLedger? ledger = readStores ? RunLedger : null;
 
-        return () => new ProjectsReading(conventions, _holdouts.Read(chosen, conventions.Of, cards),
+        return () => new ProjectsReading(conventions, _holdouts.Read(chosen, conventions.Of, cards).ComparedWith(_folders.HoldoutList),
             readStores ? new ProjectStoreReading(_stores, _runs) : ProjectStoreReading.Empty, ledger?.Read());
     }
 

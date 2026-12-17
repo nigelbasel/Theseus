@@ -411,6 +411,13 @@ public class LockScriptTests
 
         start.ArgumentList.Add("-c");
         start.ArgumentList.Add(commandLine);
+
+        // Whoever runs the tests may have set their own.
+        foreach (string inherited in start.Environment.Keys.Where(name => name.StartsWith("NDC_TEST_LOCK_", StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            start.Environment.Remove(inherited);
+        }
+
         start.Environment["THESEUS_LOCKS_URL"] = _url;
         start.Environment["THESEUS_LOCK_TOKENS_DIR"] = Path.Combine(_directory, "lock-tokens").Replace('\\', '/');
         start.Environment["NDC_TEST_LOCK_DIR"] = LegacyLockDirectory.Replace('\\', '/');
@@ -426,7 +433,14 @@ public class LockScriptTests
         Task<string> output = process.StandardOutput.ReadToEndAsync();
         Task<string> error = process.StandardError.ReadToEndAsync();
 
-        Assert.That(process.WaitForExit(TimeSpan.FromMinutes(5)), Is.True, "the script did not finish");
+        bool finished = process.WaitForExit(TimeSpan.FromMinutes(5));
+
+        if (!finished)
+        {
+            process.Kill(entireProcessTree: true);
+        }
+
+        Assert.That(finished, Is.True, "the script did not finish");
 
         return (process.ExitCode, output.Result + error.Result);
     }

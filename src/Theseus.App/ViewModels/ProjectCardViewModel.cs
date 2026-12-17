@@ -31,6 +31,7 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
     private ProjectStart? _startPlan;
     private IReadOnlyList<string>? _runState;
     private ProjectStanding? _standing;
+    private IReadOnlyList<UnstoppedCardViewModel> _unstopped = [];
     private ProjectStop? _stopPlan;
     private IReadOnlyList<string> _tags = [];
     private bool _isSearchDimmed;
@@ -478,6 +479,23 @@ public sealed class ProjectCardViewModel : ObservableObject, IBoardCard
 
     /// <summary>Whether the card shows its standing line.</summary>
     public bool ShowsStandingLine => StandingLine.Length > 0;
+
+    /// <summary>Its cards not yet stopped while it is stopped or stopping, each with why and Stop now; none otherwise.</summary>
+    public IReadOnlyList<UnstoppedCardViewModel> Unstopped
+    {
+        get => _unstopped;
+        set
+        {
+            if (!_unstopped.Select(card => (card.Key, card.Why)).SequenceEqual(value.Select(card => (card.Key, card.Why))))
+            {
+                _unstopped = value;
+                Raise();
+                Raise(nameof(HasUnstopped));
+            }
+        }
+    }
+
+    public bool HasUnstopped => _unstopped.Count > 0;
 
     /// <summary>Whether it is stopping, so Stop the project cannot be pressed again.</summary>
     public bool IsStopping => _standing is { Kind: ProjectStandingKind.Stopping };

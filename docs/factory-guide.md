@@ -390,7 +390,10 @@ on every tool call.
 - **Guards**, as PreToolUse hooks on every tool call. The **trunk guard** refuses pushing to `main`, `master` or
   `trunk` and merging, approving, voting on, completing or abandoning a pull request, and asks before a branch is
   deleted or force-pushed. The **holdout guard** keeps a session out of the holdout scenarios unless its role allows.
-  Both are Node scripts: if Node is missing, every tool call is refused rather than run unguarded.
+  The **null-device guard** refuses a Bash command that redirects to `nul`, which in Git Bash makes a file Windows
+  cannot delete. The **secrets guard**, on every shell call, holds a push that carries a key, token or connection
+  string, `.env`, `.mcp.json` and `.claude/` files included, naming each file and line; the owner can answer to push
+  anyway. All four are Node scripts: if Node is missing, every tool call is refused rather than run unguarded.
 - **Diagrams**: `plugin/scripts/diagrams.js <file>` draws every Mermaid diagram in a Markdown file the way Theseus does,
   and names any that does not draw. It draws in Microsoft Edge, found through the Windows registry, so it runs on
   Windows only; elsewhere it exits saying the diagrams cannot be drawn.
@@ -452,7 +455,7 @@ Every stage in a pipeline file has the same fields:
 | `inputs` | What it reads |
 | `outputs` | The records and commits it writes, under `work/<slug>/` |
 | `produces` | What the record must say, in prose |
-| `gate` | `kind` (human, evidence or none), `who`, `passes_when`, and whether it `blocks` |
+| `gate` | `kind` (human, evidence or none), `who`, `passes_when`, whether it `blocks`, and `rejected_to`: the stage work goes back to when it does not pass |
 | `skip` | When the stage may be skipped. A stage with no `skip` may not be skipped |
 
 ```mermaid
@@ -461,10 +464,18 @@ flowchart LR
   ST --> OUT[("Outputs:<br/>a record in work/slug/,<br/>commits")]
   OUT --> G{"Gate<br/>kind, who,<br/>passes_when"}
   G -->|passes| NX["Next stage"]
-  G -->|does not pass| ST
+  G -.->|does not pass| BK["The stage rejected_to names,<br/>or this one"]
 ```
 
-Figure 10. One stage. The record is written before the gate is judged, so the gate always has something to judge.
+Figure 10. One stage. The record is written before the gate is judged, so the gate always has something to judge. A
+rejected spec goes back to research, because a spec is rejected when the understanding under it is wrong; a failed
+verify or an open review finding goes back to implement. The Method screen draws each rejection as a dashed edge.
+
+A team may add its own pipelines in the same shape. The kit ships two examples in `method/pipelines/examples/`:
+`migration`, for moving something whole from one place to another in batches with a cut-over the owner passes, and
+`duty`, for a recurring duty that looks for work, triages it and hands each finding to the pipeline that fits it.
+Theseus runs only the pipelines in `method/pipelines/` itself, so the examples are a pattern to follow, not pipelines
+a project can name.
 
 ## The freeform pipeline
 

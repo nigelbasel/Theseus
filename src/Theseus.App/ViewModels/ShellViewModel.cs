@@ -329,6 +329,13 @@ public sealed partial class ShellViewModel : ObservableObject
                     Tell(Board.Card(approved.RequesterKey), OwnerEvents.Approved(approved.Request.Title, card.Title, card.Key));
                 }
 
+                if (created.StartNow && card.Workstream.Project is { } stopped && Runner.Join(stopped, card.Key))
+                {
+                    Notice = $"{joined ?? $"Created {card.Title}."} {ProjectTitle(stopped)} is stopped, so it starts when the project does.";
+
+                    return;
+                }
+
                 if (created.StartNow)
                 {
                     StartMany([card.Workstream], explain: !created.BySession);
@@ -377,11 +384,11 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             IReadOnlyList<Workstream> held = _heldForInputs;
             StartMode? mode = _heldForInputsMode;
-            bool chosenOnTheCard = _heldForInputsChosenOnTheCard;
+            (bool chosenOnTheCard, bool byOwner) = (_heldForInputsChosenOnTheCard, _heldForInputsByOwner);
 
             _heldForInputs = [];
             InputsChanged();
-            StartMany(held, evenIfWaiting: true, startMode: mode, chosenOnTheCard: chosenOnTheCard, trigger: "StartWithoutInputs");
+            StartMany(held, evenIfWaiting: true, startMode: mode, chosenOnTheCard: chosenOnTheCard, trigger: "StartWithoutInputs", byOwner: byOwner);
         });
 
         SkipWaitingCommand = new Command(_ =>

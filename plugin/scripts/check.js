@@ -79,6 +79,7 @@ function checkFiles() {
         ['method/pipelines/freeform.yaml', 'The freeform pipeline'],
         ['method/starter/project.md', 'The starter project file'],
         ['tools/guards/trunk-guard.js', 'The trunk guard'],
+        ['tools/guards/secrets-guard.js', 'The secrets guard'],
         ['tools/holdout/holdout-guard.js', 'The holdout guard'],
     ];
     for (const [file, what] of files) {
@@ -120,7 +121,16 @@ function checkGuards() {
         ['deny', { tool_name: 'Read', tool_input: { file_path: holdout }, cwd: os.tmpdir() }, 'reading a <repo>-holdout folder is refused'],
         ['allow', { tool_name: 'Read', tool_input: { file_path: code }, cwd: os.tmpdir() }, 'reading code passes'],
     ];
+    const secrets = [
+        ['allow', { tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: here }, 'a command that pushes nothing passes'],
+    ];
     const failed = [];
+    for (const [want, input, what] of secrets) {
+        const got = decision('tools/guards/secrets-guard.js', input, {});
+        if (got !== want) {
+            failed.push(`secrets guard: ${what} (got ${got})`);
+        }
+    }
     for (const [want, input, what] of trunk) {
         const got = decision('tools/guards/trunk-guard.js', input, {});
         if (got !== want) {
@@ -134,7 +144,7 @@ function checkGuards() {
         }
     }
     report(failed.length === 0 ? 'ok' : 'missing', 'Guards decide as they should',
-        failed.length === 0 ? `${trunk.length + holdouts.length} sample calls` : failed.join('; '));
+        failed.length === 0 ? `${trunk.length + holdouts.length + secrets.length} sample calls` : failed.join('; '));
 }
 
 function checkTheseus() {

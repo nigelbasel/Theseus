@@ -9,7 +9,8 @@ namespace Theseus.Tests.Performance;
 /// <summary>
 /// The window never freezes: a refresh in the background holds the window's thread for no more than the budget at any
 /// step, over a board shaped as one is after weeks of projects. The budget is 100 ms on the machine that recorded
-/// budgets.json, and as much more on a slower machine, such as a CI runner, as its calibration is slower.
+/// budgets.json, as much more as its calibration is slower, and on another machine, such as a CI runner, it catches only
+/// a slowdown several times over.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -189,6 +190,8 @@ public class WindowThreadBudgetTests
         BudgetFile? baseline = BudgetFile.Read();
         double here = Timing.Of(PerformanceMeasures.Calibration(), 9).Fastest;
 
-        return baseline is null ? BudgetMilliseconds : BudgetMilliseconds * Math.Max(1, here / baseline.CalibrationMilliseconds);
+        return baseline is null
+            ? BudgetMilliseconds
+            : WindowThreadAllowance.Allowed(BudgetMilliseconds, here, baseline.CalibrationMilliseconds, baseline.IsThisMachine);
     }
 }

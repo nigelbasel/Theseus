@@ -28,7 +28,7 @@ Named for the thread through the Labyrinth: the point of the app is holding the 
 - **Duties** give a card an instruction on a cadence, and the overnight queue wakes idle cards that still have work.
 - **Time**, measured, never reported: your attended time at a card and the sessions' machine time, by any range,
   exported to Excel.
-- **Guards** ship with Theseus and install from Options: the trunk guard, the holdout guard and the tests-lock guard.
+- **Guards** ship with Theseus and install from Options: the trunk guard, the holdout guard, the tests-lock guard and the secrets guard.
 - **Updates** from GitHub releases, checked against their SHA-256, with pre-releases if you choose them.
 - **Account usage** in the status bar: the five-hour and weekly windows.
 - **Automatic tab colours**, allocated farthest-first in OKLab so no two workstreams look alike.

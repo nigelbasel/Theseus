@@ -61,10 +61,11 @@ settings without showing you the change first and asking.
   worktrees for you when its card starts. The next section suggests where to put them.
 - **The stop hook.** This lets Theseus ask a session to write its handover notes before it stops. Without it, Stop
   cannot reach a session.
-- **The guards.** Three of them: the **trunk guard**, which stops a session pushing to main or merging a pull request;
-  the **holdout guard**, which keeps a builder away from the hidden tests that judge its work; and the **tests-lock
-  guard**, which makes heavy test runs and builds wait their turn. Until all three are in place, the status bar names
-  the ones missing.
+- **The guards.** Four of them: the **trunk guard**, which stops a session pushing to main or merging a pull request;
+  the **holdout guard**, which keeps a builder away from the hidden tests that judge its work; the **tests-lock
+  guard**, which makes heavy test runs and builds wait their turn; and the **secrets guard**, which holds a session's
+  push that carries a key, token or connection string, names the file and line, and lets you answer to push anyway.
+  Your own pushes are not checked. Until all four are in place, the status bar names the ones missing.
 - **Folder trust.** Claude Code asks you to trust each new folder a session starts in. Theseus keeps a few **base
   folders** trusted, so you are not asked about every new worktree. **Use the defaults** is usually right.
 - **The tools.** It checks for Claude Code, Node, git and the `agentic-factory` plugin, and says what it found. It

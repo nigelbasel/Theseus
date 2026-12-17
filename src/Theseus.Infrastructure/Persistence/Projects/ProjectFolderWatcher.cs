@@ -78,7 +78,14 @@ public sealed class ProjectFolderWatcher : IProjectFolderEvents, IDisposable
                     NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
                 };
 
-                watcher.Changed += (_, args) => Poke(key, args.FullPath);
+                // A folder's own Changed is only its times, which Windows reports late for every folder near a write.
+                watcher.Changed += (_, args) =>
+                {
+                    if (!Directory.Exists(args.FullPath))
+                    {
+                        Poke(key, args.FullPath);
+                    }
+                };
                 watcher.Created += (_, args) => Poke(key, args.FullPath);
                 watcher.Deleted += (_, args) => Poke(key, args.FullPath);
                 watcher.Renamed += (_, args) =>

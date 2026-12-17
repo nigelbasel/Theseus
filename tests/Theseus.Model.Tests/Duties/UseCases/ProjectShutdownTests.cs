@@ -243,7 +243,37 @@ public class ProjectShutdownTests
     private ProjectRun Runner() => new(_board.Card, _settings, _ => { },
         keys => _stopped.AddRange(keys), _ => { });
 
-    private ProjectShutdown Stopper() => new(_settings, _board.Card, project => Runner().Stop(project), _duties,
+    [Test]
+    public void Stop_RecordsTheSessionsItCovers_SoEachIsAskedOnceItHasRegistered()
+    {
+        _live.UnionWith([Host, Config]);
+
+        Stopper().Stop(Project());
+
+        Assert.That(ProjectStops.Of(_settings.Read(), BuildYourMarket)!.StillToAsk, Is.EquivalentTo(new[] { Host, Config }));
+    }
+
+    [Test]
+    public void AskDue_GivesEachRegisteredSessionOnce_KeepsOneStillOpening_AndDropsOneThatWillNotCome()
+    {
+        _live.UnionWith([Host, Config]);
+        Stopper().Stop(Project());
+        Dictionary<string, bool?> standing = new(StringComparer.OrdinalIgnoreCase) { [Host] = false, [Config] = true };
+        ProjectShutdown stopper = Stopper(key => standing[key]);
+
+        IReadOnlyList<string> first = stopper.AskDue(BuildYourMarket);
+        IReadOnlyList<string> second = stopper.AskDue(BuildYourMarket);
+        standing[Host] = null;
+        stopper.AskDue(BuildYourMarket);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((first, second), Is.EqualTo((new[] { Config }, Array.Empty<string>())), "each registered session is given once");
+            Assert.That(ProjectStops.Of(_settings.Read(), BuildYourMarket)!.StillToAsk, Is.Empty, "the one whose session never came is dropped");
+        });
+    }
+
+    private ProjectShutdown Stopper(Func<string, bool?>? registered = null) => new(_settings, _board.Card, project => Runner().Stop(project), _duties,
         (caption, question, action) =>
         {
             _asked.Add((caption, question, action));
@@ -253,6 +283,7 @@ public class ProjectShutdownTests
         _ => { }, () => Nine)
     {
         Tickets = () => _tickets,
+        Registered = registered ?? (_ => null),
         Release = (card, _) =>
         {
             _released.Add(card);

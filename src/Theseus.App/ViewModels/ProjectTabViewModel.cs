@@ -52,6 +52,9 @@ public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen,
     /// <summary>Close project, on the tab's menu; null offers none.</summary>
     public ICommand? CloseCommand { get; init; }
 
+    /// <summary>Its cards not yet stopped while it is stopped or stopping, from its project card; none otherwise.</summary>
+    public IReadOnlyList<UnstoppedCardViewModel> Unstopped { get; init; } = [];
+
     /// <summary>Archive project, on the tab's menu; null offers none.</summary>
     public ICommand? ArchiveCommand { get; init; }
 
@@ -60,8 +63,9 @@ public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen,
 
     // Whether it shows and does the same: the other commands go by the project's name, so a new one does as the old did.
     public bool Equals(ProjectTabViewModel? other) => other is not null
-        && (Name, Title, IsOpen, ColourHex, WaitingCount, Standing?.Hold, Key, StartCommand, StopCommand)
-            == (other.Name, other.Title, other.IsOpen, other.ColourHex, other.WaitingCount, other.Standing?.Hold, other.Key, other.StartCommand, other.StopCommand);
+        && (Name, Title, IsOpen, ColourHex, WaitingCount, Standing?.Hold, Key, StartCommand, StopCommand, Unstopped)
+            == (other.Name, other.Title, other.IsOpen, other.ColourHex, other.WaitingCount, other.Standing?.Hold, other.Key, other.StartCommand, other.StopCommand,
+                other.Unstopped);
 
     public override int GetHashCode() => HashCode.Combine(Name, Title, IsOpen);
 
@@ -99,6 +103,7 @@ public sealed record ProjectTabViewModel(string Name, string Title, bool IsOpen,
                 StartCommand = cardFor?.Invoke(reading.Name)?.StartCommand,
                 StopCommand = cardFor?.Invoke(reading.Name)?.StopCommand,
                 Standing = cardFor?.Invoke(reading.Name)?.Standing,
+                Unstopped = cardFor?.Invoke(reading.Name)?.Unstopped ?? [],
                 Key = ProjectTabKeys.KeyFor(index, readable.Count),
             }),
         ];

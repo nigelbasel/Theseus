@@ -1052,6 +1052,8 @@ public sealed partial class McpHandler
             WorkstreamCall.Start or WorkstreamCall.Resume
                 when LiveStart.Refusal(card.Title, card.IsLive, card.Lifecycle, instruction) is { } open => open,
             WorkstreamCall.Start or WorkstreamCall.Resume when card.Workstream.IsBlocked => $"{card.Title} is blocked: the user marked it so.",
+            WorkstreamCall.Start or WorkstreamCall.Resume when card.Workstream.Breaker is not null
+                => $"{card.Title} was paused after failing runs, and only the owner can let it run again, from Waits for you.",
             WorkstreamCall.Start or WorkstreamCall.Resume or WorkstreamCall.Pause when card.Workstream is { IsPaused: true, PausedBy: null }
                 => $"{card.Title} is paused by the user.",
             WorkstreamCall.Start when card.Workstream.PausedBy is { } by

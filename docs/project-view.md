@@ -76,7 +76,10 @@ A project's tab starts with its mark in its colour, its title and the word Proje
 - **The lead line**: "Lead: <card> · <state>". **Focus lead session**, on the toolbar and the **Project** menu, and
   **Ctrl+L**, bring the lead session's terminal forward. Each is greyed, saying why, while the lead has no session.
 - **A stopped project** says so, with **Let it run**. **Start the project** for a project that is not stopped is on
-  the toolbar.
+  the toolbar. Until each of its cards has stopped, each is listed with why, such as still working on its turn or
+  waiting for an answer, and **Stop now**, which asks it again and cuts its turn or its wait short. While the project
+  is stopped, none of its cards starts unless you start it, with **Let it run** or the card's own **Start**: a session,
+  a duty, the overnight queue, and a Review, Tests or verifier card all wait, and say so.
 - **One sentence** saying where the project is: how many pieces of work it has across how many objectives, how many
   are done, busy, waiting on you, being checked, stuck or still to do, which session is working on what, and what
   comes next.

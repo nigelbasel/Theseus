@@ -52,6 +52,12 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
     /// </summary>
     public Func<string, bool>? IsProjectClosed { get; set; }
 
+    /// <summary>
+    /// Whether a project is stopped or stopping, by name: a session then starts, resumes and hands work to none of its
+    /// cards, since only the owner lets it run. Null treats every project as running.
+    /// </summary>
+    public Func<string, bool>? IsProjectStopped { get; set; }
+
     /// <inheritdoc />
     public string? Start(string key, string? instruction, string caller)
     {
@@ -196,6 +202,8 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
             _ when workstream.IsArchived => $"{card.Title} is archived.",
             WorkstreamCall.Start or WorkstreamCall.Resume when workstream.Project is { } project && IsProjectClosed?.Invoke(project) == true
                 => $"{card.Title} is in {project}, which the user closed: only they reopen it.",
+            WorkstreamCall.Start or WorkstreamCall.Resume when workstream.Project is { } project && IsProjectStopped?.Invoke(project) == true
+                => $"{card.Title} waits: {project} is stopped, and only the user lets it run.",
             WorkstreamCall.Start or WorkstreamCall.Resume
                 when LiveStart.Refusal(card.Title, card.IsLive, card.Lifecycle, instruction) is { } open => open,
             WorkstreamCall.Start or WorkstreamCall.Resume when workstream.IsBlocked => $"{card.Title} is blocked: the user marked it so.",

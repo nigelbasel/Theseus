@@ -26,10 +26,10 @@ public class GuardInstallationTests
     }
 
     [Test]
-    public void ANewMachine_HasAllThreeGuardsToInstall()
+    public void ANewMachine_HasEveryGuardToInstall()
     {
         Assert.That(GuardCatalog.All.Select(guard => guard.Name),
-            Is.EqualTo(new[] { "holdout guard", "trunk guard", "tests-lock guard" }));
+            Is.EqualTo(new[] { "holdout guard", "trunk guard", "tests-lock guard", "secrets guard" }));
     }
 
     [Test]
@@ -41,6 +41,7 @@ public class GuardInstallationTests
                      (GuardCatalog.Trunk.Guard, Path.Combine("tools", "guards", "trunk-guard.js")),
                      (GuardCatalog.TestsLock.Guard, Path.Combine("tools", "locks", "ndc-test-lock-guard.js")),
                      (GuardCatalog.TestsLock.Companions[0], Path.Combine("tools", "locks", "ndc-test-lock.sh")),
+                     (GuardCatalog.Secrets.Guard, Path.Combine("tools", "guards", "secrets-guard.js")),
                  })
         {
             Assert.That(guard.Version, Is.EqualTo(GuardFile.VersionOf(File.ReadAllText(Path.Combine(new SourceTree().Root, file)))), file);
@@ -69,6 +70,42 @@ public class GuardInstallationTests
         Assert.That(File.ReadAllText(Path.Combine(_config, "bin", "trunk-guard.js")), Is.EqualTo(GuardCatalog.Trunk.Guard.Text));
         Assert.That(outcome.Message, Does.Contain("refused a push to main").And.Contain("passed a push of a workstream branch"));
         Assert.That(Trunk().State().Line, Is.EqualTo("Up to date"));
+    }
+
+    // The check pushes nothing: the guard only reads what each push would send, from repositories made for the check.
+    [Test]
+    public void InstallingTheSecretsGuard_ItsCheckHoldsAPushCarryingAPlantedTestSecret_AndPassesAnOrdinaryPush()
+    {
+        RequireNode();
+
+        GuardOutcome outcome = Secrets().Install();
+
+        Assert.That(outcome.Succeeded, Is.True, outcome.Message);
+        Assert.That(outcome.Message, Does.Contain("refused a push carrying a planted test token").And.Contain("passed a push of an ordinary change"));
+        Assert.That(outcome.Message, Does.Not.Contain(PlantedToken), "the value found is never repeated");
+    }
+
+    [Test]
+    public void TheSecretsGuard_NamesTheFileLineAndCommit_AndLetsTheOwnerPushAnyway()
+    {
+        RequireNode();
+        string fixture = Path.Combine(_home, "pushes");
+        Directory.CreateDirectory(fixture);
+        Node(fixture, "", Path.Combine(new SourceTree().Root, "tools", "guards", "secrets-guard-fixture.js"));
+        string guard = Path.Combine(new SourceTree().Root, "tools", "guards", "secrets-guard.js");
+
+        string said = HookOutput(guard, fixture, "git -C planted push origin work");
+
+        Assert.That(said, Does.Contain("\"permissionDecision\":\"ask\"").And.Contain("config.js:1 (commit ").And.Contain("a GitHub token")
+            .And.Contain("push anyway"));
+        Assert.That(said, Does.Not.Contain(PlantedToken));
+        Assert.That(HookOutput(guard, fixture, "git -C clean push origin work"), Is.Empty);
+    }
+
+    [Test]
+    public void TheSecretsGuardsHookEntry_RunsItBeforeShellCallsOnly()
+    {
+        Assert.That(Secrets().HookEntryChange(), Does.Contain("\"matcher\": \"Bash|PowerShell\"").And.Contain("secrets-guard.js"));
     }
 
     [Test]
@@ -229,6 +266,12 @@ public class GuardInstallationTests
     {
         if (Directory.Exists(_home))
         {
+            // Git makes the files of its objects read-only, and a read-only file is not deleted.
+            foreach (string file in Directory.EnumerateFiles(_home, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+
             Directory.Delete(_home, recursive: true);
         }
     }
@@ -236,6 +279,38 @@ public class GuardInstallationTests
     private GuardInstallation Trunk() => new(GuardCatalog.Trunk, _config, _home);
 
     private GuardInstallation TestsLock() => new(GuardCatalog.TestsLock, _config, _home);
+
+    private GuardInstallation Secrets() => new(GuardCatalog.Secrets, _config, _home);
+
+    // The token the fixture script plants, put together the same way so no scanner takes this file for a leak.
+    private static string PlantedToken { get; } = "gh" + "p_" + string.Concat(Enumerable.Repeat("0Check", 7));
+
+    private static string HookOutput(string guard, string folder, string command) =>
+        Node(folder, System.Text.Json.JsonSerializer.Serialize(new { cwd = folder, tool_name = "Bash", tool_input = new { command } }), guard);
+
+    private static string Node(string folder, string input, string script)
+    {
+        System.Diagnostics.ProcessStartInfo start = new(HoldoutGuardProof.FindNode()!)
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = folder,
+        };
+        start.ArgumentList.Add(script);
+
+        using System.Diagnostics.Process node = System.Diagnostics.Process.Start(start)!;
+        node.StandardInput.Write(input);
+        node.StandardInput.Close();
+        Task<string> error = node.StandardError.ReadToEndAsync();
+        string said = node.StandardOutput.ReadToEnd();
+        node.WaitForExit();
+        Assert.That(node.ExitCode, Is.Zero, $"{Path.GetFileName(script)} failed: {error.Result}");
+
+        return said.Trim();
+    }
 
     private void WriteSettings(string matcher, string command) =>
         File.WriteAllText(Path.Combine(_config, "settings.json"), new JsonObject

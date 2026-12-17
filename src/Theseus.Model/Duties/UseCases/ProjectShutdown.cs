@@ -54,6 +54,12 @@ public sealed class ProjectShutdown
     /// <summary>Releases a stopped card's releasable tickets, by key and session; how many ended.</summary>
     public Func<string, string?, int> Release { get; init; } = (_, _) => 0;
 
+    /// <summary>
+    /// Where a card the stop covers stands: true once its session has registered, false while it is still opening, null
+    /// when it has no session and none is coming.
+    /// </summary>
+    public Func<string, bool?> Registered { get; init; } = _ => null;
+
     /// <summary>Called when a project was stopped or started, so the board shows it at once; null does nothing.</summary>
     public Action? Changed { get; init; }
 
@@ -126,7 +132,7 @@ public sealed class ProjectShutdown
         }
 
         _settings.Write(ProjectStops.Stop(_settings.Read(), project.Name,
-            new ProjectStopping(_now()) { PausedDuties = paused, PendingLockCards = members.Keys }));
+            new ProjectStopping(_now()) { PausedDuties = paused, PendingLockCards = members.Keys, StillToAsk = [.. (project.StopPlan?.Keys ?? []).Union(others, StringComparer.OrdinalIgnoreCase)] }));
 
         ReleaseDue(project.Name, project.MemberKeys);
         _notice($"Stopping {project.Title}: its cards hand over and stop, and their locks are released as each one does.");
@@ -171,6 +177,37 @@ public sealed class ProjectShutdown
         {
             _settings.Write(ProjectStops.Released(_settings.Read(), name, done));
         }
+    }
+
+    /// <summary>
+    /// The cards the stop covers whose sessions have registered since without being asked, such as one still opening when
+    /// the stop was pressed: each is taken off the list as it is returned, to be asked once. A card whose session will
+    /// not come is taken off too; one still opening stays. Run on each refresh while the list is not empty.
+    /// </summary>
+    public IReadOnlyList<string> AskDue(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        TheseusSettings read = _settings.Read();
+
+        if (!ProjectStops.IsStopped(read, name) || ProjectStops.Of(read, name) is not { StillToAsk.Count: > 0 } stopping)
+        {
+            return [];
+        }
+
+        ILookup<bool?, string> standing = stopping.StillToAsk.ToLookup(Registered);
+        List<string> left = [.. standing[false]];
+
+        if (left.Count < stopping.StillToAsk.Count)
+        {
+            Dictionary<string, ProjectStopping> stopped = new(read.StoppedProjects, StringComparer.OrdinalIgnoreCase)
+            {
+                [name] = stopping with { StillToAsk = left },
+            };
+            _settings.Write(read with { StoppedProjects = stopped });
+        }
+
+        return [.. standing[true]];
     }
 
     /// <summary>Start the project's half: resumes the duties and queue the stop paused, and no pause the owner set. False when it was not stopped.</summary>

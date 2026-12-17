@@ -85,10 +85,6 @@ public sealed class ProjectViewModel : ObservableObject
 
     public ICommand MakeOverviewCommand => _makeOverview;
 
-    public bool IsMakingOverview => _overviewRequest is { } request && Actions.IsMakingOverview(request.File.Title);
-
-    public void OverviewMakingChanged() => RaiseEach(nameof(IsMakingOverview));
-
     public ICommand AskOverviewProseCommand => _askOverviewProse;
 
     internal OverviewRequest? OverviewRequest
@@ -119,6 +115,11 @@ public sealed class ProjectViewModel : ObservableObject
     public string StandingText => Standing is { IsHeld: true } standing ? $"⏸ {standing.Hold}" : string.Empty;
 
     public bool IsHeld => Standing is { IsHeld: true };
+
+    /// <summary>The project's cards not yet stopped, each with why and Stop now, while it is stopped or stopping.</summary>
+    public IReadOnlyList<UnstoppedCardViewModel> Unstopped { get; internal set; } = [];
+
+    public bool HasUnstopped => Unstopped.Count > 0;
 
     public ICommand? StartProjectCommand { get; internal set; }
 

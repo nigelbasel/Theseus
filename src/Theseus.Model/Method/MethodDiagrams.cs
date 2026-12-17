@@ -80,6 +80,13 @@ public sealed class MethodDiagrams(TheseusEnforcement enforcement)
                     : [stage.Gate.Words + passes];
                 Line(mermaid, $"S{index} --> G{index}{{{{{_text.Label(lines)}}}}}");
                 from = $"G{index}";
+
+                int back = stage.Gate.RejectedTo is { } target ? pipeline.PositionOf(target) : -1;
+
+                if (back >= 0)
+                {
+                    Line(mermaid, $"G{index} -. rejected .-> S{back}");
+                }
             }
 
             if (index + 1 < pipeline.Stages.Count)

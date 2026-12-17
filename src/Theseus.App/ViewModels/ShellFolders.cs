@@ -26,4 +26,11 @@ public sealed record ShellFolders(
     string PermissionPrompts,
     string ClaudeProjects,
     string Holdouts,
-    string HookSettings);
+    string HookSettings)
+{
+    public string HoldoutList => System.IO.Path.Combine(Data, Theseus.Model.Links.HoldoutFolderFile.FileName);
+
+    public IReadOnlyList<string> DamagedHoldoutLists =>
+        [.. Enumerable.Range(1, Theseus.Model.Links.HoldoutFolderFile.MostDamagedCopies)
+            .Select(number => $"{HoldoutList}{Theseus.Model.Links.HoldoutFolderFile.DamagedCopy}{number}").Where(System.IO.File.Exists)];
+}

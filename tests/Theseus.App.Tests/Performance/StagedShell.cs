@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Theseus.App.ViewModels;
 using Theseus.Model.Links;
 using Theseus.Tests.ViewModels;
@@ -10,6 +11,8 @@ namespace Theseus.Tests.Performance;
 /// </summary>
 internal sealed class StagedShell : IDisposable
 {
+    private static readonly TimeSpan ReadLimit = TimeSpan.FromMinutes(2);
+
     private readonly string _stage;
 
     public StagedShell(DataFolderPaths paths)
@@ -39,8 +42,22 @@ internal sealed class StagedShell : IDisposable
     /// <summary>The test's thread, as the window's.</summary>
     public StandInWindow Window { get; }
 
-    /// <summary>Runs what was posted to the window's thread until it goes quiet: the project files land through it.</summary>
-    public void Settle() => Window.Settle(TimeSpan.FromMilliseconds(500));
+    public void Settle()
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        Window.Settle(TimeSpan.FromMilliseconds(500));
+
+        // Reading the project files can outlast any quiet spell, so the busy line decides when it is done.
+        while (Shell.BusyLine.IsBusy)
+        {
+            if (waited.Elapsed > ReadLimit)
+            {
+                throw new TimeoutException($"The shell was still busy after {ReadLimit}: {Shell.BusyLine.Text}");
+            }
+
+            Window.Settle(TimeSpan.FromMilliseconds(100));
+        }
+    }
 
     public void Dispose()
     {
