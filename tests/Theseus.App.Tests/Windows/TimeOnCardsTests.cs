@@ -158,18 +158,18 @@ public sealed class TimeOnCardsTests
         [.. Texts(root is Window window ? (FrameworkElement)window.Content : root)
             .Where(text => text.Name == name && text.Visibility == Visibility.Visible && text.ActualWidth > 0).Select(text => text.Text)];
 
-    private IEnumerable<TextBlock> Texts(DependencyObject root)
+    private IEnumerable<TextBox> Texts(DependencyObject root)
     {
         for (int index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
         {
             DependencyObject child = VisualTreeHelper.GetChild(root, index);
 
-            if (child is TextBlock text)
+            if (child is TextBox text)
             {
                 yield return text;
             }
 
-            foreach (TextBlock below in Texts(child))
+            foreach (TextBox below in Texts(child))
             {
                 yield return below;
             }

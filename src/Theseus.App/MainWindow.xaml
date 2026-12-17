@@ -764,7 +764,7 @@
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             <TextBlock Text="{Binding ObjectivesText}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            <TextBlock x:Name="ProjectCardTime" Text="{Binding Time.Text}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                            <TextBox x:Name="ProjectCardTime" Text="{Binding Time.Text, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="12" Margin="0,2,0,0"
                                        ToolTip="{Binding Time.ToolTip}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                        Visibility="{Binding Time.Text, Converter={StaticResource NotEmptyToVisibility}}" />
                             <!-- Where it is, on one line: the view's sentence, whole in its tooltip (1.1d AC 39). -->
@@ -1266,10 +1266,10 @@
                                    Text="{Binding Resources}"
                                    Visibility="{Binding Resources, Converter={StaticResource NotEmptyToVisibility}}" />
 
-                        <TextBlock x:Name="CardTime" FontSize="12" TextTrimming="CharacterEllipsis"
+                        <TextBox x:Name="CardTime" FontSize="12"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    ToolTip="{Binding Time.ToolTip}"
-                                   Text="{Binding Time.Text}"
+                                   Text="{Binding Time.Text, Mode=OneWay}" Style="{StaticResource ReadText}"
                                    Visibility="{Binding Time.Text, Converter={StaticResource NotEmptyToVisibility}}" />
 
                         <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusToolTip}"

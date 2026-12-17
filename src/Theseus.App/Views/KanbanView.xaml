@@ -333,7 +333,7 @@
                                     </Style>
                                 </TextBox.Style>
                             </TextBox>
-                            <TextBlock x:Name="CardTime" Text="{Binding Box.Time.Text}" ToolTip="{Binding Box.Time.ToolTip}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                            <TextBox x:Name="CardTime" Text="{Binding Box.Time.Text, Mode=OneWay}" Style="{StaticResource ReadText}" ToolTip="{Binding Box.Time.ToolTip}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                        Visibility="{Binding Box.Time.Text, Converter={StaticResource NotEmpty}}" />
                             <TextBlock Text="{Binding VerifierText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
