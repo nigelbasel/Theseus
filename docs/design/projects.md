@@ -509,8 +509,8 @@ classDiagram
     class PlanReshape {
         +Sections
         +ProjectChangeKind Kind
+        +string Subject
         +string Decision
-        +string Renumbered
     }
     class ReshapedPlan {
         +Take(objective)
@@ -518,6 +518,7 @@ classDiagram
         +Replace(objective)
         +Merged(gone, into)
         +Sections
+        +Renumbered
     }
     class ShownPlan {
         +TryObjective(number, shownTitle) bool
