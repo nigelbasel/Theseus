@@ -32,14 +32,67 @@ public sealed class StoppedProjectStartsNothingTests
     }
 
     [Test]
-    public void TheOwnersOwnStart_OfACardOfAStoppedProject_StartsIt()
+    public void TheOwnersOwnStart_OfACardOfAStoppedProject_StartsIt_AndIsNotListedAsLeftRunning()
     {
         Build();
         Stopped();
 
         Shell.StartCardCommand.Execute(Shell.Board.Card(ACard));
+        _fixture.Live(_fixture.Runs.Single().ClaudeSessionId, "busy", Nine.AddMinutes(1));
+        Settle();
 
-        Assert.That(_fixture.Runs.Select(run => run.WorkstreamKey), Is.EqualTo(new[] { ACard }));
+        Assert.Multiple(() =>
+        {
+            Assert.That(_fixture.Runs.Select(run => run.WorkstreamKey), Is.EqualTo(new[] { ACard }));
+            Assert.That(Shell.Board.ProjectCards.Single(card => card.Name == OneProject).Unstopped, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void TheOwnersStart_HeldForInputs_ThenStartWithoutInputs_StartsIt()
+    {
+        Build();
+        _fixture.Card("other");
+        LinkBook links = new(new LinkStateStore(Path.Combine(_fixture.Folders.Data, "links.json")), _fixture.Clock);
+        ChainsViewModel chains = new(links, () => [.. Shell.Board.Cards], () => "briefs", Shell.Refresh, _ => { });
+        Shell.Chains = chains;
+        links.Add(LinkKind.HandsOver, "other", ACard, output: "HANDOFF.md");
+        Stopped();
+        chains.Update();
+
+        Shell.StartCardCommand.Execute(Shell.Board.Card(ACard));
+        int startedAtOnce = _fixture.Runs.Count;
+        Shell.StartWithoutInputsCommand.Execute(null);
+
+        Assert.That((startedAtOnce, _fixture.Runs.Select(run => run.WorkstreamKey).ToList()), Is.EqualTo((0, new List<string> { ACard })),
+            "held for its inputs first, then started when the owner said to go without them");
+    }
+
+    [Test]
+    public void AStartStillMakingItsWorktrees_WhenTheProjectStops_DoesNotLaunch()
+    {
+        Build();
+        WorkstreamProposal proposal = Proposed();
+        TaskCompletionSource made = new();
+        Shell.WorktreeStarts.OffThread = prepare => made.Task.ContinueWith(_ => prepare(), TaskScheduler.Default);
+        Approved(proposal);
+        bool making = Shell.WorktreeStarts.IsMaking("follow-on");
+
+        Stopped();
+        made.SetResult();
+        SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return Shell.Notice.Contains("is stopped", StringComparison.Ordinal) || _fixture.Processes.Started.Count > 0;
+        }, TimeSpan.FromSeconds(10));
+        _fixture.Dispatcher.RunAll();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((making, _fixture.Processes.Started.Count), Is.EqualTo((true, 0)));
+            Assert.That(Shell.Notice, Does.Contain("is stopped"));
+        });
     }
 
     [Test]

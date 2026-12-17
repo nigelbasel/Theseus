@@ -384,11 +384,11 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             IReadOnlyList<Workstream> held = _heldForInputs;
             StartMode? mode = _heldForInputsMode;
-            bool chosenOnTheCard = _heldForInputsChosenOnTheCard;
+            (bool chosenOnTheCard, bool byOwner) = (_heldForInputsChosenOnTheCard, _heldForInputsByOwner);
 
             _heldForInputs = [];
             InputsChanged();
-            StartMany(held, evenIfWaiting: true, startMode: mode, chosenOnTheCard: chosenOnTheCard, trigger: "StartWithoutInputs");
+            StartMany(held, evenIfWaiting: true, startMode: mode, chosenOnTheCard: chosenOnTheCard, trigger: "StartWithoutInputs", byOwner: byOwner);
         });
 
         SkipWaitingCommand = new Command(_ =>

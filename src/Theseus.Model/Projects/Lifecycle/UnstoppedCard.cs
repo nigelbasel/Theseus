@@ -4,7 +4,6 @@ using Theseus.Model.Stopping;
 namespace Theseus.Model.Projects;
 
 /// <summary>A card of a stopped or stopping project, as its project lists it while its session has not yet ended.</summary>
-/// <param name="Lifecycle">What its session is doing.</param>
 /// <param name="Stage">How far its stop has got, or null when none is under way.</param>
 public sealed record UnstoppedCard(string Key, string Title, SessionLifecycle Lifecycle, StopStage? Stage)
 {

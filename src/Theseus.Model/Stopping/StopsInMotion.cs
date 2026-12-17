@@ -2,15 +2,10 @@ namespace Theseus.Model.Stopping;
 
 /// <summary>
 /// What a stop actually set in motion, as the board says it. A session that has been asked has not yet been told: the
-/// request waits until its next turn ends, so saying it has stopped would be ahead of the facts.
+/// request waits until its next turn ends, so saying it has stopped would be ahead of the facts. Waiting counts sessions
+/// waiting on the user first, Blocked idle ones in a terminal running as administrator, Underway those already finishing
+/// their stops, and HeldBack stops held back when the board opened.
 /// </summary>
-/// <param name="Asked">Sessions asked, to stop when their turns end.</param>
-/// <param name="Waiting">Sessions waiting on the user first, now in front.</param>
-/// <param name="Unreached">Idle sessions that could not be typed into.</param>
-/// <param name="Blocked">Idle sessions in a terminal running as administrator.</param>
-/// <param name="Interrupted">Sessions interrupted mid-turn and handed the request.</param>
-/// <param name="Underway">Sessions that already have their stops and are finishing them.</param>
-/// <param name="HeldBack">Stops held back when the board opened.</param>
 public sealed record StopsInMotion(int Asked, int Waiting, int Unreached, int Blocked, int Interrupted, int Underway, int HeldBack)
 {
     /// <summary>The sentence the status bar shows.</summary>

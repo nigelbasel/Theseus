@@ -52,6 +52,7 @@ public sealed partial class ShellViewModel
 
     /// <summary>Whether that mode was the owner's pick on a card's ▾ menu.</summary>
     private bool _heldForInputsChosenOnTheCard;
+    private bool _heldForInputsByOwner;
 
     /// <summary>Starts the held-back waiting cards anyway, without their inputs.</summary>
     public Command StartWithoutInputsCommand { get; }
@@ -203,7 +204,7 @@ public sealed partial class ShellViewModel
 
         if (RunCommands.Allowed(targets, "Start"))
         {
-            StartMany([.. targets.Select(target => target.Workstream)], startMode: mode, chosenOnTheCard: true, trigger: trigger);
+            StartMany([.. targets.Select(target => target.Workstream)], startMode: mode, chosenOnTheCard: true, trigger: trigger, byOwner: true);
         }
     }
 
@@ -529,21 +530,22 @@ public sealed partial class ShellViewModel
 
     private void Ask(StopStep step)
     {
-        _stores.StopRequests.Write(new PendingStopRequest(
-            step.SessionId,
-            step.WorkstreamKey,
-            step.Title,
-            step.Text,
-            _clock.UtcNow,
-            _clock.UtcNow.Add(StopRequestLife))
-        {
-            HandoffPath = step.HandoffPath,
-        }, Sessions.Find(step.SessionId)?.StartedUtc);
+        StopAsking.Write(step, Sessions.Find(step.SessionId)?.StartedUtc);
+        Asked([step]);
+    }
 
-        TheseusLog.Information("Asked {Workstream} ({SessionId}) to stop", step.WorkstreamKey, step.SessionId);
+    private StopAsking StopAsking => new(_stores.StopRequests, () => _clock.UtcNow, StopRequestLife, ReadShown,
+        step => Wake(step, StopRouting.NudgeMarker), Asked);
+
+    private void Asked(IReadOnlyList<StopStep> steps)
+    {
+        foreach (StopStep step in steps)
+        {
+            TheseusLog.Information("Asked {Workstream} ({SessionId}) to stop", step.WorkstreamKey, step.SessionId);
+        }
 
         // Only a stop delivered before the board opened is held back; one asked for now runs its course.
-        if (_unconfirmed.Remove(step.SessionId))
+        if (steps.Count(step => _unconfirmed.Remove(step.SessionId)) > 0)
         {
             StopsChanged();
         }
@@ -1246,7 +1248,7 @@ public sealed partial class ShellViewModel
         {
             _heldForInputs = waiting;
             _heldForInputsMode = startMode;
-            _heldForInputsChosenOnTheCard = chosenOnTheCard;
+            (_heldForInputsChosenOnTheCard, _heldForInputsByOwner) = (chosenOnTheCard, byOwner);
             InputsChanged();
 
             workstreams = [.. workstreams.Except(waiting)];
@@ -1258,7 +1260,7 @@ public sealed partial class ShellViewModel
         }
 
         WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say, Warn,
-            (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain, worktreesInPlace));
+            (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain, worktreesInPlace, byOwner));
     }
 
     private bool IsStarting(string key) => _launcher.InFlight.IsInFlight(key) || WorktreeStarts.IsMaking(key) || CardStarts.IsStarting(key);
@@ -1266,8 +1268,16 @@ public sealed partial class ShellViewModel
     public void ShowStarting(string key) => Board.Card(key)?.Run.IsLaunchInFlight = IsStarting(key);
 
     private void LaunchPrepared(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> preparations,
-        StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain, bool inPlace)
+        StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain, bool inPlace, bool byOwner)
     {
+        // Again at launch: the project may have been stopped while its worktrees were being prepared.
+        if (new StartsHeldBack(_settings.Read(), workstreams, byOwner, ProjectTitle) is { Said: { } stoppedMeanwhile } recheck)
+        {
+            Warn(stoppedMeanwhile);
+            preparations = [.. workstreams.Zip(preparations).Where(pair => recheck.Free.Contains(pair.First)).Select(pair => pair.Second)];
+            workstreams = recheck.Free;
+        }
+
         IReadOnlyList<Workstream> withOldTabs = Abandoned(workstreams);
 
         List<string> started = new List<string>();
@@ -1342,7 +1352,7 @@ public sealed partial class ShellViewModel
 
             if (explain)
             {
-                ExplainBlocked(blocks, startMode, evenIfWaiting, chosenOnTheCard);
+                ExplainBlocked(blocks, startMode, evenIfWaiting, chosenOnTheCard, byOwner);
             }
         });
     }
@@ -1400,7 +1410,7 @@ public sealed partial class ShellViewModel
     // A start a breaker or limit refused says so at once where it was pressed, with what clears it: a log Warning
     // alone looks like "Start again did not do anything".
     private void ExplainBlocked(IReadOnlyList<(StartBlock Block, Workstream Asked)> blocks, StartMode? startMode, bool evenIfWaiting,
-        bool chosenOnTheCard)
+        bool chosenOnTheCard, bool byOwner)
     {
         if (RefusedStart.For([.. blocks.Select(blocked => blocked.Block)]) is not { } refused)
         {
@@ -1426,7 +1436,7 @@ public sealed partial class ShellViewModel
                     : null)
                 .OfType<Workstream>()
                 .ToList();
-            StartMany(again, startMode, evenIfWaiting, chosenOnTheCard, trigger: "ResetBreakerAndStart");
+            StartMany(again, startMode, evenIfWaiting, chosenOnTheCard, trigger: "ResetBreakerAndStart", byOwner: byOwner);
         }
     }
 

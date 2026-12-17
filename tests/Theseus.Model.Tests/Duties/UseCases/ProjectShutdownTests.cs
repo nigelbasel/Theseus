@@ -254,30 +254,26 @@ public class ProjectShutdownTests
     }
 
     [Test]
-    public void AskDue_AsksEachCoveredSessionOnce_AndKeepsOneStillOpening()
+    public void AskDue_GivesEachRegisteredSessionOnce_KeepsOneStillOpening_AndDropsOneThatWillNotCome()
     {
         _live.UnionWith([Host, Config]);
         Stopper().Stop(Project());
-        List<string> asked = [];
-        ProjectShutdown stopper = Stopper(key =>
-        {
-            asked.Add(key);
+        Dictionary<string, bool?> standing = new(StringComparer.OrdinalIgnoreCase) { [Host] = false, [Config] = true };
+        ProjectShutdown stopper = Stopper(key => standing[key]);
 
-            return key != Host;
-        });
-
-        stopper.AskDue(BuildYourMarket);
+        IReadOnlyList<string> first = stopper.AskDue(BuildYourMarket);
+        IReadOnlyList<string> second = stopper.AskDue(BuildYourMarket);
+        standing[Host] = null;
         stopper.AskDue(BuildYourMarket);
 
         Assert.Multiple(() =>
         {
-            Assert.That((asked.Count(key => key == Host), asked.Count(key => key == Config)), Is.EqualTo((2, 1)),
-                "the one still opening is tried again; the other is settled once");
-            Assert.That(ProjectStops.Of(_settings.Read(), BuildYourMarket)!.StillToAsk, Is.EqualTo(new[] { Host }));
+            Assert.That((first, second), Is.EqualTo((new[] { Config }, Array.Empty<string>())), "each registered session is given once");
+            Assert.That(ProjectStops.Of(_settings.Read(), BuildYourMarket)!.StillToAsk, Is.Empty, "the one whose session never came is dropped");
         });
     }
 
-    private ProjectShutdown Stopper(Func<string, bool>? askOnceRegistered = null) => new(_settings, _board.Card, project => Runner().Stop(project), _duties,
+    private ProjectShutdown Stopper(Func<string, bool?>? registered = null) => new(_settings, _board.Card, project => Runner().Stop(project), _duties,
         (caption, question, action) =>
         {
             _asked.Add((caption, question, action));
@@ -287,7 +283,7 @@ public class ProjectShutdownTests
         _ => { }, () => Nine)
     {
         Tickets = () => _tickets,
-        AskOnceRegistered = askOnceRegistered ?? (_ => true),
+        Registered = registered ?? (_ => null),
         Release = (card, _) =>
         {
             _released.Add(card);

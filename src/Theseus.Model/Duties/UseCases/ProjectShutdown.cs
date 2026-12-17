@@ -55,10 +55,10 @@ public sealed class ProjectShutdown
     public Func<string, string?, int> Release { get; init; } = (_, _) => 0;
 
     /// <summary>
-    /// Asks a card's session to stop once it has registered, unless it has its stop already: true when the card is settled
-    /// (asked, already asked, or its session gone), false while its session is still opening.
+    /// Where a card the stop covers stands: true once its session has registered, false while it is still opening, null
+    /// when it has no session and none is coming.
     /// </summary>
-    public Func<string, bool> AskOnceRegistered { get; init; } = _ => true;
+    public Func<string, bool?> Registered { get; init; } = _ => null;
 
     /// <summary>Called when a project was stopped or started, so the board shows it at once; null does nothing.</summary>
     public Action? Changed { get; init; }
@@ -180,10 +180,11 @@ public sealed class ProjectShutdown
     }
 
     /// <summary>
-    /// Asks each session the stop covers that has registered since without its stop, such as one still opening when the
-    /// stop was pressed, once, and takes it off the list. Run on each refresh while the list is not empty.
+    /// The cards the stop covers whose sessions have registered since without being asked, such as one still opening when
+    /// the stop was pressed: each is taken off the list as it is returned, to be asked once. A card whose session will
+    /// not come is taken off too; one still opening stays. Run on each refresh while the list is not empty.
     /// </summary>
-    public void AskDue(string name)
+    public IReadOnlyList<string> AskDue(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -191,10 +192,11 @@ public sealed class ProjectShutdown
 
         if (!ProjectStops.IsStopped(read, name) || ProjectStops.Of(read, name) is not { StillToAsk.Count: > 0 } stopping)
         {
-            return;
+            return [];
         }
 
-        List<string> left = [.. stopping.StillToAsk.Where(key => !AskOnceRegistered(key))];
+        ILookup<bool?, string> standing = stopping.StillToAsk.ToLookup(Registered);
+        List<string> left = [.. standing[false]];
 
         if (left.Count < stopping.StillToAsk.Count)
         {
@@ -204,6 +206,8 @@ public sealed class ProjectShutdown
             };
             _settings.Write(read with { StoppedProjects = stopped });
         }
+
+        return [.. standing[true]];
     }
 
     /// <summary>Start the project's half: resumes the duties and queue the stop paused, and no pause the owner set. False when it was not stopped.</summary>

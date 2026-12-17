@@ -10,11 +10,7 @@ namespace Theseus.Model.Projects;
 /// </summary>
 public sealed class StartsHeldBack
 {
-    /// <summary>Sorts a start.</summary>
-    /// <param name="settings">Where closures, stops and run states are kept.</param>
-    /// <param name="asked">The cards asked to start.</param>
     /// <param name="byOwner">Whether the owner asked for it himself, on a card or a project, rather than a session, a duty or Theseus.</param>
-    /// <param name="projectTitle">A project's title, by name.</param>
     public StartsHeldBack(TheseusSettings settings, IReadOnlyList<Workstream> asked, bool byOwner, Func<string, string> projectTitle)
     {
         ArgumentNullException.ThrowIfNull(settings);
