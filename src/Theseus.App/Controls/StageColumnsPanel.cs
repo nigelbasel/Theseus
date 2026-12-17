@@ -5,8 +5,7 @@ namespace Theseus.App.Controls;
 
 /// <summary>
 /// Lays the board's stages out side by side: a folded stage takes a narrow strip, and the open ones
-/// share what is left equally. It replaced a UniformGrid, which gives every column the same width
-/// and so cannot fold one. A stage that is collapsed out of sight takes no width. The headings and every row use it, so they stay lined up.
+/// share what is left equally. A stage that is collapsed out of sight takes no width. The headings and every row use it, so they stay lined up.
 /// </summary>
 public sealed class StageColumnsPanel : Panel
 {

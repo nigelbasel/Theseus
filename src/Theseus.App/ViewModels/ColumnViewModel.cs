@@ -52,7 +52,6 @@ public sealed class ColumnViewModel : ObservableObject
         set => Set(ref _isCollapsed, value);
     }
 
-    /// <summary>False while its whole column is empty and hidden, as its column heading is.</summary>
     public bool IsShown
     {
         get => _isShown;

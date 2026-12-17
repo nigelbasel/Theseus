@@ -21,7 +21,7 @@ public sealed record CardFilter(SearchQuery Query, IReadOnlyList<string> TickedT
     /// <summary>The tags filtered by, ticked or typed, each once.</summary>
     public IReadOnlyList<string> Tags => [.. TickedTags.Concat(Query.Tags).Distinct(StringComparer.Ordinal)];
 
-    /// <summary>Whether some cards match it and others do not; Active only and Hide the rest match nothing themselves.</summary>
+    /// <summary>Whether words, tags or Worked on narrow the board; Active only and Hide the rest narrow nothing by themselves.</summary>
     public bool IsOn => Query.Words.Count > 0 || Tags.Count > 0 || WorkedOn.Narrows;
 
     public bool HidesWhatDoesNotMatch => HideRest && IsOn;
@@ -29,7 +29,7 @@ public sealed record CardFilter(SearchQuery Query, IReadOnlyList<string> TickedT
     public bool HidesAnything => HidesWhatDoesNotMatch || ActiveOnly;
 
     /// <summary>Whether a row or column it leaves with no card goes too.</summary>
-    public bool HidesEmptyPlaces => HideRest && HidesAnything;
+    public bool HidesEmptyPlaces => HideRest && (IsOn || ActiveOnly);
 
     /// <summary>Whether the card's tags satisfy the tags filtered by. No tags admits every card.</summary>
     public bool AdmitsTags(IReadOnlyList<string> cardTags)
@@ -102,7 +102,7 @@ public sealed record CardFilter(SearchQuery Query, IReadOnlyList<string> TickedT
     public override int GetHashCode() => HashCode.Combine(Query.Words.Count, Tags.Count, Match, WorkedOn, ActiveOnly, HideRest);
 
     /// <summary>
-    /// What the board's title line says while it filters (item 17): "Filtered: #bym · 'search' · 3 of 112"; empty when
+    /// What the board's title line says while it filters: "Filtered: #bym · 'search' · 3 of 112"; empty when
     /// nothing filters. Several tags are joined by "or" under Any and "+" under All.
     /// </summary>
     public string Describe(int matching, int total)

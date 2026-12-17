@@ -69,7 +69,7 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// Carries the board's filter into a project view (item 7): the boxes <see cref="SearchCarry"/> matches are highlighted
+    /// Carries the board's filter into a project view: the boxes <see cref="SearchCarry"/> matches are highlighted
     /// the way a followed objective's are, and those the filter hides go.
     /// </summary>
     private void CarrySearch(ProjectViewModel? view)
@@ -79,7 +79,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        SearchCarry carry = new(Board.Filter, key => Board.Card(key) is { } card ? Board.Filterable(card) : null);
+        SearchCarry carry = new(Board.Filter, key => Board.Card(key) is { } card ? Board.Filtering.Filterable(card) : null);
         view.ShowSearch(carry.Highlights, key => Board.Card(key) is { } card && Board.IsMatch(card), carry.Hides);
     }
 

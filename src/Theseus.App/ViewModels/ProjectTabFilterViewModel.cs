@@ -31,14 +31,12 @@ public sealed class ProjectTabFilterViewModel : ObservableObject
         private set => Set(ref _shown, value);
     }
 
-    /// <summary>"2 projects hidden", or empty.</summary>
     public string HiddenText
     {
         get => _hiddenText;
         private set => Set(ref _hiddenText, value);
     }
 
-    /// <summary>Takes a new reading of the tabs.</summary>
     public void Show(IReadOnlyList<ProjectTabViewModel> all)
     {
         All = all;
@@ -48,7 +46,7 @@ public sealed class ProjectTabFilterViewModel : ObservableObject
     private void Apply()
     {
         List<(ProjectTabViewModel Tab, CardShowing Showing)> kept =
-            [.. All.Select(tab => (tab, _board.ShowingTab(tab.Name, tab.IsOpen))).Where(each => each.Item2 != CardShowing.Hidden)];
+            [.. All.Select(tab => (Tab: tab, Showing: _board.Filtering.ShowingTab(tab.Name, tab.IsOpen))).Where(each => each.Showing != CardShowing.Hidden)];
         IReadOnlyList<ProjectTabViewModel> shown =
             [.. kept.Select((each, index) => each.Tab with { IsOutsideFilter = each.Showing == CardShowing.Dimmed, Key = ProjectTabKeys.KeyFor(index, kept.Count) })];
         int hidden = All.Count - kept.Count;

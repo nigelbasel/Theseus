@@ -1,6 +1,5 @@
 namespace Theseus.Model.Board;
 
-/// <summary>How recently a session of a card must have been open for the filter to keep the card.</summary>
 public sealed record WorkedOn(string Label, TimeSpan? Period)
 {
     public static WorkedOn AnyTime { get; } = new("Any time", null);

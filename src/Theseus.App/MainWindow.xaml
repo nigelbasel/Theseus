@@ -1759,7 +1759,6 @@
                 <MenuItem Header="Find _previous" InputGestureText="Shift+F3" Command="{Binding PreviousMatchCommand}"
                           Style="{StaticResource BoardOnlyItem}" Tag="Go to the card the search found before."
                           controls:OffReason.Text="Only on the board, with something typed in Find cards." />
-                <!-- The filter's choices, also beside Find cards; they apply to the board, the project view and the project tabs alike. -->
                 <MenuItem Header="_Hide the rest" IsCheckable="True" IsChecked="{Binding Board.Search.HideRest, Mode=TwoWay}"
                           ToolTip="Hide what the filter does not match, and any row or column left empty, instead of dimming it." />
                 <MenuItem Header="_Worked on" ItemsSource="{Binding Board.Search.WorkedOnMenu}"
@@ -2556,15 +2555,21 @@
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <ComboBox x:Name="WorkedOnChoice" MinHeight="32" Width="112" VerticalAlignment="Center"
                           ItemsSource="{Binding WorkedOnChoices}" DisplayMemberPath="Label" SelectedItem="{Binding WorkedOn, Mode=TwoWay}"
-                          ToolTip="Show what had a session open in the last day, 3 days, week or month." AutomationProperties.Name="Worked on" />
+                          ToolTip="Show what had a session open in the last day, 3 days, week or month." AutomationProperties.Name="Worked on">
+                          <ComboBox.ItemContainerStyle>
+                              <Style TargetType="ComboBoxItem">
+                                  <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+                              </Style>
+                          </ComboBox.ItemContainerStyle>
+                </ComboBox>
                 <ToggleButton x:Name="ActiveOnlyToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
                               Content="Active only" IsChecked="{Binding DataContext.Board.ShowsActiveOnly, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=Window}}"
                               ToolTip="Show active only (Ctrl+K)" AutomationProperties.Name="Show active only"
                               AutomationProperties.AcceleratorKey="Ctrl+K"
                               AutomationProperties.HelpText="Hides every card and project tab that has no session and nothing waiting on you." />
-                <TextBlock x:Name="HiddenProjects" FontSize="12" Margin="4,0,0,0" VerticalAlignment="Center"
-                           Text="{Binding DataContext.TabFilter.HiddenText, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=''}"
-                           ToolTip="The filter hides their tabs." Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <TextBox x:Name="HiddenProjects" Style="{StaticResource ReadText}" FontSize="12" Margin="4,0,0,0" VerticalAlignment="Center"
+                         Text="{Binding DataContext.TabFilter.HiddenText, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=''}"
+                         ToolTip="The filter hides their tabs." Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <ToggleButton x:Name="HideRestToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
                               IsChecked="{Binding HideRest, Mode=TwoWay}" Content="Hide the _rest"
                               ToolTip="Hide what the filter does not match, and any row or column left empty, instead of dimming it."

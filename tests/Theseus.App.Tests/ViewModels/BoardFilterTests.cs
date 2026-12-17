@@ -14,9 +14,13 @@ public class BoardFilterTests
     {
         BoardFixture fixture = new BoardFixture().With("recent").With("old", column: "Done", area: "Dev").With("never").Tag("old", "blue");
         fixture.Board.Refresh();
-        fixture.Board.Now = () => Now;
-        fixture.Card("recent")!.LastOpenUtc = Now.AddDays(-2);
-        fixture.Card("old")!.LastOpenUtc = Now.AddDays(-40);
+        fixture.Board.Filtering.Now = () => Now;
+        fixture.Board.Filtering.LastOpen = key => key switch
+        {
+            "recent" => Now.AddDays(-2),
+            "old" => Now.AddDays(-40),
+            _ => null,
+        };
 
         return fixture;
     }
@@ -36,6 +40,19 @@ public class BoardFilterTests
     }
 
     [Test]
+    public void WorkedOn_OffersIncludeArchived_ForAnArchivedCardWorkedOnInThePeriod()
+    {
+        BoardFixture fixture = new BoardFixture().With("recent").With("archived-today").Archive("archived-today");
+        fixture.Board.Filtering.Now = () => Now;
+        fixture.Board.Filtering.LastOpen = key => key == "archived-today" ? Now.AddHours(-3) : null;
+        fixture.Board.Refresh();
+
+        fixture.Board.Search.WorkedOn = LastWeek;
+
+        Assert.That(fixture.Board.Search.ShowsIncludeArchived, Is.True);
+    }
+
+    [Test]
     public void WorkedOn_WithHideTheRest_LeavesOnlyWhatWasWorkedOn()
     {
         BoardFixture fixture = Board();
@@ -44,6 +61,22 @@ public class BoardFilterTests
         fixture.Board.Search.HideRest = true;
 
         Assert.That(Shown(fixture), Is.EqualTo(new[] { "recent" }));
+    }
+
+    [Test]
+    public void HideTheRest_WithOnlyActiveOnly_HidesTheRowsAndColumnsLeftEmpty()
+    {
+        BoardFixture fixture = Board();
+        fixture.Board.WaitsOnOwner = key => key == "old";
+        fixture.Board.ShowsActiveOnly = true;
+
+        fixture.Board.Search.HideRest = true;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fixture.Board.Rows.Where(row => row.IsShown).Select(row => row.Area), Is.EqualTo(new[] { "Dev" }));
+            Assert.That(fixture.Board.StageHeaders.Where(header => header.IsShown).Select(header => header.Stage), Is.EqualTo(new[] { "Done" }));
+        });
     }
 
     [Test]
@@ -117,7 +150,7 @@ public class BoardFilterTests
     {
         BoardFixture fixture = Board();
         List<(Func<Action> Read, TaskCompletionSource<Action> Done)> reads = [];
-        fixture.Board.ReadOffThread = read =>
+        fixture.Board.Filtering.ReadOffThread = read =>
         {
             TaskCompletionSource<Action> done = new();
             reads.Add((read, done));
@@ -143,13 +176,13 @@ public class BoardFilterTests
         List<string> busy = [];
         TaskCompletionSource<Action> done = new();
         Func<Action>? pending = null;
-        fixture.Board.Busy = what =>
+        fixture.Board.Filtering.Busy = what =>
         {
             busy.Add(what);
 
             return new Ending(() => busy.Remove(what));
         };
-        fixture.Board.ReadOffThread = read =>
+        fixture.Board.Filtering.ReadOffThread = read =>
         {
             pending = read;
 
@@ -196,7 +229,7 @@ public class BoardFilterTests
         BoardFixture fixture = Board();
         fixture.Board.Search.Text = "old";
         int reads = 0;
-        fixture.Board.ReadOffThread = read =>
+        fixture.Board.Filtering.ReadOffThread = read =>
         {
             reads++;
 

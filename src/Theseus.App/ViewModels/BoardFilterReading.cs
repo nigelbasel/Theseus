@@ -2,7 +2,7 @@ using Theseus.Model.Board;
 
 namespace Theseus.App.ViewModels;
 
-/// <summary>What the filter says of everything on the board. Made of facts gathered beforehand, so it can be made on any thread.</summary>
+// Made only of facts gathered beforehand, so it can be worked out on any thread.
 internal sealed class BoardFilterReading
 {
     private readonly HashSet<IBoardCard> _matching = [];

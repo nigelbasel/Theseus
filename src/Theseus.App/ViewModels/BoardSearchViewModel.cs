@@ -237,7 +237,7 @@ public sealed class BoardSearchViewModel : ObservableObject
     /// <summary>Whether anything filters the board.</summary>
     public bool IsOn => Filter.IsOn;
 
-    /// <summary>Hide the rest (item 3): cards that do not match are hidden instead of dimmed. Off by default (decision 1).</summary>
+    /// <summary>Hides what the filter does not match instead of dimming it, with any row, column, project box or tab left empty.</summary>
     public bool HideRest
     {
         get => _hideRest;
@@ -304,19 +304,19 @@ public sealed class BoardSearchViewModel : ObservableObject
     /// <summary>Whether the status bar shows <see cref="StatusText"/> in place of the board's count.</summary>
     public bool HasStatus => IsOn;
 
-    /// <summary>The board's title line while it filters (item 17), so it never looks complete when it is not.</summary>
+    /// <summary>The board's title line while it filters, so it never looks complete when it is not.</summary>
     public string FilteredLine => Filter.Describe(_matching, _total);
 
-    /// <summary>Clear (item 16): empties the box and unticks every tag.</summary>
+    /// <summary>Empties the box, unticks every tag, and turns Worked on and Hide the rest off.</summary>
     public Command ClearCommand { get; }
 
     /// <summary>Whether Clear has anything to clear.</summary>
     public bool CanClear => _text.Length > 0 || TickedTags.Count > 0 || _workedOn.Narrows || _hideRest;
 
-    /// <summary>What Clear says, enabled or not (1.1e item 6b: a button that cannot act says why).</summary>
+    /// <summary>What Clear says, enabled or not: a button that cannot act says why.</summary>
     public string ClearToolTip => CanClear ? "Clear the search, the tags and Worked on (Esc)" : "Nothing to clear: no search, tag or Worked on is on";
 
-    /// <summary>Empties the box and unticks every tag; the board then shows exactly as before (item 16).</summary>
+    /// <summary>Empties the box, unticks every tag, and turns Worked on and Hide the rest off.</summary>
     public void Clear()
     {
         if (!CanClear)
@@ -378,7 +378,7 @@ public sealed class BoardSearchViewModel : ObservableObject
         _changed(Tell);
     }
 
-    // The board places first, so whoever hears Filter change reads the new matches (review R1).
+    // The board places first, so whoever hears Filter change reads the new matches.
     private void Tell()
     {
         Raise(nameof(IsOn));

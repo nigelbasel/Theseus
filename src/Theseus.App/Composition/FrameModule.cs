@@ -135,8 +135,8 @@ public sealed class FrameModule(StartupState startup)
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
 
         shell.ReadOffThread = read => Task.Run(read);
-        shell.Board.ReadOffThread = read => Task.Run(read);
-        shell.Board.Busy = shell.BusyLine.Begin;
+        shell.Board.Filtering.ReadOffThread = read => Task.Run(read);
+        shell.Board.Filtering.Busy = shell.BusyLine.Begin;
         shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
         shell.WorktreeStarts.Busy = shell.BusyLine.Begin;
         shell.WorktreeStarts.Changed = shell.ShowStarting;

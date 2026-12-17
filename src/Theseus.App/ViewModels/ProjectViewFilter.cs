@@ -13,6 +13,7 @@ internal sealed class ProjectViewFilter
     private IReadOnlySet<string> _waitingPieces = new HashSet<string>();
     private int _waitsWithNoBox;
     private Func<PieceNodeViewModel, bool>? _hides;
+    private int _hiddenByBoard;
 
     public ProjectViewFilter(ProjectViewModel view, ProjectViewPosition position)
     {
@@ -23,9 +24,8 @@ internal sealed class ProjectViewFilter
     /// <summary>How many waits name no box, said beside the filter.</summary>
     public int WaitsWithNoBox => _waitsWithNoBox;
 
-    public int HiddenByBoard => _hides is { } hides ? _view.AllNodes.Count(hides) : 0;
+    public int HiddenByBoard => _hiddenByBoard;
 
-    /// <summary>Hides the boxes the board's filter hides; null hides none.</summary>
     public void Hide(Func<PieceNodeViewModel, bool>? hides)
     {
         bool unchanged = hides is null && _hides is null;
@@ -77,10 +77,13 @@ internal sealed class ProjectViewFilter
     {
         HashSet<StageNodeState> filter = _position.Filter;
         bool narrowed = filter.Count > 0 || _hides is not null;
+        _hiddenByBoard = 0;
 
         foreach (PieceNodeViewModel node in _view.AllNodes)
         {
-            node.IsShown = (filter.Count == 0 || InFilter(node)) && _hides?.Invoke(node) != true;
+            bool hidden = _hides?.Invoke(node) == true;
+            _hiddenByBoard += hidden ? 1 : 0;
+            node.IsShown = (filter.Count == 0 || InFilter(node)) && !hidden;
         }
 
         // A heading counts and names only what the filter shows, and opens, unremembered, so the match is not behind it.

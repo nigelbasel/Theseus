@@ -67,7 +67,6 @@ public sealed class BoardRowViewModel : ObservableObject
         }
     }
 
-    /// <summary>False while the filter leaves it empty and hides what is empty.</summary>
     public bool IsShown
     {
         get => _isShown;

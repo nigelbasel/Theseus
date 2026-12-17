@@ -500,6 +500,13 @@ classDiagram
         Dimmed
         Hidden
     }
+    class BoardFiltering {
+        +ReadOffThread
+        +Busy
+        +LastOpen
+        +ShowingTab(project, isOpen) CardShowing
+        +Filterable(card) FilterableCard
+    }
     class BoardFilterReading {
         +IsMatch(item) bool
         +Hides(item) bool
@@ -572,8 +579,11 @@ classDiagram
     CardFilter ..> CardShowing
     FilterableProject --> FilterableCard
     FilterableCard --> SearchableCard
+    BoardFiltering --> BoardFilterReading : the one shown
+    BoardFiltering ..> BoardSearchViewModel : Filter
     BoardFilterReading --> CardFilter : the board
-    ProjectTabFilterViewModel ..> BoardFilterReading : the project tabs
+    ProjectTabFilterViewModel ..> BoardFiltering : ShowingTab, for the project tabs
+    ProjectTabFilterViewModel ..> BoardSearchViewModel : follows Filter
     SearchCarry --> CardFilter : the project view
     CardFilter ..> CardSearch
     BoardTags ..> TagNames
@@ -1402,25 +1412,26 @@ sequenceDiagram
     actor User as The user
     participant Search as BoardSearchViewModel
     participant Q as SearchQuery
+    participant Filtering as BoardFiltering
     participant Board as BoardViewModel
     participant F as CardFilter
     participant CS as CardSearch
     User->>Search: types in the box, or ticks a tag
     Search->>Q: Parse(text)
     Q-->>Search: words and #tags
-    Search->>Board: OnFilterChanged(onceShown)
-    Board->>Search: Filter
-    Search-->>Board: CardFilter
-    Note over Board: the same filter as the one shown: nothing more happens
-    Board->>Board: gather what the filter reads of each card
-    loop each card and project card, off the window's thread
-        Board->>F: Showing(card)
+    Search->>Filtering: OnFilterChanged(onceShown)
+    Filtering->>Search: Filter
+    Search-->>Filtering: CardFilter
+    Note over Filtering: the same filter as the one shown: nothing more happens
+    Filtering->>Board: gather what the filter reads of each card
+    loop each card and project card, off the window's thread, under "Filtering the board…"
+        Filtering->>F: Showing(card)
         F->>F: AdmitsTags(tags) by Any or All
         F->>CS: Matches(words, card)
         CS-->>F: every word found in some field
     end
-    Board->>Board: Place(reading): hide, dim, count per cell, row and stage, and hide what is left empty
-    Board->>Search: onceShown: Filter has changed
+    Filtering->>Board: Place(reading): hide, dim, count per cell, row and stage, and hide what is left empty
+    Filtering->>Search: onceShown: Filter has changed
     Note over Search: the project tabs and the open project view follow
     User->>Search: Enter
     Search->>Search: Remember() into SearchHistory, eight at most
@@ -1428,7 +1439,8 @@ sequenceDiagram
 
 Matching cards are marked and counted in each cell, row and stage header. A search alone never hides the board's
 structure; `HideRest` is a separate choice, and hides the rows and stages it leaves empty. A filter changed again while
-one is being worked out wins: the older reading is dropped. A project card matches when it matches itself or holds a matching card. Branch and repo
+one is being worked out wins: the older reading is dropped. Only a change of filter is worked out off the window's
+thread: a refresh, a regroup or a reveal places the cards with the filter worked out in place, as it places them. A project card matches when it matches itself or holds a matching card. Branch and repo
 names are searched once `S15`'s reading has set them on the cards. Recent searches are kept in memory only.
 
 ### S14. The user tags cards and renames a tag

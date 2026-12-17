@@ -70,7 +70,6 @@ public sealed class StageHeaderViewModel : ObservableObject
 
     public bool HasCards => _cells.Any(cell => cell.HasCards);
 
-    /// <summary>Whether it takes a share of the width.</summary>
     public bool IsOpen => IsShown && !IsCollapsed;
 
     /// <summary>
