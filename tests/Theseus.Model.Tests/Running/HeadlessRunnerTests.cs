@@ -314,6 +314,28 @@ public class HeadlessRunnerTests
     }
 
     [Test]
+    public void ThreeRunsThatOnlyWriteNotes_PauseTheCard_ForMakingNoProgress()
+    {
+        _runner.Heads = _ => new Dictionary<string, string> { [@"C:\work"] = "unmoved" };
+
+        for (int run = 0; run < 3; run++)
+        {
+            _runner.Submit(Submission());
+
+            foreach (string tool in new[] { "now_at", "standup_note", "related", "events", "whoami" })
+            {
+                _runner.ToolCalled("session-card", tool);
+            }
+
+            _processes[^1].Completes(0.1m);
+            _clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.That(_ledger.Read().Select(record => record.MadeProgress), Is.All.False);
+        Assert.That(_trips.Select(trip => (trip.Key, trip.Trip.Kind)), Is.EqualTo(new[] { ("card", BreakerKind.NoProgress) }));
+    }
+
+    [Test]
     public void ACallToAnotherTool_IsNotProgress()
     {
         _runner.Submit(Submission());
