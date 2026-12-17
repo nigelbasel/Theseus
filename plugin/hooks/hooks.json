@@ -1,5 +1,5 @@
 {
-  "description": "The method's standing rules at the start of every session, and the trunk, holdout and no-nul guards on every tool call",
+  "description": "The method's standing rules at the start of every session, the trunk, holdout and no-nul guards on every tool call, and the secrets guard on every shell call",
   "hooks": {
     "SessionStart": [
       {
@@ -59,6 +59,18 @@
             "type": "command",
             "command": "node",
             "args": ["${CLAUDE_PLUGIN_ROOT}/tools/guards/no-nul-redirect-guard.js"],
+            "timeout": 20,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/tools/guards/secrets-guard.js"],
             "timeout": 20,
             "onFailure": "block"
           }

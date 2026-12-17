@@ -23,9 +23,11 @@ public class MethodHooksTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(before.Select(hook => hook.Script), Is.EqualTo(new[] { "tools/guards/trunk-guard.js", "tools/holdout/holdout-guard.js", "tools/guards/no-nul-redirect-guard.js" }));
+            Assert.That(before.Select(hook => hook.Script), Is.EqualTo(new[]
+                { "tools/guards/trunk-guard.js", "tools/holdout/holdout-guard.js", "tools/guards/no-nul-redirect-guard.js", "tools/guards/secrets-guard.js" }));
             Assert.That(before.All(hook => hook.Blocks), Is.True);
             Assert.That(before[0].WhenWords, Is.EqualTo("Before every tool call"));
+            Assert.That(before[3].WhenWords, Is.EqualTo("Before every call of Bash|PowerShell"));
         });
     }
 

@@ -73,7 +73,7 @@ confirmed, a lock held, a time measured) is recorded by Theseus.
 | Makes and starts the Review and Tests cards for each coding step, and the verifier and scenario writer cards | Do the reviewing, testing and verifying in those cards |
 | Shows each question with a button per answer, and delivers the answer as the session's next turn | Ask with the question tool and `ask_owner` |
 | Records tracker issues and pull requests on the card, and shows their CI status; reads trackers, never writes them | Call `record_work_item` for each issue and pull request |
-| Installs the guards: the trunk guard, the holdout guard and the tests-lock guard | Are refused by the guards when they reach for what is not theirs |
+| Installs the guards: the trunk guard, the holdout guard, the tests-lock guard and the secrets guard | Are refused by the guards when they reach for what is not theirs |
 | Runs duties: recurring instructions on a cadence | Set a duty with `set_duty` instead of looping in a tab |
 
 The same split as a picture. Every arrow across the line goes through the tool server or a file.
