@@ -46,7 +46,7 @@ public sealed class SentBackBook
     }
 
     /// <summary>
-    /// Everything sent back, oldest first: the history, with any send-back still unanswered from before it was kept.
+    /// Everything sent back, oldest first: the history, and any unanswered send-back the store holds that the history lacks.
     /// </summary>
     public IReadOnlyList<SentBack> History()
     {

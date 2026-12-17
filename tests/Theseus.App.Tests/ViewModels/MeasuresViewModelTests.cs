@@ -44,9 +44,17 @@ public class MeasuresViewModelTests
         MeasuresViewModel measures = await Read([Piece("build", Pass(1, 2, FindingKind.Tests), Pass(2, 0)), Piece("slow", Pass(1, 0, FindingKind.Naming)), Piece("later")],
             new SentBack("build", "report", "no diagrams", Friday));
 
-        Assert.That(measures.Summary, Is.EqualTo("1 of 2 steps came right, in 2.0 passes on average · 2 review findings · 2 failures · sent back 1 time"));
+        Assert.That(measures.Summary, Is.EqualTo("1 of 2 steps checked came right, in 2.0 passes on average · 2 review findings · 2 failures · sent back 1 time"));
         Assert.That(measures.Findings, Is.EqualTo("Review findings by kind, 2: tests 1, naming 1"));
         Assert.That(measures.LeftOut, Is.EqualTo("1 step is left out: Theseus has not checked it, and you have not sent it back."));
+    }
+
+    [Test]
+    public async Task AStepOnlySentBack_DoesNotCountAgainstThoseThatCameRight()
+    {
+        MeasuresViewModel measures = await Read([Piece("build", Pass(1, 0)), Piece("spec")], new SentBack("spec", "spec", "split it", Friday));
+
+        Assert.That(measures.Summary, Does.StartWith("1 of 1 step checked came right"));
     }
 
     [Test]

@@ -17,12 +17,12 @@ public class MeasuresViewLayoutTests
 {
     private static readonly DateTimeOffset Friday = new(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
 
-    private static T LaidOut<T>(T control) where T : FrameworkElement
+    private static T LaidOut<T>(T control, double height = 900) where T : FrameworkElement
     {
         control.Width = 1400;
-        control.Height = 900;
-        control.Measure(new Size(1400, 900));
-        control.Arrange(new Rect(0, 0, 1400, 900));
+        control.Height = height;
+        control.Measure(new Size(1400, height));
+        control.Arrange(new Rect(0, 0, 1400, height));
         control.UpdateLayout();
 
         return control;
@@ -62,6 +62,29 @@ public class MeasuresViewLayoutTests
 
         Assert.That((work.Visibility, tab.Visibility), Is.EqualTo((Visibility.Collapsed, Visibility.Visible)));
         Assert.That(((FrameworkElement)control.FindName("Toolbar")).IsVisible, Is.False);
+    }
+
+    [Test]
+    public void AVisitToMeasures_LeavesTheWorkScrolledWhereItWas()
+    {
+        using TestProjectsFolder folder = TestProjectsFolder.Create();
+        ProjectViewModel view = new ProjectViews(folder).Theseus();
+        view.ExpandAllCommand.Execute(null);
+        ProjectView control = LaidOut(new ProjectView { DataContext = view }, height: 300);
+        ScrollViewer flow = (ScrollViewer)control.FindName("Flow");
+        flow.ScrollToVerticalOffset(120);
+        LaidOut(control, height: 300);
+        double before = flow.VerticalOffset;
+        bool byFlow = view.IsGroupedByFlow;
+
+        view.IsMeasures = true;
+        LaidOut(control, height: 300);
+        view.IsGroupedByFlow = byFlow;
+        view.IsGroupedByObjectives = !byFlow;
+        LaidOut(control, height: 300);
+
+        Assert.That(before, Is.GreaterThan(0), "the work can be scrolled at this height");
+        Assert.That(flow.VerticalOffset, Is.EqualTo(before));
     }
 
     [Test]

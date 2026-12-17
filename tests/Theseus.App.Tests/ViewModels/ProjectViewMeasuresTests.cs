@@ -42,7 +42,7 @@ public class ProjectViewMeasuresTests
 
         view.IsMeasures = true;
 
-        Assert.That(() => view.Measures.Summary, Is.Not.Empty.After(5000, 20));
+        Assert.That(() => view.Measures.Summary, Does.Contain("came right").Or.StartWith("No step").After(5000, 20));
     }
 
     [Test]
@@ -55,6 +55,18 @@ public class ProjectViewMeasuresTests
 
         Assert.That(_views.Settings.Settings.ProjectGrouping[TheseusProject], Is.EqualTo(ProjectViewGrouping.Objectives));
         Assert.That(_views.Theseus().IsGroupedByObjectives, Is.True);
+    }
+
+    [Test]
+    public void LeavingMeasuresByItsTab_GoesBackToTheLastViewOfTheWork()
+    {
+        ProjectViewModel view = _views.Theseus();
+        view.IsGroupedByFlow = true;
+        view.IsMeasures = true;
+
+        view.IsGroupedByFlow = true;
+
+        Assert.That((view.IsGroupedByFlow, view.IsMeasures, view.IsShowingWork), Is.EqualTo((true, false, true)));
     }
 
     [Test]

@@ -37,6 +37,9 @@ public sealed class ProjectMeasures
     /// <summary>Each week with something in it, latest first.</summary>
     public IReadOnlyList<WeekMeasures> Weeks { get; }
 
+    /// <summary>How many steps have been reviewed and tested at least once.</summary>
+    public int Checked => Steps.Count(step => step.Passes.Count > 0);
+
     /// <summary>How many steps came right.</summary>
     public int CameRight => Steps.Count(step => step.CameRight is not null);
 

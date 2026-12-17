@@ -100,7 +100,7 @@ public sealed class MeasuresViewModel : ObservableObject
                 Show(measures, weeks, steps);
             }
         }
-        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        catch (Exception failed) when ((failed is IOException or UnauthorizedAccessException) && reading == _reading)
         {
             Notice = $"The measures could not be read: {failed.Message}";
         }
@@ -137,7 +137,7 @@ public sealed class MeasuresViewModel : ObservableObject
     }
 
     private static string Sentence(ProjectMeasures measures) =>
-        $"{Number(measures.CameRight)} of {Count(measures.Steps.Count, "step")} came right"
+        $"{Number(measures.CameRight)} of {Count(measures.Checked, "step")} checked came right"
         + (measures.AveragePasses is { } passes ? $", in {passes.ToString("0.0", CultureInfo.InvariantCulture)} passes on average" : string.Empty)
         + $" · {Count(measures.Findings.Total, "review finding")} · {Count(measures.Failures, "failure")} · sent back {Count(measures.SentBack, "time")}";
 

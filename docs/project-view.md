@@ -266,7 +266,11 @@ of what you sent back. They are worked out in the background while the tab is op
 **By week** gives the figures for each week, starting on Monday, so you can see them change. **By step** has a row for
 each step Theseus has reviewed and tested or you have sent back. The line above says how many steps are left out
 because neither has happened. Before this tab existed Theseus kept only your latest reason, and only until the step was
-reported again, so earlier send-backs are not counted.
+reported again: of the send-backs from then, only those still unanswered are counted. A spec sent back before any card
+works on its step is not counted.
+
+The summary line counts a step as come right out of the steps checked at least once, so a step only sent back, such as a
+spec sent back before any code, does not count against it.
 
 **Export CSV…** saves a line for each pass and for each time a step was sent back, to open in a spreadsheet.
 

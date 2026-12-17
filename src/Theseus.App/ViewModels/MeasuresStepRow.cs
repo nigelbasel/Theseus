@@ -36,5 +36,5 @@ public sealed record MeasuresStepRow
     public string Spoken => $"{Step}: passes to come right {Passes}, findings {Findings}, "
                             + $"failures in each pass {(Failures.Length == 0 ? "none" : Failures)}, sent back {SentBack}";
 
-    private static string Number(int count) => count.ToString(CultureInfo.InvariantCulture);
+    private static string Number(int count) => count.ToString("N0", CultureInfo.InvariantCulture);
 }
