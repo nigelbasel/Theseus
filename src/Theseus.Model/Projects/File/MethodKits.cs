@@ -10,10 +10,10 @@ public static class MethodKits
     public const string Pinned = "method-v0.1";
 
     /// <summary>
-    /// The versions this Theseus reads, all in the project file's <c>method-v0.2</c> shape: <c>method-v0.3</c> changed the
-    /// method's rules, not the file.
+    /// The versions this Theseus reads, all in the project file's <c>method-v0.2</c> shape: <c>method-v0.3</c> and <c>method-v0.4</c>
+    /// changed the method's rules, not the file.
     /// </summary>
-    public static IReadOnlyList<string> Read { get; } = [Current, "method-v0.3"];
+    public static IReadOnlyList<string> Read { get; } = [Current, "method-v0.3", "method-v0.4"];
 
     /// <summary>The version as this Theseus names it, or null when it is not one it reads.</summary>
     public static string? Readable(string kit) =>

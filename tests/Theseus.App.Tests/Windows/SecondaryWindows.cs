@@ -59,7 +59,7 @@ public static class SecondaryWindows
                         now),
                 ], [], [new Theseus.Model.Reporting.StandupLine("Fixing Bugs: 1 of 2 objectives met.", "project.md")]),
             ], []);
-        StandupViewModel model = new StandupViewModel(_ => () => report, new StandupActions(_ => { }, _ => null, (_, _) => { }, _ => { }, _ => { }), () => now,
+        StandupViewModel model = new StandupViewModel(_ => () => report, new StandupActions(_ => true, _ => null, (_, _) => { }, _ => { }, _ => { }), () => now,
             TimeZoneInfo.Utc);
         // Loaded away from the window's thread, whose dispatcher would wait on itself, and before the window binds to it.
         Task.Run(() => model.LoadAsync(new DateOnly(2026, 11, 27))).GetAwaiter().GetResult();

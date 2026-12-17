@@ -98,10 +98,8 @@ Settings -> Domain
 Settings -> Layout
 Settings -> Links
 Settings -> Persistence
-Setup -> Diagnostics
 Setup -> Domain
 Setup -> Guards
-Setup -> Launching
 Setup -> Settings
 Setup -> Stopping
 Status -> Mcp

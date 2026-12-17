@@ -161,7 +161,7 @@ public sealed partial class ShellViewModel
 
         if (Board.Card(key) is { IsLive: false, Workstream.Breaker: null } card)
         {
-            StartMany([card.Workstream], trigger: "ResetBreakerAndStart");
+            StartMany([card.Workstream], trigger: "ResetBreakerAndStart", byOwner: true);
         }
     }
 
@@ -209,7 +209,7 @@ public sealed partial class ShellViewModel
         card.Workstream = card.Workstream with { RunMode = RunMode.Tab };
         Board.Persist(card);
         TheseusLog.Information("Opening {Card} in a tab, resuming session {Session}", card.Key, card.Workstream.LastSessionId);
-        StartMany([card.Workstream], StartMode.Resume);
+        StartMany([card.Workstream], StartMode.Resume, byOwner: true);
     }
 
     /// <summary>

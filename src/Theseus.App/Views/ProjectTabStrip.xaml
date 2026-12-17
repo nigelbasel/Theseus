@@ -5,7 +5,7 @@
              xmlns:controls="clr-namespace:Theseus.App.Controls">
     <!--
         The project view's tab strip (project-view-as-tabs AC 1 to 4). It sits over the main area, outside any one project, so it can also show 1.5b's
-        All projects tab when no project is open. It holds Back and Forward, then one row of tabs, as the Windows TabView
+        All projects tab when no project is open. It holds one row of tabs, as the Windows TabView
         guidance has them, coloured as Windows Terminal colours its tabs: each tab is its project's
         colour, the one the board's card and the kanban's row show, solid when open and a 30% tint when closed, on a band of
         its own. The open tab runs into a rule of its colour along the strip's foot, so it joins the page below. When the
@@ -55,12 +55,12 @@
                                       ToolTip="{Binding Standing.Hold}" />
                             <MenuItem Header="_Start the project" Command="{Binding StartCommand}"
                                       ToolTip="Start the cards that were running when it was stopped, and its duties and queue." />
-                            <MenuItem Header="S_top the project" Command="{Binding StopCommand}"
+                            <MenuItem Header="S_top the project…" Command="{Binding StopCommand}"
                                       ToolTip="Ask its running cards to hand over and stop, pause its duties and queue, and release their locks once they have stopped." />
                             <Separator />
-                            <MenuItem Header="_Close project" Command="{Binding CloseCommand}"
+                            <MenuItem Header="_Close project…" Command="{Binding CloseCommand}"
                                       ToolTip="Stop its cards after their handover, pause its duties and queue, and put it under Archived until you reopen it." />
-                            <MenuItem Header="_Archive project" Command="{Binding ArchiveCommand}"
+                            <MenuItem Header="_Archive project…" Command="{Binding ArchiveCommand}"
                                       ToolTip="As Close, and archive its cards too. project.md and its records stay where they are." />
                         </ContextMenu>
                     </Setter.Value>
@@ -167,30 +167,6 @@
         <!-- The strip's own band, recessed behind the tabs as Terminal's tab row is. -->
         <Border x:Name="TabRow" Background="{DynamicResource ProjectTabRowBrush}" Padding="16,4,16,0">
             <DockPanel LastChildFill="True">
-                <!--
-                    Back and Forward first, glyph and word, 32 high as a closed tab is (W25, W56; C2, D19). No key the window already
-                    uses: the menu bar's F E V W P D T H, the search bar's R and C.
-                -->
-                <Button x:Name="GoBackButton" DockPanel.Dock="Left" Command="{Binding GoBackCommand}" Style="{StaticResource CommandButton}"
-                        Margin="0,0,8,4" ToolTipService.ShowOnDisabled="True"
-                        ToolTip="Back to where you were (Alt+Left, or the mouse's back button)." AutomationProperties.Name="Back"
-                        AutomationProperties.AcceleratorKey="Alt+Left">
-                    <StackPanel Orientation="Horizontal">
-                        <controls:GlyphText Text="&#xE72B;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16" Margin="0,0,8,0"
-                                            VerticalAlignment="Center" />
-                        <AccessText Text="Bac_k" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button x:Name="GoForwardButton" DockPanel.Dock="Left" Command="{Binding GoForwardCommand}" Style="{StaticResource CommandButton}"
-                        Margin="0,0,12,4" ToolTipService.ShowOnDisabled="True"
-                        ToolTip="Forward again (Alt+Right, or the mouse's forward button)." AutomationProperties.Name="Forward"
-                        AutomationProperties.AcceleratorKey="Alt+Right">
-                    <StackPanel Orientation="Horizontal">
-                        <AccessText Text="Forw_ard" VerticalAlignment="Center" />
-                        <controls:GlyphText Text="&#xE72A;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16" Margin="8,0,0,0"
-                                            VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
                 <RepeatButton x:Name="ScrollLeft" DockPanel.Dock="Left" Style="{StaticResource ScrollTabs}" Content="&#xE76B;"
                               Click="OnScrollLeft" ToolTip="Scroll the tabs left" AutomationProperties.Name="Scroll the tabs left"
                               VerticalAlignment="Bottom" />

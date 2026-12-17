@@ -37,6 +37,6 @@ public sealed class WorkstreamsModule(StartupState startup)
         startup.GitHubStatus = new Theseus.Model.CiStatus.GitHubStatusClient(Theseus.App.Services.AppVersion.Current);
         startup.CiStatus = new CiStatusViewModel(startup.GitHubStatus) { Busy = shell.BusyLine.Begin };
         shell.CiStatus = startup.CiStatus;
-        shell.SyncPullRequests();
+        shell.RefreshInBackground();
     }
 }

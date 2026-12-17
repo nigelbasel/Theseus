@@ -62,7 +62,7 @@ public partial class TimeWindow : Window
 
         model.MeasuresChanged += OnMeasuresChanged;
         model.AskSavePath ??= AskSavePath;
-        model.SetClipboard ??= text => Clipboard.SetText(text);
+        model.SetClipboard ??= ClipboardText.TryCopy;
         BuildColumns();
     }
 

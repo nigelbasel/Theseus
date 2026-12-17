@@ -59,6 +59,28 @@ public class ProjectFolderWatcherTests
     }
 
     [Test]
+    public void TheFoldersWindowsReportsAfterAWrite_NameNoOtherProject()
+    {
+        _projects.Write("a-project/project.md", "# A project\n");
+        _projects.Write("b-project/project.md", "# B project\n");
+        _watcher.Watch(_projects.Folder);
+
+        _projects.Write("b-project/work/a-slug/plan.md", "# Plan\n");
+
+        // Windows reports each folder's new times up to about 600 ms later, a-project's among them.
+        Assert.That(_calls.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        while (_calls.Wait(TimeSpan.FromMilliseconds(1500)))
+        {
+        }
+
+        lock (_changes)
+        {
+            Assert.That(_changes.SelectMany(change => change.Projects ?? new HashSet<string> { "anywhere" }).Distinct(),
+                Is.EquivalentTo(new[] { "b-project" }));
+        }
+    }
+
+    [Test]
     public void AFileWrittenDeepInAProject_CallsBack()
     {
         _projects.Write("a-project/project.md", "# A project\n");

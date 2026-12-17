@@ -1,10 +1,10 @@
 namespace Theseus.Model.Projects.UseCases;
 
 /// <summary>
-/// The user accepted an objective's finished report: the criteria its <c>Delivers:</c> line names are ticked with the
-/// report as their evidence, and the objective's heading is marked Done once every one of its criteria is ticked.
+/// The user accepted a report: the criteria its <c>Delivers:</c> line names are ticked with the
+/// report as their evidence, and its objective's heading is marked Done once every one of its criteria is ticked.
 /// </summary>
-public sealed class AcceptFinishedReport
+public sealed class AcceptReport
 {
     private readonly Func<string, Func<string, string>, string> _write;
     private readonly TickDeliveredCriteria _ticks;
@@ -15,7 +15,7 @@ public sealed class AcceptFinishedReport
     /// <see cref="ProjectEditRefusedException"/> when it is refused.
     /// </param>
     /// <param name="events">Where criterion ticks are kept; null keeps none.</param>
-    public AcceptFinishedReport(Func<string, Func<string, string>, string> write, PieceEvents? events = null)
+    public AcceptReport(Func<string, Func<string, string>, string> write, PieceEvents? events = null)
     {
         _write = write;
         _ticks = new TickDeliveredCriteria(write, events);
@@ -27,7 +27,7 @@ public sealed class AcceptFinishedReport
     /// <param name="report">Where the report is.</param>
     /// <param name="text">The report's text.</param>
     /// <param name="acceptedOn">The day the user accepted it.</param>
-    public FinishedReportOutcome Accepted(string project, string objective, string report, string text, DateOnly acceptedOn)
+    public AcceptedReportOutcome Accepted(string project, string objective, string report, string text, DateOnly acceptedOn)
     {
         ArgumentNullException.ThrowIfNull(objective);
 
@@ -43,7 +43,7 @@ public sealed class AcceptFinishedReport
             return done ? MarkedDone(current, found) : current;
         });
 
-        return new FinishedReportOutcome(ticks, open, done);
+        return new AcceptedReportOutcome(ticks, open, done);
     }
 
     private static ProjectObjective Find(string project, string text, string number) =>

@@ -17,7 +17,7 @@ into its tab always works.
 One press of **Start** opens the tab. If a tab of the same name is already open with nothing running in it, the new
 tab opens anyway and the status bar says the older one is there, so you can close it.
 
-A card set to run **headless** (its menu's **Headless > Run mode**) starts with no tab. Its session runs inside its
+A card set to run **headless** (its menu's **Headless > Headless**) starts with no tab. Its session runs inside its
 budget, its latest output shows on the card, and **Headless > Output…** shows all it has written. **Open in a tab**
 ends the headless run and carries on the same conversation in a tab. Headless runs share a machine-wide limit; the
 status bar says how many are going and how many wait for a place. With **Project default**, a card takes its
@@ -119,7 +119,7 @@ the typing.
 | What happens | Why, and what to do |
 |---|---|
 | Nothing, and the hook is not registered | Nothing will be delivered. **Tools > Set up Theseus…** shows the exact entry and adds it if you agree; Theseus never writes your Claude Code settings otherwise. **Help > About** says whether the hook is registered. |
-| The card offers **Exit session** | Theseus could not type `/exit` into the session. Press it to try once more with the terminal in front, or close the session yourself. |
+| The card's menu offers **Exit session** | Theseus could not type `/exit` into the session. Press it to try once more with the terminal in front, or close the session yourself. |
 | A banner says stops are waiting to finish | Sessions were asked to stop before this Theseus opened and are still open. **Close them** finishes the stop; **Leave them running** drops it. |
 | Nothing, and the hook is registered | Hooks load when a session starts, so a session older than the hook does not have it. Restart that session. This is the usual answer. |
 | The session is sitting idle | Theseus types into its console to start the turn that carries the request. If it cannot reach that console, it brings the tab to the front so you can press Enter. |

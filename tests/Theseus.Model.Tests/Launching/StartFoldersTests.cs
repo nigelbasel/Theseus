@@ -168,6 +168,28 @@ public class StartFoldersTests
     }
 
     [Test]
+    public void ACardInAProject_StartsInItsWorkstreamFolderUnderTheProjectsBranches()
+    {
+        string first = Worktree(Path.Combine("project", "branches", "feature"), "one");
+        string second = Worktree(Path.Combine("project", "branches", "feature"), "two");
+
+        Workstream arranged = StartFolders.Arrange(Card(_records, first, second), _work, null, _projects).Workstream;
+
+        Assert.That(arranged.WorkingDirectory, Is.EqualTo(Path.Combine(_work, "project", "branches", "feature")));
+    }
+
+    [Test]
+    public void AResumeOfAProjectCard_RecordedUnderItsWorkstreamFolder_StartsThere()
+    {
+        string folder = Path.Combine(_work, "project", "branches", "feature");
+        string worktree = Worktree(Path.Combine("project", "branches", "feature"), "repo");
+
+        StartArrangement arranged = StartFolders.Arrange(Card(_records, worktree), _work, StartFolders.ProjectFolderName(folder), _projects);
+
+        Assert.That(arranged.Workstream.WorkingDirectory, Is.EqualTo(folder), "Claude Code finds a session by the folder it started in");
+    }
+
+    [Test]
     public void AResumeRecordedUnderTheWorkstreamFolder_StartsThere()
     {
         string worktree = Worktree("feature", "repo");

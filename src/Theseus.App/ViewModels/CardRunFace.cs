@@ -1,3 +1,4 @@
+using Theseus.Model.Stopping;
 using Theseus.Model.Domain;
 
 namespace Theseus.App.ViewModels;
@@ -70,6 +71,9 @@ public sealed class CardRunFace(Func<string> title) : ObservableObject
             Rebuild();
         }
     }
+
+    /// <summary>How far the stop under way has got, or null when none is: what its stopped project lists it by.</summary>
+    public StopStage? StopStage { get; set; }
 
     /// <summary>Where the stop under way has got to, in the spec's words (close-step AC 6).</summary>
     public string StopTooltip

@@ -5,8 +5,8 @@ using Theseus.Model.Trust;
 namespace Theseus.Model.Launching;
 
 /// <summary>
-/// Where a card with worktrees starts: in its workstream folder,
-/// <c>&lt;worktrees&gt;\&lt;slug&gt;</c>, the plain folder that holds its worktrees, with its records folder added. Claude Code
+/// Where a card with worktrees starts: in its workstream folder, such as <c>&lt;worktrees&gt;\&lt;slug&gt;</c> or
+/// <c>&lt;worktrees&gt;\&lt;project&gt;\branches\&lt;slug&gt;</c>, the plain folder that holds its worktrees, with its records folder added. Claude Code
 /// asks about an added folder unless it is trusted itself, and a worktree is keyed by its main clone, so adding worktrees
 /// made every card ask; a plain folder under the trusted worktrees folder is never asked about, nor are the repositories
 /// below it. A worktree is therefore never added. A resume stays in the folder its transcript was recorded under, because
@@ -68,13 +68,13 @@ public static class StartFolders
         return name.ToString();
     }
 
-    // The single workstream folder all the card's worktrees are in, when it is a plain folder that exists.
+    // The single workstream folder all the card's worktrees are in, when it is a plain folder below the worktrees folder.
     private static string? WorkstreamFolder(Workstream workstream, string worktreesFolder)
     {
         string root = Full(worktreesFolder);
         List<string> folders = workstream.AddDirectories
             .Select(Full)
-            .Select(folder => Path.GetDirectoryName(folder) is { } parent && string.Equals(Path.GetDirectoryName(parent), root, StringComparison.OrdinalIgnoreCase) ? parent : null)
+            .Select(folder => Path.GetDirectoryName(folder) is { } parent && Path.GetDirectoryName(parent) is { } above && Within(above, root) ? parent : null)
             .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();

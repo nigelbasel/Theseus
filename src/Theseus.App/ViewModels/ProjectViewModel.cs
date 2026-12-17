@@ -88,10 +88,6 @@ public sealed class ProjectViewModel : ObservableObject
 
     public ICommand MakeOverviewCommand => _makeOverview;
 
-    public bool IsMakingOverview => _overviewRequest is { } request && Actions.IsMakingOverview(request.File.Title);
-
-    public void OverviewMakingChanged() => RaiseEach(nameof(IsMakingOverview));
-
     public ICommand AskOverviewProseCommand => _askOverviewProse;
 
     internal OverviewRequest? OverviewRequest
@@ -115,9 +111,6 @@ public sealed class ProjectViewModel : ObservableObject
 
     public string FocusLeadToolTip { get; internal set; } = string.Empty;
 
-    public string FocusLeadIconToolTip => "Focus lead session (Ctrl+L): "
-        + (FocusLeadToolTip.Length == 0 ? "this project has no lead card" : char.ToLowerInvariant(FocusLeadToolTip[0]) + FocusLeadToolTip[1..]);
-
     public bool HasLead => LeadText.Length > 0;
 
     public ProjectStanding? Standing { get; internal set; }
@@ -126,11 +119,14 @@ public sealed class ProjectViewModel : ObservableObject
 
     public bool IsHeld => Standing is { IsHeld: true };
 
+    /// <summary>The project's cards not yet stopped, each with why and Stop now, while it is stopped or stopping.</summary>
+    public IReadOnlyList<UnstoppedCardViewModel> Unstopped { get; internal set; } = [];
+
+    public bool HasUnstopped => Unstopped.Count > 0;
+
     public ICommand? StartProjectCommand { get; internal set; }
 
     public string StartProjectLabel => IsHeld ? ProjectStanding.LetItRun : "Start the project";
-
-    public bool OffersStart => IsHeld || (HasLead && FocusLeadCommand?.CanExecute(null) != true && StartProjectCommand is not null);
 
     public ICommand? GoBackCommand => Actions.GoBack;
 

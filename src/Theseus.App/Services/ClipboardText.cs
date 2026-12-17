@@ -6,6 +6,8 @@ namespace Theseus.App.Services;
 /// <summary>Puts text on the clipboard, or says it could not.</summary>
 public static class ClipboardText
 {
+    public const string CouldNot = "Not copied: another program has the clipboard open. Try again.";
+
     /// <summary>
     /// Copies text, reporting failure rather than throwing. The clipboard is shared with every other
     /// application on the desktop and any of them can be holding it open at the moment we ask.

@@ -78,8 +78,9 @@ Source: `src/Theseus.Model/Locks/LockHttpApi.cs`.
 
 **R9. Nothing destructive happens at startup without asking.**
 A stop left half-finished is not completed silently on the next launch: it waits, naming the sessions, until
-the owner says.
-*Breaks if* launching the board can end or alter a session with no confirmation.
+the owner says. One exception, objective 4.27: a headless run left going when Theseus closed is ended at the next
+launch, once its process is known to be that run's by its id and start time.
+*Breaks if* launching the board can end or alter any other session with no confirmation.
 Source: `src/Theseus.App/ViewModels/ShellViewModel.cs`, `src/Theseus.App/MainWindow.xaml`.
 
 **R10. Do not be silent about state the user can see.**

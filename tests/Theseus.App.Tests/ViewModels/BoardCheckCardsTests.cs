@@ -127,7 +127,7 @@ public class BoardCheckCardsTests
 
         try
         {
-            new StepCheckStart(Cards(fixture, fixture.Board.Refresh, started), folder => new StepCheckRecords(folder))
+            new StepCheckStart(Cards(fixture, fixture.Board.Refresh, started), folder => new StepCheckRecords(folder), "The coding rules.")
                 .Run(Step with { RecordsFolder = records });
 
             Assert.Multiple(() =>

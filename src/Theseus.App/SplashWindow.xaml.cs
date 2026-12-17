@@ -23,6 +23,7 @@ public partial class SplashWindow : Window
     private void Redraw()
     {
         DoingText.Text = _progress.Line;
+        PlaceText.Text = _progress.Place;
         WaitingText.Text = _progress.Waiting;
         WaitingText.Visibility = _progress.Waiting.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }

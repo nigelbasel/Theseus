@@ -1,9 +1,10 @@
 // SessionStart hooks: put the method's standing rules, its branch conventions, its decide, record or park ladder and its
 // coding rules into the session, read from method/ so the rules are written once. Plain stdout is added to the session's
-// context; Claude Code caps each hook's output at 10,000 characters, measured hook by hook, so the rules are three hooks:
-// "standing" (the rules and the branch conventions), "ladder", and "coding" (method/coding-rules.md whole). The suite
-// checks each part fits. Where a rule came from stays in README.md only: a rule's closing citation in parentheses, and a
-// section's opening paragraph of history.
+// context; Claude Code caps each hook's output at 10,000 characters, measured hook by hook, so the rules are five hooks:
+// "standing" (the rules and the branch conventions), "ladder", "working" (working with the owner, changes and shared
+// machines), "coding" (method/coding-rules.md whole), and "theseus" (plugin/without-theseus.md: what to do instead of
+// each Theseus tool). The suite checks each part fits. Where a rule came from stays in README.md only: a rule's closing
+// citation in parentheses, and a section's opening paragraph of history.
 
 const fs = require('fs');
 const path = require('path');
@@ -42,6 +43,23 @@ function rules(part) {
             .trim() + '\n';
     }
 
+    if (part === 'working') {
+        return [
+            `# The agentic factory method (${version}): working with the owner, changes and shared machines`,
+            '',
+            withoutHistory(section(readme, 'Working with the owner')),
+            '',
+            withoutHistory(section(readme, 'Changes, checks and credentials')),
+            '',
+            withoutHistory(section(readme, 'Projects and shared machines')),
+            '',
+        ].join('\n');
+    }
+
+    if (part === 'theseus') {
+        return fs.readFileSync(path.join(root, 'plugin', 'without-theseus.md'), 'utf8').replace(/\r\n/g, '\n').trim() + '\n';
+    }
+
     if (part === 'ladder') {
         return [
             `# The agentic factory method (${version}): deciding without the owner`,
@@ -57,21 +75,12 @@ function rules(part) {
         'These rules hold in this session. The stage skills (/agentic-factory:research to review) say what each stage',
         'produces and what must be true before moving on.',
         '',
-        'Without the Theseus tools (no mcp__theseus__ tools in this session):',
-        '- record_decision: a dated row in the project file\'s Decisions table, by "<workstream> (default, for review)".',
-        '- ask_owner, set_waiting (park): the question, options and your recommendation in work/<slug>/questions.md, and',
-        '  "Waiting: owner: <what>" under the criterion it holds; carry on with what does not depend on it.',
-        '- report_back: write work/<slug>/REPORT.md (/agentic-factory:report), then stop.',
-        '- tick_criterion and the other project.md tools: edit by hand, in the shape method/project.md gives.',
-        '- accept_spec: only the owner\'s explicit words accepting the spec count; quote them in a dated Decisions row.',
-        '- a verifier card: /agentic-factory:verifier gives the command to start one in a fresh session.',
-        '',
         withoutHistory(section(readme, 'Rules that hold everywhere')),
         '',
         withoutHistory(section(readme, 'Branches, worktrees and merging')),
         '',
-        'The decide, record or park ladder and the coding rules are in this session too, from the plugin\'s other',
-        'session-start hooks.',
+        'The decide, record or park ladder, the rules for working with the owner, the coding rules, and what to do',
+        'without the Theseus tools are in this session too, from the plugin\'s other session-start hooks.',
         '',
     ].join('\n');
 }

@@ -52,6 +52,7 @@ public sealed partial class ShellViewModel
 
     /// <summary>Whether that mode was the owner's pick on a card's ▾ menu.</summary>
     private bool _heldForInputsChosenOnTheCard;
+    private bool _heldForInputsByOwner;
 
     /// <summary>Starts the held-back waiting cards anyway, without their inputs.</summary>
     public Command StartWithoutInputsCommand { get; }
@@ -104,6 +105,7 @@ public sealed partial class ShellViewModel
         Refresh)
     {
         IsProjectClosed = IsProjectClosed,
+        IsProjectStopped = project => new HeldCard(_settings.Read()).HoldsProject(project),
     };
 
     /// <summary>
@@ -165,15 +167,7 @@ public sealed partial class ShellViewModel
             return null;
         }
 
-        if (_stores.StopRequests.Waiting(step.SessionId) is null)
-        {
-            Ask(step);
-        }
-
-        if (step.Lifecycle == SessionLifecycle.Idle)
-        {
-            Wake(step, StopRouting.NudgeMarker);
-        }
+        AskAndWake(step);
 
         return null;
     }
@@ -182,7 +176,7 @@ public sealed partial class ShellViewModel
     private CardRunCommands RunCommands => _runCommands ??= new CardRunCommands(_settings, () => Board.ProjectCards, Runner,
         (question, verb) => ConfirmProjectCard?.Invoke(question, verb) == true,
         (title, label, initial) => AskText?.Invoke(title, label, initial),
-        (workstreams, trigger) => StartMany(workstreams, trigger: trigger),
+        (workstreams, trigger) => StartMany(workstreams, trigger: trigger, byOwner: true),
         keys => BeginStop(StepsFor(Board.CardsOf(keys))))
     {
         StopProject = project => Stopper.Stop(project.OnBoard),
@@ -210,7 +204,7 @@ public sealed partial class ShellViewModel
 
         if (RunCommands.Allowed(targets, "Start"))
         {
-            StartMany([.. targets.Select(target => target.Workstream)], startMode: mode, chosenOnTheCard: true, trigger: trigger);
+            StartMany([.. targets.Select(target => target.Workstream)], startMode: mode, chosenOnTheCard: true, trigger: trigger, byOwner: true);
         }
     }
 
@@ -392,7 +386,7 @@ public sealed partial class ShellViewModel
     /// </summary>
     private static readonly TimeSpan StopRequestLife = TimeSpan.FromHours(4);
 
-    private void BeginStop(IReadOnlyList<StopStep> steps, bool keepQueued = false)
+    private void BeginStop(IReadOnlyList<StopStep> steps, bool keepQueued = false, bool cutShortWaits = false)
     {
         // A stop asked for alongside another action, as Clear up verifiers… asks, leaves that action's queued steps alone.
         if (!keepQueued)
@@ -438,7 +432,7 @@ public sealed partial class ShellViewModel
 
             bool alreadyDelivered = StillHandingOver(step);
 
-            switch (StopRouting.For(step.Lifecycle, installed, alreadyAsked, alreadyDelivered))
+            switch (StopRouting.For(step.Lifecycle, installed, alreadyAsked, alreadyDelivered, cutShortWaits))
             {
                 case StopRoute.AlreadyDelivered:
                     TheseusLog.Information(
@@ -471,7 +465,7 @@ public sealed partial class ShellViewModel
 
                 case StopRoute.Interrupt:
                 case StopRoute.Nudge:
-                    bool cutIn = StopRouting.For(step.Lifecycle, installed, alreadyAsked) == StopRoute.Interrupt;
+                    bool cutIn = StopRouting.For(step.Lifecycle, installed, alreadyAsked, cutShortAWait: cutShortWaits) == StopRoute.Interrupt;
 
                     Ask(step);
 
@@ -484,7 +478,7 @@ public sealed partial class ShellViewModel
 
                     TheseusLog.Information(
                         cutIn
-                            ? "Interrupted {Workstream}, which had been asked once and was still working: {Outcome}"
+                            ? "Interrupted {Workstream}, which was still working after being asked, or waiting on its user when its project stopped: {Outcome}"
                             : "Nudged {Workstream}, which was idle and would otherwise never take another turn: {Outcome}",
                         step.WorkstreamKey, nudge);
 
@@ -530,97 +524,43 @@ public sealed partial class ShellViewModel
 
         // The refresh runs the close step, so a session already handed over and quiet is closed on this press.
         Refresh();
-        Notice = SecondPressNotice.For(stuck, Describe(asked, waiting, unreached, blocked, interrupted, underway, heldBack),
+        Notice = SecondPressNotice.For(stuck, new StopsInMotion(asked, waiting, unreached, blocked, interrupted, underway, heldBack).Text,
             othersDescribed: stuck.Count < steps.Count, TimeZoneInfo.Local);
-    }
-
-    /// <summary>
-    /// What was actually set in motion. A session that has been asked has not yet been told: the
-    /// request waits until its next turn ends, so saying it has stopped would be ahead of the facts.
-    /// </summary>
-    private static string Describe(int asked, int waiting, int unreached, int blocked, int interrupted, int underway = 0,
-        int heldBack = 0)
-    {
-        if (asked == 0 && unreached == 0 && blocked == 0 && interrupted == 0 && underway == 0 && heldBack == 0)
-        {
-            return "Nothing to stop.";
-        }
-
-        List<string> said = new List<string>();
-
-        if (heldBack > 0)
-        {
-            said.Add(heldBack == 1
-                ? "That stop was held back when the board opened. Close them finishes it, with every other held-back stop."
-                : $"{heldBack} of these stops were held back when the board opened. Close them finishes every held-back stop.");
-        }
-
-        if (underway == 1)
-        {
-            said.Add("That session already has its stop and is finishing it; it closes once it has handed over and gone quiet.");
-        }
-        else if (underway > 1)
-        {
-            said.Add($"{underway} sessions already have their stops and are finishing them; each closes once it has handed over and gone quiet.");
-        }
-
-        if (interrupted == 1)
-        {
-            said.Add("One session was interrupted mid-turn and handed the request.");
-        }
-        else if (interrupted > 1)
-        {
-            said.Add($"{interrupted} sessions were interrupted mid-turn and handed the request.");
-        }
-
-        if (asked == 1)
-        {
-            said.Add("One session will be asked to write its handoff and exit when its turn ends.");
-        }
-        else if (asked > 1)
-        {
-            said.Add($"{asked} sessions will be asked to write their handoffs and exit as their turns end.");
-        }
-
-        if (waiting > 0)
-        {
-            said.Add($"{waiting} of them is waiting on you first, and is now in front.");
-        }
-
-        if (unreached > 0)
-        {
-            said.Add($"{unreached} idle session(s) could not be typed into, so nothing has started their "
-                     + "turn. The request is written and waiting: open the tab and press Enter.");
-        }
-
-        if (blocked > 0)
-        {
-            said.Add($"{blocked} idle session(s) are in a terminal running as administrator, which Windows "
-                     + "will not let Theseus type into. The request is written: open the tab and press Enter.");
-        }
-
-        return string.Join(" ", said);
     }
 
     private void Ask(StopStep step)
     {
-        _stores.StopRequests.Write(new PendingStopRequest(
-            step.SessionId,
-            step.WorkstreamKey,
-            step.Title,
-            step.Text,
-            _clock.UtcNow,
-            _clock.UtcNow.Add(StopRequestLife))
-        {
-            HandoffPath = step.HandoffPath,
-        }, Sessions.Find(step.SessionId)?.StartedUtc);
+        StopAsking.Write(step, Sessions.Find(step.SessionId)?.StartedUtc);
+        Asked([step]);
+    }
 
-        TheseusLog.Information("Asked {Workstream} ({SessionId}) to stop", step.WorkstreamKey, step.SessionId);
+    private StopAsking StopAsking => new(_stores.StopRequests, () => _clock.UtcNow, StopRequestLife, ReadShown,
+        step => Wake(step, StopRouting.NudgeMarker), Asked);
+
+    private void Asked(IReadOnlyList<StopStep> steps)
+    {
+        foreach (StopStep step in steps)
+        {
+            TheseusLog.Information("Asked {Workstream} ({SessionId}) to stop", step.WorkstreamKey, step.SessionId);
+        }
 
         // Only a stop delivered before the board opened is held back; one asked for now runs its course.
-        if (_unconfirmed.Remove(step.SessionId))
+        if (steps.Count(step => _unconfirmed.Remove(step.SessionId)) > 0)
         {
             StopsChanged();
+        }
+    }
+
+    private void AskAndWake(StopStep step)
+    {
+        if (_stores.StopRequests.Waiting(step.SessionId) is null)
+        {
+            Ask(step);
+        }
+
+        if (step.Lifecycle == SessionLifecycle.Idle)
+        {
+            Wake(step, StopRouting.NudgeMarker);
         }
     }
 
@@ -1067,6 +1007,7 @@ public sealed partial class ShellViewModel
             StopView? view = StopViewOf(card, unread[session].FirstOrDefault(), handed[session].FirstOrDefault());
 
             card.Run.IsStopping = view?.State is not null;
+            card.Run.StopStage = view?.State?.Stage;
             card.Run.StopAskedUtc = hold.StopAskedAt(card.Workstream, card.IsLive, card.Run.IsStopping, card.Run.StopAskedUtc, _clock.UtcNow);
             card.Run.StopTooltip = view is null ? string.Empty : StopStageText.For(view, TimeZoneInfo.Local);
             card.CanCloseNow = view?.CanCloseNow == true;
@@ -1232,7 +1173,8 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void StartMany(IReadOnlyList<Workstream> workstreams,
         StartMode? startMode = null, bool evenIfWaiting = false, bool chosenOnTheCard = false, bool explain = true,
-        [System.Runtime.CompilerServices.CallerMemberName] string trigger = "", bool worktreesInPlace = false)
+        [System.Runtime.CompilerServices.CallerMemberName] string trigger = "", bool worktreesInPlace = false,
+        bool byOwner = false)
     {
         // Which gesture asked, recorded before anything can go wrong with it. There are four callers
         // — a card's own button, Start selected, Start without inputs, and creating a workstream — and
@@ -1248,14 +1190,13 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        // A closed project starts nothing until the owner reopens it, whoever asks: a duty, a check, a session or a press.
-        TheseusSettings settingsNow = _settings.Read();
+        StartsHeldBack held = new StartsHeldBack(_settings.Read(), workstreams, byOwner, ProjectTitle);
 
-        if (workstreams.Where(workstream => ProjectClosures.Holds(settingsNow, workstream)).ToList() is { Count: > 0 } held)
+        if (held.Said is { } said)
         {
-            TheseusLog.Information("{Trigger}: not started, their project is closed: {Keys}", trigger, string.Join(", ", held.Select(workstream => workstream.Key)));
-            Warn($"Not started: {string.Join(", ", held.Select(workstream => workstream.Title))}. Its project is closed: reopen it from Archived on the board first.");
-            workstreams = [.. workstreams.Except(held)];
+            TheseusLog.Information("{Trigger}: not started, their project is closed or stopped: {Keys}", trigger, string.Join(", ", held.Held.Select(workstream => workstream.Key)));
+            Warn(said);
+            workstreams = held.Free;
 
             if (workstreams.Count == 0)
             {
@@ -1307,7 +1248,7 @@ public sealed partial class ShellViewModel
         {
             _heldForInputs = waiting;
             _heldForInputsMode = startMode;
-            _heldForInputsChosenOnTheCard = chosenOnTheCard;
+            (_heldForInputsChosenOnTheCard, _heldForInputsByOwner) = (chosenOnTheCard, byOwner);
             InputsChanged();
 
             workstreams = [.. workstreams.Except(waiting)];
@@ -1319,7 +1260,7 @@ public sealed partial class ShellViewModel
         }
 
         WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say, Warn,
-            (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain, worktreesInPlace));
+            (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain, worktreesInPlace, byOwner));
     }
 
     private bool IsStarting(string key) => _launcher.InFlight.IsInFlight(key) || WorktreeStarts.IsMaking(key) || CardStarts.IsStarting(key);
@@ -1327,8 +1268,16 @@ public sealed partial class ShellViewModel
     public void ShowStarting(string key) => Board.Card(key)?.Run.IsLaunchInFlight = IsStarting(key);
 
     private void LaunchPrepared(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> preparations,
-        StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain, bool inPlace)
+        StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain, bool inPlace, bool byOwner)
     {
+        // Again at launch: the project may have been stopped while its worktrees were being prepared.
+        if (new StartsHeldBack(_settings.Read(), workstreams, byOwner, ProjectTitle) is { Said: { } stoppedMeanwhile } recheck)
+        {
+            Warn(stoppedMeanwhile);
+            preparations = [.. workstreams.Zip(preparations).Where(pair => recheck.Free.Contains(pair.First)).Select(pair => pair.Second)];
+            workstreams = recheck.Free;
+        }
+
         IReadOnlyList<Workstream> withOldTabs = Abandoned(workstreams);
 
         List<string> started = new List<string>();
@@ -1403,7 +1352,7 @@ public sealed partial class ShellViewModel
 
             if (explain)
             {
-                ExplainBlocked(blocks, startMode, evenIfWaiting, chosenOnTheCard);
+                ExplainBlocked(blocks, startMode, evenIfWaiting, chosenOnTheCard, byOwner);
             }
         });
     }
@@ -1461,7 +1410,7 @@ public sealed partial class ShellViewModel
     // A start a breaker or limit refused says so at once where it was pressed, with what clears it: a log Warning
     // alone looks like "Start again did not do anything".
     private void ExplainBlocked(IReadOnlyList<(StartBlock Block, Workstream Asked)> blocks, StartMode? startMode, bool evenIfWaiting,
-        bool chosenOnTheCard)
+        bool chosenOnTheCard, bool byOwner)
     {
         if (RefusedStart.For([.. blocks.Select(blocked => blocked.Block)]) is not { } refused)
         {
@@ -1487,7 +1436,7 @@ public sealed partial class ShellViewModel
                     : null)
                 .OfType<Workstream>()
                 .ToList();
-            StartMany(again, startMode, evenIfWaiting, chosenOnTheCard, trigger: "ResetBreakerAndStart");
+            StartMany(again, startMode, evenIfWaiting, chosenOnTheCard, trigger: "ResetBreakerAndStart", byOwner: byOwner);
         }
     }
 
