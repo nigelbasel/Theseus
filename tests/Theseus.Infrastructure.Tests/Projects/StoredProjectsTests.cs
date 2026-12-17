@@ -367,6 +367,22 @@ public sealed class StoredProjectsTests
     }
 
     [Test]
+    public void AnImportThatThrows_IsTriedAgainOnlyOnceTheFileChanges()
+    {
+        CountedImport import = new(new FailsFor(Shop, new ProjectFileImport(Copies, () => _now)));
+        IProjectRepository repository = Repository();
+        StoredProjects projects = new(repository, new ProjectIntake(repository, import), new ProjectFileExport(Copies, () => _now), () => _now);
+
+        Read(projects);
+        Read(projects);
+        int unchanged = import.Imports;
+        File.WriteAllText(FilePath, Text(" (Next)"));
+        Read(projects);
+
+        Assert.That((unchanged, import.Imports), Is.EqualTo((1, 2)));
+    }
+
+    [Test]
     public void AReadingTakenBeforeACardCameToWork_IsStillCurrent()
     {
         StoredProjects projects = Projects();

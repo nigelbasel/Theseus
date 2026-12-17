@@ -1235,29 +1235,38 @@ sequenceDiagram
     actor User
     participant View as ProjectViewModel
     participant Shell as ShellViewModel
+    participant Bg as ProjectChangesInBackground
+    participant Writes as ProjectFileWrites
     participant Repo as StoredProjects
     participant Proj as Project
     participant Reads as BackgroundProjectReads
     User->>View: tick a criterion, add an objective or a row
     View->>Shell: EditProject(project, change, done)
-    Shell->>Repo: Change(reading, change)
+    Shell->>Bg: Change(project, change, changed, failed)
+    Bg-->>User: the window is free again, the busy line says Saving
+    Bg->>Writes: Write(reading, change), on a worker thread
+    Writes->>Repo: Change(latest reading, change)
     Repo->>Proj: change
     alt made and saved
         Repo->>Repo: write project.md out
-        Repo-->>Shell: the project as it is now
+        Bg->>Shell: on the window's thread: show the reading as written
         Shell->>Reads: Replace(reading)
-        Shell->>User: Notice(done)
+        Shell->>User: Notice(done), then what follows the change
     else refused, or not saved
-        Repo-->>Shell: ProjectEditRefusedException
-        Shell->>User: Warn(project, why)
+        Repo-->>Bg: ProjectEditRefusedException
+        Bg->>Shell: on the window's thread: failed(why)
+        Shell->>User: Warn(project, why), and the view drawn again
     end
 ```
 
-Every write, from the user or from a session, goes through one writer, `ProjectFileWrites`, which makes them one at a
-time. Until the board's reading shows a write, the writer gives the reading as written, so a second edit is checked
-against the plan as just changed and a tool's next call sees it. The user's edits run on the window's thread and replace
-the reading at once. A session's edits run on the tool's own thread, so a slow disk holds the tool and not the window,
-and the window replaces the reading once it is free.
+Every write, from the user or from a session, goes through one writer, `ProjectFileWrites`, which makes each project's
+writes one at a time; writes to two projects never wait for each other. Until the board's reading shows a write, the
+writer gives the reading as written, so a second edit is checked against the plan as just changed and a tool's next
+call sees it. Neither kind of edit runs on the window's thread. The user's edits run on a worker thread, and what
+follows (the notice, a card put in the project, the cleared-up cards put back) runs on the window's thread once the
+change is saved. A session's edits run on the tool's own thread, so a slow disk holds the tool and not the window, and
+the window replaces the reading once it is free. Starting a project and Convert to project add their first row the same
+way, and so does accepting a report, which ticks what it delivered.
 
 ### A session ticks a criterion
 
@@ -1297,7 +1306,7 @@ sequenceDiagram
 ```
 
 Sessions never write the plan by hand: they call a tool, and the tool writes through the same path as the
-user, one write at a time. The writes wait for each other and never for a reader: `Latest` takes only the short lock
+user, one write at a time for each project. The writes wait for each other and never for a reader: `Latest` takes only the short lock
 over the readings as written, so the window's thread never waits for a write on a slow disk. A criterion's text must match the plan's, so a session cannot tick the wrong
 one after it has moved.
 

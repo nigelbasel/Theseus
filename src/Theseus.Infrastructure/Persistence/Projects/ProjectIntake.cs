@@ -56,19 +56,27 @@ public sealed class ProjectIntake(IProjectRepository projects, IProjectImport im
     {
         // Listed first, so a move that is stopped part way is taken up again under the same id.
         PutIf(projects.List().All(each => each.Id != project.Id), project with { NotMoved = "it was being brought in" });
-        ImportedProject imported = import.Import(project.Home, project.Id);
+        (DateTime Written, long Length)? tried = Stamp(project.Home);
 
-        if (imported.Project is { } brought && !projects.Save(brought))
+        try
         {
-            throw new ProjectEditRefusedException($"{brought.Name} could not be saved");
+            ImportedProject imported = import.Import(project.Home, project.Id);
+
+            if (imported.Project is { } brought && !projects.Save(brought))
+            {
+                throw new ProjectEditRefusedException($"{brought.Name} could not be saved");
+            }
+
+            ListedProject result = project with { NotMoved = imported.Reason };
+            PutIf(!projects.List().Contains(result), result);
+
+            return result;
         }
-
-        ListedProject result = project with { NotMoved = imported.Reason };
-        _triedAt[project.Home] = Stamp(project.Home);
-
-        PutIf(!projects.List().Contains(result), result);
-
-        return result;
+        finally
+        {
+            // However it ended, the same file is not brought in again until it changes.
+            _triedAt[project.Home] = tried;
+        }
     }
 
     private void PutIf(bool isWanted, ListedProject project)

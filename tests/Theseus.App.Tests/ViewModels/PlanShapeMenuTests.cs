@@ -180,12 +180,7 @@ public sealed class PlanShapeMenuTests
                 new Phase("p2", 2, "Grow") { Objectives = [new Theseus.Model.Projects.Objective("o3", "2.1", "Lessons")] },
             ],
         });
-        ProjectViewEdits edits = ProjectViewFileEdits.For("p", (_, edit, _) =>
-            {
-                edit(written);
-
-                return true;
-            }, () => null, (_, _, _) => "a reason", () => { }, choose: (_, _, _) => 3, fileOf: () => File,
+        ProjectViewEdits edits = ProjectViewFileEdits.For("p", (_, edit, _, _) => edit(written), () => null, (_, _, _) => "a reason", () => { }, choose: (_, _, _) => 3, fileOf: () => File,
             today: () => new DateOnly(2026, 12, 15));
 
         edits.ShapeItems!(File.Objectives[1]).Single(item => item.Label == "Move objective…").Command.Execute(null);

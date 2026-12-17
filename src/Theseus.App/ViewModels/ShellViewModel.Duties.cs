@@ -427,15 +427,9 @@ public sealed partial class ShellViewModel
                 continue;
             }
 
-            try
-            {
-                ChangeProject(reading.Name, plan => plan.SetDuties(byObjective));
-                TheseusLog.Information("Wrote the duty lines of {Project}", reading.Name);
-            }
-            catch (ProjectEditRefusedException refused)
-            {
-                TheseusLog.Information("The duty lines of {Project} were not written now: {Why}", reading.Name, refused.Message);
-            }
+            ChangeInBackground(reading.Name, plan => plan.SetDuties(byObjective),
+                () => TheseusLog.Information("Wrote the duty lines of {Project}", reading.Name),
+                exception => TheseusLog.Information("The duty lines of {Project} were not written now: {Why}", reading.Name, exception.Message));
         }
     }
 
