@@ -20,7 +20,16 @@ public sealed class StartupState
     /// <summary>The start-up timer's name for the whole start.</summary>
     public const string StartUp = "Start-up";
 
+    public const string PreparingLauncher = "Preparing the session launcher…";
+
+    public const string ReadingSettings = "Reading your settings…";
+
+    public const string BuildingBoard = "Building the board…";
+
+    public const string OpeningBoard = "Opening the board…";
+
     private StartupSplash? _splash;
+    private StartupHistory? _history;
 
     /// <summary>Creates the context of one start.</summary>
     /// <param name="app">The running application, or null when only the object graph is built, as in a test.</param>
@@ -81,29 +90,42 @@ public sealed class StartupState
         app.DispatcherUnhandledException += (_, args) =>
         {
             TheseusLog.Error(args.Exception, "An unhandled exception reached the dispatcher");
-            args.Handled = false;
+            args.Handled = new UnhandledError(args.Exception).IsInSelectingText;
         };
         Running = true;
     }
 
     /// <summary>What start-up is doing, as the splash screen says it.</summary>
-    public StartupProgress Progress { get; } = new(TimeProvider.System);
+    public StartupProgress Progress { get; } = new(TimeProvider.System, [PreparingLauncher, ReadingSettings, BuildingBoard, OpeningBoard]);
 
-    /// <summary>Shows the splash screen, once this copy knows it is the one that starts; it stays until the board is first drawn.</summary>
-    public void ShowSplash() => _splash = new StartupSplash(Progress);
+    /// <summary>Shows the splash screen, once this copy knows it is the one that starts; it stays until the window is first drawn.</summary>
+    public void ShowSplash()
+    {
+        StartupHistory history = new(new JsonLinesLog<StartupTimes>(Files.Claim("start-times.jsonl")));
+        _history = history;
+        Task.Run(() => Progress.Usual = history.Usual());
+        _splash = new StartupSplash(Progress);
+    }
 
-    /// <summary>Says on the splash screen what start-up does next, and logs it.</summary>
+    /// <summary>Says on the splash screen, while it shows, what start-up does next, and logs it.</summary>
     public void Doing(string what)
     {
         Progress.Doing(what);
         TheseusLog.Debug("Start-up: {Doing}", what);
     }
 
-    /// <summary>Closes the splash screen, once the board is drawn or the start has failed.</summary>
+    /// <summary>Closes the splash screen, once the window is drawn or the start has failed.</summary>
     public void CloseSplash()
     {
         _splash?.Close();
         _splash = null;
+    }
+
+    public void Drawn()
+    {
+        CloseSplash();
+        StartupTimes times = Progress.End();
+        Task.Run(() => _history?.Add(times));
     }
 
     /// <summary>Whether this copy goes on to build the board, rather than having served a taskbar request or given way.</summary>

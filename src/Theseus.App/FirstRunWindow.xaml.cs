@@ -91,6 +91,31 @@ public partial class FirstRunWindow : Window
         return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
     }
 
+    private void OnChangeMethodMarketplace(object sender, RoutedEventArgs e)
+    {
+        if (Setup?.MethodPlugin is { } plugin
+            && Ask("Method marketplace", "The marketplace your team publishes its method from, such as owner/repo or a git URL. Leave empty for Theseus's own.", plugin.Marketplace) is { } marketplace)
+        {
+            plugin.Marketplace = marketplace;
+        }
+    }
+
+    private void OnChangeMethodPlugin(object sender, RoutedEventArgs e)
+    {
+        if (Setup?.MethodPlugin is { } plugin
+            && Ask("Method plugin", "The method plugin's name in that marketplace. Leave empty for agentic-factory.", plugin.Plugin) is { } name)
+        {
+            plugin.Plugin = name;
+        }
+    }
+
+    private string? Ask(string title, string label, string current)
+    {
+        TextPromptWindow ask = new(title, label, current) { Owner = this, AllowsEmpty = true, ActionLabel = "_Save" };
+
+        return ask.ShowDialog() == true ? ask.Text : null;
+    }
+
     private void OnLink(object sender, RequestNavigateEventArgs e)
     {
         Theseus.App.Markdown.MarkdownRenderer.Follow(e.Uri);

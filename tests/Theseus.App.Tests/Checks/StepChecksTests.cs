@@ -174,7 +174,7 @@ public class StepChecksTests
 
     private StepChecks Checks(ICheckCards cards, string? code = @"C:\work\login\app", string? hold = null) =>
         new(key => key == "builder" ? new CheckStepFacts("builder", "Login", "login", _records, "main", string.Empty, DateTimeOffset.UnixEpoch) : null,
-            _ => hold, _ => string.Empty, _book, cards, _ => code, _scratch, _log, _window, _batch);
+            _ => hold, _ => string.Empty, _book, cards, _ => code, _scratch, _log, _window, _batch, () => "The coding rules.");
 
     private sealed class QueuedWindow : IWindowThread
     {

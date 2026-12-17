@@ -173,6 +173,24 @@
             <Setter Property="Padding" Value="8,0" />
         </Style>
 
+        <!-- A view's button, pressed while that view is shown, as the selected item of a navigation bar is. -->
+        <Style x:Key="BoardViewTool" TargetType="Button" BasedOn="{StaticResource LabelledTool}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBoardShown}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    <Setter Property="AutomationProperties.ItemStatus" Value="Shown" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AllProjectsViewTool" TargetType="Button" BasedOn="{StaticResource LabelledTool}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsAllProjectsOpen}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    <Setter Property="AutomationProperties.ItemStatus" Value="Shown" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- The name beside a toolbar icon: the UI font, since the button's own font is the icon font. -->
         <Style x:Key="ToolLabel" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
@@ -274,16 +292,6 @@
 
         <!-- Focus brings a session's window forward; while the card has none, it says so on hover, disabled (W13, G157). -->
         <Style x:Key="FocusCardIcon" TargetType="Button" BasedOn="{StaticResource CardIcon}">
-            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-            <Setter Property="ToolTip" Value="Focus: bring the session's window forward." />
-            <Style.Triggers>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="ToolTip" Value="No session to bring forward: it opens when the card is started." />
-                    <Setter Property="AutomationProperties.HelpText" Value="No session to bring forward: it opens when the card is started." />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="FocusCardButton" TargetType="Button" BasedOn="{StaticResource CommandButton}">
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             <Setter Property="ToolTip" Value="Focus: bring the session's window forward." />
             <Style.Triggers>
@@ -506,6 +514,19 @@
         <ContextMenu x:Key="CardMenu" x:Shared="False" Opened="OnCardMenuOpened"
                      FontFamily="{x:Static SystemFonts.MessageFontFamily}"
                      DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <!--
+                A right-click menu leaves out what does not apply rather than greying it; the Workstream menu keeps every
+                command, greyed with its reason (W33).
+            -->
+            <ContextMenu.Resources>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                    <Style.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </ContextMenu.Resources>
             <MenuItem Header="P_roperties" InputGestureText="Alt+Enter" FontWeight="SemiBold"
                       Command="{Binding PropertiesCommand}"
                       ToolTip="Rename it, edit its setup, its Jira keys, its links, or delete it." />
@@ -522,6 +543,7 @@
                       ToolTip="{x:Static launching:StartModeChoice.FreshTooltip}"
                       Visibility="{Binding IsLive, Converter={StaticResource NotBoolToVisibility}}" />
             <Separator Visibility="{Binding IsLive, Converter={StaticResource NotBoolToVisibility}}" />
+            <MenuItem Header="_Stop" Command="{Binding StopCommand}" ToolTip="Ask this session to write a handoff and exit when its turn ends." />
             <MenuItem Header="_Pause" Command="{Binding MenuPauseCommand}" ToolTip="{Binding PauseTooltip}"
                       Visibility="{Binding IsPaused, Converter={StaticResource NotBoolToVisibility}}">
                 <MenuItem.Icon><controls:GlyphText Text="&#xE769;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
@@ -539,25 +561,28 @@
             <MenuItem Header="Unbloc_k" Command="{Binding ToggleBlockedCommand}"
                       ToolTip="Take the blocked mark off. The card keeps its stage."
                       Visibility="{Binding IsBlocked, Converter={StaticResource BoolToVisibility}}" />
+            <MenuItem Header="Archi_ve" Command="{Binding ArchiveCommand}" ToolTip="{Binding ArchiveTooltip}"
+                      Visibility="{Binding IsArchived, Converter={StaticResource NotBoolToVisibility}}" />
+            <MenuItem Header="Brin_g back" Command="{Binding ArchiveCommand}" ToolTip="Restore this workstream to the board."
+                      Visibility="{Binding IsArchived, Converter={StaticResource BoolToVisibility}}" />
             <MenuItem Header="Reopen to_morrow" IsChecked="{Binding ReopenTomorrow, Mode=OneWay}"
                       Command="{Binding ToggleReopenTomorrowCommand}"
                       ToolTip="Include this workstream when the whole board is started." />
             <Separator />
             <!-- Headless runs: how the card runs, its output, a tab on its conversation, and its breaker. -->
-            <MenuItem Header="Headle_ss" ToolTip="How this card runs, its headless run's output, a tab on its conversation, and resuming it after failing runs.">
-                <MenuItem Header="Run _mode" ToolTip="Whether this card's session opens in a tab or runs headless, with no tab.">
-                    <MenuItem Header="_Tab" IsChecked="{Binding RunsInTabByChoice, Mode=OneWay}"
-                              Command="{Binding RunInTabCommand}" ToolTip="Open its session in a Windows Terminal tab, for work you are watching." />
-                    <MenuItem Header="_Headless" IsChecked="{Binding RunsHeadlessByChoice, Mode=OneWay}"
-                              Command="{Binding RunHeadlessCommand}"
-                              ToolTip="Run its session with no tab, inside its budget; its output is on the card and under Output…." />
-                    <MenuItem Header="_Project default" IsChecked="{Binding RunsByDefault, Mode=OneWay}"
-                              Command="{Binding RunByDefaultCommand}"
-                              ToolTip="Take its project's run mode; with none, verifiers and scenario writers run headless and the rest in a tab." />
-                </MenuItem>
+            <MenuItem Header="_Headless" ToolTip="How this card runs, its headless run's output, a tab on its conversation, and resuming it after failing runs.">
+                <MenuItem Header="_Tab" IsChecked="{Binding RunsInTabByChoice, Mode=OneWay}"
+                          Command="{Binding RunInTabCommand}" ToolTip="Open its session in a Windows Terminal tab, for work you are watching." />
+                <MenuItem Header="_Headless" IsChecked="{Binding RunsHeadlessByChoice, Mode=OneWay}"
+                          Command="{Binding RunHeadlessCommand}"
+                          ToolTip="Run its session with no tab, inside its budget; its output is on the card and under Output…." />
+                <MenuItem Header="_Project default" IsChecked="{Binding RunsByDefault, Mode=OneWay}"
+                          Command="{Binding RunByDefaultCommand}"
+                          ToolTip="Take its project's run mode; with none, verifiers and scenario writers run headless and the rest in a tab." />
+                <Separator />
                 <MenuItem Header="Outp_ut…" Command="{Binding ShowOutputCommand}" ToolTipService.ShowOnDisabled="True"
                           ToolTip="What its headless run has written, followed while it goes." />
-                <MenuItem Header="Open in a _tab" Command="{Binding OpenInTabCommand}" ToolTipService.ShowOnDisabled="True"
+                <MenuItem Header="Open in a ta_b" Command="{Binding OpenInTabCommand}" ToolTipService.ShowOnDisabled="True"
                           ToolTip="End its headless run now and resume the same conversation in a tab. The card runs in a tab from then on." />
                 <MenuItem Header="_Resume after failing runs" Command="{Binding ResetBreakerCommand}" ToolTipService.ShowOnDisabled="True"
                           ToolTip="Unpause it, if Theseus paused it after failing runs, and start its count of failed runs again." />
@@ -576,7 +601,7 @@
                       ToolTip="{Binding VerifyToolTip}">
                 <MenuItem.Header>
                     <StackPanel>
-                        <AccessText Text="Independent c_heck…" />
+                        <AccessText Text="Independent _check…" />
                         <TextBlock Text="{Binding VerifyOffReason}" Style="{StaticResource MenuReasonLine}"
                                    Visibility="{Binding VerifyOffReason, Converter={StaticResource NotEmptyToVisibility}}" />
                     </StackPanel>
@@ -587,7 +612,7 @@
                       ToolTip="Add this card to a project: a row naming it under one of the project's objectives in its project.md. Needs a projects folder; not for a card already in a project." />
             <MenuItem Header="R_emove from project" Command="{Binding RemoveFromProjectCommand}" ToolTipService.ShowOnDisabled="True"
                       ToolTip="Take this card's rows out of its project's project.md. Its records in the project's work folder are kept." />
-            <MenuItem Header="_Convert to project…" Command="{Binding ConvertToProjectCommand}" ToolTipService.ShowOnDisabled="True"
+            <MenuItem Header="Convert to pro_ject…" Command="{Binding ConvertToProjectCommand}" ToolTipService.ShowOnDisabled="True"
                       ToolTip="Start a new project with this card as its first workstream, and its handoff as the project's first record." />
         </ContextMenu>
 
@@ -1095,9 +1120,8 @@
                         </WrapPanel>
 
                         <!--
-                            Icons, as media and transport controls are everywhere:
-                            play starts or restarts, stop asks the session to hand over and exit,
-                            pause stops it and marks the card paused. Each tooltip says what it does.
+                            One main button, Start or Focus, and More: Stop, Pause and Archive are on the toolbar for the
+                            selected cards and on More for this one.
                         -->
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="-4,4,0,0">
                             <Button Style="{StaticResource CardIcon}" Content="&#xE768;" Margin="0,0,4,0"
@@ -1105,14 +1129,8 @@
                                     Visibility="{Binding Run.ShowStart, Converter={StaticResource BoolToVisibility}}"
                                     Command="{Binding DataContext.StartCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     CommandParameter="{Binding}" />
-                            <Button Style="{StaticResource CardIcon}" Content="&#xE71A;" Margin="0,0,4,0"
-                                    ToolTip="Stop: ask this session to write a handoff and exit when its turn ends."
-                                    AutomationProperties.Name="Stop"
-                                    Visibility="{Binding Run.ShowStop, Converter={StaticResource BoolToVisibility}}"
-                                    Command="{Binding DataContext.StopCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                    CommandParameter="{Binding}" />
                             <!--
-                                While a stop is under way the Stop icon gives way to this, which cannot be pressed,
+                                While a stop is under way this shows, and cannot be pressed,
                                 in the board's amber, saying how far the stop has got (close-step AC 5 and 6).
                             -->
                             <TextBlock Text="&#xE71A;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16" Foreground="{DynamicResource CautionTextBrush}"
@@ -1124,34 +1142,15 @@
                                        Foreground="{DynamicResource CautionTextBrush}" TextWrapping="Wrap" MaxWidth="220"
                                        ToolTip="{Binding Run.Line}"
                                        Visibility="{Binding Run.ShowsLine, Converter={StaticResource BoolToVisibility}}" />
-                            <Button Content="Exit session" Style="{StaticResource CommandButton}" Margin="0,0,4,0"
-                                    ToolTip="Type /exit into this session once more. Brings its terminal to the front."
-                                    Visibility="{Binding CanCloseNow, Converter={StaticResource BoolToVisibility}}"
-                                    Command="{Binding CloseNowCommand}" />
-                            <Button Content="&#xE769;" Margin="0,0,4,0" ToolTip="{Binding PauseTooltip}" AutomationProperties.Name="Pause"
-                                    Command="{Binding PauseCommand}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource CardIcon}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsPaused}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource CautionTextBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
                             <Button Style="{StaticResource FocusCardIcon}" Content="&#xE8A7;" Margin="0,0,8,0"
                                     AutomationProperties.Name="Focus"
+                                    Visibility="{Binding Run.ShowStart, Converter={StaticResource NotBoolToVisibility}}"
                                     Command="{Binding DataContext.FocusCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                    CommandParameter="{Binding}" />
-                            <Button Style="{StaticResource CardIcon}" Content="&#xE7B8;" Margin="0,0,4,0"
-                                    ToolTip="{Binding ArchiveTooltip}" AutomationProperties.Name="{Binding ArchiveLabel}"
-                                    Command="{Binding DataContext.ArchiveCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     CommandParameter="{Binding}" />
                             <Button Style="{StaticResource CardIcon}" Content="&#xE712;"
                                     ToolTip="More options"
                                     AutomationProperties.Name="More"
-                                    AutomationProperties.HelpText="Properties, start choices, paused, blocked, reopen tomorrow and spawn follow-on. Right-click the card for the same menu."
+                                    AutomationProperties.HelpText="Properties, stop, pause, archive, start choices, blocked, reopen tomorrow and spawn follow-on. Right-click the card for the same menu."
                                     ContextMenu="{StaticResource CardMenu}"
                                     Click="OnOverflowClick" />
                         </StackPanel>
@@ -1777,6 +1776,24 @@
                           IsChecked="{Binding Chains.IsOpen, Mode=TwoWay}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xE71B;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem x:Name="WaitingForYouMenu" Header="Waiting _for you" IsCheckable="True"
+                          IsChecked="{Binding Chains.IsWaitingTabShown, Mode=TwoWay}">
+                    <MenuItem.Icon><controls:GlyphText Text="&#xEA8F;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
+                </MenuItem>
+                <!-- The side panels' own commands, in one submenu: the View menu keeps to 25 items (W33). -->
+                <MenuItem Header="Sid_e panels">
+                    <MenuItem Header="_Fold all chains" Command="{Binding ViewMenu.FoldChains}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Fold every chain in the Chains panel to its first card." controls:OffReason.Text="{Binding ViewMenu.FoldChains.WhyNot}" />
+                    <MenuItem Header="_Unfold all chains" Command="{Binding ViewMenu.UnfoldChains}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Open every chain in the Chains panel." controls:OffReason.Text="{Binding ViewMenu.UnfoldChains.WhyNot}" />
+                    <MenuItem Header="_Add link…" Command="{Binding ViewMenu.AddLink}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Link the card whose chain the Chains panel shows to another card." controls:OffReason.Text="{Binding ViewMenu.AddLink.WhyNot}" />
+                    <Separator />
+                    <MenuItem Header="Fold all _locks" Command="{Binding ViewMenu.FoldLocks}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Fold every lock in the Locks panel to its name." controls:OffReason.Text="{Binding ViewMenu.FoldLocks.WhyNot}" />
+                    <MenuItem Header="Unfold all lo_cks" Command="{Binding ViewMenu.UnfoldLocks}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Open every lock in the Locks panel." controls:OffReason.Text="{Binding ViewMenu.UnfoldLocks.WhyNot}" />
+                </MenuItem>
                 <Separator />
                 <!-- Columns by, Rows by and Group project by, as three radio sets in one submenu (W32, C12, C23, C25). -->
                 <MenuItem x:Name="GroupByMenu" Header="_Group by">
@@ -1806,7 +1823,7 @@
                               controls:OffReason.Text="No project is open." />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Archive" Style="{StaticResource BoardOnlyItem}" IsCheckable="True" IsChecked="{Binding Board.ShowArchived, Mode=TwoWay}"
+                <MenuItem Header="Show _archived cards" Style="{StaticResource BoardOnlyItem}" IsCheckable="True" IsChecked="{Binding Board.ShowArchived, Mode=TwoWay}"
                           ToolTip="Show what has been put away instead of what is being worked on." />
                 <Separator />
                 <MenuItem Header="S_how all cards" Style="{StaticResource BoardOnlyRadio}" IsCheckable="True"
@@ -1821,23 +1838,7 @@
                           IsChecked="{Binding Board.ShowsActiveOnly, Mode=TwoWay}"
                           ToolTip="Hide every card that has no session and nothing waiting on you. A project stays while any of its cards is active." />
                 <Separator />
-                <!-- O is the one I or O key, a recorded deviation: Open project's other letters are taken or avoided (W4, W26). -->
-                <MenuItem Header="_Open project" ItemsSource="{Binding OpenProjectChoices}"
-                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
-                          IsEnabled="{Binding HasOpenProjectChoices}"
-                          Tag="Fill the main area with a project: where it is, and its pieces of work as they run down the page."
-                          controls:OffReason.Text="No project can be opened. Projects are read from the projects folder set in Tools › Options." />
-                <!-- I from "view", every letter of All projects being taken in View; Back to the board keeps its E. -->
-                <MenuItem x:Name="AllProjectsMenu" Header="All projects v_iew" Command="{Binding OpenAllProjectsCommand}" InputGestureText="Ctrl+0"
-                          Style="{StaticResource ExplainsWhenOff}" Tag="Show every project's pieces of work by stage."
-                          controls:OffReason.Text="{Binding OpenAllProjectsCommand.WhyNot}" />
-                <MenuItem x:Name="BoardMenu" Header="Back to th_e board" Command="{Binding CloseProjectCommand}" InputGestureText="Ctrl+B"
-                          Style="{StaticResource ExplainsWhenOff}" Tag="Show the main board." controls:OffReason.Text="The board is open." />
-                <MenuItem Header="Bac_k" InputGestureText="Alt+Left" Command="{Binding GoBackCommand}" Style="{StaticResource ExplainsWhenOff}"
-                          Tag="Back to the place you were before." controls:OffReason.Text="Nowhere to go back to." />
-                <MenuItem Header="_Forward" InputGestureText="Alt+Right" Command="{Binding GoForwardCommand}" Style="{StaticResource ExplainsWhenOff}"
-                          Tag="Forward again, after going back." controls:OffReason.Text="Nowhere to go forward to." />
-                <Separator />
+
                 <!-- Y: every letter of "All projects" and "kanban" is taken in View (W26). -->
                 <MenuItem Header="All projects la_yout">
                     <MenuItem Header="Show _closed projects" IsChecked="{Binding KanbanShowsClosed, Mode=OneWay}"
@@ -1867,12 +1868,15 @@
                 <MenuItem Header="Fold cards with _no session" Command="{Binding CollapseInactiveCommand}" Style="{StaticResource BoardOnlyItem}"
                           Tag="Fold every card with no session down to its title."
                           controls:OffReason.Text="{Binding CollapseInactiveCommand.WhyNot}">
-                    <MenuItem.Icon><controls:GlyphText Text="&#xF165;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
+                    <MenuItem.Icon><controls:GlyphText Text="&#xE708;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Fol_d all cards" Command="{Binding FoldAllCommand}" Style="{StaticResource BoardOnlyItem}"
-                          Tag="Fold every card down to its title." controls:OffReason.Text="No card is open to fold." />
-                <MenuItem Header="_Unfold all cards" Command="{Binding ExpandAllCommand}" Style="{StaticResource BoardOnlyItem}"
-                          Tag="Open every folded card again." controls:OffReason.Text="{Binding ExpandAllCommand.WhyNot}">
+                <!-- What is shown: the board's cards, or the open project's pieces of work and headings. -->
+                <MenuItem Header="Fol_d all" Command="{Binding ViewMenu.FoldAll}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Fold every card, or every piece of work and heading in a project, down to its title."
+                          controls:OffReason.Text="{Binding ViewMenu.FoldAll.WhyNot}" />
+                <MenuItem Header="_Unfold all" Command="{Binding ViewMenu.UnfoldAll}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Open every folded card, or every piece of work and heading in a project, again."
+                          controls:OffReason.Text="{Binding ViewMenu.UnfoldAll.WhyNot}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xF164;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Unfold all rows and colu_mns" Command="{Binding UnfoldGridCommand}" Style="{StaticResource BoardOnlyItem}"
@@ -1889,6 +1893,26 @@
                 </MenuItem>
             </MenuItem>
 
+            <!-- Moving between the places Theseus shows: the history, then the views, as a browser's Go menu. -->
+            <MenuItem Header="_Go">
+                <MenuItem Header="_Back" InputGestureText="Alt+Left" Command="{Binding GoBackCommand}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Back to the place you were before." controls:OffReason.Text="Nowhere to go back to." />
+                <MenuItem Header="_Forward" InputGestureText="Alt+Right" Command="{Binding GoForwardCommand}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Forward again, after going back." controls:OffReason.Text="Nowhere to go forward to." />
+                <Separator />
+                <MenuItem x:Name="BoardMenu" Header="Boar_d" Command="{Binding CloseProjectCommand}" InputGestureText="Ctrl+B"
+                          Style="{StaticResource ExplainsWhenOff}" Tag="Show the main board." controls:OffReason.Text="The board is shown." />
+                <MenuItem x:Name="AllProjectsMenu" Header="_All projects" Command="{Binding OpenAllProjectsCommand}" InputGestureText="Ctrl+0"
+                          Style="{StaticResource ExplainsWhenOff}" Tag="Show every project's pieces of work by stage."
+                          controls:OffReason.Text="{Binding OpenAllProjectsCommand.WhyNot}" />
+                <!-- O is a recorded deviation from avoiding I and O: Open project's other letters are taken or avoided (W4, W26). -->
+                <MenuItem Header="_Open project" ItemsSource="{Binding OpenProjectChoices}"
+                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
+                          IsEnabled="{Binding HasOpenProjectChoices}"
+                          Tag="Fill the main area with a project: where it is, and its pieces of work as they run down the page."
+                          controls:OffReason.Text="No project can be opened. Projects are read from the projects folder set in Tools › Options." />
+            </MenuItem>
+
             <MenuItem Header="_Workstream">
                 <MenuItem Header="_Start selected" Command="{Binding StartSelectedCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Start the ticked cards that are not already running; a ticked project starts as it was when stopped, or its first card."
@@ -1900,10 +1924,23 @@
                           controls:OffReason.Text="{Binding StopSelectedCommand.WhyNot}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xE71A;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Focus lead session" InputGestureText="Ctrl+L" Command="{Binding FocusLeadCommand}"
-                          ToolTipService.ShowOnDisabled="True" ToolTip="{Binding FocusLeadToolTip}">
-                    <MenuItem.Icon><controls:GlyphText Text="&#xE8A7;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
-                </MenuItem>
+                <Separator />
+                <!--
+                    The selected card's own commands, as on its right-click menu: the card ticked on the board, or the card of
+                    the piece selected in a project. Greyed with the reason when there is not exactly one (W13, W31).
+                -->
+                <MenuItem Header="_Focus session" Command="{Binding ChosenCard.Focus}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Bring the selected card's session to the front."
+                          controls:OffReason.Text="{Binding ChosenCard.Focus.WhyNot}" />
+                <MenuItem Header="Res_ume the last conversation" Command="{Binding ChosenCard.Resume}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Start the selected card by reopening its last conversation."
+                          controls:OffReason.Text="{Binding ChosenCard.Resume.WhyNot}" />
+                <MenuItem Header="Start fr_esh from the handoff" Command="{Binding ChosenCard.StartFresh}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="{x:Static launching:StartModeChoice.FreshTooltip}"
+                          controls:OffReason.Text="{Binding ChosenCard.StartFresh.WhyNot}" />
+                <MenuItem Header="E_xit session" Command="{Binding ChosenCard.ExitSession}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Type /exit into the selected card's session once more. Brings its terminal to the front."
+                          controls:OffReason.Text="{Binding ChosenCard.ExitSession.WhyNot}" />
                 <Separator />
                 <MenuItem Header="Mark as _paused" Command="{Binding MarkSelectedPausedCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Mark the ticked cards paused: set aside on purpose, keeping their stage."
@@ -1914,7 +1951,48 @@
                 <MenuItem Header="_Clear paused and blocked" Command="{Binding ClearSelectedMarksCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Take both marks off the ticked cards."
                           controls:OffReason.Text="{Binding ClearSelectedMarksCommand.WhyNot}" />
+                <MenuItem Header="Reopen to_morrow" IsChecked="{Binding ChosenCard.Card.ReopenTomorrow, Mode=OneWay}"
+                          Command="{Binding ChosenCard.ReopenTomorrow}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Include the selected workstream when the whole board is started."
+                          controls:OffReason.Text="{Binding ChosenCard.ReopenTomorrow.WhyNot}" />
                 <Separator />
+                <!-- One level of submenu at most (W33). -->
+                <MenuItem Header="Head_less" Command="{Binding ChosenCard.OneChosen}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="How the selected card runs, its headless run's output, a tab on its conversation, and resuming it after failing runs."
+                          controls:OffReason.Text="{Binding ChosenCard.OneChosen.WhyNot}">
+                    <MenuItem Header="_Tab" Style="{StaticResource RadioMenuItem}" IsChecked="{Binding ChosenCard.Card.RunsInTabByChoice, Mode=OneWay}"
+                              Command="{Binding ChosenCard.RunInTab}" Tag="Open its session in a Windows Terminal tab, for work you are watching."
+                              controls:OffReason.Text="{Binding ChosenCard.RunInTab.WhyNot}" />
+                    <MenuItem Header="_Headless" Style="{StaticResource RadioMenuItem}" IsChecked="{Binding ChosenCard.Card.RunsHeadlessByChoice, Mode=OneWay}"
+                              Command="{Binding ChosenCard.RunHeadless}"
+                              Tag="Run its session with no tab, inside its budget; its output is on the card and under Output…."
+                              controls:OffReason.Text="{Binding ChosenCard.RunHeadless.WhyNot}" />
+                    <MenuItem Header="_Project default" Style="{StaticResource RadioMenuItem}" IsChecked="{Binding ChosenCard.Card.RunsByDefault, Mode=OneWay}"
+                              Command="{Binding ChosenCard.RunByDefault}"
+                              Tag="Take its project's run mode; with none, verifiers and scenario writers run headless and the rest in a tab."
+                              controls:OffReason.Text="{Binding ChosenCard.RunByDefault.WhyNot}" />
+                    <Separator />
+                    <MenuItem Header="Outp_ut…" Command="{Binding ChosenCard.ShowOutput}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="What its headless run has written, followed while it goes."
+                              controls:OffReason.Text="{Binding ChosenCard.ShowOutput.WhyNot}" />
+                    <MenuItem Header="Open in a ta_b" Command="{Binding ChosenCard.OpenInTab}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="End its headless run now and resume the same conversation in a tab. The card runs in a tab from then on."
+                              controls:OffReason.Text="{Binding ChosenCard.OpenInTab.WhyNot}" />
+                    <MenuItem Header="_Resume after failing runs" Command="{Binding ChosenCard.ResetBreaker}" Style="{StaticResource ExplainsWhenOff}"
+                              Tag="Unpause it, if Theseus paused it after failing runs, and start its count of failed runs again."
+                              controls:OffReason.Text="{Binding ChosenCard.ResetBreaker.WhyNot}" />
+                </MenuItem>
+                <MenuItem Header="Ta_gs" Command="{Binding ChosenCard.OneChosen}" Style="{StaticResource ExplainsWhenOff}"
+                          ItemsSource="{Binding ChosenCard.Card.TagMenu}" ItemContainerStyle="{StaticResource TagMenuItem}"
+                          Tag="Put a tag on the selected card, or take one off."
+                          controls:OffReason.Text="{Binding ChosenCard.OneChosen.WhyNot}" />
+                <Separator />
+                <MenuItem Header="Spa_wn follow-on…" Command="{Binding ChosenCard.SpawnFollowOn}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Create a new card the selected one hands over to, in the same working directory."
+                          controls:OffReason.Text="{Binding ChosenCard.SpawnFollowOn.WhyNot}" />
+                <MenuItem Header="Re_name handover to match title" Command="{Binding ChosenCard.RenameHandoff}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Rename the selected card's handover file after its title."
+                          controls:OffReason.Text="{Binding ChosenCard.RenameHandoff.WhyNot}" />
                 <MenuItem Command="{Binding VerifySelectedWithHoldoutsCommand}"
                           ToolTipService.ShowOnDisabled="True" ToolTip="{Binding VerifySelectedToolTip}">
                     <MenuItem.Header>
@@ -1925,15 +2003,16 @@
                         </StackPanel>
                     </MenuItem.Header>
                 </MenuItem>
-                <MenuItem Header="_View spec" ItemsSource="{Binding OpenSpecChoices}"
-                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
-                          IsEnabled="{Binding HasSpecChoices}" Tag="Open a spec waiting on you in the open project, in its window."
-                          controls:OffReason.Text="No spec is waiting on you in the open project." />
-                <MenuItem Header="Acc_ept spec" ItemsSource="{Binding AcceptSpecChoices}"
-                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
-                          IsEnabled="{Binding HasSpecChoices}"
-                          Tag="Accept a spec waiting on you in the open project; asks first, naming the piece of work and the commit."
-                          controls:OffReason.Text="No spec is waiting on you in the open project." />
+                <Separator />
+                <MenuItem Header="A_dd to project…" Command="{Binding ChosenCard.AddToProject}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Add the selected card to a project: a row naming it under one of the project's objectives in its project.md."
+                          controls:OffReason.Text="{Binding ChosenCard.AddToProject.WhyNot}" />
+                <MenuItem Header="Remo_ve from project" Command="{Binding ChosenCard.RemoveFromProject}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Take the selected card's rows out of its project's project.md. Its records in the project's work folder are kept."
+                          controls:OffReason.Text="{Binding ChosenCard.RemoveFromProject.WhyNot}" />
+                <MenuItem Header="Convert to pro_ject…" Command="{Binding ChosenCard.ConvertToProject}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Start a new project with the selected card as its first workstream, and its handoff as the project's first record."
+                          controls:OffReason.Text="{Binding ChosenCard.ConvertToProject.WhyNot}" />
                 <Separator />
                 <!-- Archive and Restore are a fixed pair; the one that does not apply is disabled with its reason (W30, W31). -->
                 <MenuItem Header="_Archive selected" InputGestureText="Del" Command="{Binding ArchiveSelectedCommand}"
@@ -1944,6 +2023,9 @@
                 <MenuItem Header="_Restore selected" Command="{Binding RestoreSelectedCommand}"
                           Style="{StaticResource ExplainsWhenOff}" Tag="Put the ticked cards back on the board."
                           controls:OffReason.Text="{Binding RestoreSelectedCommand.WhyNot}" />
+                <MenuItem Header="Delete wor_kstream…" Command="{Binding ChosenCard.Delete}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Delete the selected card and its plan file, after asking in its properties. There is no undo: Archive keeps it."
+                          controls:OffReason.Text="{Binding ChosenCard.Delete.WhyNot}" />
             </MenuItem>
 
             <!--
@@ -1961,8 +2043,25 @@
                           controls:OffReason.Text="{Binding ProjectStopCommand.WhyNot}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xE71A;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="_Focus lead session" Command="{Binding ProjectFocusLeadCommand}" Style="{StaticResource ExplainsWhenOff}"
-                          Tag="Bring the lead's terminal forward." controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}" />
+                <MenuItem Header="_Focus lead session" InputGestureText="Ctrl+L" Command="{Binding ProjectFocusLeadCommand}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Bring the lead's terminal forward." controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}">
+                    <MenuItem.Icon><controls:GlyphText Text="&#xE8A7;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_What needs attention" Command="{Binding ProjectMenu.WhatNeedsAttention}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Open what is busy, waiting on you, stuck or waiting for its holdout check, and the headings on the way to it, and fold the rest."
+                          controls:OffReason.Text="{Binding ProjectMenu.WhatNeedsAttention.WhyNot}">
+                    <MenuItem.Icon><controls:GlyphText Text="&#xE7C1;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="_View spec" ItemsSource="{Binding OpenSpecChoices}"
+                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
+                          IsEnabled="{Binding HasSpecChoices}" Tag="Open a spec waiting on you in this project, in its window."
+                          controls:OffReason.Text="No spec is waiting on you in the open project." />
+                <MenuItem Header="Acc_ept spec" ItemsSource="{Binding AcceptSpecChoices}"
+                          ItemContainerStyle="{StaticResource ProjectChoiceItem}" Style="{StaticResource ExplainsWhenOff}"
+                          IsEnabled="{Binding HasSpecChoices}"
+                          Tag="Accept a spec waiting on you in this project; asks first, naming the piece of work and the commit."
+                          controls:OffReason.Text="No spec is waiting on you in the open project." />
                 <Separator />
                 <MenuItem Header="_New workstream in this project…" Command="{Binding ProjectNewWorkstreamCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Make a workstream, then add it to this project under an objective."
@@ -1973,6 +2072,24 @@
                           IsEnabled="{Binding ProjectView.SelectedObjective.CanSwitchHeadless, FallbackValue=False}"
                           Tag="Every card of the selected objective runs headless from its next start, unless a card has a run mode of its own. Ticked: switch back."
                           controls:OffReason.Text="Select an objective's heading in the project view, grouped by objectives" />
+                <MenuItem Header="Rename o_bjective…" Command="{Binding ProjectMenu.RenameObjective}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="{x:Static vm:ObjectiveHeadingViewModel.EditObjectiveToolTip}"
+                          controls:OffReason.Text="{Binding ProjectMenu.RenameObjective.WhyNot}" />
+                <Separator />
+                <!-- These act on the open project or, with none open, the one project ticked (W13, W31). -->
+                <MenuItem Header="Open project._md" Command="{Binding ProjectMenu.OpenFile}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Open the project's project.md in its editor." controls:OffReason.Text="{Binding ProjectMenu.OpenFile.WhyNot}" />
+                <MenuItem Header="A_dd objective…" Command="{Binding ProjectMenu.AddObjective}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Add an objective to the project's project.md." controls:OffReason.Text="{Binding ProjectMenu.AddObjective.WhyNot}" />
+                <MenuItem Header="Ta_gs" Command="{Binding ProjectMenu.OneChosen}" Style="{StaticResource ExplainsWhenOff}"
+                          ItemsSource="{Binding ProjectMenu.Project.TagMenu}" ItemContainerStyle="{StaticResource TagMenuItem}"
+                          Tag="Put a tag on the project, or take one off." controls:OffReason.Text="{Binding ProjectMenu.OneChosen.WhyNot}" />
+                <MenuItem Header="Ma_ke the overview report" Command="{Binding ProjectMenu.MakeOverview}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Make the project's overview report, for a reader new to it, and open it."
+                          controls:OffReason.Text="{Binding ProjectMenu.MakeOverview.WhyNot}" />
+                <MenuItem Header="Ask the _lead to write its prose" Command="{Binding ProjectMenu.AskOverviewProse}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Ask the lead session to write the overview report's prose: how the project fits in, and its decisions in short."
+                          controls:OffReason.Text="{Binding ProjectMenu.AskOverviewProse.WhyNot}" />
                 <Separator />
                 <MenuItem Header="_Close project…" Command="{Binding ProjectCloseCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Stop its cards after their handover, pause its duties and queue, and put it under Archived until you reopen it."
@@ -1980,9 +2097,15 @@
                 <MenuItem Header="_Archive project…" Command="{Binding ProjectArchiveCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="As Close, and archive its cards too. project.md and its records stay where they are."
                           controls:OffReason.Text="{Binding ProjectArchiveCommand.WhyNot}" />
+                <MenuItem Header="Reo_pen project" Command="{Binding ProjectMenu.Reopen}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Bring a closed or archived project back: its cards, duties and queue as they were."
+                          controls:OffReason.Text="{Binding ProjectMenu.Reopen.WhyNot}" />
                 <Separator />
                 <MenuItem Header="P_roperties" Command="{Binding ProjectPropertiesCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Its title, colour, lead and project.md." controls:OffReason.Text="{Binding ProjectPropertiesCommand.WhyNot}" />
+                <MenuItem Header="Not a pro_ject" Command="{Binding ProjectMenu.NotAProject}" Style="{StaticResource ExplainsWhenOff}"
+                          Tag="Hide this folder's card: it is not a project. Tools &gt; Options lists it, to show it again."
+                          controls:OffReason.Text="{Binding ProjectMenu.NotAProject.WhyNot}" />
             </MenuItem>
 
             <MenuItem Header="Win_dow">
@@ -2039,6 +2162,32 @@
             <ToolBarTray Grid.Column="0" IsLocked="True" Background="Transparent"
                          Visibility="{Binding IsToolbarVisible, Converter={StaticResource BoolToVisibility}}">
                 <ToolBar x:Name="MainToolBar" Background="Transparent" Loaded="OnToolBarLoaded">
+                    <Button x:Name="GoBackButton" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE72B;" Command="{Binding GoBackCommand}"
+                            Tag="Back to where you were (Alt+Left)" AutomationProperties.Name="Back" AutomationProperties.AcceleratorKey="Alt+Left"
+                            controls:OffReason.Text="Nowhere to go back to" />
+                    <Button x:Name="GoForwardButton" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE72A;" Command="{Binding GoForwardCommand}"
+                            Tag="Forward again (Alt+Right)" AutomationProperties.Name="Forward" AutomationProperties.AcceleratorKey="Alt+Right"
+                            controls:OffReason.Text="Nowhere to go forward to" />
+                    <!-- Both views are always here, the one shown pressed, so nothing after them moves. -->
+                    <Button x:Name="BoardButton" Style="{StaticResource BoardViewTool}" Command="{Binding CloseProjectCommand}"
+                            Tag="Show the main board (Ctrl+B)" AutomationProperties.Name="Board" AutomationProperties.AcceleratorKey="Ctrl+B"
+                            controls:OffReason.Text="The board is shown">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:GlyphText Text="&#xE80F;" VerticalAlignment="Center" />
+                            <TextBlock Text="Board" Style="{StaticResource ToolLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="AllProjectsButton" Style="{StaticResource AllProjectsViewTool}" Command="{Binding OpenAllProjectsCommand}"
+                            Tag="Show every project's pieces of work by stage (Ctrl+0)" AutomationProperties.Name="All projects"
+                            AutomationProperties.AcceleratorKey="Ctrl+0" controls:OffReason.Text="{Binding OpenAllProjectsCommand.WhyNot}">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:GlyphText Text="&#xF0E2;" VerticalAlignment="Center" />
+                            <TextBlock Text="All projects" Style="{StaticResource ToolLabel}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Separator />
+
                     <!-- New makes its card in the open project when a project's tab is shown (project-view-as-tabs AC 8). -->
                     <Button Style="{StaticResource LabelledTool}" Command="{Binding NewInContextCommand}"
                             Tag="{Binding NewInContextToolTip}" AutomationProperties.Name="New workstream" AutomationProperties.AcceleratorKey="Ctrl+N"
@@ -2050,26 +2199,6 @@
                     </Button>
                     <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE8F4;" AutomationProperties.Name="New project"
                             Command="{Binding NewProjectCommand}" Tag="New project" />
-                    <!-- The other top-level views, never the one shown: All projects on the board, Board on All projects, both on a project. -->
-                    <Button x:Name="BoardButton" Style="{StaticResource LabelledTool}" Command="{Binding CloseProjectCommand}"
-                            Tag="Show the main board (Ctrl+B)" AutomationProperties.Name="Board" AutomationProperties.AcceleratorKey="Ctrl+B"
-                            Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE80F;" VerticalAlignment="Center" />
-                            <TextBlock Text="Board" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="AllProjectsButton" Style="{StaticResource LabelledTool}" Command="{Binding OpenAllProjectsCommand}"
-                            Tag="Show every project's pieces of work by stage (Ctrl+0)" AutomationProperties.Name="All projects"
-                            AutomationProperties.AcceleratorKey="Ctrl+0" controls:OffReason.Text="{Binding OpenAllProjectsCommand.WhyNot}"
-                            Visibility="{Binding IsAllProjectsOpen, Converter={StaticResource NotBoolToVisibility}}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xF0E2;" VerticalAlignment="Center" />
-                            <TextBlock Text="All projects" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-
-                    <Separator />
 
                     <Button Style="{StaticResource LabelledTool}" Command="{Binding StartSelectedCommand}"
                             Tag="Start selected" AutomationProperties.Name="Start selected" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"
@@ -2085,6 +2214,15 @@
                         <StackPanel Orientation="Horizontal">
                             <controls:GlyphText Text="&#xE71A;" VerticalAlignment="Center" />
                             <TextBlock Text="Stop" Style="{StaticResource ToolLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource LabelledTool}" Command="{Binding ChosenCard.Pause}"
+                            Tag="Pause selected: stop their sessions with a handoff and mark them paused; on a paused card, unpause"
+                            AutomationProperties.Name="Pause selected" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"
+                            controls:OffReason.Text="{Binding ChosenCard.Pause.WhyNot}">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:GlyphText Text="&#xE769;" VerticalAlignment="Center" />
+                            <TextBlock Text="Pause" Style="{StaticResource ToolLabel}" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource LabelledTool}" Command="{Binding ArchiveSelectedCommand}"
@@ -2117,11 +2255,43 @@
                             <TextBlock Text="Stop the project…" Style="{StaticResource ToolLabel}" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="ProjectMoreTool" Style="{StaticResource ToolIcon}" Content="&#xE712;" ToolTip="More: close, archive or show the properties of this project"
+                    <Button x:Name="ProjectFocusLeadTool" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE8A7;" Command="{Binding ProjectFocusLeadCommand}"
+                            Tag="Focus lead session (Ctrl+L): bring the lead's terminal forward" AutomationProperties.Name="Focus lead session"
+                            controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}" />
+                    <!-- The selected piece of work's actions, from its open box and Properties: one place in the project view. -->
+                    <ItemsControl x:Name="SelectedPieceActions" ItemsSource="{Binding ProjectView.Properties.Actions}" Focusable="False"
+                                  AutomationProperties.Name="Selected piece's actions" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding SpokenLabel}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:PieceActionViewModel}">
+                                <Button Style="{StaticResource LabelledTool}" Command="{Binding Command}" Tag="{Binding ToolTip}"
+                                        AutomationProperties.Name="{Binding SpokenLabel}" controls:OffReason.Text="{Binding Note}">
+                                    <TextBlock Text="{Binding SpokenLabel}" Style="{StaticResource ToolLabel}" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button x:Name="ProjectMoreTool" Style="{StaticResource ToolIcon}" Content="&#xE712;" ToolTip="More: the overview report, close, archive or show the properties of this project"
                             AutomationProperties.Name="More project commands" Click="OnProjectMore" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
                         <Button.ContextMenu>
                             <!-- The message font: a menu takes its button's, which here is the icon font. -->
                             <ContextMenu FontFamily="{x:Static SystemFonts.MessageFontFamily}">
+                                <MenuItem Header="Ma_ke the overview report" Command="{Binding ProjectMenu.MakeOverview}" Style="{StaticResource ExplainsWhenOff}"
+                                          Tag="Make the project's overview report, for a reader new to it, and open it."
+                                          controls:OffReason.Text="{Binding ProjectMenu.MakeOverview.WhyNot}" />
+                                <MenuItem Header="Ask the _lead to write its prose" Command="{Binding ProjectMenu.AskOverviewProse}" Style="{StaticResource ExplainsWhenOff}"
+                                          Tag="Ask the lead session to write the overview report's prose: how the project fits in, and its decisions in short."
+                                          controls:OffReason.Text="{Binding ProjectMenu.AskOverviewProse.WhyNot}" />
+                                <Separator />
                                 <MenuItem Header="_Close project…" Command="{Binding ProjectCloseCommand}" Style="{StaticResource ExplainsWhenOff}"
                                           Tag="Stop its cards after their handover, pause its duties and queue, and put it under Archived until you reopen it."
                                           controls:OffReason.Text="{Binding ProjectCloseCommand.WhyNot}" />
@@ -2137,7 +2307,8 @@
 
                     <Separator />
 
-                    <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF165;" Tag="Fold cards with no session"
+                    <!-- Quiet hours' moon, not the fold glyph: it folds only the cards with nothing running. -->
+                    <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE708;" Tag="Fold cards with no session"
                             AutomationProperties.Name="Fold cards with no session" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"
                             Command="{Binding CollapseInactiveCommand}" controls:OffReason.Text="{Binding CollapseInactiveCommand.WhyNot}" />
                     <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF164;" Tag="Unfold all cards"
@@ -2146,10 +2317,10 @@
                     <!-- The project's Fold all and Unfold all, moved up from the page's own toolbar (AC 7). -->
                     <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF165;" Tag="Fold all: every piece of work and every heading"
                             AutomationProperties.Name="Fold all" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}"
-                            Command="{Binding ProjectFoldAllCommand}" controls:OffReason.Text="{Binding ProjectFoldAllCommand.WhyNot}" />
+                            Command="{Binding ViewMenu.FoldAll}" controls:OffReason.Text="{Binding ViewMenu.FoldAll.WhyNot}" />
                     <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF164;" Tag="Unfold all: every piece of work into its stages, and every heading"
                             AutomationProperties.Name="Unfold all" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}"
-                            Command="{Binding ProjectUnfoldAllCommand}" controls:OffReason.Text="{Binding ProjectUnfoldAllCommand.WhyNot}" />
+                            Command="{Binding ViewMenu.UnfoldAll}" controls:OffReason.Text="{Binding ViewMenu.UnfoldAll.WhyNot}" />
 
                     <Separator />
 
@@ -2198,7 +2369,18 @@
                                   AutomationProperties.AcceleratorKey="F9" AutomationProperties.HelpText="{Binding Chains.ButtonText}">
                         <Grid>
                             <controls:GlyphText Text="&#xE71B;" Style="{StaticResource ToolGlyph}" />
-                            <Border Visibility="{Binding Chains.BadgeCount, Converter={StaticResource CountToVisibility}}">
+                            <Border Style="{StaticResource OverlayToolBadge}"
+                                    Visibility="{Binding Chains.ChainCount, Converter={StaticResource CountToVisibility}}">
+                                <controls:GlyphText Text="{Binding Chains.ChainCount}" />
+                            </Border>
+                        </Grid>
+                    </ToggleButton>
+                    <ToggleButton x:Name="WaitingForYouButton" Style="{StaticResource ToolIconToggle}" IsChecked="{Binding Chains.IsWaitingTabShown, Mode=TwoWay}"
+                                  ToolTip="Waiting for you: everything a session is waiting on you for" AutomationProperties.Name="Waiting for you"
+                                  AutomationProperties.HelpText="{Binding Chains.WaitingForYou.TabText}">
+                        <Grid>
+                            <controls:GlyphText Text="&#xEA8F;" Style="{StaticResource ToolGlyph}" />
+                            <Border Visibility="{Binding Chains.WaitingCount, Converter={StaticResource CountToVisibility}}">
                                 <Border.Style>
                                     <Style TargetType="Border" BasedOn="{StaticResource OverlayToolBadge}">
                                         <Style.Triggers>
@@ -2213,7 +2395,7 @@
                                 </Border.Style>
                                 <StackPanel Orientation="Horizontal">
                                     <controls:GlyphText Text="⚠ " Visibility="{Binding Chains.IsUrgent, Converter={StaticResource BoolToVisibility}}" />
-                                    <controls:GlyphText Text="{Binding Chains.BadgeCount}" />
+                                    <controls:GlyphText Text="{Binding Chains.WaitingCount}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -2781,33 +2963,14 @@
                                                 <TextBox Text="{Binding Warnings, Mode=OneWay}" Style="{StaticResource SelectableText}" FontSize="12" Margin="0,2,0,0"
                                                          AutomationProperties.Name="Warnings" Foreground="{DynamicResource CautionTextBrush}"
                                                          Visibility="{Binding Warnings, Converter={StaticResource NotEmptyToVisibility}}" />
-                                                <WrapPanel Margin="0,8,0,0"
-                                                           Visibility="{Binding IsRejecting, Converter={StaticResource NotBoolToVisibility}}">
+                                                <!-- One way to decide: Review… opens the proposal, which has Approve and Reject. -->
+                                                <WrapPanel Margin="0,8,0,0">
                                                     <Button Style="{StaticResource CommandButton}" Content="Review…" FontSize="12" Margin="0,0,8,0"
                                                             ToolTip="Open the proposal: Approve makes its card, Reject… turns it down."
                                                             Command="{Binding ReviewCommand}" />
                                                     <Button Style="{StaticResource CommandButton}" Content="Open brief" FontSize="12" Margin="0,0,8,0"
                                                             Command="{Binding OpenBriefCommand}" />
-                                                    <Button Style="{StaticResource CommandButton}" Content="Reject…" FontSize="12" Margin="0,0,8,0"
-                                                            Command="{Binding AskRejectCommand}" />
                                                 </WrapPanel>
-                                                <StackPanel Margin="0,8,0,0"
-                                                            Visibility="{Binding IsRejecting, Converter={StaticResource BoolToVisibility}}">
-                                                    <TextBlock x:Name="RejectNoteLabel" Text="Why you reject it (optional)" Style="{StaticResource CaptionText}"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                    <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" FontSize="12"
-                                                             AutomationProperties.LabeledBy="{x:Reference RejectNoteLabel}"
-                                                             Margin="0,4,0,4" />
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Button Style="{StaticResource CommandButton}" Content="Reject" FontSize="12" Margin="0,0,8,0"
-                                                                Command="{Binding RejectCommand}" />
-                                                        <Button Style="{StaticResource CommandButton}" Content="Cancel" FontSize="12"
-                                                                Command="{Binding CancelRejectCommand}" />
-                                                    </StackPanel>
-                                                </StackPanel>
-                                                <TextBox Style="{StaticResource ReadText}" Text="{Binding Refusal, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource CautionTextBrush}"
-                                                           Visibility="{Binding Refusal, Converter={StaticResource NotEmptyToVisibility}}" />
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
@@ -3211,12 +3374,11 @@
                                      ToolTip="Everything a session is waiting on you for." Command="{Binding Chains.ShowWaitingTabCommand}" />
                     </controls:SelectorGroup>
                     <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                        <!-- Expand all and Collapse all, with the Chains panel's glyphs. -->
-                        <Button x:Name="LocksCollapseAll" Style="{StaticResource PanelIcon}" Content="&#xF165;" Margin="0,0,4,0"
-                                ToolTip="Collapse all: show only the lock names." AutomationProperties.Name="Collapse all"
+                        <Button x:Name="LocksFoldAll" Style="{StaticResource PanelIcon}" Content="&#xF165;" Margin="0,0,4,0"
+                                ToolTip="Fold all: show only the lock names." AutomationProperties.Name="Fold all"
                                 Command="{Binding Locks.CollapseAllCommand}" />
-                        <Button x:Name="LocksExpandAll" Style="{StaticResource PanelIcon}" Content="&#xF164;" Margin="0,0,8,0"
-                                ToolTip="Expand all: show every lock's holds, queue and actions." AutomationProperties.Name="Expand all"
+                        <Button x:Name="LocksUnfoldAll" Style="{StaticResource PanelIcon}" Content="&#xF164;" Margin="0,0,8,0"
+                                ToolTip="Unfold all: show every lock's holds, queue and actions." AutomationProperties.Name="Unfold all"
                                 Command="{Binding Locks.ExpandAllCommand}" />
                         <Button Style="{StaticResource PanelIcon}" Content="&#xE897;" Margin="0,0,8,0"
                                 ToolTip="Locks help, in your browser" AutomationProperties.Name="Locks help"
@@ -4076,7 +4238,8 @@
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
-                        <Button Style="{StaticResource CommandButton}" Grid.Column="4" Content="Close"
+                        <Button x:Name="DrawerClose" Style="{StaticResource PanelIcon}" Grid.Column="4" Content="&#xE8BB;"
+                                ToolTip="Close Properties" AutomationProperties.Name="Close Properties"
                                 Command="{Binding Drawer.CloseCommand}" />
                     </Grid>
 
@@ -4102,28 +4265,10 @@
                                         <TextBox Style="{StaticResource ReadText}" x:Name="DrawerStartedBy" Text="{Binding Drawer.StartedBy, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    Visibility="{Binding Drawer.HasStartedBy, Converter={StaticResource BoolToVisibility}}" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                            <Button Style="{StaticResource CommandButton}" Content="{Binding Drawer.StartLabel}" Margin="0,0,8,0"
-                                                    ToolTip="{Binding Drawer.Card.RestartCost}"
-                                                    Visibility="{Binding Drawer.Card.Run.ShowStart, Converter={StaticResource BoolToVisibility}}"
-                                                    Command="{Binding StartCardCommand}"
-                                                    CommandParameter="{Binding Drawer.Card}" />
-                                            <Button Style="{StaticResource CommandButton}" Content="_Stop" Margin="0,0,8,0"
-                                                    ToolTip="Ask this session to write a handoff and exit when its turn ends."
-                                                    Visibility="{Binding Drawer.Card.Run.ShowStop, Converter={StaticResource BoolToVisibility}}"
-                                                    Command="{Binding StopCardCommand}"
-                                                    CommandParameter="{Binding Drawer.Card}" />
-                                            <TextBox x:Name="DrawerRunState" Text="{Binding Drawer.Card.Run.Line, Mode=OneWay}" Style="{StaticResource ReadText}" VerticalAlignment="Center" Margin="0,0,8,0"
-                                                       Foreground="{DynamicResource CautionTextBrush}" TextWrapping="Wrap"
-                                                       Visibility="{Binding Drawer.Card.Run.ShowsLine, Converter={StaticResource BoolToVisibility}}" />
-                                            <Button Style="{StaticResource FocusCardButton}" Content="Focus" Margin="0,0,8,0"
-                                                    Command="{Binding FocusCardCommand}"
-                                                    CommandParameter="{Binding Drawer.Card}" />
-                                            <Button Style="{StaticResource CommandButton}" Content="Spawn follow-on…"
-                                                    ToolTip="Create a new card this one hands over to, in the same working directory."
-                                                    Command="{Binding SpawnFollowOnCommand}"
-                                                    CommandParameter="{Binding Drawer.Card}" />
-                                        </StackPanel>
+                                        <!-- Start, Stop and Focus are on the toolbar and the Workstream menu: opening Properties selects its card. -->
+                                        <TextBox x:Name="DrawerRunState" Text="{Binding Drawer.Card.Run.Line, Mode=OneWay}" Style="{StaticResource ReadText}" Margin="0,8,0,0"
+                                                 Foreground="{DynamicResource CautionTextBrush}" TextWrapping="Wrap"
+                                                 Visibility="{Binding Drawer.Card.Run.ShowsLine, Converter={StaticResource BoolToVisibility}}" />
 
                                         <TextBlock x:Name="DrawerTitleLabel" Text="Title" Style="{StaticResource FieldLabel}" />
                                         <TextBox x:Name="DrawerTitle" Text="{Binding Drawer.Title, UpdateSourceTrigger=LostFocus}"

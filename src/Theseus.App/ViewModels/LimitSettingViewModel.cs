@@ -47,7 +47,9 @@ public sealed class LimitSettingViewModel : ObservableObject
     {
         TheseusSettings current = _store.Read();
 
-        while (ask(_setting.Label, _setting.Explanation, _setting.Show(current)) is { } typed)
+        string explanation = _setting.Explanation;
+
+        while (ask(_setting.Label, explanation, _setting.Show(current)) is { } typed)
         {
             if (_setting.Apply(current, typed) is { } changed)
             {
@@ -56,6 +58,8 @@ public sealed class LimitSettingViewModel : ObservableObject
 
                 return;
             }
+
+            explanation = $"{typed} cannot be used. {_setting.Refusal}{Environment.NewLine}{_setting.Explanation}";
         }
     }
 }

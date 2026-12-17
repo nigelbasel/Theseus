@@ -82,8 +82,11 @@ internal sealed class ShellFixture : IDisposable
         _plans = new CountingPlans(new PlanStore(Settings.Settings.PlanDirectory));
         _board = new CountingBoard(new BoardStore(Path.Combine(Folders.Data, "board.json")));
         _runs = new CountingRuns(new RunLog(Path.Combine(Folders.Data, "runs.jsonl")));
-        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, new StoreHealth(), new ProjectFileRepository(),
-            new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)));
+        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, new ProjectFileRepository(),
+            new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)),
+            new Theseus.Model.Method.MethodInUse(new Theseus.Model.Method.MethodFolder(() => string.Empty, () => null),
+                new Theseus.Infrastructure.Persistence.Method.MethodFolderText(), new Theseus.Model.Method.BuiltInMethod()),
+            new NoTools());
         string launcher = Path.Combine(Folders.Install, "Theseus.Launcher.exe");
         File.WriteAllText(launcher, string.Empty);
 
@@ -93,6 +96,8 @@ internal sealed class ShellFixture : IDisposable
         Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _plans, _runs,
             new FakeTodos(), new FakeColours(), new RunEndings(now), Folders, Stores, Clock, window ?? Dispatcher);
     }
+
+    public StoreHealth Health { get; } = new();
 
     /// <summary>The shell under test.</summary>
     public ShellViewModel Shell { get; }
@@ -145,6 +150,9 @@ internal sealed class ShellFixture : IDisposable
     public void Live(string sessionId, string status, DateTimeOffset since) =>
         _registry.Sessions.Add(new LiveSession(NoSuchProcess, sessionId, null, $"tab-{Guid.NewGuid():N}", status, "cli", since,
             Clock.UtcNow, since));
+
+    /// <summary>Says a Claude Code session has ended, as the session registry would once its process exits.</summary>
+    public void Gone(string sessionId) => _registry.Sessions.RemoveAll(session => session.SessionId == sessionId);
 
     /// <summary>Registers Theseus's stop hook in the temporary Claude Code settings, so a stop is asked of the session.</summary>
     public void InstallHook() =>

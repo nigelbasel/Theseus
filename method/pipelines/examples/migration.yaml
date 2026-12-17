@@ -1,0 +1,73 @@
+# An example of a team's own pipeline: moving something whole from one place to another, such as repositories and
+# their pipelines from one host to another. A team adds pipelines like this in the same shape as feature.yaml.
+# Paths are relative to the project's home folder. <slug> is the workstream's slug in the project file (method/project.md).
+name: migration
+version: 1  # method-v0.4: added as an example
+mode: project
+artefacts: work/<slug>/
+
+stages:
+  - id: inventory
+    role: researcher
+    inputs: [the objective, the source and the destination]
+    outputs: [work/<slug>/inventory.md]
+    produces: >
+      Every item to move, one row each, with what depends on it, who uses it, and what cannot move as it is. No
+      changes to either side.
+    gate: {kind: none}
+
+  - id: plan
+    role: planner
+    inputs: [work/<slug>/inventory.md]
+    outputs: [work/<slug>/plan.md]
+    produces: >
+      The batches in order, smallest risk first; for each, how it is copied, how it is checked, how users are moved
+      over, and how it is rolled back.
+    gate:
+      kind: human
+      who: owner
+      passes_when: the owner approves plan.md
+      rejected_to: inventory
+
+  - id: move
+    role: implementer
+    inputs: [work/<slug>/plan.md]
+    outputs: [work/<slug>/moves.md]
+    produces: >
+      One batch at a time, copied to the destination while the source keeps working. moves.md records each batch,
+      what was copied and anything that differed from the plan.
+    gate: {kind: none}
+
+  - id: verify
+    role: verifier
+    independent_of: implementer
+    inputs: [the destination, work/<slug>/inventory.md]
+    outputs: [work/<slug>/evidence.md]
+    produces: >
+      For each batch, every item present and working at the destination: history, permissions, builds and links,
+      compared item by item with the inventory.
+    gate:
+      kind: evidence
+      passes_when: every item of the batch is present and working at the destination
+      rejected_to: move
+      blocks: true
+
+  - id: cut-over
+    role: implementer
+    inputs: [work/<slug>/evidence.md]
+    outputs: [work/<slug>/cut-over.md]
+    produces: >
+      Users and automation switched to the destination, and the source made read-only, batch by batch.
+    gate:
+      kind: human
+      who: owner
+      passes_when: the owner confirms the batch is in use at the destination
+      rejected_to: move
+
+  - id: retire
+    role: implementer
+    inputs: [work/<slug>/cut-over.md]
+    outputs: [work/<slug>/retired.md]
+    produces: >
+      The source archived or removed once nothing reads it, with the owner's say-so for every deletion.
+    gate: {kind: none}

@@ -123,7 +123,7 @@ public sealed partial class ShellViewModel
         Workstream workstream = card.Workstream;
         bool heldBack = workstream.IsPaused || workstream.IsBlocked || workstream.IsArchived
                        || settings.CardsStoppedByOwner.Contains(card.Key, StringComparer.OrdinalIgnoreCase)
-                       || (workstream.Project is { } project && settings.ProjectRunStates.ContainsKey(project));
+                       || new HeldCard(settings).HoldsProject(workstream.Project);
 
         return heldBack ? AnswerReach.HeldBack : AnswerReach.Ended;
     }

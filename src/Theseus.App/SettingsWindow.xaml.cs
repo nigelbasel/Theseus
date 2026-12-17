@@ -105,6 +105,24 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void OnChangeMethodMarketplace(object sender, RoutedEventArgs e)
+    {
+        if (Settings?.MethodPlugin is { } plugin
+            && Ask("Method marketplace", "The marketplace your team publishes its method from, such as owner/repo or a git URL. Leave empty for Theseus's own.", plugin.Marketplace, allowsEmpty: true) is { } marketplace)
+        {
+            plugin.Marketplace = marketplace;
+        }
+    }
+
+    private void OnChangeMethodPlugin(object sender, RoutedEventArgs e)
+    {
+        if (Settings?.MethodPlugin is { } plugin
+            && Ask("Method plugin", "The method plugin's name in that marketplace. Leave empty for agentic-factory.", plugin.Plugin, allowsEmpty: true) is { } name)
+        {
+            plugin.Plugin = name;
+        }
+    }
+
     private void OnChangeHoldoutRemote(object sender, RoutedEventArgs e)
     {
         if (Settings is { } settings

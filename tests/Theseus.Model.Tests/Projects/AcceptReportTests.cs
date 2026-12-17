@@ -4,11 +4,11 @@ using Theseus.Model.Projects.UseCases;
 namespace Theseus.Tests.Projects;
 
 /// <summary>
-/// Accepting an objective's finished report ticks what it delivered, and marks the objective Done only when every criterion
+/// Accepting a report ticks what it delivered, and marks its objective Done only when every criterion
 /// is ticked.
 /// </summary>
 [TestFixture]
-public class AcceptFinishedReportTests
+public class AcceptReportTests
 {
     private const string Table = "**Pipeline:** freeform\n| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n";
 
@@ -21,9 +21,9 @@ public class AcceptFinishedReportTests
     private string Write(string project, Func<string, string> edit) => _text = edit(_text);
 
     [Test]
-    public void AcceptingTheFinishedReport_TicksWhatItDelivers_AndMarksTheObjectiveDone()
+    public void AcceptingAReport_TicksWhatItDelivers_AndMarksTheObjectiveDone()
     {
-        FinishedReportOutcome outcome = new AcceptFinishedReport(Write).Accepted("p", "1.1", "REPORT.md", "Delivers: 1.1.1, 1.1.2", new DateOnly(2026, 12, 4));
+        AcceptedReportOutcome outcome = new AcceptReport(Write).Accepted("p", "1.1", "REPORT.md", "Delivers: 1.1.1, 1.1.2", new DateOnly(2026, 12, 4));
         ProjectObjective objective = ProjectFileReader.Read("p", _text).File!.Objectives[0];
 
         Assert.That(outcome.Ticks.Ticked, Has.Count.EqualTo(2));
@@ -36,7 +36,7 @@ public class AcceptFinishedReportTests
     public void AHeadingWithNoState_GainsDone_AndOneAlreadyDone_IsLeftAsItIs()
     {
         _text = _text.Replace("### Objective 1.1: Plan (Under way)", "### Objective 1.1: Plan", StringComparison.Ordinal);
-        AcceptFinishedReport accept = new(Write);
+        AcceptReport accept = new(Write);
 
         accept.Accepted("p", "1.1", "REPORT.md", "Delivers: 1.1.1, 1.1.2", new DateOnly(2026, 12, 4));
         string once = _text;
@@ -49,7 +49,7 @@ public class AcceptFinishedReportTests
     [Test]
     public void AReportThatNamesNoCriteria_TicksNothing_AndLeavesTheObjectiveUnderWay()
     {
-        FinishedReportOutcome outcome = new AcceptFinishedReport(Write).Accepted("p", "1.1", "REPORT.md",
+        AcceptedReportOutcome outcome = new AcceptReport(Write).Accepted("p", "1.1", "REPORT.md",
             "**Delivers:** the plan, read top to bottom", new DateOnly(2026, 12, 5));
 
         Assert.That(outcome.Ticks.Ticked, Is.Empty);
@@ -61,7 +61,7 @@ public class AcceptFinishedReportTests
     [Test]
     public void AReportThatLeavesACriterionUnticked_DoesNotMarkTheObjectiveDone()
     {
-        FinishedReportOutcome outcome = new AcceptFinishedReport(Write).Accepted("p", "1.1", "REPORT.md", "Delivers: 1.1.1",
+        AcceptedReportOutcome outcome = new AcceptReport(Write).Accepted("p", "1.1", "REPORT.md", "Delivers: 1.1.1",
             new DateOnly(2026, 12, 5));
 
         Assert.That(outcome.Ticks.Ticked, Has.Count.EqualTo(1));

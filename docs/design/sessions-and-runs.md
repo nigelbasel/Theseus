@@ -71,6 +71,7 @@ hook are separate programs that reference only Model and Contracts.
 | [Carrying on after a network error](#carrying-on-after-a-network-error) | an unattended card told to go on, with back-off |
 | [Handing work to a running session](#handing-work-to-a-running-session) | a tell queued and the session woken |
 | [A headless run](#a-headless-run) | start, stream, record |
+| [A headless run cut short when Theseus closes](#a-headless-run-cut-short-when-theseus-closes) | recorded at the next start |
 | [A headless run waits in the queue](#a-headless-run-waits-in-the-queue) | all slots taken |
 | [A headless run is refused](#a-headless-run-is-refused) | budget spent or breaker tripped |
 | [A headless run reaches its cost limit](#a-headless-run-reaches-its-cost-limit) | asked to stop, then a hand-off run |
@@ -544,8 +545,20 @@ classDiagram
         +InterruptAsync(workstream)
         +ToolCalled(sessionId, tool)
         +Tick()
+        +RecordRunsCutShort()
         +Action Tripped
         +Action Ended
+    }
+    class RunsCutShort {
+        +Began(HeadlessRun, processId)
+        +RecordEach(recorded)
+        +ProcessStillGoingFor(workstream) processId
+    }
+    class RunUnderWay {
+        HeadlessRunStart Start
+        StartedUtc
+        ProcessId
+        ProcessStart
     }
     class HeadlessQueue {
         +Cap
@@ -566,6 +579,7 @@ classDiagram
         +AskToStop() bool
         +Interrupt(outcome, now)
         +Ended(exitCode, now, madeProgress) RunRecord
+        +CutShort(lastHeard) RunRecord
         +bool HitCostCap
     }
     class HeadlessRunStart {
@@ -590,6 +604,10 @@ classDiagram
     class RunLedger
     HeadlessRunner --> HeadlessQueue
     HeadlessRunner --> IRunLedger
+    HeadlessRunner --> RunsCutShort
+    RunsCutShort --> IRunLedger
+    RunsCutShort o-- RunUnderWay : begun.jsonl
+    RunsCutShort ..> HeadlessRun : replays its output
     HeadlessRunner ..> HeadlessSubmission
     HeadlessRunner o-- HeadlessRun : one per active card
     HeadlessRun --> HeadlessRunStart
@@ -651,6 +669,7 @@ classDiagram
         Failed
         OverTime
         Interrupted
+        CutShort
     }
     class RunReason {
         <<enumeration>>
@@ -972,7 +991,7 @@ stateDiagram-v2
     [*] --> Queued: no free slot
     [*] --> Starting: a free slot
     Queued --> Starting: a slot frees
-    Starting --> Refused: budget spent or cannot prepare
+    Starting --> Refused: budget spent, cannot prepare, or the run cut short is still going
     Starting --> Running: process started, prompt written
     Starting --> Ended: process would not start
     Running --> StopAsked: past the stop share, or the user stops it
@@ -982,6 +1001,8 @@ stateDiagram-v2
     Interrupting --> Ended: exits, or ended
     Ending --> Ended
     Running --> Ended: exits by itself
+    Running --> CutShort: Theseus closes
+    CutShort --> [*]: recorded at the next start, its process ended
     Ended --> HandoffRun: stopped at its cost cap
     HandoffRun --> Judged: exits
     Ended --> Judged
@@ -1494,6 +1515,39 @@ sequenceDiagram
 A headless run is planned exactly as a tab's launch, so it keeps the Theseus tools, its folders, its resume and its
 handoff; only the process differs. Progress is judged by whether the folders' git heads moved or the session recorded
 anything, so a run that spent money and changed nothing counts towards the breaker.
+
+### A headless run cut short when Theseus closes
+
+```mermaid
+sequenceDiagram
+    participant HR as HeadlessRunner
+    participant Cut as RunsCutShort
+    participant Begun as begun.jsonl
+    participant Ledger as RunLedger
+    participant OS as Windows
+    Note over HR,Begun: while a run goes
+    HR->>Cut: Began(run, processId)
+    Cut->>Begun: Append(RunUnderWay), its process and when that started
+    Note over HR,OS: Theseus closes, then starts again
+    HR->>Cut: RecordEach, at start-up and before a run begins
+    Cut->>Ledger: Read, every run ended
+    Cut->>Begun: Read, every run begun
+    loop each begun run the ledger has no end for
+        Cut->>OS: end its process, if it is still that one, and wait up to 5 s
+        alt it has ended
+            Cut->>Cut: replay its kept output for its cost and tokens
+            Cut->>Ledger: Append(RunRecord), outcome CutShort
+            Cut->>HR: recorded
+        else it has not
+            Cut->>Cut: not recorded, so tried again next time
+            Note over HR,Cut: its card is refused a run meanwhile
+        end
+    end
+```
+
+A run cut short is dealt with before any new run starts, and its card is refused one while its process is still going, so
+one card never has two processes in one session. A begun run that cannot be read or recorded holds up no other run. The
+breakers do not count a run cut short: how it would have ended is not known.
 
 ### A headless run waits in the queue
 

@@ -43,13 +43,18 @@ public static class CommandGuardProof
 
         try
         {
+            if (check.Fixture is { } script && !Made(node, script, fixture, timeout, errors))
+            {
+                return new GuardOutcome(false, "Could not make the fixture folder the check runs in.");
+            }
+
             string? refused = Decision(node, guardPath, fixture, check.Refused, check.Environment, timeout, errors);
             if (refused is null)
             {
                 return NoAnswer(timeout);
             }
 
-            if (refused != "deny")
+            if (refused != check.RefusedAs)
             {
                 return new GuardOutcome(false, $"Checked on a fixture folder: the installed guard did not refuse {check.RefusedSaid}, so it protects nothing.");
             }
@@ -71,9 +76,15 @@ public static class CommandGuardProof
         {
             try
             {
+                // Git makes the files of its objects read-only, and a read-only file is not deleted.
+                foreach (string file in Directory.EnumerateFiles(fixture, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+
                 Directory.Delete(fixture, recursive: true);
             }
-            catch (IOException)
+            catch (Exception held) when (held is IOException or UnauthorizedAccessException)
             {
                 // A fixture left in the temp folder harms nothing.
             }
@@ -83,9 +94,27 @@ public static class CommandGuardProof
     private static GuardOutcome NoAnswer(TimeSpan timeout) =>
         new(false, $"Checked on a fixture folder: the installed guard did not answer within {timeout.TotalSeconds:0} seconds.");
 
+    // Runs the fixture script given on Node's standard input, in the fixture folder; whether it finished without error.
+    private static bool Made(string node, string script, string fixture, TimeSpan timeout, List<string> errors) =>
+        Node(node, "-", fixture, script, new Dictionary<string, string>(), timeout, errors) is { ExitCode: 0 };
+
     // What the guard decided for a Bash call of the command: deny, ask, or allow when it said neither; null when it did
     // not answer in time.
     private static string? Decision(string node, string guardPath, string fixture, string command,
+        IReadOnlyDictionary<string, string> environment, TimeSpan timeout, List<string> errors)
+    {
+        string input = JsonSerializer.Serialize(new
+        {
+            cwd = fixture,
+            tool_name = "Bash",
+            tool_input = new { command },
+        });
+
+        return Node(node, guardPath, fixture, input, environment, timeout, errors) is { } ran ? new GuardVerdict(ran.Output).Decision : null;
+    }
+
+    // Runs Node on a script, or on its standard input for "-", in the fixture folder; null when it did not finish in time.
+    private static (int ExitCode, string Output)? Node(string node, string script, string fixture, string input,
         IReadOnlyDictionary<string, string> environment, TimeSpan timeout, List<string> errors)
     {
         ProcessStartInfo start = new ProcessStartInfo(node)
@@ -97,7 +126,7 @@ public static class CommandGuardProof
             CreateNoWindow = true,
             WorkingDirectory = fixture,
         };
-        start.ArgumentList.Add(guardPath);
+        start.ArgumentList.Add(script);
 
         foreach ((string? name, string? value) in environment)
         {
@@ -105,12 +134,7 @@ public static class CommandGuardProof
         }
 
         using Process process = Process.Start(start) ?? throw new InvalidOperationException("Node did not start.");
-        process.StandardInput.Write(JsonSerializer.Serialize(new
-        {
-            cwd = fixture,
-            tool_name = "Bash",
-            tool_input = new { command },
-        }));
+        process.StandardInput.Write(input);
         process.StandardInput.Close();
         Task<string> output = process.StandardOutput.ReadToEndAsync();
         Task<string> error = process.StandardError.ReadToEndAsync();
@@ -124,7 +148,7 @@ public static class CommandGuardProof
 
         errors.Add(error.Result);
 
-        return new GuardVerdict(output.Result).Decision;
+        return (process.ExitCode, output.Result);
     }
 
     // What a guard wrote to its error output is said with the outcome, which Options shows and logs.

@@ -17,10 +17,11 @@ namespace Theseus.Tests.Windows;
 public class ProjectViewCommandTests
 {
     [Test]
-    public void OnTheBoard_TheToolbarOffersAllProjects_NotBoard() =>
+    public void OnTheBoard_TheToolbarStartsWithBackForwardBoardAndAllProjects_TheBoardPressed() =>
         MainWindowFixture.Run((window, shell) =>
         {
-            Assert.That(Shown(window), Does.Contain("All projects").And.No.Contain("Board"));
+            Assert.That(Shown(window).Take(4), Is.EqualTo(new[] { "Back", "Forward", "Board", "All projects" }));
+            Assert.That(Pressed(window), Is.EqualTo(new[] { "Board" }));
 
             ((Button)window.FindName("AllProjectsButton")).Command.Execute(null);
 
@@ -28,13 +29,14 @@ public class ProjectViewCommandTests
         });
 
     [Test]
-    public void OnAllProjects_TheToolbarOffersBoard_NotAllProjects() =>
+    public void OnAllProjects_TheToolbarKeepsBothViews_AllProjectsPressed() =>
         MainWindowFixture.Run((window, shell) =>
         {
             shell.ShowAllProjects(KanbanViewModel.Build([], new Theseus.Tests.ViewModels.MemorySettingsStore(), _ => null, _ => { }, (_, _) => { }), []);
             window.UpdateLayout();
 
-            Assert.That(Shown(window), Does.Contain("Board").And.No.Contain("All projects"));
+            Assert.That(Shown(window).Take(4), Is.EqualTo(new[] { "Back", "Forward", "Board", "All projects" }));
+            Assert.That(Pressed(window), Is.EqualTo(new[] { "All projects" }));
 
             ((Button)window.FindName("BoardButton")).Command.Execute(null);
 
@@ -48,7 +50,8 @@ public class ProjectViewCommandTests
             shell.ShowProjectView();
             window.UpdateLayout();
 
-            Assert.That(Shown(window), Is.SupersetOf(new[] { "Board", "All projects" }));
+            Assert.That(Shown(window).Take(4), Is.EqualTo(new[] { "Back", "Forward", "Board", "All projects" }));
+            Assert.That(Pressed(window), Is.Empty, "a project's view is neither");
         });
 
     [Test]
@@ -93,6 +96,39 @@ public class ProjectViewCommandTests
 
             Assert.That(top.IndexOf("_Project"), Is.EqualTo(top.IndexOf("_Workstream") + 1));
         });
+
+    [Test]
+    public void BackAndForward_RunTheShellsHistoryCommands() =>
+        MainWindowFixture.Run((window, shell) =>
+        {
+            ((Button)window.FindName("GoBackButton")).Command.Execute(null);
+            ((Button)window.FindName("GoForwardButton")).Command.Execute(null);
+
+            Assert.That((shell.GoBackCommand.Runs.Count, shell.GoForwardCommand.Runs.Count), Is.EqualTo((1, 1)));
+        });
+
+    [Test]
+    public void WaitingForYou_IsAToolbarButtonOfItsOwn_InEveryView_AndOpensItsTab() =>
+        MainWindowFixture.Run((window, shell) =>
+        {
+            List<string> onTheBoard = Shown(window);
+            shell.ShowProjectView();
+            window.UpdateLayout();
+            List<string> inAProject = Shown(window);
+            ToggleButton waiting = (ToggleButton)window.FindName("WaitingForYouButton");
+            waiting.IsChecked = true;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(onTheBoard, Does.Contain("Waiting for you"));
+                Assert.That(inAProject, Does.Contain("Waiting for you"));
+                Assert.That(shell.Chains.IsWaitingTabShown, Is.True);
+            });
+        });
+
+    private static List<string> Pressed(Window window) =>
+        [.. ((ToolBar)window.FindName("MainToolBar")).Items.OfType<Button>()
+            .Where(button => AutomationProperties.GetItemStatus(button) == "Shown").Select(AutomationProperties.GetName)];
 
     private static List<string> Shown(Window window) =>
         [.. ((ToolBar)window.FindName("MainToolBar")).Items.OfType<ButtonBase>()

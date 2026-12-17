@@ -230,10 +230,23 @@
                         </controls:SettingRow>
 
                         <controls:SettingRow Label="Method folder" Value="{Binding MethodFolderValue}"
-                                             Explanation="Where Window, Method reads the method from: a folder holding method and plugin, such as your clone of Theseus, so an edit there shows at once. Left empty, the installed agentic-factory plugin's copy is read.">
+                                             Explanation="Where Theseus reads the method from: a folder holding method and plugin, such as your clone of Theseus, so an edit there shows at once. Its coding rules are what every review applies, and its starter is what a new project begins with. Left empty, the installed method plugin's copy is read, and with no plugin either, the copy built into Theseus.">
                             <Button Content="Change…" Style="{StaticResource Action}" Click="OnChooseMethodFolder"
                                     AutomationProperties.Name="Change the method folder" />
                         </controls:SettingRow>
+
+                        <StackPanel DataContext="{Binding MethodPlugin}">
+                            <controls:SettingRow Label="Method marketplace" Value="{Binding MarketplaceValue}"
+                                                 Explanation="The Claude Code plugin marketplace your team publishes its method from, such as owner/repo or a git URL. Theseus checks the method plugin is installed from it, and Tools › Set up Theseus… offers to install it. Left empty, Theseus's own marketplace and its sample method.">
+                                <Button Content="Change…" Style="{StaticResource Action}" Click="OnChangeMethodMarketplace"
+                                        AutomationProperties.Name="Change the method marketplace" />
+                            </controls:SettingRow>
+                            <controls:SettingRow Label="Method plugin" Value="{Binding PluginValue}"
+                                                 Explanation="The method plugin's name in that marketplace. Theseus reads the method from this plugin when no method folder is set, and knows it by its name alone, so give your team's its own.">
+                                <Button Content="Change…" Style="{StaticResource Action}" Click="OnChangeMethodPlugin"
+                                        AutomationProperties.Name="Change the method plugin's name" />
+                            </controls:SettingRow>
+                        </StackPanel>
 
                         <!-- The base folders Theseus keeps trusted in Claude Code, set once; no switch and no list to click (objective 1.3f). -->
                         <StackPanel x:Name="FolderTrustSection" DataContext="{Binding FolderTrust}">

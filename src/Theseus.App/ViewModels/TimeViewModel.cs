@@ -103,8 +103,8 @@ public sealed class TimeViewModel : ObservableObject
     /// <summary>Asks where to save a file: the suggested name and the dialog's filter; null when cancelled. Set by the window.</summary>
     public Func<string, string, string?>? AskSavePath { get; set; }
 
-    /// <summary>Puts text on the clipboard. Set by the window.</summary>
-    public Action<string>? SetClipboard { get; set; }
+    /// <summary>Puts text on the clipboard; whether it took it. Set by the window.</summary>
+    public Func<string, bool>? SetClipboard { get; set; }
 
     /// <summary>Runs a reading away from the window's thread. Set by the app; unset, it runs in place.</summary>
     public Func<Func<Action>, Task<Action>> OffThread { get; set; } = read => Task.FromResult(read());
@@ -730,8 +730,7 @@ public sealed class TimeViewModel : ObservableObject
             return;
         }
 
-        SetClipboard(text);
-        Notice = $"Copied {what}.";
+        Notice = SetClipboard(text) ? $"Copied {what}." : ClipboardText.CouldNot;
     }
 
     private void CopyWorklog(AttentionKind kind) =>

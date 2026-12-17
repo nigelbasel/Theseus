@@ -15,6 +15,8 @@ public sealed partial class ShellViewModel
         foreach (WorkstreamCardViewModel card in Board.Cards)
         {
             card.SelectionChanged = SelectionMoved;
+            card.StopCommand ??= _commands.Track(new Command(_ => StopCardCommand.Execute(card), _ => StopCardCommand.CanExecute(card), card));
+            card.ArchiveCommand ??= _commands.Track(new Command(_ => ArchiveCardCommand.Execute(card), _ => ArchiveCardCommand.CanExecute(card), card));
         }
 
         foreach (BoardRowViewModel row in Board.Rows)

@@ -33,7 +33,7 @@ enforces them. Much of the code is not where that page puts it. This table says 
 | `tests/Theseus.<Layer>.Tests` | NUnit tests, one project per layer: Model, ViewModels, Infrastructure, Server, App (WPF, the view models in `App/ViewModels`, and the Hook and Launcher), Architecture | A test goes in its subject's layer, in the subject's feature folder. Namespaces are `Theseus.Tests.<Feature>` |
 | `tests/Theseus.Tests.Support` | Helpers more than one test project uses: `SourceTree`, fixtures, fakes | No tests in it |
 | `tools/locks` | `ndc-test-lock.sh`, the script that asks Theseus for a lock; the tests-lock guard; the command classes both read | Tested from `tests/Theseus.App.Tests/Locks` |
-| `tools/guards`, `tools/holdout` | The trunk guard and the holdout guard, Node scripts | Embedded in the model and installed from Options; the plugin runs them too |
+| `tools/guards`, `tools/holdout` | The trunk guard, the secrets guard, the holdout guard and the null-device guard, Node scripts | The first three are embedded in the model and installed from Options; the plugin runs all four |
 | `tools/automode` | The template for Claude Code's auto mode environment | Embedded in the model; the user's own hosts and domains are entered in Options, never kept here |
 | `tools/diagrams` | The copy of Mermaid and the page Theseus draws diagrams with | Embedded in Infrastructure; `plugin/scripts/diagrams.js` draws with the same files |
 | `docs/` | The user help, published as the GitHub Pages site; `architecture.md`, `how-theseus-works.md` and `design/` for anyone changing Theseus | Public. Nothing internal, no work artefacts |
@@ -76,7 +76,8 @@ dotnet test Theseus.slnx
   `TheFirstReading_HasNoRates_ButCountsProcessesAndMemory`. A test proves one behaviour.
 - **Write the test first** for a bug: a failing test that reproduces it, then the fix.
 - Work on the project's primary branch, or on a workstream branch off it. The pull request into `main` is the owner's
-  to merge. **Push only when the owner says so.**
+  to merge. **Push as the method says:** inside a project with the owner's grant, a workstream pushes its branch and
+  the primary; outside one, ask first.
 
 ## Invariants
 
@@ -95,7 +96,8 @@ so it is not part of the generic kit in `method/`.
 - Theseus reads trackers and never writes to them. Sessions never report durations.
 - Only the user reorders, cancels or releases a lock, from the board. Clean-up touches only what can be proved to
   belong to the run being cleaned up.
-- Nothing destructive happens at startup without asking.
+- Nothing destructive happens at startup without asking. One exception, objective 4.27: a headless run left going when
+  Theseus closed is ended.
 - **The window never freezes.** No refresh step or command holds the window's thread for more than 100 ms: reading files,
   running git or a process, and building what a view shows happen in the background, and only the finished result is
   applied on the window's thread. Work in the background is shown, naming what it is doing, and nothing waits modally

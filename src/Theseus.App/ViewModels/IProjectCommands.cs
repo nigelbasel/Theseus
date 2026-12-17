@@ -95,8 +95,6 @@ public interface IProjectCommands
 
     void KeepInProject(string card, string project);
 
-    bool IsMakingOverview(string projectTitle);
-
     void MakeOverview(OverviewRequest request);
 
     void AskOverviewProse(OverviewRequest request, string lead);

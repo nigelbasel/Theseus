@@ -41,24 +41,25 @@ public class ProjectViewMarkupTests
     [Test]
     public void EveryCommandInTheView_IsOnTheMenuBar()
     {
-        Assert.That(Headers(Menu("_View")), Is.SupersetOf(new[] { "_Open project", "Back to th_e board" }));
-        Assert.That(Headers(Menu("_Workstream")), Is.SupersetOf(new[] { "_Start selected", "_View spec", "Acc_ept spec" }));
+        Assert.That(Headers(Menu("_Go")), Is.SupersetOf(new[] { "_Open project", "Boar_d" }));
+        Assert.That(Headers(Menu("_Workstream")), Is.SupersetOf(new[] { "_Start selected" }));
+        Assert.That(Headers(Menu("_Project")), Is.SupersetOf(new[] { "_View spec", "Acc_ept spec" }));
     }
 
     [Test]
     public void TheMenuBarsProjectItems_AreDisabledWithTheirReason_WhileThereIsNothingToOffer()
     {
-        // Disabled, not hidden, in the menu bar (W31, C8; G46, G61); Back to the board is disabled by its command.
-        List<XElement> items = Menu("_View").Descendants(Presentation + "MenuItem")
-            .Concat(Menu("_Workstream").Descendants(Presentation + "MenuItem"))
-            .Where(item => (string?)item.Attribute("Header") is "_Open project" or "Back to th_e board" or "_View spec" or "Acc_ept spec")
+        // Disabled, not hidden, in the menu bar (W31, C8; G46, G61); Board is disabled by its command.
+        List<XElement> items = Menu("_Go").Descendants(Presentation + "MenuItem")
+            .Concat(Menu("_Project").Descendants(Presentation + "MenuItem"))
+            .Where(item => (string?)item.Attribute("Header") is "_Open project" or "Boar_d" or "_View spec" or "Acc_ept spec")
             .ToList();
 
         Assert.That(items.Select(item => (string?)item.Attribute("Visibility")), Is.All.Null);
         Assert.That(items.Select(item => (string?)item.Attribute("IsEnabled") ?? (string?)item.Attribute("Command")), Is.EqualTo(new[]
         {
-            "{Binding HasOpenProjectChoices}",
             "{Binding CloseProjectCommand}",
+            "{Binding HasOpenProjectChoices}",
             "{Binding HasSpecChoices}",
             "{Binding HasSpecChoices}",
         }));

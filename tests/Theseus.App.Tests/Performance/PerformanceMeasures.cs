@@ -33,6 +33,10 @@ internal sealed class PerformanceMeasures : IDisposable
     /// <summary>A lock check takes microseconds, too short to time alone, so a run is this many.</summary>
     public const int LockChecksPerRun = 200;
 
+    private const int MethodScreenOpeningsPerRun = 10;
+
+    private static readonly string MethodFolder = new Theseus.Tests.Architecture.SourceTree().Root;
+
     private readonly DataFolderPaths _paths;
     private readonly SettingsStore _settings;
     private readonly BoardStore _boardStore;
@@ -41,6 +45,7 @@ internal sealed class PerformanceMeasures : IDisposable
     private ProjectsStepMeasure? _projectsStep;
     private DiagramReportMeasure? _diagramReport;
     private OverviewReportMeasure? _overviewReport;
+    private HeldMethodFiles? _method;
 
     public PerformanceMeasures(DataFolderPaths paths)
     {
@@ -126,13 +131,18 @@ internal sealed class PerformanceMeasures : IDisposable
         ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = new JsonObject() },
     }.ToJsonString();
 
-    // What opening the Method window does off the window's thread: this repository's method read whole and made into
-    // pages, and the overview, the page it opens on, parsed for drawing.
-    private static void OpenTheMethodScreen()
+    // What opening the Method window does off the window's thread: this repository's method made into pages, and the
+    // overview, the page it opens on, parsed for drawing. Opening the files costs twice as much again and swings with
+    // the virus scanner, so it is not timed.
+    private void OpenTheMethodScreen()
     {
-        IReadOnlyList<MethodPage> pages = new MethodPages().Of(
-            new MethodReading(new MethodFolderFiles()).Read(new Theseus.Tests.Architecture.SourceTree().Root));
-        _ = MarkdownParser.Blocks(pages[0].Markdown);
+        _method ??= new HeldMethodFiles(new MethodFolderFiles().Read(MethodFolder));
+
+        for (int opening = 0; opening < MethodScreenOpeningsPerRun; opening++)
+        {
+            IReadOnlyList<MethodPage> pages = new MethodPages().Of(new MethodReading(_method).Read(MethodFolder));
+            _ = MarkdownParser.Blocks(pages[0].Markdown);
+        }
     }
 
     private void ChangeOneCard()

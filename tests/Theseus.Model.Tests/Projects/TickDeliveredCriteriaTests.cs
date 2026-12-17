@@ -27,6 +27,37 @@ public class TickDeliveredCriteriaTests
         Assert.That(delivered.Criteria, Is.EqualTo(new[] { new DeliveredCriterion("1.1", 1), new DeliveredCriterion("1.1", 3), new DeliveredCriterion("4.10", 2) }));
     }
 
+    [TestCase("# Report\n\n> **Delivers:** 1.1.1, 1.1.3\n", TestName = "Quoted")]
+    [TestCase("# Report\n\n- Delivers: 1.1.1, 1.1.3\n", TestName = "In a list")]
+    [TestCase("# Report\n\n## Delivers\n\n- 1.1.1\n- 1.1.3\n\n## Summary\n\n1.1.2 is left.\n", TestName = "As a heading")]
+    [TestCase("# Report\n**Delivers**: 1.1.1, 1.1.3\n", TestName = "Its colon outside the bold")]
+    [TestCase("# Report\n\nDelivers: 1.1.1,\n1.1.3\n\n1.1.2 is left.\n", TestName = "Over two lines")]
+    [TestCase("# Report\n\nDelivers: 1.1.1 and 1.1.3.\n", TestName = "Ended with a full stop")]
+    [TestCase("# Report\n\n```\nDelivers: 1.1.2\n```\n\nDelivers: 1.1.1, 1.1.3\n", TestName = "After an example")]
+    public void ADeliversLine_IsReadHoweverItIsWritten(string report)
+    {
+        Assert.That(new DeliveredCriteria(report).Criteria, Is.EqualTo(new[] { new DeliveredCriterion("1.1", 1), new DeliveredCriterion("1.1", 3) }));
+    }
+
+    [TestCase("Delivers: 1.1.2-4, 1.1.7")]
+    [TestCase("Delivers: 1.1.2\u20134, 1.1.7")]
+    [TestCase("Delivers: 1.1.2 to 1.1.4, 1.1.7")]
+    public void ARange_NamesEachCriterionInIt(string report)
+    {
+        Assert.That(new DeliveredCriteria(report).Criteria.Select(criterion => criterion.Place), Is.EqualTo(new[] { 2, 3, 4, 7 }));
+    }
+
+    [TestCase("Delivers: 1.1.1, 1.1.2", false)]
+    [TestCase("Delivers: none (part 1 of 4)", false)]
+    [TestCase("Delivers: all of the brief", true)]
+    [TestCase("Delivers: 1.1.1, 1.1.5-2", true)]
+    [TestCase("Delivers: 1.1.1-101", true)]
+    [TestCase("# Report\n\nIt built 1.1.1.", true)]
+    public void AReport_SaysWhetherItsDeliversLineCanBeRead(string report, bool unreadable)
+    {
+        Assert.That(new DeliveredCriteria(report).IsUnreadable, Is.EqualTo(unreadable));
+    }
+
     [Test]
     public void AReportWithNoDeliversLine_DeliversNothing()
     {

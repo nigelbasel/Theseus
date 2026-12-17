@@ -858,6 +858,12 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     /// <summary>The card menu's Pause or Unpause, which acts on the selection when this card is in it.</summary>
     public ICommand? MenuPauseCommand { get; set; }
 
+    /// <summary>The card menu's Stop.</summary>
+    public ICommand? StopCommand { get; set; }
+
+    /// <summary>The card menu's Archive or Restore.</summary>
+    public ICommand? ArchiveCommand { get; set; }
+
     /// <summary>Opens the card's properties, from its menu or Alt+Enter.</summary>
     public ICommand? PropertiesCommand { get; set; }
 

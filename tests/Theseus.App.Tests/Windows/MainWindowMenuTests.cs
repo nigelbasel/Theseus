@@ -67,8 +67,45 @@ public partial class MainWindowMenuTests
 
     [Test]
     public void TheViewMenu_FollowsTheW26Map() =>
-        Assert.That(string.Concat(Items(TopLevel("_View")).Select(Key)), Is.EqualTo("SLCGAHPWJOIEKFYNDUMVTBR"),
-            "W26's map, with J for Show just active cards (2026-11-24), I for All projects view, every letter of All projects being taken, E for Back to the board, and Y for All projects layout, every letter of All projects being taken (2026-11-27)");
+        Assert.That(string.Concat(Items(TopLevel("_View")).Select(Key)), Is.EqualTo("SLCFEGAHPWJYNDUMVTBR"),
+            "W26's map, with J for Show just active cards and Y for All projects layout, every letter of All projects being taken; the places shown are on Go");
+
+    [Test]
+    public void TheGoMenu_HoldsBackAndForward_ThenTheBoardAllProjectsAndOpenProject()
+    {
+        XElement go = TopLevel("_Go");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Items(go).Select(Label), Is.EqualTo(new[] { "_Back", "_Forward", "Boar_d", "_All projects", "_Open project" }));
+            Assert.That(Items(go).Select(item => (string?)item.Attribute("InputGestureText")),
+                Is.EqualTo(new[] { "Alt+Left", "Alt+Right", "Ctrl+B", "Ctrl+0", null }));
+            Assert.That(go.Elements().Select(element => element.Name.LocalName),
+                Is.EqualTo(new[] { "MenuItem", "MenuItem", "Separator", "MenuItem", "MenuItem", "MenuItem" }), "history, then the places");
+        });
+    }
+
+    [Test]
+    public void TheGoMenu_FollowsView_OnTheMenuBar()
+    {
+        List<string?> top = [.. Items(MenuBar).Select(Label)];
+
+        Assert.That(top.IndexOf("_Go"), Is.EqualTo(top.IndexOf("_View") + 1));
+    }
+
+    [Test]
+    public void FocusLead_ViewSpecAndAcceptSpec_AreOnTheProjectMenuOnly_WithCtrlL()
+    {
+        string[] moved = ["_Focus lead session", "_View spec", "Acc_ept spec"];
+        XElement focus = Items(TopLevel("_Project")).Single(item => Label(item) == "_Focus lead session");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Items(TopLevel("_Project")).Select(Label), Is.SupersetOf(moved));
+            Assert.That(Items(TopLevel("_Workstream")).Select(Label), Has.None.AnyOf(moved));
+            Assert.That((string?)focus.Attribute("InputGestureText"), Is.EqualTo("Ctrl+L"));
+        });
+    }
 
     [Test]
     public void TheAllProjectsLayoutSubmenu_ShowsClosed_FoldsAndUnfoldsRows_ResetsColumns_AndSizesEveryCard()
@@ -102,12 +139,11 @@ public partial class MainWindowMenuTests
         Assert.That(Items(TopLevel("Win_dow")).Select(Label), Is.EqualTo(new[] { "_Arrange windows…", "_Bring project window forward" }));
 
     [Test]
-    public void NoKey_UsesIOrO_ButOpenProjectAndAllProjectsView_TheRecordedDeviations()
+    public void NoKey_UsesIOrO_ButOpenProject_TheRecordedDeviation()
     {
         IEnumerable<XElement> all = MenusWithItems().SelectMany(Items);
 
-        // All projects view's every other letter is taken in View.
-        Assert.That(all.Where(item => Key(item) is 'I' or 'O').Select(Label), Is.EqualTo(new[] { "_Open project", "All projects v_iew" }));
+        Assert.That(all.Where(item => Key(item) is 'I' or 'O').Select(Label), Is.EqualTo(new[] { "_Open project" }));
     }
 
     [TestCase("O_ptions")]
@@ -125,12 +161,11 @@ public partial class MainWindowMenuTests
         Assert.That(MenuBar.Descendants(Presentation + "MenuItem")
             .Where(element => ((string?)element.Attribute("Visibility"))?.Contains("{Binding", StringComparison.Ordinal) == true)
             .Select(Label), Is.Empty, "the menu bar never changes shape");
-        // The toolbar shows the commands of what is shown, the board's or the project's, and the views not shown (project-view-as-tabs AC 6, 7; Nigel,
-        // 2026-11-26); within that, a command that cannot run is greyed with its reason.
+        // The toolbar shows the commands of what is shown, the board's or the project's (project-view-as-tabs AC 6, 7); within that, a command
+        // that cannot run is greyed with its reason.
         Assert.That(tools.Select(element => (string?)element.Attribute("Visibility")).Where(visibility => visibility?.Contains("{Binding", StringComparison.Ordinal) == true),
             Is.All.EqualTo("{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}")
-                .Or.EqualTo("{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}")
-                .Or.EqualTo("{Binding IsAllProjectsOpen, Converter={StaticResource NotBoolToVisibility}}"));
+                .Or.EqualTo("{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}"));
     }
 
     [Test]
@@ -153,6 +188,114 @@ public partial class MainWindowMenuTests
         IEnumerable<XElement> scope = new[] { MenuBar, CardMenu }.Concat(Window.Value.Descendants(Presentation + "ToolBarTray"));
 
         Assert.That(scope.DescendantsAndSelf().Attributes().Where(attribute => attribute.Value.Contains("Segoe MDL2", StringComparison.Ordinal)), Is.Empty);
+    }
+
+    [TestCase("Focus")]
+    [TestCase("Resume")]
+    [TestCase("StartFresh")]
+    [TestCase("ExitSession")]
+    [TestCase("ReopenTomorrow")]
+    [TestCase("RunInTab")]
+    [TestCase("RunHeadless")]
+    [TestCase("RunByDefault")]
+    [TestCase("ShowOutput")]
+    [TestCase("OpenInTab")]
+    [TestCase("ResetBreaker")]
+    [TestCase("SpawnFollowOn")]
+    [TestCase("RenameHandoff")]
+    [TestCase("AddToProject")]
+    [TestCase("RemoveFromProject")]
+    [TestCase("ConvertToProject")]
+    [TestCase("Delete")]
+    public void TheWorkstreamMenu_HasTheSelectedCardsCommand_GreyedWithItsReason(string command)
+    {
+        XElement item = TopLevel("_Workstream").Descendants(Presentation + "MenuItem")
+            .Single(element => (string?)element.Attribute("Command") == $"{{Binding ChosenCard.{command}}}");
+
+        Assert.That(item.Attributes().Single(attribute => attribute.Name.LocalName == "OffReason.Text").Value,
+            Is.EqualTo($"{{Binding ChosenCard.{command}.WhyNot}}"));
+    }
+
+    [TestCase("OpenFile")]
+    [TestCase("AddObjective")]
+    [TestCase("OneChosen")]
+    [TestCase("Reopen")]
+    [TestCase("NotAProject")]
+    [TestCase("WhatNeedsAttention")]
+    [TestCase("RenameObjective")]
+    [TestCase("MakeOverview")]
+    [TestCase("AskOverviewProse")]
+    public void TheProjectMenu_HasTheProjectsCommand_GreyedWithItsReason(string command)
+    {
+        XElement item = TopLevel("_Project").Elements(Presentation + "MenuItem")
+            .Single(element => (string?)element.Attribute("Command") == $"{{Binding ProjectMenu.{command}}}");
+
+        Assert.That(item.Attributes().Single(attribute => attribute.Name.LocalName == "OffReason.Text").Value,
+            Is.EqualTo($"{{Binding ProjectMenu.{command}.WhyNot}}"));
+    }
+
+    [TestCase("FoldAll")]
+    [TestCase("UnfoldAll")]
+    [TestCase("FoldChains")]
+    [TestCase("UnfoldChains")]
+    [TestCase("AddLink")]
+    [TestCase("FoldLocks")]
+    [TestCase("UnfoldLocks")]
+    public void TheViewMenu_HasTheCommandOnWhatIsShown_GreyedWithItsReason(string command)
+    {
+        XElement item = TopLevel("_View").Descendants(Presentation + "MenuItem")
+            .Single(element => (string?)element.Attribute("Command") == $"{{Binding ViewMenu.{command}}}");
+
+        Assert.That(item.Attributes().Single(attribute => attribute.Name.LocalName == "OffReason.Text").Value,
+            Is.EqualTo($"{{Binding ViewMenu.{command}.WhyNot}}"));
+    }
+
+    [Test]
+    public void TheViewMenu_HasAtMost25Items() =>
+        Assert.That(Items(TopLevel("_View")).Count(), Is.LessThanOrEqualTo(25));
+
+    [Test]
+    public void TheWorkstreamMenu_HasAtMost25Items_InGroupsOfSevenOrFewer()
+    {
+        List<XElement> entries = [.. TopLevel("_Workstream").Elements().Where(element => element.Name.LocalName is "MenuItem" or "Separator")];
+        List<int> groups = [0];
+
+        foreach (XElement entry in entries)
+        {
+            if (entry.Name.LocalName == "Separator")
+            {
+                groups.Add(0);
+            }
+            else
+            {
+                groups[^1]++;
+            }
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(groups.Sum(), Is.LessThanOrEqualTo(25));
+            Assert.That(groups, Is.All.InRange(1, 7));
+        });
+    }
+
+    [Test]
+    public void TheCardMenu_HasOneLevelOfSubmenuAtMost() =>
+        Assert.That(Items(CardMenu).SelectMany(Items).Where(item => Items(item).Any()).Select(Label), Is.Empty);
+
+    [Test]
+    public void TheCardMenu_LeavesOutWhatCannotRun_RatherThanGreyingIt()
+    {
+        XElement style = CardMenu.Element(Presentation + "ContextMenu.Resources")!.Element(Presentation + "Style")!;
+        XElement trigger = style.Descendants(Presentation + "Trigger").Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((string?)style.Attribute("TargetType"), Is.EqualTo("MenuItem"));
+            Assert.That(((string?)trigger.Attribute("Property"), (string?)trigger.Attribute("Value")), Is.EqualTo(("IsEnabled", "False")));
+            Assert.That(trigger.Elements(Presentation + "Setter").Select(setter => ((string?)setter.Attribute("Property"), (string?)setter.Attribute("Value"))),
+                Is.EqualTo(new[] { ("Visibility", "Collapsed") }));
+        });
     }
 
     [Test]

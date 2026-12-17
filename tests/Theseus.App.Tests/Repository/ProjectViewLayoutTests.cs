@@ -69,7 +69,7 @@ public class ProjectViewLayoutTests
         AllNamed<Border>(control, "Box").Single(box => box.DataContext is PieceNodeViewModel node && node.Name == piece);
 
     [Test]
-    public void TheTabStrip_StartsWithBackAndForward_ThenATabPerProject_AndNoBoardButton()
+    public void TheTabStrip_IsATabPerProject_WithNoButtonsBeforeThem()
     {
         WriteBuildYourMarket(_folder);
         ProjectTabStrip strip = new ProjectTabStrip { DataContext = new TabStripContext(_views.Theseus().Tabs), Width = 1400 };
@@ -78,8 +78,7 @@ public class ProjectViewLayoutTests
         strip.UpdateLayout();
         List<ListBoxItem> tabs = Descendants<ListBoxItem>(strip).Where(item => item.DataContext is ProjectTabViewModel).ToList();
 
-        Assert.That(Descendants<Button>(strip).Select(button => button.Name), Is.EqualTo(new[] { "GoBackButton", "GoForwardButton" }),
-            "Back and Forward, then the tabs; the toolbar's toggle replaces the Board button (project-view-as-tabs AC 5)");
+        Assert.That(Descendants<Button>(strip), Is.Empty, "Back and Forward are in the toolbar, for every view");
         Assert.That(tabs.Select(tab => ((ProjectTabViewModel)tab.DataContext).Title), Is.EquivalentTo(new[]
         {
             "Theseus bootstrap", "BuildYourMarket MCP server",
@@ -201,10 +200,11 @@ public class ProjectViewLayoutTests
         Assert.That(box.ActualWidth, Is.EqualTo(640));
         Assert.That(AllNamed<Button>(box, "Stage").Count(), Is.EqualTo(7));
         Assert.That(arrows.Select(arrow => arrow.Text), Is.EqualTo(Enumerable.Repeat("▶", 6)));
-        Assert.That(Descendants<Button>(Named<ItemsControl>(box, "Actions")).Select(button => ((PieceActionViewModel)button.DataContext).Label), Is.EqualTo(new[]
+        Assert.That(view.AllNodes.Single(node => node.Name == "projects-and-method-ui").Actions.Select(action => action.Label), Is.EqualTo(new[]
         {
             "View spec", "Accept spec…", "⧉ Focus git-22", "■ Stop", "Open records",
-        }));
+        }), "on the main toolbar while it is selected, not in its box");
+        Assert.That(AllNamed<ItemsControl>(box, "Actions"), Is.Empty);
         Assert.That(Named<ItemsControl>(box, "Strip").Visibility, Is.EqualTo(Visibility.Collapsed));
     }
 
@@ -288,30 +288,6 @@ public class ProjectViewLayoutTests
     }
 
     [Test]
-    public void AnOpenBoxsActions_AreIcons_OneHeight_EachNamedAndExplainedInItsTooltip()
-    {
-        // Walkthrough rows 24 and 32: long words in a row of buttons cluttered the box; the board's icons were wanted, with
-        // the explanation in the tooltip (checklist G38, G40, G86, G92).
-        ProjectViewModel view = _views.Theseus();
-        view.ExpandAllCommand.Execute(null);
-        List<Button> buttons = Descendants<Button>(Named<ItemsControl>(BoxOf(LaidOut(view), "projects-and-method-ui"), "Actions")).ToList();
-
-        Assert.Multiple(() =>
-        {
-            foreach (Button? button in buttons)
-            {
-                PieceActionViewModel action = (PieceActionViewModel)button.DataContext;
-
-                Assert.That(button.Content, Is.EqualTo(action.Glyph).And.Not.Null, action.Label);
-                Assert.That((string)button.ToolTip, Does.StartWith(ActionGlyph.Name(action.Label)), action.Label);
-                Assert.That(System.Windows.Automation.AutomationProperties.GetName(button), Is.EqualTo(ActionGlyph.Name(action.Label)), "read without the marks");
-            }
-
-            Assert.That(buttons.Select(button => button.ActualHeight).Distinct(), Is.EqualTo(new[] { 32.0 }), "one height in the row");
-        });
-    }
-
-    [Test]
     public void ATooltipUnderThePointer_ShowsWithinTheViewsShortDelay()
     {
         ProjectView control = LaidOut(_views.Theseus());
@@ -324,7 +300,7 @@ public class ProjectViewLayoutTests
     }
 
     [Test]
-    public void TabReachesTheChevron_ThenTheName_ThenTheStages_ThenTheActions_InReadingOrder()
+    public void TabReachesTheChevron_ThenTheName_ThenTheStages_ThenTheMainAction_InReadingOrder()
     {
         ProjectViewModel view = _views.Theseus();
         view.ExpandAllCommand.Execute(null);
@@ -334,7 +310,7 @@ public class ProjectViewLayoutTests
             .Select(element => element.Name).ToList();
 
         Assert.That(stops, Is.EqualTo(new[] { "Chevron", "PieceHeader" }.Concat(Enumerable.Repeat("Stage", 7)).Append("Serves")
-            .Concat(Enumerable.Repeat("Action", 5))));
+            .Append("Action")));
     }
 
     [Test]

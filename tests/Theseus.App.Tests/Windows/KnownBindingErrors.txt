@@ -8,7 +8,6 @@
 
 missing | FakeChains.AddLinkCommand
 missing | FakeChains.AllHiddenText
-missing | FakeChains.BadgeCount
 missing | FakeChains.BeginAddLinkCommand
 missing | FakeChains.ButtonText
 missing | FakeChains.CancelAddLinkCommand
@@ -75,8 +74,6 @@ missing | FakeShell.FocusCardCommand
 missing | FakeShell.FocusLeadCommand
 missing | FakeShell.FocusLeadToolTip
 missing | FakeShell.FoldAllCommand
-missing | FakeShell.GoBackCommand
-missing | FakeShell.GoForwardCommand
 missing | FakeShell.HasHeldForInputs
 missing | FakeShell.HasOpenProjectChoices
 missing | FakeShell.HasSpecChoices

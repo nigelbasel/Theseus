@@ -534,51 +534,21 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <!-- Folded: the one primary action (H38). -->
+                                <!-- The one main action (H38); the rest are on the main toolbar while the piece is selected. -->
                                 <ContentControl x:Name="PrimaryAction" Content="{Binding PrimaryAction}" Margin="0,8,0,0" Focusable="False"
                                                 HorizontalAlignment="Left">
                                     <ContentControl.Style>
                                         <Style TargetType="ContentControl">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
-                                                <MultiDataTrigger>
-                                                    <MultiDataTrigger.Conditions>
-                                                        <Condition Binding="{Binding IsFolded}" Value="True" />
-                                                        <Condition Binding="{Binding HasPrimaryAction}" Value="True" />
-                                                    </MultiDataTrigger.Conditions>
+                                                <DataTrigger Binding="{Binding HasPrimaryAction}" Value="True">
                                                     <Setter Property="Visibility" Value="Visible" />
-                                                </MultiDataTrigger>
+                                                </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </ContentControl.Style>
                                 </ContentControl>
 
-                                <!-- Open: every action (H39), as icons like the board's toolbar, the words in each tooltip, one
-                                     height in the row (walkthrough rows 24, 32; checklist G38, G40, G86, G90, G92; baseline W24, W56). -->
-                                <ItemsControl x:Name="Actions" ItemsSource="{Binding Actions}" Margin="0,8,0,0" Focusable="False"
-                                              ItemTemplate="{DynamicResource BoxAction}" ItemContainerStyle="{StaticResource ItemNamedBySpokenLabel}"
-                                              AutomationProperties.Name="Actions"
-                                              Visibility="{Binding IsOpen, Converter={StaticResource Visible}}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
-                                <!-- Why a disabled action cannot run, in plain view under the row (2026-11-23). -->
-                                <ItemsControl AutomationProperties.Name="Action notes" x:Name="ActionNotes" ItemsSource="{Binding Actions}" Focusable="False"
-                                              ItemContainerStyle="{StaticResource ItemNamedBySpokenLabel}"
-                                              Visibility="{Binding IsOpen, Converter={StaticResource Visible}}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,0,0,4"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                       Visibility="{Binding Note, Converter={StaticResource NotEmpty}}">
-                                                <Run Text="{Binding SpokenLabel, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding Note, Mode=OneWay}" />
-                                            </TextBlock>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -615,24 +585,9 @@
                                     <!-- Review…, as on the board's Proposed row (W17, A24); no access keys in a repeated row (W26). -->
                                     <WrapPanel>
                                         <Button x:Name="ProposalReview" Content="Review…" Command="{Binding ReviewCommand}" Style="{StaticResource CommandButton}"
-                                                Margin="0,0,8,0" ToolTip="Read its brief, then approve it: that creates its card and link."
+                                                Margin="0,0,8,0" ToolTip="Read its brief, then approve or reject it: approving creates its card and link."
                                                 AutomationProperties.Name="Review the proposal" />
-                                        <Button x:Name="ProposalReject" Content="Reject…" Command="{Binding AskRejectCommand}" Style="{StaticResource CommandButton}"
-                                                ToolTip="Turn it down here, with your reason."
-                                                AutomationProperties.Name="Reject the proposal" />
                                     </WrapPanel>
-                                    <StackPanel x:Name="RejectPanel" Margin="0,8,0,0" Visibility="{Binding IsRejecting, Converter={StaticResource Visible}}">
-                                        <TextBox x:Name="RejectNote" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap"
-                                                 AutomationProperties.Name="Why you reject it" ToolTip="Your reason, kept with the proposal and told to its session." />
-                                        <WrapPanel Margin="0,4,0,0">
-                                            <Button Content="Reject" Command="{Binding RejectCommand}" Style="{StaticResource CommandButton}"
-                                                    Margin="0,0,8,0" AutomationProperties.Name="Confirm the rejection" />
-                                            <Button Content="Cancel" Command="{Binding CancelRejectCommand}" Style="{StaticResource CommandButton}"
-                                                    AutomationProperties.Name="Cancel the rejection" />
-                                        </WrapPanel>
-                                        <TextBox Style="{StaticResource ReadText}" Text="{Binding Refusal, Mode=OneWay}" TextWrapping="Wrap" Foreground="{DynamicResource StateStuckBrush}"
-                                                   Visibility="{Binding Refusal, Converter={StaticResource NotEmpty}}" />
-                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>
@@ -1162,18 +1117,9 @@
                 <WrapPanel x:Name="LeadLine" Margin="0,8,0,0" Visibility="{Binding HasLead, Converter={StaticResource Visible}}">
                     <TextBlock x:Name="LeadText" Text="{Binding LeadText}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <Button x:Name="FocusLead" Command="{Binding FocusLeadCommand}" ToolTip="{Binding FocusLeadToolTip}"
-                            ToolTipService.ShowOnDisabled="True" Style="{StaticResource CommandButton}"
-                            AutomationProperties.Name="Focus the lead session">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE8A7;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16" Margin="0,0,8,0"
-                                                VerticalAlignment="Center" />
-                            <AccessText Text="Focu_s" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
                 </WrapPanel>
-                <!-- A stopped or stopping project says so, with Let it run; a project whose lead is not running offers its Start. -->
-                <WrapPanel x:Name="StandingLine" Margin="0,8,0,0" Visibility="{Binding OffersStart, Converter={StaticResource Visible}}">
+                <!-- A stopped or stopping project says so, with Let it run; Start the project is on the toolbar. -->
+                <WrapPanel x:Name="StandingLine" Margin="0,8,0,0" Visibility="{Binding IsHeld, Converter={StaticResource Visible}}">
                     <TextBox x:Name="StandingText" Text="{Binding StandingText, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
                                TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                Visibility="{Binding IsHeld, Converter={StaticResource Visible}}" />
@@ -1182,22 +1128,30 @@
                             ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding StartProjectLabel}"
                             Content="{Binding StartProjectLabel}" />
                 </WrapPanel>
-                <WrapPanel x:Name="OverviewLine" Margin="0,8,0,0">
-                    <Button x:Name="MakeOverview" Command="{Binding MakeOverviewCommand}" Style="{StaticResource CommandButton}"
-                            ToolTip="Make the project's overview report, for a reader new to it, and open it"
-                            ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Overview report">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE8A5;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16" Margin="0,0,8,0"
-                                                VerticalAlignment="Center" />
-                            <AccessText Text="_Overview report" VerticalAlignment="Center" />
-                            <TextBlock Text=" (being made…)" VerticalAlignment="Center"
-                                       Visibility="{Binding IsMakingOverview, Converter={StaticResource Visible}}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="AskOverviewProse" Command="{Binding AskOverviewProseCommand}" Style="{StaticResource CommandButton}"
-                            ToolTip="Ask the lead session to write the report's prose: how the project fits in, and its decisions in short"
-                            ToolTipService.ShowOnDisabled="True" Margin="8,0,0,0" Content="Ask the lead to write its prose" />
-                </WrapPanel>
+                <!-- While it is stopped or stopping: each card not yet stopped, why, and Stop now, which asks again and cuts a turn or a wait short. -->
+                <ItemsControl x:Name="Unstopped" ItemsSource="{Binding Unstopped}" Margin="0,4,0,0" Focusable="False"
+                              AutomationProperties.Name="Cards not yet stopped"
+                              Visibility="{Binding HasUnstopped, Converter={StaticResource Visible}}">
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,4,0,0">
+                                <Button DockPanel.Dock="Right" Command="{Binding StopNowCommand}" Style="{StaticResource CommandButton}"
+                                        Margin="8,0,0,0" Content="Stop now" AutomationProperties.Name="{Binding Title, StringFormat=Stop {0} now}"
+                                        ToolTip="Ask it again: a turn or a wait for an answer is cut short, and it hands over and stops." />
+                                <TextBlock FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                                    <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <Run Text="·" />
+                                    <Run Text="{Binding Why, Mode=OneWay}" />
+                                </TextBlock>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <TextBlock x:Name="Sentence" local:LinkedText.Text="{Binding Sentence}" FontSize="18" TextWrapping="Wrap" Margin="0,12,0,0"
                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                 <!-- A clear-up's notice: it asks nothing of him, so it is not under Waits for you, and lapses with its Undo. -->
@@ -1336,9 +1290,6 @@
                     One size in the row:
                     small icons 32 high, each named for UI Automation as its words were, and saying what it does on hover.
                 -->
-                <Button x:Name="FocusLeadIcon" Content="&#xE8A7;" Command="{Binding FocusLeadCommand}" Style="{StaticResource ToolbarIcon}"
-                        Height="32" Margin="0,0,12,8"
-                        AutomationProperties.Name="Focus lead session" ToolTip="{Binding FocusLeadIconToolTip}" />
                 <!-- A short label; what it opens is said to screen readers (W35; C21). -->
                 <Button x:Name="OpenWhatNeedsAttention" Content="&#xE7C1;" Command="{Binding OpenWhatNeedsAttentionCommand}"
                         Style="{StaticResource ToolbarIcon}" Height="32" Margin="0,0,12,8"
@@ -1562,7 +1513,21 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
+                            <!-- A piece's actions are on the main toolbar; here only why one cannot run. -->
+                            <ItemsControl x:Name="ActionNotes" ItemsSource="{Binding Actions}" Focusable="False"
+                                          ItemContainerStyle="{StaticResource ItemNamedBySpokenLabel}" AutomationProperties.Name="Why an action cannot run">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:PieceActionViewModel}">
+                                        <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,0,0,4"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Visibility="{Binding Note, Converter={StaticResource NotEmpty}}">
+                                            <Run Text="{Binding SpokenLabel, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding Note, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <ItemsControl x:Name="PropertyButtons" ItemsSource="{Binding Buttons}" Focusable="False"
+                                          Visibility="{Binding HasActions, Converter={StaticResource NotVisible}}"
                                           ItemContainerStyle="{StaticResource ItemNamedBySpokenLabel}" AutomationProperties.Name="Actions">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
