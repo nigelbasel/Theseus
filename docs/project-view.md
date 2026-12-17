@@ -73,6 +73,8 @@ details**, as the Cards buttons do. Reset columns leaves card sizes alone. The a
 
 A project's tab starts with its mark in its colour, its title and the word Project, as on its card on the board. Then:
 
+- **Time**: yours and the sessions' on the whole project, then how much of it is **Not on any piece**. Each box,
+  objective and phase shows its own. See [Time](time.md#time-on-the-cards-and-in-projects).
 - **The lead line**: "Lead: <card> · <state>". **Focus lead session**, on the toolbar and the **Project** menu, and
   **Ctrl+L**, bring the lead session's terminal forward. Each is greyed, saying why, while the lead has no session.
 - **A stopped project** says so, with **Let it run**. **Start the project** for a project that is not stopped is on

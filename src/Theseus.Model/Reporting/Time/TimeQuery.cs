@@ -146,6 +146,7 @@ public sealed record TimeQuery(TimeFilter Filter, IReadOnlyList<TimeDimension> G
         List<TimeDimension> levels = context.Levels.Take(level + 1).ToList();
         bool runsSplit = levels.All(TimeMeasures.RunDimensions.Contains);
         bool openSplit = levels.All(TimeMeasures.OpenDimensions.Contains);
+        TimeSpent spent = new TimeSpent(facts);
         List<TimeFact> attended = facts.Where(fact => fact.Kind == AttentionKind.Attended).ToList();
         List<TimeFact> machine = facts.Where(fact => fact.Kind == AttentionKind.Machine).ToList();
         List<TimeFact> basis = Filter.Kind == AttentionKind.Attended ? attended : machine;
@@ -158,9 +159,9 @@ public sealed record TimeQuery(TimeFilter Filter, IReadOnlyList<TimeDimension> G
             {
                 TimeMeasure.Attended when Filter.Kind == AttentionKind.Machine => TimeCell.Blank,
                 TimeMeasure.Attended when context.AttendedNotMeasured => new TimeCell(null, TimeLabels.NotMeasured),
-                TimeMeasure.Attended => Hours(attended.Sum(fact => fact.Hours)),
+                TimeMeasure.Attended => Hours(spent.AttendedHours),
                 TimeMeasure.Machine when Filter.Kind == AttentionKind.Attended => TimeCell.Blank,
-                TimeMeasure.Machine => Hours(machine.Sum(fact => fact.Hours)),
+                TimeMeasure.Machine => Hours(spent.MachineHours),
                 TimeMeasure.Untracked => Hours(untracked),
                 TimeMeasure.Coverage => basisHours > 0
                     ? Percent((basisHours - untracked) / basisHours * 100)

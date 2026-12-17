@@ -1634,6 +1634,7 @@ public sealed partial class ShellViewModel
                 Jumped = Jumped,
                 GoBack = GoBackCommand,
                 GoForward = GoForwardCommand,
+                Times = () => Figures.Totals,
                 ReviewProposal = ReviewProposal,
                 TellCard = (key, text) => Tell(Board.Card(key), text),
                 AnswerStartRequest = (request, allow) => AnswerStartRequest(request, allow),

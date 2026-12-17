@@ -140,6 +140,10 @@ public sealed record ProjectCommands(
     /// <summary>The pending proposals a card raised, as the board's Chains panel shows them (1.1e item 30); null in tests.</summary>
     public Func<string, IReadOnlyList<ProposalRowViewModel>>? ProposalsOf { get; init; }
 
+    public Func<Theseus.Model.Reporting.Time.TimeTotals>? Times { get; init; }
+
+    Theseus.Model.Reporting.Time.TimeTotals IProjectCommands.Times => Times?.Invoke() ?? Theseus.Model.Reporting.Time.TimeTotals.None;
+
     string? IProjectCommands.WhyNot(ProjectCommand command) => Offers(command) ? null : NotHere;
 
     string? IProjectCommands.WhyNotFor(string card, StageAction action) => WhyNot?.Invoke(card, action);

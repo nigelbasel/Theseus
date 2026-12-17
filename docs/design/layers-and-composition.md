@@ -535,7 +535,7 @@ classDiagram
     IReconcileStep <|-- IReadingStep
     IReconcileStep <|.. ReconcileStep
     IReadingStep <|.. ReadingStep
-    Reconciliation o-- "15" IReconcileStep : in order
+    Reconciliation o-- "16" IReconcileStep : in order
     Reconciliation --> StepTimer : times each step
     UiLagHeartbeat --> StepTimer : names the step that held the thread
     ReadingStep ..> BoardSnapshotSource : the snapshot step publishes
@@ -543,7 +543,7 @@ classDiagram
 ```
 
 A refresh is a fixed list of named steps, built once in `ShellViewModel.Frame.cs`: board, lanes, sessions, lifecycles,
-projects, snapshot, regroup, pull requests, adoption, stops, account, sweeps, drawer, duties and waiting. A reading step
+projects, snapshot, regroup, pull requests, adoption, stops, account, sweeps, drawer, duties, time and waiting. A reading step
 takes its inputs on the UI thread in `Prepare`, reads on the thread pool, and returns the action that applies the
 result on the UI thread. A projection step reads no file and only redraws. Every step is timed, and the heartbeat,
 ticking on the UI thread once the board is interactive, logs which step held the thread when a tick comes late. The

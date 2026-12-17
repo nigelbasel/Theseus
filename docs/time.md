@@ -13,6 +13,22 @@ it to Excel. It reads Theseus's time records and changes nothing.
 
 The two are never added together.
 
+## Time on the cards and in projects
+
+`You 1.2 h · Sessions 6.5 h` is all the time recorded so far: **You** is attended time and **Sessions** is machine
+time. It is added up the same way as this window's figures, about once a minute, so it can be a minute behind.
+
+| Where | What it counts |
+|---|---|
+| A card on the board | The card's time |
+| A project's card on the board | The project's time |
+| A box in a project, or on All projects | The piece of work's time, whichever cards spent it. A box not in project.md shows its card's time |
+| An objective's or a phase's heading | Its pieces of work, added up |
+| The top of a project | The project's time, then **Not on any piece**: the part on no piece of work its project.md lists |
+
+**You 1.2 h or more**, or **You not measured**, means some of the time falls in the weeks from 26 October 2026 when
+Theseus did not measure yours. Nothing shows where no time has been recorded.
+
 ## The filter bar
 
 - **Range**: Today, Yesterday, This week, Last week, This month or Custom, which takes a first and a last day. The
@@ -61,7 +77,7 @@ Tick rows to act on the intervals beneath them. Ticking a group ticks every row 
 
 Exports go to `Documents\Theseus\Reports` unless you choose somewhere else. **Open reports folder** opens it.
 
-**Refresh** (F5) reads the time records again. The status bar says what range of data is loaded, the coverage, any
+**Refresh** (F5) reads the time records again, in the background. The status bar says what range of data is loaded, the coverage, any
 stretches nothing was measured, and what the figures cannot show.
 
 The File menu also has the **Day report**, which reads the run log for one day, and the **Morning standup**

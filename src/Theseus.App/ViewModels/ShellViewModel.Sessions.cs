@@ -444,7 +444,7 @@ public sealed partial class ShellViewModel
                         heldBack++;
                     }
                     else if (Board.Cards.FirstOrDefault(card => string.Equals(card.Key, step.WorkstreamKey, StringComparison.OrdinalIgnoreCase)) is { } stopping
-                             && StopViewOf(stopping, _stores.StopRequests.Waiting(step.SessionId), _stores.StopRequests.Delivered(step.SessionId))?.State is { } state
+                             && StopViewOf(stopping, _stores.StopRequests.Waiting(step.SessionId), _stores.StopRequests.Delivered(step.SessionId), Files)?.State is { } state
                              && SecondPressNotice.IsStuck(state))
                     {
                         // Its last /exit did not land, so promising a close would be wrong: say what its card says
@@ -664,7 +664,7 @@ public sealed partial class ShellViewModel
     /// <summary>Brings every card's state into line with what is running and what ran today.</summary>
     public void SyncLifecycles() => SyncLifecycles(reading: null);
 
-    private SessionFiles Files => new(_stores, _folders.ClaudeProjects,
+    private SessionFiles Files => new(_stores, _settings, _folders.ClaudeProjects,
         unreadable => TheseusLog.Debug("Could not read a card's scenarios: {Reason}", unreadable.Message));
 
     private List<CardSession> CardSessions() => [.. from card in Board.Cards
@@ -872,22 +872,22 @@ public sealed partial class ShellViewModel
         EndFinishedCards(now, waiting, idle, files);
         ResumeAfterTransportErrors(now, waiting, idle, files);
         Idle.Look(idle, waiting);
-        ILookup<string, PendingStopRequest> handed = BySession(_stores.StopRequests.Handed());
+        ILookup<string, PendingStopRequest> handed = BySession(files.Handed);
 
         foreach (WorkstreamCardViewModel card in Board.Cards)
         {
-            if (CloseOne(card, now, handed[card.Workstream.LastSessionId ?? string.Empty].FirstOrDefault()) is { Verdict: CloseVerdict.Wait, QuietEndsUtc: { } quietEnds })
+            if (CloseOne(card, now, handed[card.Workstream.LastSessionId ?? string.Empty].FirstOrDefault(), files) is { Verdict: CloseVerdict.Wait, QuietEndsUtc: { } quietEnds })
             {
                 waiting.Add(quietEnds);
             }
         }
 
         ArmCloseRecheck(CloseRecheck.Next(waiting));
-        SyncStopStates();
+        SyncStopStates(files);
     }
 
     /// <summary>The close step for one card: retires, closes, or says when it should be looked at again.</summary>
-    private CloseDecision CloseOne(WorkstreamCardViewModel card, DateTimeOffset now, PendingStopRequest? delivered)
+    private CloseDecision CloseOne(WorkstreamCardViewModel card, DateTimeOffset now, PendingStopRequest? delivered, SessionFiles files)
     {
         if (card.Workstream.LastSessionId is not { } sessionId
             || Sessions.Find(sessionId) is not { } session
@@ -897,13 +897,13 @@ public sealed partial class ShellViewModel
             return new CloseDecision(CloseVerdict.Skip);
         }
 
-        DateTimeOffset? handoffWritten = StopTiming.HandoffWrittenUtc(delivered?.HandoffPath);
+        DateTimeOffset? handoffWritten = files.HandoffWritten(delivered?.HandoffPath);
         CloseDecision decision = SessionClosing.Decide(delivered, session.StartedUtc, handoffWritten, session.Status,
             session.StatusSinceUtc, now, _closed.AlreadyTyped(delivered));
 
         if (decision.Verdict == CloseVerdict.Retire)
         {
-            if (_stores.StopRequests.Retire(sessionId) && !_closed.IsFinished(delivered))
+            if (files.Retire(sessionId) && !_closed.IsFinished(delivered))
             {
                 StopTiming.ReportUnfinished(delivered!, delivered: true, StopRemoval.NewerSession, _clock.UtcNow);
             }
@@ -933,7 +933,7 @@ public sealed partial class ShellViewModel
         // keystrokes never landed is left, and Sweep expires it.
         if (outcome == NudgeOutcome.Sent)
         {
-            _stores.StopRequests.Retire(sessionId);
+            files.Retire(sessionId);
             StopTiming.ReportFinished(delivered!, handoffWritten, _clock.UtcNow);
             _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, card.Key, "Handed over, and /exit typed: its tab is closing") { Kind = CardEventKind.Stopped });
 
@@ -995,16 +995,16 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>Tells each card whether a stop is under way for it, how far it has got, and whether Close now is offered.</summary>
-    private void SyncStopStates()
+    private void SyncStopStates(SessionFiles files)
     {
-        HeldCard hold = new HeldCard(_settings.Read());
-        ILookup<string, PendingStopRequest> handed = BySession(_stores.StopRequests.Handed());
-        ILookup<string, PendingStopRequest> unread = BySession(_stores.StopRequests.Pending());
+        HeldCard hold = new HeldCard(files.Settings);
+        ILookup<string, PendingStopRequest> handed = BySession(files.Handed);
+        ILookup<string, PendingStopRequest> unread = BySession(files.Pending);
 
         foreach (WorkstreamCardViewModel card in Board.Cards)
         {
             string session = card.Workstream.LastSessionId ?? string.Empty;
-            StopView? view = StopViewOf(card, unread[session].FirstOrDefault(), handed[session].FirstOrDefault());
+            StopView? view = StopViewOf(card, unread[session].FirstOrDefault(), handed[session].FirstOrDefault(), files);
 
             card.Run.IsStopping = view?.State is not null;
             card.Run.StopStage = view?.State?.Stage;
@@ -1019,14 +1019,14 @@ public sealed partial class ShellViewModel
     private static ILookup<string, PendingStopRequest> BySession(IReadOnlyList<PendingStopRequest> requests) =>
         requests.ToLookup(request => request.SessionId, StringComparer.OrdinalIgnoreCase);
 
-    private StopView? StopViewOf(WorkstreamCardViewModel card, PendingStopRequest? unread, PendingStopRequest? delivered)
+    private StopView? StopViewOf(WorkstreamCardViewModel card, PendingStopRequest? unread, PendingStopRequest? delivered, SessionFiles files)
     {
         if (card.Workstream.LastSessionId is not { } sessionId || Sessions.Find(sessionId) is not { } session)
         {
             return null;
         }
 
-        return StopView.Of(unread, delivered, StopTiming.HandoffWrittenUtc(delivered?.HandoffPath),
+        return StopView.Of(unread, delivered, files.HandoffWritten(delivered?.HandoffPath),
             _closed, sessionId, session.StartedUtc, _unconfirmed.Contains(sessionId));
     }
 
@@ -1045,12 +1045,12 @@ public sealed partial class ShellViewModel
         // Read fresh, as on the timer: the press may come long after the last refresh (close-step review S1).
         Sessions.Refresh();
 
-        if (_closed.TryCloseNow(delivered, () => CloseOne(card, _clock.UtcNow, delivered)) is { Verdict: not CloseVerdict.Close } decision)
+        if (_closed.TryCloseNow(delivered, () => CloseOne(card, _clock.UtcNow, delivered, Files)) is { Verdict: not CloseVerdict.Close } decision)
         {
             Warn(CloseNowText.NotClosed(card.Title, decision.Verdict));
         }
 
-        SyncStopStates();
+        SyncStopStates(Files);
     }
 
     /// <summary>The cards whose sessions are running or being started, read once per refresh (AC 3).</summary>

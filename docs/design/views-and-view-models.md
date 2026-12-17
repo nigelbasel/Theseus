@@ -646,7 +646,7 @@ classDiagram
     IReconcileStep <|-- IReadingStep
     IReadingStep <|.. ReadingStep
     IReconcileStep <|.. ReconcileStep
-    Reconciliation o-- "15" IReconcileStep : in a fixed order
+    Reconciliation o-- "16" IReconcileStep : in a fixed order
     Reconciliation --> StepTimer
     ShellViewModel *-- Reconciliation
     ShellViewModel *-- RefreshRun
@@ -654,7 +654,7 @@ classDiagram
 ```
 
 A refresh is a fixed list of named steps, each owned by one feature: board, lanes, sessions, lifecycles, projects,
-snapshot, regroup, pull requests, adoption, stops, account, sweeps, drawer, duties and waiting. A reading step
+snapshot, regroup, pull requests, adoption, stops, account, sweeps, drawer, duties, time and waiting. A reading step
 (`ReadingStep`) is given as a function that, on the window's thread, captures its inputs and returns a reading; the
 reading runs on the thread pool, touching no view model, and returns the action that applies it, which runs back on the
 window's thread. A plain step (`ReconcileStep`) runs in place; one marked as a projection only redraws what is already
