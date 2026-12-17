@@ -1316,8 +1316,9 @@
             </WrapPanel>
         </Border>
 
-        <local:MeasuresView x:Name="MeasuresTab" DockPanel.Dock="Top" DataContext="{Binding Measures}"
-                            Visibility="{Binding DataContext.IsMeasures, RelativeSource={RelativeSource AncestorType=local:ProjectView}, Converter={StaticResource Visible}}" />
+        <Border DockPanel.Dock="Top" Visibility="{Binding IsMeasures, Converter={StaticResource Visible}}">
+            <local:MeasuresView x:Name="MeasuresTab" DataContext="{Binding Measures}" />
+        </Border>
 
         <!--
             The flow beside the Properties pane, with a splitter between them (AC 23, 34, 35). In a view too narrow for

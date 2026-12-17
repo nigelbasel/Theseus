@@ -131,7 +131,7 @@ public partial class MainWindowMenuTests
     {
         XElement groupBy = Items(TopLevel("_View")).Single(item => Label(item) == "_Group by");
 
-        Assert.That(string.Concat(Items(groupBy).Select(Key)), Is.EqualTo("TSAFCNRB"));
+        Assert.That(string.Concat(Items(groupBy).Select(Key)), Is.EqualTo("TSAFCNRBM"));
     }
 
     [Test]

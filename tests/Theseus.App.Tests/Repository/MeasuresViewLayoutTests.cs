@@ -17,6 +17,8 @@ public class MeasuresViewLayoutTests
 {
     private static readonly DateTimeOffset Friday = new(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
 
+    private static Visibility Shown(FrameworkElement element) => ((FrameworkElement)element.Parent).Visibility;
+
     private static T LaidOut<T>(T control, double height = 900) where T : FrameworkElement
     {
         control.Width = 1400;
@@ -55,13 +57,13 @@ public class MeasuresViewLayoutTests
         FrameworkElement work = (FrameworkElement)control.FindName("Split");
         FrameworkElement tab = (FrameworkElement)control.FindName("MeasuresTab");
 
-        Assert.That((work.Visibility, tab.Visibility), Is.EqualTo((Visibility.Visible, Visibility.Collapsed)));
+        Assert.That((work.Visibility, Shown(tab)), Is.EqualTo((Visibility.Visible, Visibility.Collapsed)));
 
         view.IsMeasures = true;
         LaidOut(control);
 
-        Assert.That((work.Visibility, tab.Visibility), Is.EqualTo((Visibility.Collapsed, Visibility.Visible)));
-        Assert.That(((FrameworkElement)control.FindName("Toolbar")).IsVisible, Is.False);
+        Assert.That((work.Visibility, Shown(tab)), Is.EqualTo((Visibility.Collapsed, Visibility.Visible)));
+        Assert.That(Shown((FrameworkElement)control.FindName("Toolbar")), Is.EqualTo(Visibility.Collapsed));
     }
 
     [Test]
