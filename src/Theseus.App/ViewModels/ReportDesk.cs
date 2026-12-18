@@ -284,9 +284,9 @@ public sealed class ReportDesk
             ? objective
             : null;
         IReadOnlyList<string> checks = finished is null
-            ? []
+            ? _shell.ChecksUnsettled(link.From) is { } unsettled ? [unsettled] : []
             : [.. finished.Workstreams.Select(row => row.Workstream).Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(step => _shell.ChecksSummaryOf(step) is { } summary ? $"{_shell.TitleOf(step)}: {summary}" : null)
+                .Select(step => _shell.ChecksSummaryOf(step) is { } summary ? $"{_shell.TitleOf(step)}: {summary}. {_shell.ChecksUnsettled(step)}".TrimEnd() : null)
                 .OfType<string>()];
 
         return new ReportToRead(link.Id, title, report.Document, gate, checks) { TicksCriteria = finished is not null };
@@ -302,7 +302,7 @@ public sealed class ReportDesk
         bool coding = _shell.CheckStepOf(link.From) is not null;
         bool converged = coding && _shell.ChecksConverged(link.From);
 
-        return _gate.Of(link, place.Objective, _shell.Links(), coding, converged);
+        return _gate.Of(link, place.Objective, _shell.Links(), coding, converged, coding && _shell.ChecksUnsettled(link.From) is not null);
     }
 
     private (string Project, ProjectObjective? Objective)? PlaceOf(string cardKey) =>

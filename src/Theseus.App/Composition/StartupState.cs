@@ -206,6 +206,9 @@ public sealed class StartupState
     /// <summary>The timer that stops starts of work nobody stopped.</summary>
     public Timer? StaleStarts { get; set; }
 
+    /// <summary>The look for steps whose work is over while their review and tests are still open.</summary>
+    public Timer? FinishedSteps { get; set; }
+
     /// <summary>The lock strip.</summary>
     public LocksViewModel? Locks { get; set; }
 
@@ -289,6 +292,7 @@ public sealed class StartupState
         Locks?.Dispose();
 
         DisposeOffThread(StaleStarts);
+        DisposeOffThread(FinishedSteps);
         DisposeOffThread(LockSweep);
         DisposeOffThread(Mcp);
         Watcher?.Dispose();

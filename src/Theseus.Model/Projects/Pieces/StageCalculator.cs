@@ -155,7 +155,7 @@ public static partial class StageCalculator
             (PipelineKind.Bug, PipelineStage.Spec) => BugArtefacts.HasRule(artefacts.FixText),
             (PipelineKind.Bug, PipelineStage.Implement) => BugArtefacts.HasFix(artefacts.FixText),
             (_, PipelineStage.Verify) when artefacts.Checks.HasAny => true,
-            (_, PipelineStage.Review) when artefacts.Checks.IsConverged => true,
+            (_, PipelineStage.Review) when artefacts.Checks.IsConverged || artefacts.Checks.ClosedBecause is not null => true,
             _ => RecordFileIn(pipeline, stage, artefacts.Files) is not null,
         };
 
@@ -247,6 +247,11 @@ public static partial class StageCalculator
         if (checks.IsConverged)
         {
             return new StageGate(PipelineStage.Verify, GateState.Passed, false);
+        }
+
+        if (checks.ClosedBecause is { } closed)
+        {
+            return new StageGate(PipelineStage.Verify, GateState.Skipped, false, $"review and tests closed, since {closed}");
         }
 
         if (checks.HasAny)

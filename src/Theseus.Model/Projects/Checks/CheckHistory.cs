@@ -11,7 +11,7 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
     public const int PassLimit = 5;
 
     /// <summary>Whether any pass has run or is running.</summary>
-    public bool HasAny => Passes.Count > 0 || Current is not null;
+    public bool HasAny => Passes.Count > 0 || Current is not null || ClosedBecause is not null;
 
     /// <summary>Whether a pass is under way.</summary>
     public bool IsUnderway => Current is not null;
@@ -19,11 +19,19 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
     /// <summary>Why the pass under way could not start a card of it, so it waits to be started again; null when it is not stalled.</summary>
     public string? StalledBecause => Current?.Stalled;
 
-    /// <summary>Whether the last pass found nothing to fix and every test passed.</summary>
+    /// <summary>Whether the last pass found nothing to fix and nothing that counts against the step failed.</summary>
     public bool IsConverged => Passes.Count > 0 && Passes[^1].IsClean && Current is null;
 
     /// <summary>Whether the loop has run its five passes without converging, and the owner has not let it go on, so it stops and asks.</summary>
-    public bool HasGivenUp => Passes.Count >= PassLimit && Passes.Count > LetRunOnAfter && !IsConverged && Current is null;
+    public bool HasGivenUp => Passes.Count >= PassLimit && Passes.Count > LetRunOnAfter && !IsConverged && Current is null && ClosedBecause is null;
+
+    /// <summary>Why they were closed before they settled, since the step's work is over; null when they were not.</summary>
+    public string? ClosedBecause { get; init; }
+
+    /// <summary>What the owner is told when he is asked to accept a step whose checks were closed; null when they were not.</summary>
+    public string? Unsettled => ClosedBecause is null
+        ? null
+        : $"Its review and tests were not settled. {(Passes.Count == 0 ? "No pass of them finished." : Sticking is { } sticking ? $"Last found: {sticking.TrimEnd('.')}." : "The last pass that finished found nothing to fix, but a later one did not finish.")}";
 
     /// <summary>How many finished passes the owner let it go on past: it gives up again only once a later pass has not settled.</summary>
     public int LetRunOnAfter { get; init; }
@@ -103,6 +111,11 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
             if (Current is { } current)
             {
                 parts.Add($"pass {current.Pass} under way");
+            }
+
+            if (ClosedBecause is { } closed)
+            {
+                parts.Add($"closed, since {closed}");
             }
 
             return string.Join(" · ", parts);

@@ -505,6 +505,11 @@ public static class PiecesOfWork
             return Verify(StageNodeState.Stuck, $"review and tests did not converge after {artefacts.Checks.Passes.Count} passes");
         }
 
+        if (artefacts.Checks.ClosedBecause is { } closed)
+        {
+            return Verify(StageNodeState.Done, $"review and tests closed, since {closed}");
+        }
+
         if (artefacts.Checks.HasAny)
         {
             return Verify(StageNodeState.Checking);

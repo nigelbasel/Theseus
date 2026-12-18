@@ -136,6 +136,46 @@ public class CheckToolsTests
 
         Assert.That(Call(CheckTools.RecordTests, "tests", run).IsError, Is.False);
         Assert.That(new StepCheckRecords(_folder).Read().Current?.Tests?.Failed, Is.EqualTo(1));
+        Assert.That(new StepCheckRecords(_folder).Read().Current?.Tests?.Failures, Does.EndWith("Not run on the base commit: It does not build."));
+    }
+
+    [Test]
+    public void ATestExcusedByTheBase_NeedsTheBaseCommit_EvenWhenItCouldNotBeRun()
+    {
+        JsonObject run = AFailingRun("DocsDiagramsTests");
+        run.Remove("base_commit");
+        run["base_not_run"] = "It does not build.";
+
+        Assert.That(Call(CheckTools.RecordTests, "tests", run).Text, Does.Contain("give base_commit"));
+    }
+
+    [TestCase("DrawsTests.Draws", "DrawsTests.Draws")]
+    [TestCase("DrawsTests.Draws", "")]
+    public void TestsExcusedByTheBase_AreEachNamedOnce(string first, string second)
+    {
+        JsonObject run = AFailingRun(first, second);
+        run["failed"] = 2;
+
+        Assert.That(Call(CheckTools.RecordTests, "tests", run).Text, Does.Contain("by its full name"));
+    }
+
+    [Test]
+    public void APassRecordedBeforeBaseRuns_ReadsWithNoneFailingOnTheBase()
+    {
+        File.WriteAllText(Path.Combine(_folder, StepCheckRecords.PassesFile),
+            "{\"Pass\":1,\"Review\":{\"Card\":\"r\",\"Commit\":\"abc\",\"Findings\":[],\"Fixed\":[],\"Comments\":\"\",\"AtUtc\":\"2026-12-04T09:00:00+00:00\"},"
+            + "\"Tests\":{\"Card\":\"t\",\"Commit\":\"abc\",\"Run\":410,\"Failed\":0,\"Failures\":\"\",\"Scenarios\":[],\"AtUtc\":\"2026-12-04T09:00:00+00:00\"}}\n");
+
+        Assert.That(new StepCheckRecords(_folder).Read().Passes.Single().Tests.FailingOnBase, Is.Empty);
+    }
+
+    [Test]
+    public void AHalfThatArrivesAfterTheChecksWereClosed_IsNotRecorded_AndOpensNoPass()
+    {
+        new StepCheckRecords(_folder).Close("it has reported back");
+
+        Assert.That(Call(CheckTools.RecordTests, "tests", ATestRun).Text, Does.Contain("closed, since it has reported back"));
+        Assert.That(new StepCheckRecords(_folder).Read().IsUnderway, Is.False);
     }
 
     [Test]

@@ -62,6 +62,9 @@ public sealed class ReportDeskShell
     /// <summary>Whether a card's last pass of review and tests found nothing to fix.</summary>
     public required Func<string, bool> ChecksConverged { get; init; }
 
+    /// <summary>What the user is told of a card whose review and tests were closed before they settled, or null.</summary>
+    public Func<string, string?> ChecksUnsettled { get; init; } = _ => null;
+
     /// <summary>The project a card belongs to, or null.</summary>
     public required Func<string, ProjectMember?> MemberOf { get; init; }
 

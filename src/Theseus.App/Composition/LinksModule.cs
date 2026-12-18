@@ -120,6 +120,8 @@ public sealed class LinksModule(StartupState startup)
         CheckStepOf = key => shell.Board.Card(key) is { } card ? shell.CheckStepOf(card.Workstream) : null,
         ChecksConverged = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
                                  && shell.CheckRecords.Of(step.RecordsFolder).Read().IsConverged,
+        ChecksUnsettled = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
+            ? shell.CheckRecords.Of(step.RecordsFolder).Read().Unsettled : null,
         MemberOf = shell.MemberOf,
         ReadingOf = shell.ProjectReadingOf,
         IsRunning = key => shell.Started(key) && shell.Board.Card(key)?.Run.IsStopping != true,

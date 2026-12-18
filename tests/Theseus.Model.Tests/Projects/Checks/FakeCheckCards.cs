@@ -54,7 +54,21 @@ internal sealed class FakeCheckCards : ICheckCards
 
     public void Tell(string builder, string text, bool start) => Told.Add((builder, text, start));
 
-    public void TellLead(string builder, string text) => ToldLead.Add((builder, text));
+    public bool HasLead { get; set; } = true;
+
+    public bool TellLead(string builder, string text)
+    {
+        if (HasLead)
+        {
+            ToldLead.Add((builder, text));
+        }
+
+        return HasLead;
+    }
+
+    public List<string> PausesLifted { get; } = [];
+
+    public void LiftPause(string builder) => PausesLifted.Add(builder);
 
     public void Pause(string builder, string reason) => Paused.Add((builder, reason));
 }

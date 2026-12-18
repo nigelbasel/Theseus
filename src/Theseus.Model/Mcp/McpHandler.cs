@@ -763,7 +763,7 @@ public sealed partial class McpHandler
                             ["type"] = "object",
                             ["properties"] = new JsonObject
                             {
-                                ["test"] = Property("The test's name."),
+                                ["test"] = Property("The test's full name, with its case when it has cases."),
                                 ["error"] = Property("Its error there, in one line."),
                             },
                             ["required"] = new JsonArray("test", "error"),

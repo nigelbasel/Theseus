@@ -24,9 +24,9 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
         .. BaseLines(),
         .. ScenarioLines(),
         string.Empty,
-        "When done, call record_tests once, with: the commit you tested (git rev-parse HEAD); tests run and failed; each "
-        + "failing test by name with its message; when any failed, the base commit and each test that fails there too, with its "
-        + "error; and for each hidden scenario only its name, pass or fail, and one line of "
+        "When done, call record_tests once, with: the commit you tested (git rev-parse HEAD); tests run; every test "
+        + "that failed, counted in failed; those that pass on the base commit, in failures, by full name with their message; those that "
+        + "fail there too, in failing_on_base, by full name with their error; the base commit, when any failed; and for each hidden scenario only its name, pass or fail, and one line of "
         + "reason. Then stop.",
     ]);
 

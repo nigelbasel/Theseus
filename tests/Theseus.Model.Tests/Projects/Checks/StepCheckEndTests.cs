@@ -25,14 +25,14 @@ public class StepCheckEndTests
 
     private CheckHistory Finish(IReadOnlyList<CheckFinding> findings, int failed = 0) => Finish(findings, TestRun(failed: failed));
 
-    private CheckHistory Finish(IReadOnlyList<CheckFinding> findings, TestsHalf tests)
+    private CheckHistory Finish(IReadOnlyList<CheckFinding> findings, TestsHalf tests, FinishedStep? finished = null)
     {
         StepCheckRecords records = new StepCheckRecords(_folder);
         records.Begin();
         records.Review(Review(findings));
         records.Tests(tests);
 
-        return new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).Run(Step);
+        return new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).Run(Step, finished);
     }
 
     [Test]
@@ -74,13 +74,107 @@ public class StepCheckEndTests
         {
             Assert.That(settled.IsConverged, Is.True);
             Assert.That(settled.Summary, Does.EndWith("0 failed, 1 failing on the primary too"));
-            Assert.That(_cards.Told[0].Text, Does.Contain("leave this one").And.Contain("fails on the primary too, not this step's"));
+            Assert.That(_cards.Told[0].Text, Does.Contain("not counted").And.Contain("fails on the primary too, not this step's"));
             Assert.That(_cards.Told[1].Text, Does.Contain("Review and tests passed on pass 2"));
             (string builder, string text) = _cards.ToldLead.Single();
             Assert.That(builder, Is.EqualTo("builder"));
             Assert.That(text, Does.Contain("897f5be8")
                 .And.Contain("- DocsDiagramsTests.EveryDiagramInTheDocs_Draws: Edge finished without drawing the diagrams."));
         });
+    }
+
+    [Test]
+    public void AProjectDefect_WithNoLeadToTell_IsGivenToTheBuilder_ForTheUser()
+    {
+        _cards.HasLead = false;
+
+        Finish([], TestRun() with { BaseCommit = "897f5be8", FailingOnBase = [new BaseFailure("DocsDiagramsTests", "Edge drew nothing.")] });
+
+        Assert.That(_cards.Told[0].Text, Does.StartWith("This project has no lead to tell, so tell the user:").And.Contain("DocsDiagramsTests"));
+    }
+
+    private static FinishedStep Landed => new("its work has landed in nigel/theseus", true);
+
+    private static FinishedStep Reported => new("it has reported back", false);
+
+    [Test]
+    public void WhatAPassFinds_OnceTheWorkHasLanded_GoesToTheLead_AndTheChecksAreClosed()
+    {
+        CheckHistory history = Finish([Finding("1.1", text: "Name the class for what it does.")], TestRun(), Landed);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_cards.ToldLead.Single().Text, Does.StartWith("A defect for the project").And.Contain("Name the class for what it does."));
+            Assert.That(_cards.Told.Single().Start, Is.False);
+            Assert.That(_cards.Paused, Is.Empty);
+            Assert.That(history.ClosedBecause, Is.EqualTo(Landed.Why));
+            Assert.That(history.Unsettled, Is.EqualTo("Its review and tests were not settled. Last found: Name the class for what it does."));
+            Assert.That(history.IsConverged, Is.False);
+        });
+    }
+
+    [Test]
+    public void ACleanPass_OnceTheWorkHasLanded_SettlesAsAnyOther()
+    {
+        CheckHistory history = Finish([], TestRun(), Landed);
+
+        Assert.That((history.IsConverged, history.ClosedBecause), Is.EqualTo((true, (string?)null)));
+        Assert.That(_cards.ToldLead, Is.Empty);
+    }
+
+    [Test]
+    public void AStepThatReportedBack_IsNotPausedByItsFifthPass_AndItsChecksAreClosed()
+    {
+        for (int pass = 1; pass <= 4; pass++)
+        {
+            Finish([Finding($"{pass}.1")]);
+        }
+
+        CheckHistory history = Finish([Finding("5.1")], TestRun(), Reported);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_cards.Paused, Is.Empty);
+            Assert.That(history.HasGivenUp, Is.False);
+            Assert.That(history.ClosedBecause, Is.EqualTo("it has reported back"));
+        });
+    }
+
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void AnOpenPass_OfAStepWhoseWorkIsOver_IsClosedOnlyOnceNothingRunsIt(bool isBeingChecked, bool isClosed)
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        records.Begin();
+
+        bool closed = new StepCheckEnd(_cards, _ => records).CloseIfIdle(Step, Landed, isBeingChecked);
+
+        Assert.That((closed, records.Read().IsUnderway), Is.EqualTo((isClosed, !isClosed)));
+    }
+
+    [Test]
+    public void AStepThatGaveUp_AndThenLanded_IsClosed_AndTheLeadIsToldWhatWasLastFound()
+    {
+        for (int pass = 1; pass <= 5; pass++)
+        {
+            Finish([Finding($"{pass}.1", text: "Name the class for what it does.")]);
+        }
+
+        new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).CloseIfIdle(Step, Landed, isBeingChecked: false);
+
+        Assert.That(_cards.ToldLead.Single().Text, Does.Contain("has landed").And.Contain("5.1").And.Contain("Name the class for what it does."));
+        Assert.That(_cards.PausesLifted, Is.EqualTo(new[] { "builder" }));
+    }
+
+    [Test]
+    public void ClosedChecks_OpenAgainWithTheNextPass()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        records.Begin();
+        records.Close("it has reported back");
+
+        Assert.That(records.Begin().Current?.Pass, Is.EqualTo(1));
+        Assert.That(records.Read().ClosedBecause, Is.Null);
     }
 
     [Test]

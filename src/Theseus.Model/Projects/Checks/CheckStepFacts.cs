@@ -20,4 +20,8 @@ public sealed record CheckStepFacts(
     string BaseBranch,
     string HoldoutFolder,
     DateTimeOffset Now,
-    string Worktree = "");
+    string Worktree = "")
+{
+    /// <summary>The step's own branch, as its row names it, or null.</summary>
+    public string? Branch { get; init; }
+}

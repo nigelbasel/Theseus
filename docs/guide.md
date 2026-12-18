@@ -699,7 +699,7 @@ two cards beneath it:
   throwaway copy of the code. It may deliberately break the change in that copy to show the tests catch it.
 
 If either finds something, the builder is told what to fix, and Theseus runs another pass. It repeats until a pass finds
-nothing and every test passes. After five passes that do not settle, the step is paused and you are asked.
+nothing and no test fails because of the change. After five passes that do not settle, the step is paused and you are asked.
 
 ```mermaid
 sequenceDiagram
@@ -715,7 +715,7 @@ sequenceDiagram
   alt Something to fix
     T->>B: what to fix
     B->>T: fixed, ready again
-  else Nothing to fix, every test passes
+  else Nothing to fix, no test fails because of it
     T->>B: checks passed: merge and report
   end
 ```

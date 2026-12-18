@@ -23,6 +23,7 @@ public sealed class StepChecks
     private readonly IWindowThread _window;
     private readonly RefreshBatch _refreshes;
     private readonly Func<string> _codingRules;
+    private int _isLooking;
 
     /// <summary>Creates the checks.</summary>
     /// <param name="stepOf">A building card's coding step, by key, or null for any other card. Called off the window's thread.</param>
@@ -55,6 +56,12 @@ public sealed class StepChecks
 
     /// <summary>Shows the work named as under way until disposed, on the window's thread. Unset, nothing is shown.</summary>
     public Func<string, IDisposable>? Busy { get; set; }
+
+    /// <summary>Why a step's work is over, or null while it goes on. Called off the window's thread. Unset, no step's is.</summary>
+    public Func<CheckStepFacts, FinishedStep?>? FinishedOf { get; set; }
+
+    /// <summary>Whether a card of a step's pass is running, starting or queued, by the building card's key. On the window's thread.</summary>
+    public Func<string, bool>? IsBeingChecked { get; set; }
 
     /// <summary>A building card said its change is ready: the next pass of its review and tests starts, in the background.</summary>
     /// <param name="builder">The building card's key.</param>
@@ -97,9 +104,58 @@ public sealed class StepChecks
             return;
         }
 
-        CheckHistory history = await _window.Run(() => new StepCheckEnd(_cards, _records.Of).Run(step));
+        FinishedStep? finished = FinishedOf?.Invoke(step);
+        CheckHistory history = await _window.Run(() => new StepCheckEnd(_cards, _records.Of).Run(step, finished));
         _log.Did(builder, $"pass {history.Passes.Count} is in: {history.Summary}");
     }, removeScratchOnFailure: false);
+
+    /// <summary>
+    /// Closes the checks of a step whose work is over, when they gave up or their pass has stalled, so the owner is not asked
+    /// about them. In the background.
+    /// </summary>
+    public Task CloseIfFinished(string builder) => Background(builder, async () =>
+    {
+        if (_stepOf(builder) is not { } step || _records.Of(step.RecordsFolder).Read() is { HasGivenUp: false, IsUnderway: false }
+            || FinishedOf?.Invoke(step) is not { } finished)
+        {
+            return;
+        }
+
+        if (await _window.Run(() => new StepCheckEnd(_cards, _records.Of).CloseIfIdle(step, finished, IsBeingChecked?.Invoke(builder) == true)))
+        {
+            _scratch.Remove(builder);
+            _log.Did(builder, $"closed before they settled, since {finished.Why}");
+            await _window.Run(() =>
+            {
+                _refreshes.Request();
+
+                return true;
+            });
+        }
+    }, removeScratchOnFailure: false);
+
+    /// <summary>Closes the checks of each step given whose work is over, one at a time; does nothing while an earlier look runs.</summary>
+    public async Task CloseFinished(IReadOnlyList<string> builders)
+    {
+        ArgumentNullException.ThrowIfNull(builders);
+
+        if (Interlocked.Exchange(ref _isLooking, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (string builder in builders)
+            {
+                await CloseIfFinished(builder).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isLooking, 0);
+        }
+    }
 
     /// <summary>
     /// Removes, in the background, every scratch worktree whose step has no pass under way, and every one in

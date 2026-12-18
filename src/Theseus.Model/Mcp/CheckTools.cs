@@ -73,6 +73,12 @@ public sealed class CheckTools
         }
 
         StepCheckRecords records = _records(step.RecordsFolder);
+
+        if (records.Read().ClosedBecause is { } closed)
+        {
+            return new ProjectToolOutcome($"Nothing was recorded: this step's review and tests were closed, since {closed}. Stop now.");
+        }
+
         int pass = records.Read().Current?.Pass ?? records.Read().NextPass;
         CheckPass? finished = name == RecordReview
             ? records.Review(Review(card.Key, commit, pass, arguments))
@@ -122,11 +128,20 @@ public sealed class CheckTools
         List<BaseFailure> onBase = FailingOnBase(arguments);
 
         return new TestsHalf(card, commit, Number(arguments, "run"), Number(arguments, "failed") - onBase.Count,
-            Text(arguments, "failures") ?? string.Empty, scenarios, _clock())
+            Failures(arguments), scenarios, _clock())
         {
             BaseCommit = Text(arguments, "base_commit") ?? string.Empty,
             FailingOnBase = onBase,
         };
+    }
+
+    private static string Failures(JsonObject arguments)
+    {
+        string failures = Text(arguments, "failures") ?? string.Empty;
+
+        return Text(arguments, "base_not_run") is { Length: > 0 } why
+            ? $"{failures}{Environment.NewLine}Not run on the base commit: {why}".TrimStart()
+            : failures;
     }
 
     private static string? WhyBaseIsMissing(string commit, JsonObject arguments)
@@ -134,12 +149,19 @@ public sealed class CheckTools
         int failed = Number(arguments, "failed");
         string baseCommit = Text(arguments, "base_commit") ?? string.Empty;
 
-        if (FailingOnBase(arguments).Count > failed)
+        List<BaseFailure> onBase = FailingOnBase(arguments);
+
+        if (onBase.Any(failure => failure.Test.Length == 0) || onBase.DistinctBy(failure => failure.Test).Count() < onBase.Count)
+        {
+            return "Give each test in failing_on_base once, by its full name, with its case when it has cases.";
+        }
+
+        if (onBase.Count > failed)
         {
             return "More tests fail on the base commit than failed: failed counts every failing test, those that fail on the base commit too among them.";
         }
 
-        if (failed == 0 || Text(arguments, "base_not_run") is { Length: > 0 })
+        if (failed == 0 || (onBase.Count == 0 && Text(arguments, "base_not_run") is { Length: > 0 }))
         {
             return null;
         }
@@ -158,9 +180,7 @@ public sealed class CheckTools
     private static List<BaseFailure> FailingOnBase(JsonObject arguments) =>
     [
         .. (arguments["failing_on_base"] as JsonArray ?? []).OfType<JsonObject>()
-            .Where(failure => Text(failure, "test") is { Length: > 0 })
-            .Select(failure => new BaseFailure(Text(failure, "test")!, FirstLine(Text(failure, "error") ?? string.Empty)))
-            .DistinctBy(failure => failure.Test),
+            .Select(failure => new BaseFailure(Text(failure, "test") ?? string.Empty, FirstLine(Text(failure, "error") ?? string.Empty))),
     ];
 
     private static string? Text(JsonObject arguments, string name) =>

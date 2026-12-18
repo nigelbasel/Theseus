@@ -862,6 +862,7 @@ classDiagram
         Tell(builder, text, start)
         TellLead(builder, text)
         Pause(builder, reason)
+        LiftPause(builder)
     }
     class BoardCheckCards
     class StepCheckRecords {
@@ -869,6 +870,7 @@ classDiagram
         +Begin() CheckHistory
         +Stall(why)
         +Clear()
+        +Close(why)
         +Review(half) CheckPass
         +Tests(half) CheckPass
     }
@@ -904,9 +906,16 @@ after five passes that never converge, pauses the builder and asks the user. The
 `ICheckCards`, implemented over the shell by `BoardCheckCards`.
 
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
-there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit without the step's
-change nor why it could not be run. What fails there too is a `BaseFailure` of the `TestsHalf`, left out of `Failed`, so the
+there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one
+tested, nor why it could not be run. What fails there too is a `BaseFailure` of the `TestsHalf`, left out of `Failed`, so the
 pass can settle; `StepCheckEnd` tells the project's lead of each such test the first time a pass of the step finds it.
+
+A step whose work is over never pauses its builder nor asks the owner about its checks. `FinishedSteps` says it is over when
+its branch has landed in the primary, or it reported back as done and was given no more work since. `StepChecks` looks as
+each pass ends, as a report arrives and every minute. A pass still running finishes; what it finds in landed work goes to
+the project's lead. One that gave up or stalled is closed by `StepCheckRecords.Close`, which keeps why in
+`checks-pass.json` and takes no late half. Closed checks never count as converged, so `ReportGate` gives the step's report
+to the owner, and its wait and Report window say that they were not settled and what was last found.
 
 A check card's plan is written once and whole: its brief as the prompt and the step's own worktree as its folder,
 falling back to the building card's folder only when the step has none. The plan store ignores a plan with no prompt,
@@ -1693,11 +1702,17 @@ sequenceDiagram
     Rev->>CT: record_review, record_tests
     CT->>CT: the second half completes the pass
     CT->>Checks: PassFinished(builder)
-    Checks->>Ending: Run(step)
+    Checks->>Ending: Run(step, finished)
+    opt a test fails on the base too, or the step has landed
+        Ending->>Cards: TellLead(builder, the project's defects)
+    end
     alt clean
         Ending->>Cards: Tell(builder, finish, merge, report back)
     else findings, under five passes
         Ending->>Cards: Tell(builder, fix these, then now_at review)
+    else findings, and the step has landed, or has reported back and gave up
+        Ending->>Cards: Tell(builder, nothing here is yours to fix)
+        Ending->>Cards: LiftPause(builder), its checks closed
     else five passes, not converged
         Ending->>Cards: Tell(builder, wait for the user)
         Ending->>Cards: Pause(builder, reason)

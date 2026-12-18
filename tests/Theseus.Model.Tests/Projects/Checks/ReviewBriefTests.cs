@@ -39,6 +39,7 @@ public class ReviewBriefTests
     public void TheTestsBrief_HasEachFailingTestRunOnTheBaseCommit_InTheScratchWorktree()
     {
         Assert.That(new TestsBrief("Build the login", "login", @"C:\home\work\login", "nigel/theseus", string.Empty, 1).Text,
-            Does.Contain("git merge-base HEAD origin/nigel/theseus").And.Contain(ScratchFolders.Variable).And.Contain("up to three times"));
+            Does.Contain("git merge-base HEAD origin/nigel/theseus").And.Contain(ScratchFolders.Variable).And.Contain("up to three times")
+                .And.Contain("those that pass on the base commit, in failures").And.Contain("in failing_on_base"));
     }
 }

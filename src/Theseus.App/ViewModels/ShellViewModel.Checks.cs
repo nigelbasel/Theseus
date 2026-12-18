@@ -35,7 +35,8 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     /// <summary>The steps' Review and Tests cards on the board. On the UI thread.</summary>
     public BoardCheckCards CheckCards => _checkCards ??= new BoardCheckCards(Board, _plans, () => [.. Chains?.TakenKeys ?? []], Refresh, Started,
         workstream => StartMany([workstream], startMode: StartMode.Fresh, explain: false, trigger: "ReviewAndTests"),
-        () => _launcher.Impediment ?? _launcher.LastRefusal, TellStep, LeadOf, Deliver, PauseStep, () => _clock.UtcNow);
+        () => _launcher.Impediment ?? _launcher.LastRefusal, TellStep, LeadOf,
+        (key, text) => { TellKey(key, text); _ = Board.Card(key) is { } card ? Idle.WakeToRead(card) : null; }, PauseStep, SetFlags, () => _clock.UtcNow);
 
     /// <summary>Start again and Clear the pass on a step whose review and tests are stalled. Set by the app.</summary>
     public StalledChecks? StalledChecks { get; set; }
@@ -56,7 +57,7 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
 
         return StageCalculator.PipelineFor(objective.Pipelines, artefacts.Files) is PipelineKind.Feature or PipelineKind.Bug
             ? new CheckStepFacts(builder.Key, builder.Title, member.Slug, Path.Combine(home, WorkstreamArtefacts.WorkFolder, member.Slug),
-                file.PrimaryBranch ?? string.Empty, string.Empty, _clock.UtcNow)
+                file.PrimaryBranch ?? string.Empty, string.Empty, _clock.UtcNow) { Branch = RowBranchOf(builder with { Project = member.Project, Slug = member.Slug }) }
             : null;
     }
 
@@ -77,17 +78,13 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     /// A building card's project's holdout folder, by the card's key, for its Tests card: made when it is the default, or
     /// empty when it has none. Off the UI thread, since making it runs git.
     /// </summary>
-    public string HoldoutFolderOf(string builder)
-    {
-        if (_projectReads.Members.Of(builder) is not { } member)
-        {
-            return string.Empty;
-        }
+    public string HoldoutFolderOf(string builder) =>
+        _projectReads.Members.Of(builder) is { } member && _holdouts.LocationOfProject(member.Project) is { IsMissing: false } location
+        && !string.IsNullOrWhiteSpace(location.Folder) && (!location.IsDefault || location.Ensure()) ? location.Folder : string.Empty;
 
-        HoldoutLocation location = _holdouts.LocationOfProject(member.Project);
-
-        return string.IsNullOrWhiteSpace(location.Folder) || location.IsMissing || (location.IsDefault && !location.Ensure()) ? string.Empty : location.Folder;
-    }
+    /// <summary>When a card was last given more work, or null. Safe to call from any thread.</summary>
+    public DateTimeOffset? LastGivenWorkUtc(string key) =>
+        _stores.CardEvents.For(key).Where(each => each.Kind == CardEventKind.HandedIn).Select(each => (DateTimeOffset?)each.AtUtc).Max();
 
     // Told, and started with it when it is stopped and nobody holds it, so it acts on what it is told.
     private void TellStep(WorkstreamCardViewModel card, string text, bool start)

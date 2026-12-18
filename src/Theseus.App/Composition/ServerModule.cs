@@ -117,7 +117,13 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             () => provider.GetRequiredService<Theseus.Model.Method.MethodInUse>().CodingRules)
         {
             Busy = shell.BusyLine.Begin,
+            FinishedOf = new FinishedSteps(git, key => snapshots.Current.Card(key)?.Workstream, () => provider.GetRequiredService<LinkBook>().All,
+                shell.LastGivenWorkUtc).Of,
+            IsBeingChecked = builder => shell.Board.Everything.Any(card => string.Equals(card.ChecksFor, builder, StringComparison.OrdinalIgnoreCase)
+                && shell.Started(card.Key)),
         };
+        startup.FinishedSteps = new Timer(_ => _ = checks.CloseFinished([.. snapshots.Current.Cards.Select(card => card.Key)]), null,
+            TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         shell.StalledChecks = new StalledChecks(key => _ = checks.Asked(key, onlyIfNeverChecked: false), shell.ChecksHoldOf,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null, shell.CheckRecords,
             shell.Board.Card, shell, shell.Refresh);
@@ -184,6 +190,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             Reported = key =>
             {
                 checks.Asked(key, onlyIfNeverChecked: true);
+                checks.CloseIfFinished(key);
                 dispatcher.BeginInvoke(() => shell.Reports?.Reported(key));
             },
         };

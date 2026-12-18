@@ -11,7 +11,7 @@ public sealed record CheckPass(int Pass, ReviewHalf Review, TestsHalf Tests)
     /// <summary>The commit checked.</summary>
     public string Commit => Review.Commit;
 
-    /// <summary>Whether this pass found nothing to fix and every test passed.</summary>
+    /// <summary>Whether this pass found nothing to fix and nothing that counts against the step failed.</summary>
     public bool IsClean => Review.Findings.Count == 0 && Tests.Passed;
 
     /// <summary>How many tests and hidden scenarios failed.</summary>

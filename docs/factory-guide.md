@@ -971,7 +971,7 @@ details in the holdout's `results` folder, and reports only the verdicts. A diff
 change is ready (it calls `now_at` for verify or review, or reports back with no check yet): a **Review** card, which
 reads the diff against the brief, the spec, the repo's rubric and the coding rules, and always checks readability; and
 a **Tests** card, which runs the full suite and the holdout scenarios that name the step, in its own throwaway
-worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix and every test passes, and pauses
+worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix and no test counts against it, and pauses
 the step after five passes that do not settle. Part 3 describes the loop.
 
 ```mermaid
@@ -1447,7 +1447,10 @@ sequenceDiagram
   R->>T: record_review: findings by kind, fixed ids
   X->>X: each failing test again, on the base commit
   X->>T: record_tests: run, failed, failing on base, verdicts
-  alt Nothing to fix and every test passed
+  opt A test fails on the base commit too, or the step has landed
+    T->>T: told to the project's lead
+  end
+  alt Nothing to fix and no test counts against it
     T->>B: checks passed: merge, report, report_back
   else Findings or failures
     T->>B: each finding and failure to fix
@@ -1474,6 +1477,9 @@ scenarios.
   does not send the step round again, and is told to the project's lead as a defect of the project.
 - When a pass finds nothing and every test counted passes, the step finishes by itself: it merges, reports, and its report
   carries the checks, such as "Review: 3 passes, 7 findings, all fixed · Tests: 4,612 run, 0 failed".
+- Once a step has landed or reported back as done, its checks pause nothing and ask you nothing. A running pass finishes, and
+  what it finds in landed work goes to the project's lead. One that cannot settle is closed, and you are asked to accept the
+  step's report, which says its review was not settled and what was last found.
 - After five passes that do not settle, the step is paused and one line in Waits for you names what it cannot get past.
 
 The passes are kept in `checks.jsonl` in the step's records folder, and the **Checks** section of its Properties lists

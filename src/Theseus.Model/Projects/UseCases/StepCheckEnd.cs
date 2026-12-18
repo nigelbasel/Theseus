@@ -22,7 +22,9 @@ public sealed class StepCheckEnd
     }
 
     /// <summary>Acts on the step's latest finished pass; the step's checks as they now stand.</summary>
-    public CheckHistory Run(CheckStepFacts step)
+    /// <param name="step">The step.</param>
+    /// <param name="finished">Why the step's work is over, or null while it goes on.</param>
+    public CheckHistory Run(CheckStepFacts step, FinishedStep? finished = null)
     {
         ArgumentNullException.ThrowIfNull(step);
 
@@ -47,6 +49,15 @@ public sealed class StepCheckEnd
 
         string found = Found(pass);
 
+        TellLeadOfWhatLanded(step, finished, pass);
+
+        if (finished is not null && (finished.HasLanded || history.HasGivenUp || history.ClosedBecause is not null))
+        {
+            _cards.Tell(step.Builder, $"{found} Nothing here is yours to fix, since {finished.Why}.", start: false);
+
+            return Close(step, finished);
+        }
+
         if (history.HasGivenUp)
         {
             string reason = $"Review and tests did not converge after {pass.Pass} passes: {history.Sticking}";
@@ -62,6 +73,39 @@ public sealed class StepCheckEnd
         return history;
     }
 
+    /// <summary>Closes the checks of a step whose work is over when nothing will finish them: they gave up, or no card of the pass runs.</summary>
+    /// <returns>Whether they were closed.</returns>
+    public bool CloseIfIdle(CheckStepFacts step, FinishedStep finished, bool isBeingChecked)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        ArgumentNullException.ThrowIfNull(finished);
+
+        CheckHistory history = _records(step.RecordsFolder).Read();
+
+        if (!history.HasGivenUp && (!history.IsUnderway || isBeingChecked))
+        {
+            return false;
+        }
+
+        if (history.HasGivenUp)
+        {
+            TellLeadOfWhatLanded(step, finished, history.Passes[^1]);
+        }
+
+        Close(step, finished);
+
+        return true;
+    }
+
+    private CheckHistory Close(CheckStepFacts step, FinishedStep finished)
+    {
+        StepCheckRecords records = _records(step.RecordsFolder);
+        records.Close(finished.Why);
+        _cards.LiftPause(step.Builder);
+
+        return records.Read();
+    }
+
     private void TellLeadOfProjectDefects(CheckStepFacts step, CheckHistory history, CheckPass pass)
     {
         HashSet<string> told = [.. history.Passes.SkipLast(1).SelectMany(earlier => earlier.Tests.FailingOnBase).Select(failure => failure.Test)];
@@ -69,12 +113,28 @@ public sealed class StepCheckEnd
 
         if (found.Count > 0)
         {
-            _cards.TellLead(step.Builder, string.Join(Environment.NewLine,
+            TellLead(step, string.Join(Environment.NewLine,
             [
                 $"A defect for the project, found by the tests of {step.Title}, pass {pass.Pass}. These fail on the primary too "
                 + $"(commit {pass.Tests.BaseCommit}), so they do not count against the step:",
                 .. found.Select(failure => $"- {failure.Test}: {failure.Error}"),
             ]));
+        }
+    }
+
+    private void TellLeadOfWhatLanded(CheckStepFacts step, FinishedStep? finished, CheckPass pass)
+    {
+        if (finished is { HasLanded: true })
+        {
+            TellLead(step, $"A defect for the project: {step.Title} has landed with its review and tests not settled. {Found(pass)}");
+        }
+    }
+
+    private void TellLead(CheckStepFacts step, string text)
+    {
+        if (!_cards.TellLead(step.Builder, text))
+        {
+            _cards.Tell(step.Builder, $"This project has no lead to tell, so tell the user: {text}", start: false);
         }
     }
 
@@ -89,7 +149,7 @@ public sealed class StepCheckEnd
             lines.Add($"- {pass.Tests.Failed.ToString(CultureInfo.InvariantCulture)} of {pass.Tests.Run.ToString(CultureInfo.InvariantCulture)} tests failed: {pass.Tests.Failures}");
         }
 
-        lines.AddRange(pass.Tests.FailingOnBase.Select(failure => $"- leave this one, the lead has it: {failure.Line}"));
+        lines.AddRange(pass.Tests.FailingOnBase.Select(failure => $"- not counted: {failure.Line}"));
         lines.AddRange(pass.Tests.Scenarios.Where(scenario => !scenario.Passed)
             .Select(scenario => $"- hidden scenario {scenario.Name} failed: {scenario.Reason}"));
 

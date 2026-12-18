@@ -231,7 +231,9 @@ public class StepChecksTests
 
         public void Tell(string builder, string text, bool start) => Called(builder);
 
-        public void TellLead(string builder, string text)
+        public bool TellLead(string builder, string text) => true;
+
+        public void LiftPause(string builder)
         {
         }
 
@@ -267,7 +269,9 @@ public class StepChecksTests
 
         public void Tell(string builder, string text, bool start) => batch.Request();
 
-        public void TellLead(string builder, string text)
+        public bool TellLead(string builder, string text) => true;
+
+        public void LiftPause(string builder)
         {
         }
 
@@ -286,7 +290,9 @@ public class StepChecksTests
         {
         }
 
-        public void TellLead(string builder, string text)
+        public bool TellLead(string builder, string text) => true;
+
+        public void LiftPause(string builder)
         {
         }
 
