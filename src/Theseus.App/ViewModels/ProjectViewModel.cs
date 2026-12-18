@@ -36,7 +36,10 @@ public sealed class ProjectViewModel : ObservableObject
     private ProjectViewEdits? _edits;
     private PropertiesViewModel _properties = PropertiesViewModel.Empty;
     private ProjectViewGrouping _grouping;
+    private ProjectViewGrouping _work;
     private readonly ProjectViewPane _pane;
+    private Theseus.Model.Reporting.Time.TimeSpent _time = Theseus.Model.Reporting.Time.TimeSpent.None;
+    private Theseus.Model.Reporting.Time.TimeSpent _timeOnNoPiece = Theseus.Model.Reporting.Time.TimeSpent.None;
 
     private ProjectViewModel(string name, ISettingsStore settings, IProjectCommands actions, bool isPaneDocked)
     {
@@ -51,6 +54,8 @@ public sealed class ProjectViewModel : ObservableObject
         TheseusSettings stored = settings.Read();
         _pane = new ProjectViewPane(this, settings, isPaneDocked);
         _grouping = stored.ProjectGrouping.GetValueOrDefault(name, ProjectViewGrouping.Objectives);
+        _work = _grouping;
+        Measures = new MeasuresViewModel(name);
 
         CollapseAllCommand = new Command(_ => _folds.SetAll(false));
         ExpandAllCommand = new Command(_ => _folds.SetAll(true));
@@ -100,6 +105,18 @@ public sealed class ProjectViewModel : ObservableObject
                 ? CommandFor(ProjectCommand.AskOverviewProse, () => Actions.AskOverviewProse(asked, lead))
                 : new UnavailableCommand(NoLeadToAsk);
         }
+    }
+
+    public Theseus.Model.Reporting.Time.TimeSpent Time
+    {
+        get => _time;
+        internal set => Set(ref _time, value);
+    }
+
+    public Theseus.Model.Reporting.Time.TimeSpent TimeOnNoPiece
+    {
+        get => _timeOnNoPiece;
+        internal set => Set(ref _timeOnNoPiece, value);
     }
 
     public string LeadText { get; internal set; } = string.Empty;
@@ -231,6 +248,16 @@ public sealed class ProjectViewModel : ObservableObject
         set => Choose(value, ProjectViewGrouping.Objectives);
     }
 
+    public bool IsMeasures
+    {
+        get => _grouping == ProjectViewGrouping.Measures;
+        set => Choose(value, ProjectViewGrouping.Measures);
+    }
+
+    public bool IsShowingWork => !IsMeasures;
+
+    public MeasuresViewModel Measures { get; }
+
     public IReadOnlyList<PieceNodeViewModel> FlowRoots => IsGroupedByFlow ? Roots : [];
 
     public IReadOnlyList<PhaseHeadingViewModel> Phases { get; internal set; } = [];
@@ -342,6 +369,8 @@ public sealed class ProjectViewModel : ObservableObject
         AllWaitsRequested?.Invoke(this, WaitsWindow(openLater: asked.Count > 0 && asked.All(item => item.LaterPhase is not null)));
     }
 
+    public void ShowTimes() => new ProjectViewTimes(this).Show(Actions.Times);
+
     public void Select(object? item) => _navigation.Select(item, reveal: true);
 
     public void Toggle(PieceNodeViewModel node) => _folds.Toggle(node ?? throw new ArgumentNullException(nameof(node)));
@@ -365,19 +394,35 @@ public sealed class ProjectViewModel : ObservableObject
         {
             _grouping = grouping;
 
-            TheseusSettings settings = _settings.Read();
-            _settings.Write(settings with { ProjectGrouping = new Dictionary<string, ProjectViewGrouping>(settings.ProjectGrouping) { [Name] = grouping } });
+            if (grouping != ProjectViewGrouping.Measures)
+            {
+                _work = grouping;
 
-            // A heading is not drawn in the Flow, so Properties would show something no longer on screen.
-            if (grouping == ProjectViewGrouping.Flow && Selection is PhaseHeadingViewModel or ObjectiveHeadingViewModel)
+                TheseusSettings settings = _settings.Read();
+                _settings.Write(settings with { ProjectGrouping = new Dictionary<string, ProjectViewGrouping>(settings.ProjectGrouping) { [Name] = grouping } });
+            }
+
+            // A heading is not drawn in the Flow, nor any work on Measures, so Properties would show something no longer on screen.
+            if (grouping == ProjectViewGrouping.Measures
+                || (grouping == ProjectViewGrouping.Flow && Selection is PhaseHeadingViewModel or ObjectiveHeadingViewModel))
             {
                 Select(null);
             }
+
+            ReadMeasures();
         }
 
         // Unticking the chosen grouping is not a choice of the other, so both are raised and it stays ticked.
-        RaiseEach(nameof(Grouping), nameof(IsGroupedByFlow), nameof(IsGroupedByObjectives), nameof(FlowRoots), nameof(ShownRounds),
+        RaiseEach(nameof(Grouping), nameof(IsGroupedByFlow), nameof(IsGroupedByObjectives), nameof(IsMeasures), nameof(IsShowingWork), nameof(FlowRoots), nameof(ShownRounds),
             nameof(ShownPhases), nameof(ShownUnlisted));
+    }
+
+    internal void ShowWork()
+    {
+        if (IsMeasures)
+        {
+            Choose(true, _work);
+        }
     }
 
     internal void Selected(object? selection)
@@ -434,7 +479,17 @@ public sealed class ProjectViewModel : ObservableObject
             _navigation.Select(selection, reveal: false);
         }
 
+        ShowTimes();
         redraw.Tell();
+        ReadMeasures();
+    }
+
+    private void ReadMeasures()
+    {
+        if (IsMeasures && OverviewRequest is { } shown)
+        {
+            _ = Measures.ReadAsync(shown.Pieces, Actions.SentBack);
+        }
     }
 
     private ICommand CommandFor(ProjectCommand command, Action run) =>

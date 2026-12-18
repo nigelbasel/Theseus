@@ -30,6 +30,7 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
     private bool _isOpen;
     private bool _isShown = true;
     private bool _isSelected;
+    private Theseus.Model.Reporting.Time.TimeSpent _time = Theseus.Model.Reporting.Time.TimeSpent.None;
 
     internal ObjectiveHeadingViewModel(ObjectiveGroup group, string? phaseTitle, IReadOnlyList<PieceNodeViewModel> pieces,
         bool isOpen, Action<IFoldable> toggle, Action<object> select, ProjectViewEdits? edits, IReadOnlyList<WaitItemViewModel> projectWaits,
@@ -77,6 +78,12 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
     /// when there are any (project-view-usability item 6).
     /// </summary>
     public IReadOnlyList<WaitItemViewModel> Waits { get; private set; }
+
+    public Theseus.Model.Reporting.Time.TimeSpent Time
+    {
+        get => _time;
+        internal set => Set(ref _time, value);
+    }
 
     /// <summary>Whether any item of Waits for you belongs to this objective.</summary>
     public bool HasWaits => Waits.Count > 0;

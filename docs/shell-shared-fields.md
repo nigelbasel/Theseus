@@ -63,11 +63,13 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/project-overview | Projects |
 | nigel/verifier-card | Board, Projects, Questions, Proposals, Sessions |
 | nigel/window-never-freezes | Shell, Frame, Board, Workstreams, Sessions, Runs, Projects, Time, Settings, Questions |
+| nigel/time-everywhere | Shell, Frame, Projects, Time |
 | nigel/headless-runner | Runs, Projects |
 | nigel/defects-found-in-use | Shell, Frame, Questions, Projects, Proposals, Sessions, Links, Duties, Time, Runs, Settings |
 | nigel/ux-review | Frame, Projects, Board, Workstreams |
 | nigel/method-plugin-works-end-to-end | Shell, Projects |
 | nigel/stopping-a-project-stops-everything | Shell, Sessions, Projects, Questions, Duties, Runs, Settings |
+| nigel/measures | Projects |
 | nigel/project-store | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
 | nigel/filters-everywhere | Shell, Frame, Board, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time, Links, Workstreams |
 <!-- /branches -->

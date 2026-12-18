@@ -412,6 +412,9 @@
                                            Style="{StaticResource StateForeground}" FontSize="14" FontWeight="Medium" TextWrapping="Wrap" />
                                 <TextBlock x:Name="WhoActs" Text="{Binding WhoActs}" FontSize="14" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBox x:Name="PieceTime" Text="{Binding Time.Text, Mode=OneWay}" Style="{StaticResource ReadText}" ToolTip="{Binding Time.ToolTip}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Visibility="{Binding Time.Text, Converter={StaticResource NotEmpty}}" />
                                 <!-- Work another card of the project gave it, all of it in Properties (git-22, 2026-11-24). -->
                                 <TextBlock x:Name="HandIn" Text="{Binding HandInText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
                                            TextTrimming="CharacterEllipsis" MaxHeight="40" ToolTip="{Binding HandInText}"
@@ -955,6 +958,9 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <TextBox x:Name="ObjectiveTime" Text="{Binding Time.Text, Mode=OneWay}" Style="{StaticResource ReadText}" ToolTip="{Binding Time.ToolTip}" FontSize="12" TextWrapping="Wrap" Margin="0,0,12,4" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Visibility="{Binding Time.Text, Converter={StaticResource NotEmpty}}" />
                                     <TextBlock x:Name="NothingYet" Text="No work started yet" FontSize="12" Margin="0,0,0,4"
                                                VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
@@ -1033,6 +1039,9 @@
                                            FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,0"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                            Visibility="{Binding RollupText, Converter={StaticResource NotEmpty}}" />
+                                <TextBox x:Name="PhaseTime" Text="{Binding Time.Text, Mode=OneWay}" Style="{StaticResource ReadText}" ToolTip="{Binding Time.ToolTip}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Visibility="{Binding Time.Text, Converter={StaticResource NotEmpty}}" />
                                 <!-- Where project.md's state and what Theseus sees disagree, said in words, copied whole with its Copy. -->
                                 <Border x:Name="PhaseWarningsBlock" controls:Banner.IsBanner="True" Margin="0,4,0,0"
                                         Visibility="{Binding HasWarnings, Converter={StaticResource Visible}}">
@@ -1096,6 +1105,14 @@
                     <!-- A tag, not a header: sentence case, Caption 12, the UI font (W17; A20, A28). -->
                     <TextBlock x:Name="ProjectTag" Text="Project" FontFamily="{DynamicResource UiFont}" FontSize="12"
                                Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </WrapPanel>
+                <WrapPanel x:Name="ProjectTimes" Margin="0,2,0,0" Visibility="{Binding Time.Text, Converter={StaticResource NotEmpty}}">
+                    <TextBox x:Name="ProjectTime" Text="{Binding Time.Text, Mode=OneWay}" Style="{StaticResource ReadText}" ToolTip="{Binding Time.ToolTip}" FontSize="12" Margin="0,0,16,4"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBox x:Name="TimeOnNoPiece" Text="{Binding TimeOnNoPiece.Text, Mode=OneWay, StringFormat=Not on any piece: {0}}" Style="{StaticResource ReadText}" FontSize="12" Margin="0,0,0,4"
+                               ToolTip="Time in this project on no piece of work its plan lists: at the project's own view, or on a card or piece no longer in it"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Visibility="{Binding TimeOnNoPiece.Text, Converter={StaticResource NotEmpty}}" />
                 </WrapPanel>
                 <WrapPanel x:Name="LeadLine" Margin="0,8,0,0" Visibility="{Binding HasLead, Converter={StaticResource Visible}}">
                     <TextBlock x:Name="LeadText" Text="{Binding LeadText}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
@@ -1263,11 +1280,15 @@
                 <RadioButton x:Name="GroupByObjectives" Content="Objectives only" Style="{StaticResource GroupByButton}"
                              IsChecked="{Binding IsGroupedByObjectives, Mode=TwoWay}" AutomationProperties.Name="Objectives only"
                              ToolTip="Objectives only: pieces of work under the phases and objectives of project.md" />
+                <RadioButton x:Name="ShowMeasures" Content="Measures" Style="{StaticResource GroupByButton}" Margin="4,0,0,0"
+                             IsChecked="{Binding IsMeasures, Mode=TwoWay}" AutomationProperties.Name="Measures"
+                             ToolTip="Measures: passes each step took to come right, what its reviews found, what failed, and what you sent back" />
             </controls:SelectorGroup>
         </Border>
         <!-- The page's toolbar, then the legend, wrapping, so a narrow window cuts nothing off (AC 21, 22, 45, 54). -->
         <Border DockPanel.Dock="Top" Padding="24,8,24,0" BorderThickness="0,0,0,1"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Visibility="{Binding IsShowingWork, Converter={StaticResource Visible}}">
             <WrapPanel x:Name="Toolbar">
                 <!--
                     One size in the row:
@@ -1315,12 +1336,16 @@
             </WrapPanel>
         </Border>
 
+        <Border DockPanel.Dock="Top" Visibility="{Binding IsMeasures, Converter={StaticResource Visible}}">
+            <local:MeasuresView x:Name="MeasuresTab" DataContext="{Binding Measures}" />
+        </Border>
+
         <!--
             The flow beside the Properties pane, with a splitter between them (AC 23, 34, 35). In a view too narrow for
             both, the flow takes the whole width and Properties opens over it on the right when something is selected
             (AC 52, 53).
         -->
-        <Grid x:Name="Split">
+        <Grid x:Name="Split" Visibility="{Binding IsShowingWork, Converter={StaticResource Visible}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="FlowColumn" Width="*" MinWidth="400" />
                 <ColumnDefinition x:Name="SplitterColumn" Width="8" />
