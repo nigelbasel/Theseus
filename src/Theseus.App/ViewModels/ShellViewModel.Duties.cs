@@ -24,7 +24,7 @@ public sealed partial class ShellViewModel
     private readonly QueueReasons _queueReasons = new();
     private bool? _queueOn;
 
-    /// <summary>The board's duties, set once at start-up; the timer starts with it.</summary>
+    /// <summary>The board's duties, set at start-up; the looks start with it, and stop when it is cleared.</summary>
     public DutyBook? Duties
     {
         get => _duties;
@@ -32,7 +32,15 @@ public sealed partial class ShellViewModel
         {
             _duties = value;
 
-            if (value is null || _dutyTimer is not null)
+            if (value is null)
+            {
+                _dutyTimer?.Stop();
+                _dutyTimer = null;
+
+                return;
+            }
+
+            if (_dutyTimer is not null)
             {
                 return;
             }
@@ -43,6 +51,9 @@ public sealed partial class ShellViewModel
             value.Changed += (_, _) => _dispatcher.Post(ShowDuties);
         }
     }
+
+    /// <summary>Whether the duties are looked at on a timer.</summary>
+    public bool LooksAtDuties => _dutyTimer is { IsEnabled: true };
 
     /// <summary>Shows the duties checklist; set by the app.</summary>
     public Action<DutiesViewModel>? ShowDutiesWindow { get; set; }
@@ -444,6 +455,10 @@ public sealed partial class ShellViewModel
             catch (ProjectEditRefusedException refused)
             {
                 TheseusLog.Information("The duty lines of {Project} were not written now: {Why}", reading.Name, refused.Message);
+            }
+            catch (Exception unwritable) when (unwritable is IOException or UnauthorizedAccessException)
+            {
+                TheseusLog.Warning(unwritable, "The duty lines of {Project} were not written now; they are tried again at the next look", reading.Name);
             }
         }
     }

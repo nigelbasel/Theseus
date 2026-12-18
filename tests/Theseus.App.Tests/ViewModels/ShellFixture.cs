@@ -169,6 +169,8 @@ internal sealed class ShellFixture : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        Shell.Duties = null;
+
         try
         {
             foreach (string file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
