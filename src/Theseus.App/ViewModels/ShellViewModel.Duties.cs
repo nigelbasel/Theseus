@@ -402,64 +402,23 @@ public sealed partial class ShellViewModel
                 OpenDuties(title, duty => string.Equals(duty.Card, key, StringComparison.OrdinalIgnoreCase), key));
         }
 
-        MirrorDutiesToProjects(live);
+        foreach ((string project, Exception? notWritten) in new ProjectDutyMirror(() => _projectReads.Current, TitleOf, WriteProjectFile).Mirror(live))
+        {
+            if (notWritten is null)
+            {
+                TheseusLog.Information("Wrote the duty lines of {Project}", project);
+            }
+            else
+            {
+                TheseusLog.Warning(notWritten, "The duty lines of {Project} were not written now; they are tried again at the next look", project);
+            }
+        }
 
         foreach (ProjectCardViewModel project in Board.ProjectCards)
         {
             string name = project.Name;
             project.DutiesCommand ??= new Command(_ => OpenDuties(name, duty =>
                 string.Equals(Board.Card(duty.Card)?.Workstream.Project, name, StringComparison.OrdinalIgnoreCase), null));
-        }
-    }
-
-    /// <summary>
-    /// Rewrites each project file's duty lines when they differ from its duties: under the objective whose table names each
-    /// duty's card. A file that cannot be written now is left, and tried again at the next look.
-    /// </summary>
-    private void MirrorDutiesToProjects(IReadOnlyList<Duty> live)
-    {
-        foreach (ProjectFileReading? reading in _projectReads.Current.Where(reading => reading.IsReadable && reading.File is not null && reading.Text is not null))
-        {
-            Dictionary<string, IReadOnlyList<string>> byObjective = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-
-            foreach (ProjectObjective objective in reading.File!.Objectives)
-            {
-                HashSet<string> cards = objective.Workstreams.Select(row => row.Workstream).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                IReadOnlyList<string> lines = [.. live.Where(duty => cards.Contains(duty.Card))
-                    .OrderBy(duty => TitleOf(duty.Card)).ThenBy(duty => duty.Name)
-                    .Select(duty => ProjectDutyLines.Line(duty, TitleOf(duty.Card)))];
-
-                if (lines.Count > 0)
-                {
-                    byObjective[objective.Number] = lines;
-                }
-            }
-
-            string text = reading.Text!;
-
-            if (byObjective.Count == 0 && !text.Contains(ProjectDutyLines.Prefix, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (string.Equals(ProjectDutyLines.Write(text, byObjective), text, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            try
-            {
-                WriteProjectFile(reading.Name, current => ProjectDutyLines.Write(current, byObjective));
-                TheseusLog.Information("Wrote the duty lines of {Project}", reading.Name);
-            }
-            catch (ProjectEditRefusedException refused)
-            {
-                TheseusLog.Information("The duty lines of {Project} were not written now: {Why}", reading.Name, refused.Message);
-            }
-            catch (Exception unwritable) when (unwritable is IOException or UnauthorizedAccessException)
-            {
-                TheseusLog.Warning(unwritable, "The duty lines of {Project} were not written now; they are tried again at the next look", reading.Name);
-            }
         }
     }
 

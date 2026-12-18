@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Theseus.App;
 
@@ -21,11 +22,10 @@ public class BusyLineLayoutTests
             FrameworkElement board = (FrameworkElement)dock.Children[^1];
             double idle = Top(board, window);
 
+            Assert.That(Delay(line), Is.EqualTo(TimeSpan.FromSeconds(0.4)), "a quick pass does not show the line");
+
             using (shell.BusyLine.Begin("Reading the projects"))
             {
-                Settle(window, TimeSpan.FromMilliseconds(100));
-                Assert.That(line.Visibility, Is.Not.EqualTo(Visibility.Visible), "a quick pass does not show the line");
-
                 Settle(window, TimeSpan.FromMilliseconds(600));
                 Assert.That(line.Visibility, Is.EqualTo(Visibility.Visible), "it shows once the work has lasted 0.4 s");
                 Assert.That(Top(board, window), Is.EqualTo(idle).Within(0.5), "the board does not move down when the line shows");
@@ -35,6 +35,11 @@ public class BusyLineLayoutTests
             Assert.That(line.Visibility, Is.Not.EqualTo(Visibility.Visible));
             Assert.That(Top(board, window), Is.EqualTo(idle).Within(0.5), "the board does not move up when the line hides");
         });
+
+    private static TimeSpan Delay(FrameworkElement line) =>
+        line.Style.Triggers.OfType<DataTrigger>().SelectMany(trigger => trigger.EnterActions).OfType<BeginStoryboard>()
+            .SelectMany(begin => begin.Storyboard.Children).OfType<ObjectAnimationUsingKeyFrames>()
+            .SelectMany(animation => animation.KeyFrames.Cast<ObjectKeyFrame>()).Single().KeyTime.TimeSpan;
 
     private static double Top(FrameworkElement element, MainWindow window)
     {
