@@ -9,6 +9,8 @@ namespace Theseus.Infrastructure.Platform.Edge;
 /// </summary>
 public sealed class EdgeDiagramDrawing : IDiagramDrawing
 {
+    private static readonly TimeSpan LongestHeld = TimeSpan.FromMinutes(1);
+
     private readonly string _folder;
     private readonly Func<string?> _edge;
     private readonly HeadlessEdge _run;
@@ -47,6 +49,12 @@ public sealed class EdgeDiagramDrawing : IDiagramDrawing
         try
         {
             RemoveLeftOverProfiles();
+
+            if (!await new EdgeProfile(_profile).WhenLetGoAsync(LongestHeld, cancellation).ConfigureAwait(false))
+            {
+                throw new DiagramDrawingUnavailableException("The Microsoft Edge that drew the diagrams before these has not closed.");
+            }
+
             page = _page.Write(diagrams, style);
             string dump = await _run.RunAsync(edge, ArgumentsFor(page, _profile), EndsTheDump, cancellation).ConfigureAwait(false);
 

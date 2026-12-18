@@ -26,7 +26,7 @@ public partial class DocsDiagramsTests
         {
             Directory.Delete(_folder, recursive: true);
         }
-        catch (IOException)
+        catch (Exception stillHeld) when (stillHeld is IOException or UnauthorizedAccessException)
         {
         }
     }

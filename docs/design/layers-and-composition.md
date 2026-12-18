@@ -689,6 +689,11 @@ adapters sit in `Infrastructure/Persistence/Projects`, `Infrastructure/Platform/
 root builds them, so the model is tested against fakes of each interface and never touches Edge, git or the projects
 folder.
 
+Each `EdgeDiagramDrawing` runs Edge in a profile folder of its own, which no other drawing uses, and draws one batch at a
+time. It keeps that profile from batch to batch, because Edge starts more slowly in a new one. An Edge that was ended can
+hold the profile for a moment after its process has gone, and another started meanwhile exits having drawn nothing, so a
+batch first waits for `EdgeProfile` to say the profile is let go.
+
 ### Adapters still inside Model and App
 
 ```mermaid

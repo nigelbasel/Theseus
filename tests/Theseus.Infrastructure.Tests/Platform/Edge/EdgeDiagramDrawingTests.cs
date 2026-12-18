@@ -24,7 +24,7 @@ public class EdgeDiagramDrawingTests
         {
             Directory.Delete(_folder, recursive: true);
         }
-        catch (IOException)
+        catch (Exception stillHeld) when (stillHeld is IOException or UnauthorizedAccessException)
         {
         }
     }
@@ -51,6 +51,27 @@ public class EdgeDiagramDrawingTests
             Assert.That(drawn[0].Svg, Does.StartWith("<svg").And.Not.Contain("foreignObject"));
             Assert.That(drawn[4].Error, Does.StartWith("Parse error on line"));
         });
+    }
+
+    [Test]
+    public async Task ABatch_WaitsForTheEdgeBeforeIt_ToLetGoOfTheProfile()
+    {
+        string edge = new EdgeExecutable().Find() ?? throw new InconclusiveException("Microsoft Edge is not installed here.");
+        EdgeDiagramDrawing drawing = new(_folder, () => edge, TimeSpan.FromMinutes(2));
+        DiagramStyle style = new(DiagramTheme.Light, 1);
+        await drawing.DrawAsync(["flowchart TB\n  A --> B"], style, CancellationToken.None);
+        string profile = Directory.GetDirectories(Path.Combine(_folder, "profiles")).Single();
+        await new EdgeProfile(profile).WhenLetGoAsync(TimeSpan.FromMinutes(1), CancellationToken.None);
+        Task<IReadOnlyList<DiagramDrawing>> second;
+
+        using (new FileStream(Path.Combine(profile, EdgeProfile.LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            second = drawing.DrawAsync(["flowchart TB\n  C --> D"], style, CancellationToken.None);
+            Task first = await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(5)));
+            Assert.That(first, Is.Not.SameAs(second), "Edge refuses a profile another Edge still holds, so it is not started yet");
+        }
+
+        Assert.That((await second).Single().IsDrawn, Is.True);
     }
 
     [Test]
