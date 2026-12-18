@@ -72,6 +72,7 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/project-store | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
 | nigel/plan-reshaped-through-tools | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
 | nigel/measures | Projects |
+| nigel/filters-everywhere | Shell, Frame, Board, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time, Links, Workstreams |
 <!-- /branches -->
 
 ## The shared fields, and who may delete each

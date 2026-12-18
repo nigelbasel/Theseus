@@ -36,7 +36,7 @@ public sealed class ProjectViewModel : ObservableObject
     private ProjectViewEdits? _edits;
     private PropertiesViewModel _properties = PropertiesViewModel.Empty;
     private ProjectViewGrouping _grouping;
-    private ProjectViewGrouping _work;
+    private bool _isMeasures;
     private readonly ProjectViewPane _pane;
     private Theseus.Model.Reporting.Time.TimeSpent _time = Theseus.Model.Reporting.Time.TimeSpent.None;
     private Theseus.Model.Reporting.Time.TimeSpent _timeOnNoPiece = Theseus.Model.Reporting.Time.TimeSpent.None;
@@ -54,7 +54,6 @@ public sealed class ProjectViewModel : ObservableObject
         TheseusSettings stored = settings.Read();
         _pane = new ProjectViewPane(this, settings, isPaneDocked);
         _grouping = stored.ProjectGrouping.GetValueOrDefault(name, ProjectViewGrouping.Objectives);
-        _work = _grouping;
         Measures = new MeasuresViewModel(name);
 
         CollapseAllCommand = new Command(_ => _folds.SetAll(false));
@@ -238,20 +237,32 @@ public sealed class ProjectViewModel : ObservableObject
 
     public bool IsGroupedByFlow
     {
-        get => _grouping == ProjectViewGrouping.Flow;
+        get => !_isMeasures && _grouping == ProjectViewGrouping.Flow;
         set => Choose(value, ProjectViewGrouping.Flow);
     }
 
     public bool IsGroupedByObjectives
     {
-        get => _grouping == ProjectViewGrouping.Objectives;
+        get => !_isMeasures && _grouping == ProjectViewGrouping.Objectives;
         set => Choose(value, ProjectViewGrouping.Objectives);
     }
 
     public bool IsMeasures
     {
-        get => _grouping == ProjectViewGrouping.Measures;
-        set => Choose(value, ProjectViewGrouping.Measures);
+        get => _isMeasures;
+        set
+        {
+            if (value && !_isMeasures)
+            {
+                _isMeasures = true;
+
+                // No work is drawn on Measures, so Properties would show something no longer on screen.
+                Select(null);
+                ReadMeasures();
+            }
+
+            RaiseViews();
+        }
     }
 
     public bool IsShowingWork => !IsMeasures;
@@ -345,7 +356,14 @@ public sealed class ProjectViewModel : ObservableObject
 
     public void GoTo(string? lens, string? selection) => _navigation.GoTo(lens, selection);
 
-    public void ShowSearch(Func<PieceNodeViewModel, bool>? matches, Func<string, bool>? cardMatches = null) => _filter.ShowSearch(matches, cardMatches);
+    public void ShowSearch(Func<PieceNodeViewModel, bool>? matches, Func<string, bool>? cardMatches = null, Func<PieceNodeViewModel, bool>? hides = null)
+    {
+        _filter.ShowSearch(matches, cardMatches);
+        _filter.Hide(hides);
+    }
+
+    /// <summary>"4 pieces hidden" while the board's filter hides some here; empty otherwise.</summary>
+    public string HiddenText => _filter.HiddenByBoard is > 0 and int hidden ? $"{hidden} {(hidden == 1 ? "piece" : "pieces")} hidden" : string.Empty;
 
     public void RevealSearch() => _navigation.RevealSearch();
 
@@ -383,40 +401,41 @@ public sealed class ProjectViewModel : ObservableObject
 
     internal void Choose(bool chosen, ProjectViewGrouping grouping)
     {
+        if (chosen)
+        {
+            _isMeasures = false;
+        }
+
         if (chosen && grouping != _grouping)
         {
             _grouping = grouping;
 
-            if (grouping != ProjectViewGrouping.Measures)
-            {
-                _work = grouping;
+            TheseusSettings settings = _settings.Read();
+            _settings.Write(settings with { ProjectGrouping = new Dictionary<string, ProjectViewGrouping>(settings.ProjectGrouping) { [Name] = grouping } });
 
-                TheseusSettings settings = _settings.Read();
-                _settings.Write(settings with { ProjectGrouping = new Dictionary<string, ProjectViewGrouping>(settings.ProjectGrouping) { [Name] = grouping } });
-            }
-
-            // A heading is not drawn in the Flow, nor any work on Measures, so Properties would show something no longer on screen.
-            if (grouping == ProjectViewGrouping.Measures
-                || (grouping == ProjectViewGrouping.Flow && Selection is PhaseHeadingViewModel or ObjectiveHeadingViewModel))
+            // A heading is not drawn in the Flow, so Properties would show something no longer on screen.
+            if (grouping == ProjectViewGrouping.Flow && Selection is PhaseHeadingViewModel or ObjectiveHeadingViewModel)
             {
                 Select(null);
             }
-
-            ReadMeasures();
         }
 
-        // Unticking the chosen grouping is not a choice of the other, so both are raised and it stays ticked.
-        RaiseEach(nameof(Grouping), nameof(IsGroupedByFlow), nameof(IsGroupedByObjectives), nameof(IsMeasures), nameof(IsShowingWork), nameof(FlowRoots), nameof(ShownRounds),
-            nameof(ShownPhases), nameof(ShownUnlisted));
+        RaiseViews();
     }
 
     internal void ShowWork()
     {
-        if (IsMeasures)
+        if (_isMeasures)
         {
-            Choose(true, _work);
+            _isMeasures = false;
+            RaiseViews();
         }
     }
+
+    // Unticking the chosen view is not a choice of another, so every one is raised and it stays ticked.
+    private void RaiseViews() =>
+        RaiseEach(nameof(Grouping), nameof(IsGroupedByFlow), nameof(IsGroupedByObjectives), nameof(IsMeasures), nameof(IsShowingWork), nameof(FlowRoots), nameof(ShownRounds),
+            nameof(ShownPhases), nameof(ShownUnlisted));
 
     internal void Selected(object? selection)
     {
@@ -440,7 +459,7 @@ public sealed class ProjectViewModel : ObservableObject
             Raise(nameof(Counts));
         }
 
-        RaiseEach(nameof(Filter), nameof(FilterText), nameof(IsFiltered), nameof(NoPieceWaits), nameof(HasNoPieceWaits));
+        RaiseEach(nameof(Filter), nameof(FilterText), nameof(IsFiltered), nameof(HiddenText), nameof(NoPieceWaits), nameof(HasNoPieceWaits));
     }
 
     internal void SetOverlay(bool open) => _pane.SetOverlay(open);

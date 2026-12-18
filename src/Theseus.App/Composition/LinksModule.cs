@@ -63,7 +63,7 @@ public sealed class LinksModule(StartupState startup)
             key => shell.FocusCardCommand.Execute(shell.Board.Card(key)), key => NotAQuestion(shell, key), key => ShowOnBoard(shell, key));
         chains.ReportConfirmed = shell.ReportConfirmed;
         ReportDesk reports = new(DeskShell(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>()),
-            new SentBackBook(startup.Files.Claim("sent-back.json"), services.GetRequiredService<StoreHealth>()));
+            new SentBackBook(startup.Files.Claim("sent-back.json"), startup.Files.Claim("sent-back.history.jsonl"), services.GetRequiredService<StoreHealth>()));
         reports.Show = model => new ReportWindow(model) { Owner = startup.MainWindow }.Show();
         reports.Overviews = OverviewDeskFor(services, shell);
         reports.Overviews.Busy = shell.BusyLine.Begin;

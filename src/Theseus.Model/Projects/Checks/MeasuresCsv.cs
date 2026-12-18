@@ -6,6 +6,8 @@ namespace Theseus.Model.Projects;
 /// <summary>A project's measures as CSV: a line for each pass of a step, and a line for each time one was sent back.</summary>
 public sealed class MeasuresCsv(ProjectMeasures measures)
 {
+    private static readonly string[] PassHeadings = ["Pass", "Came right", "Tests run", "Tests failed", "Hidden scenarios failed", "Findings"];
+
     private readonly FindingKind[] _kinds = Enum.GetValues<FindingKind>();
 
     /// <summary>The file's text.</summary>
@@ -14,7 +16,7 @@ public sealed class MeasuresCsv(ProjectMeasures measures)
         get
         {
             CsvText csv = new();
-            csv.Line(["Record", "Objective", "Step", "When", "Pass", "Came right", "Tests run", "Tests failed", "Hidden scenarios failed", "Findings",
+            csv.Line(["Record", "Objective", "Step", "When", .. PassHeadings,
                 .. _kinds.Select(kind => $"Findings: {new FindingKindName(kind).Words}"), "What was sent back", "Reason"]);
 
             foreach (StepMeasures step in measures.Steps)
@@ -49,7 +51,7 @@ public sealed class MeasuresCsv(ProjectMeasures measures)
     private List<string> SentBackCells(StepMeasures step, SentBack sent) =>
     [
         "Sent back", step.Objective ?? string.Empty, step.Step, When(sent.AtUtc),
-        .. Enumerable.Repeat(string.Empty, 6 + _kinds.Length), sent.What, sent.Reason,
+        .. Enumerable.Repeat(string.Empty, PassHeadings.Length + _kinds.Length), sent.What, sent.Reason,
     ];
 
     private string When(DateTimeOffset at) => measures.Local(at).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);

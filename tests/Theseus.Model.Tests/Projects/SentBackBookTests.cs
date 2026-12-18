@@ -17,27 +17,31 @@ public class SentBackBookTests
 
     private string StorePath => Path.Combine(_folder, "sent-back.json");
 
+    private string HistoryPath => Path.Combine(_folder, "sent-back.history.jsonl");
+
+    private SentBackBook Book() => new(StorePath, HistoryPath);
+
     [Test]
     public void ASendBack_IsShownOnItsCard_UntilTheCardReportsAgain()
     {
-        SentBackBook book = new(StorePath);
+        SentBackBook book = Book();
         book.Add(new SentBack("build", "report", "the scenarios are another project's", Nine));
 
-        Assert.That(new SentBackBook(StorePath).Of("BUILD")?.CardLine, Is.EqualTo("Sent back: the scenarios are another project's"),
+        Assert.That(Book().Of("BUILD")?.CardLine, Is.EqualTo("Sent back: the scenarios are another project's"),
             "kept across a restart, by card whatever its case");
         Assert.That(book.Answered("build"), Is.True);
-        Assert.That(new SentBackBook(StorePath).Of("build"), Is.Null);
+        Assert.That(Book().Of("build"), Is.Null);
     }
 
     [Test]
     public void EverySendBack_StaysInTheHistory_AfterItIsAnswered_AndAcrossARestart()
     {
-        SentBackBook book = new(StorePath);
+        SentBackBook book = Book();
         book.Add(new SentBack("build", "spec", "split criterion 2", Nine, "theseus", "build-step"));
         book.Answered("build");
         book.Add(new SentBack("build", "report", "no diagrams", Nine.AddHours(1), "theseus", "build-step"));
 
-        Assert.That(new SentBackBook(StorePath).History().Select(sent => (sent.Reason, sent.Project, sent.Step)), Is.EqualTo(new[]
+        Assert.That(Book().History().Select(sent => (sent.Reason, sent.Project, sent.Step)), Is.EqualTo(new[]
         {
             ("split criterion 2", "theseus", "build-step"), ("no diagrams", "theseus", "build-step"),
         }));
@@ -46,10 +50,10 @@ public class SentBackBookTests
     [Test]
     public void ASendBackStillUnanswered_FromBeforeTheHistoryWasKept_IsInIt()
     {
-        new SentBackBook(StorePath).Add(new SentBack("build", "report", "no diagrams", Nine));
-        File.Delete(Path.ChangeExtension(StorePath, ".history.jsonl"));
+        Book().Add(new SentBack("build", "report", "no diagrams", Nine));
+        File.Delete(HistoryPath);
 
-        Assert.That(new SentBackBook(StorePath).History().Single().Reason, Is.EqualTo("no diagrams"));
+        Assert.That(Book().History().Single().Reason, Is.EqualTo("no diagrams"));
     }
 
     [Test]

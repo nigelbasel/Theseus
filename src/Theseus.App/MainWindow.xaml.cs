@@ -1077,7 +1077,7 @@ public partial class MainWindow : Window
 
     private static void Resize(ShellViewModel shell, StageHeaderViewModel header, Controls.StageColumnsPanel panel, double pixels)
     {
-        double openWidth = panel.ActualWidth - (shell.Board.StageHeaders.Count(other => other.IsCollapsed) * Controls.StageColumnsPanel.FoldedWidth);
+        double openWidth = panel.ActualWidth - (shell.Board.StageHeaders.Count(other => other.IsShown && other.IsCollapsed) * Controls.StageColumnsPanel.FoldedWidth);
 
         if (openWidth > 0)
         {

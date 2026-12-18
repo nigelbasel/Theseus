@@ -58,6 +58,20 @@ public class MeasuresViewModelTests
     }
 
     [Test]
+    public async Task AGoodReadingAfterAFailedOne_TakesAwayTheFailure()
+    {
+        PieceOfWork[] pieces = [Piece("build", Pass(1, 0))];
+        MeasuresViewModel measures = await Read(pieces);
+        await measures.ReadAsync(pieces, () => throw new IOException("the history is locked"));
+        string failed = measures.Notice;
+
+        await measures.ReadAsync(pieces, () => []);
+
+        Assert.That(failed, Does.Contain("the history is locked"));
+        Assert.That(measures.Notice, Is.Empty);
+    }
+
+    [Test]
     public async Task EachStep_HasARow_AndEachWeek()
     {
         MeasuresViewModel measures = await Read([Piece("build", Pass(1, 2, FindingKind.Tests), Pass(2, 0)), Piece("slow", Pass(1, 0, FindingKind.Naming))],

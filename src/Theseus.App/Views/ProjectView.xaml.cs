@@ -119,11 +119,10 @@ public partial class ProjectView : UserControl
         }
     }
 
-    // A switch of grouping lays out other boxes entirely, so it starts at the top (PR 4 review, finding 3). Measures lays
-    // out no boxes, so a visit to it leaves the work where it was.
+    // A new grouping lays out other boxes entirely, so it starts at the top; a visit to Measures leaves the work where it was.
     private void OnViewChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ProjectViewModel.IsGroupedByFlow) && sender is ProjectViewModel { IsMeasures: false } view && view.Grouping != _grouping)
+        if (e.PropertyName == nameof(ProjectViewModel.IsGroupedByFlow) && sender is ProjectViewModel view && view.Grouping != _grouping)
         {
             _grouping = view.Grouping;
             Flow.ScrollToHome();

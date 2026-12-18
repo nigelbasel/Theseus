@@ -13,6 +13,7 @@ ArrangeViewModel.RestoreCommand = not measured
 AutoModeViewModel.WriteCommand = not measured
 BoardRowViewModel.ToggleCommand = not measured
 BoardSearchViewModel.ClearCommand = not measured
+BoardSearchViewModel.ClearTagsCommand = not measured
 BoardSearchViewModel.FilterByTagCommand = not measured
 BoardViewModel.KeySelectCommand = board
 BoardViewModel.KeyToggleSelectCommand = board

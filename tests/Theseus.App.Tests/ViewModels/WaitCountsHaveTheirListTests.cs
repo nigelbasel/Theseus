@@ -181,6 +181,8 @@ public class WaitCountsHaveTheirListTests
         PieceNodeViewModel box = view.AllNodes.Single(node => node.Name == "bym-mcp-identity");
         CardFilter filter = new Theseus.Model.Board.CardFilter(Theseus.Model.Board.SearchQuery.Parse("Verify"), [], Theseus.Model.Board.TagMatch.Any);
 
-        Assert.That(SearchCarry.Matches(box, key => key == Verifier, filter), Is.True);
+        FilterableCard verifier = new(new SearchableCard(Verifier, "Verify", "", "", [], [], [], []), IsLive: false, WaitsOnOwner: false, SinceLastSession: null);
+
+        Assert.That(new SearchCarry(filter, key => key == Verifier ? verifier : null).Highlights!(box), Is.True);
     }
 }
