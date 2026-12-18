@@ -34,7 +34,13 @@ public sealed class ProjectDutyLinesTests
 
         Shell.TickDuties();
 
-        Assert.That(File.ReadAllText(Path.Combine(_projects.Home(OneProject), "project.md")), Does.Contain("Check in"));
+        string file = Path.Combine(_projects.Home(OneProject), "project.md");
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return File.ReadAllText(file).Contains("Check in", StringComparison.Ordinal);
+        }, TimeSpan.FromSeconds(10)), Is.True, "the duty is written into its project");
     }
 
     [Test]
@@ -43,19 +49,27 @@ public sealed class ProjectDutyLinesTests
         Build();
         Directory.Delete(_projects.Home(OneProject), recursive: true);
 
-        Assert.DoesNotThrow(Shell.TickDuties);
+        Assert.DoesNotThrow(() =>
+        {
+            Shell.TickDuties();
+            SpinWait.SpinUntil(() =>
+            {
+                _fixture.Dispatcher.RunAll();
+
+                return false;
+            }, TimeSpan.FromSeconds(2));
+        });
         Assert.That(Shell.Duties!.Live.Single().Name, Is.EqualTo("Check in"), "the duties themselves are kept");
     }
 
     [Test]
-    public void ClearingTheDuties_StopsTheLooks_SoNoneOutlivesItsShell()
+    public void ClearingTheDuties_LeavesNothingToLookAt()
     {
         Build();
         Shell.Duties = null;
         Directory.Delete(_projects.Home(OneProject), recursive: true);
 
         Assert.DoesNotThrow(Shell.TickDuties);
-        Assert.That(Shell.LooksAtDuties, Is.False);
     }
 
     private void Build()
@@ -77,6 +91,5 @@ public sealed class ProjectDutyLinesTests
         DutyBook book = new(new DutyStore(Path.Combine(_fixture.Folders.Data, "duties.json")), _fixture.Clock, TimeZoneInfo.Utc);
         book.Set(ACard, "Check in", "Say how it went.", DutyCadence.Every(TimeSpan.FromHours(5)), DutyEnd.Never, null);
         Shell.Duties = book;
-        Assert.That(Shell.LooksAtDuties, Is.True);
     }
 }

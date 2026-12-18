@@ -24,7 +24,7 @@ public sealed class ShellStores
     private readonly GuardedFile _holdoutList;
 
     /// <summary>Opens every store under <paramref name="folders"/>, each data file claimed from <paramref name="files"/>.</summary>
-    public ShellStores(ShellFolders folders, DataFiles files, IClock clock, StoreHealth health, IProjectRepository projects,
+    public ShellStores(ShellFolders folders, DataFiles files, IClock clock, StoreHealth health, IProjectReadings projects,
         IProjectFolderEvents projectFolder, MethodInUse method, IToolRunner tools)
     {
         _folders = folders;
@@ -64,7 +64,7 @@ public sealed class ShellStores
     public IToolRunner Tools { get; }
 
     /// <summary>The projects in the projects folder.</summary>
-    public IProjectRepository Projects { get; }
+    public IProjectReadings Projects { get; }
 
     /// <summary>Says which projects' files changed.</summary>
     public IProjectFolderEvents ProjectFolder { get; }

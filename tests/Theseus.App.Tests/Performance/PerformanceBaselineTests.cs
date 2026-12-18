@@ -18,6 +18,7 @@ using Theseus.Model.Running;
 using Theseus.Model.Settings;
 using Theseus.Tests.Architecture;
 using Theseus.Infrastructure.Persistence.Projects;
+using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.Performance;
 
@@ -108,7 +109,7 @@ public class PerformanceBaselineTests
             Row("hot spot: guard setup check at start-up (reads the user's Claude settings)",
                 Timing.Of(new Measure("guards", () => GuardSetupCheck.ForUser().Findings()), 10));
 
-            List<PieceOfWork> pieces = [.. new ProjectFileRepository().ReadAll(paths.Projects).Where(reading => reading.IsReadable)
+            List<PieceOfWork> pieces = [.. new ProjectFilesOnDisk().ReadAll(paths.Projects).Where(reading => reading.IsReadable)
                 .SelectMany(reading => PiecesOfWork.Build(reading, _ => null, [], []))];
             Row($"hot spot: PieceOfWork.Status for all {pieces.Count} pieces", Timing.Of(new Measure("status", () =>
             {

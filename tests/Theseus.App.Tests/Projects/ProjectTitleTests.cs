@@ -10,31 +10,6 @@ namespace Theseus.Tests.Projects;
 [TestFixture]
 public class ProjectTitleTests
 {
-    private const string File =
-        "# Theseus bootstrap\r\n\r\n**Kit:** method-v0.2\r\n**Primary branch:** owner/project\r\n\r\n" +
-        "## Phase 0: Start\r\n\r\n**Exit gate:** the owner says so.\r\n\r\n" +
-        "### Objective 0.1: First\r\n\r\n- [ ] One.\r\n\r\n**Pipeline:** feature\r\n" +
-        "| Workstream | Slug | Branch | Repos |\r\n|---|---|---|---|\r\n\r\n" +
-        "## Decisions\r\n\r\n| Date | Decision | By |\r\n|---|---|---|\r\n";
-
-    [Test]
-    public void SetTitle_ChangesOnlyTheFirstLine_KeepingTheFilesLineEndings()
-    {
-        string edited = ProjectFileEditor.SetTitle(File, "Theseus bootstrap", "  Theseus ");
-
-        Assert.That(edited, Is.EqualTo("# Theseus" + File["# Theseus bootstrap".Length..]));
-        Assert.That(ProjectFileReader.Read("theseus", edited).File!.Title, Is.EqualTo("Theseus"));
-    }
-
-    [Test]
-    public void SetTitle_IsRefused_WhenTheFileChangedUnderneath_OrTheTitleIsEmpty()
-    {
-        Assert.That(() => ProjectFileEditor.SetTitle(File, "Something else", "Theseus"),
-            Throws.TypeOf<ProjectEditRefusedException>().With.Message.Contains("it changed since this was opened"));
-        Assert.That(() => ProjectFileEditor.SetTitle(File, "Theseus bootstrap", "   "),
-            Throws.TypeOf<ProjectEditRefusedException>().With.Message.EqualTo("a project needs a title"));
-    }
-
     [Test]
     public void TheDialog_WritesAChangedTitleAtOk_AndKeepsARefusalShown()
     {

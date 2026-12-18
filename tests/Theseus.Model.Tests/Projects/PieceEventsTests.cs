@@ -30,7 +30,7 @@ public class PieceEventsTests
             + "| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n| card | build-it | owner/build-it | r |\n");
 
     private ProjectFileReading? ReadingOf(string name) =>
-        new ProjectFileRepository().ReadAll(_folder.Folder).SingleOrDefault(reading => reading.Name == name);
+        new ProjectFilesOnDisk().ReadAll(_folder.Folder).SingleOrDefault(reading => reading.Name == name);
 
     [SetUp]
     public void SetUp()
@@ -38,11 +38,11 @@ public class PieceEventsTests
         _folder = TestProjectsFolder.Create();
         _folder.Write($"{Project}/project.md", Text);
         _ids = new PieceIdBook(Path.Combine(_folder.Folder, "piece-ids.json"), () => "piece-1");
-        _ids.Update(new ProjectFileRepository().ReadAll(_folder.Folder));
+        _ids.Update(new ProjectFilesOnDisk().ReadAll(_folder.Folder));
         _events = new PieceEvents(new JsonLinesLog<PieceEvent>(Path.Combine(_folder.Folder, "piece-events.jsonl")), _ids, MemberOf,
             card => card is "card" or "verify-card" ? "piece-1" : null, () => Now, TimeZoneInfo.Utc);
         _tools = new ProjectTools(MemberOf, ReadingOf, new StageReportBook(Path.Combine(_folder.Folder, "stage-skips.json")), () => Now,
-            TimeZoneInfo.Utc, (project, edit) => Task.FromResult(new ProjectFileRepository().Apply(ReadingOf(project)!, edit)), _events);
+            TimeZoneInfo.Utc, (project, edit) => Task.FromResult(new ProjectFilesOnDisk().Change(ReadingOf(project)!, edit)), _events);
     }
 
     [TearDown]

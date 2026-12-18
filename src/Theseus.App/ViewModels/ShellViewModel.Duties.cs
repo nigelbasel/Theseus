@@ -1,6 +1,5 @@
 using System.IO;
 using System.Globalization;
-using System.Windows.Threading;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Duties;
@@ -18,7 +17,7 @@ public sealed partial class ShellViewModel
 {
     private static readonly TimeSpan DutyLook = TimeSpan.FromSeconds(30);
     private DutyBook? _duties;
-    private DispatcherTimer? _dutyTimer;
+    private readonly DutyLooks _dutyLooks = new(DutyLook);
     private bool _dutyTicking;
     private IReadOnlyList<QueueCandidate> _queueCandidates = [];
     private readonly QueueReasons _queueReasons = new();
@@ -34,26 +33,14 @@ public sealed partial class ShellViewModel
 
             if (value is null)
             {
-                _dutyTimer?.Stop();
-                _dutyTimer = null;
-
-                return;
+                _dutyLooks.Stop();
             }
-
-            if (_dutyTimer is not null)
+            else if (_dutyLooks.Start(TickDuties))
             {
-                return;
+                value.Changed += (_, _) => _dispatcher.Post(ShowDuties);
             }
-
-            _dutyTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = DutyLook };
-            _dutyTimer.Tick += (_, _) => TickDuties();
-            _dutyTimer.Start();
-            value.Changed += (_, _) => _dispatcher.Post(ShowDuties);
         }
     }
-
-    /// <summary>Whether the duties are looked at on a timer.</summary>
-    public bool LooksAtDuties => _dutyTimer is { IsEnabled: true };
 
     /// <summary>Shows the duties checklist; set by the app.</summary>
     public Action<DutiesViewModel>? ShowDutiesWindow { get; set; }
@@ -402,23 +389,45 @@ public sealed partial class ShellViewModel
                 OpenDuties(title, duty => string.Equals(duty.Card, key, StringComparison.OrdinalIgnoreCase), key));
         }
 
-        foreach ((string project, Exception? notWritten) in new ProjectDutyMirror(() => _projectReads.Current, TitleOf, WriteProjectFile).Mirror(live))
-        {
-            if (notWritten is null)
-            {
-                TheseusLog.Information("Wrote the duty lines of {Project}", project);
-            }
-            else
-            {
-                TheseusLog.Warning(notWritten, "The duty lines of {Project} were not written now; they are tried again at the next look", project);
-            }
-        }
+        MirrorDutiesToProjects(live);
 
         foreach (ProjectCardViewModel project in Board.ProjectCards)
         {
             string name = project.Name;
             project.DutiesCommand ??= new Command(_ => OpenDuties(name, duty =>
                 string.Equals(Board.Card(duty.Card)?.Workstream.Project, name, StringComparison.OrdinalIgnoreCase), null));
+        }
+    }
+
+    /// <summary>
+    /// Rewrites each project file's duty lines when they differ from its duties: under the objective whose table names each
+    /// duty's card. A file that cannot be written now is left, and tried again at the next look.
+    /// </summary>
+    private void MirrorDutiesToProjects(IReadOnlyList<Duty> live)
+    {
+        foreach (ProjectFileReading reading in _projectReads.Current)
+        {
+            if (reading is not { IsReadable: true, File: { } file, Text: { } text })
+            {
+                continue;
+            }
+
+            Dictionary<string, IReadOnlyList<string>> byObjective = file.Objectives
+                .Select(objective => (objective.Number, Cards: objective.Workstreams.Select(row => row.Workstream).ToHashSet(StringComparer.OrdinalIgnoreCase)))
+                .Select(each => (each.Number, Lines: (IReadOnlyList<string>)[.. live.Where(duty => each.Cards.Contains(duty.Card))
+                    .OrderBy(duty => TitleOf(duty.Card)).ThenBy(duty => duty.Name).Select(duty => ProjectDutyLines.Line(duty, TitleOf(duty.Card)))]))
+                .Where(each => each.Lines.Count > 0)
+                .DistinctBy(each => each.Number)
+                .ToDictionary(each => each.Number, each => each.Lines, StringComparer.Ordinal);
+
+            if (ProjectDutyLines.AreAs(text, byObjective))
+            {
+                continue;
+            }
+
+            ChangeInBackground(reading.Name, plan => plan.SetDuties(byObjective),
+                () => TheseusLog.Information("Wrote the duty lines of {Project}", reading.Name),
+                exception => TheseusLog.Information("The duty lines of {Project} were not written now: {Why}", reading.Name, exception.Message));
         }
     }
 

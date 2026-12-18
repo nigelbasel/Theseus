@@ -247,7 +247,7 @@ public class ProjectViewModelTests
         List<string> opened = new List<string>();
         WriteTheseus(_folder);
 
-        IReadOnlyList<ProjectTabViewModel> tabs = ProjectTabViewModel.For(new ProjectFileRepository().ReadAll(_folder.Folder), "elsewhere",
+        IReadOnlyList<ProjectTabViewModel> tabs = ProjectTabViewModel.For(new ProjectFilesOnDisk().ReadAll(_folder.Folder), "elsewhere",
             name => new Command(_ => opened.Add(name)));
         tabs.Single().OpenCommand!.Execute(null);
 

@@ -169,10 +169,12 @@ public sealed partial class ShellViewModel
             Holdout = _holdouts.LocationOfProject(card.Name),
             HoldoutByConvention = HoldoutLocation.Find(card.Name, null, HoldoutConventionOf(card.Name)),
             ChosenHoldout = chosenHoldout,
-            WriteTitle = title => EditProject(card.Name, text => ProjectFileEditor.SetTitle(text, card.Title, title),
-                $"{card.Title} is now called {title}.")
-                ? null
-                : Notice,
+            WriteTitle = title =>
+            {
+                EditProject(card.Name, plan => plan.SetTitle(card.Title, title), $"{card.Title} is now called {title}.");
+
+                return null;
+            },
         };
 
         if (AskProjectProperties?.Invoke(properties) != true)
@@ -284,6 +286,15 @@ public sealed partial class ShellViewModel
         Extend(string.IsNullOrWhiteSpace(Notice) || !properties.TitleChanged
             ? $"{properties.Title.Trim()} has a new colour."
             : $"{Notice} It has a new colour.");
+    }
+
+    private ProjectRecovery Recovery => field ??= new ProjectRecovery(_stores.Projects,
+        work => ReadOffThread?.Invoke(work) ?? Task.FromResult(work()), ReadProjectAgain, Warn);
+
+    private void ReadProjectAgain(string name)
+    {
+        _projectReads.MarkStale(name);
+        AskForTheProjects();
     }
 
     private static string ProblemOf(ProjectFileReading reading) => ProjectUpdate.ProblemOf(reading);
@@ -819,8 +830,8 @@ public sealed partial class ShellViewModel
     /// <summary>Asks for a new project's details, from a name, a title and a card's row; null when cancelled. Set by the app.</summary>
     public Func<string, string, CardRowGuess?, NewProjectDetails?>? AskNewProject { get; set; }
 
-    /// <summary>Asks for a new objective. Set by the app.</summary>
-    public Func<NewObjective?>? AskObjective { get; set; }
+    /// <summary>Asks for a new objective, and to choose where the plan changes. Set by the app.</summary>
+    public PlanAsks? PlanAsks { get; set; }
 
     /// <summary>
     /// Asks which project, objective and slug a card joins, from the readable projects, with one project chosen first
@@ -838,7 +849,7 @@ public sealed partial class ShellViewModel
     }
 
     // Theseus starts what it makes: a project made empty has no card for its Start to start.
-    private void StartLead(string project, string title, string home)
+    private async void StartLead(string project, string title, string home)
     {
         ProjectLeadCard lead = ProjectLeadCard.For(title.Length > 0 ? title : project, home);
         string key = WorkstreamKey.Unique(lead.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
@@ -854,30 +865,31 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        try
+        await ReadShown($"Adding {lead.Title} to {project}…", () =>
         {
-            AddFirstRow(home, project, card, ProposalRow.ReadOnlyRepos, null);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ProjectEditRefusedException)
-        {
-            Fail($"Project {project} was started, but {lead.Title} could not be added to it: {exception.Message}");
+            try
+            {
+                new ProjectFirstRow(_stores.Projects).Add(home, project, card.Key, ProposalRow.ReadOnlyRepos, null);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ProjectEditRefusedException)
+            {
+                return () => Fail($"Project {project} was started, but {lead.Title} could not be added to it: {exception.Message}");
+            }
 
-            return;
-        }
-
-        TheseusLog.Information("Created {Lead} to lead project {Project}", key, project);
-        Notice = $"Started project {project} in {home}, with {lead.Title} as its lead, starting now.";
-        StartMany([card.Workstream]);
+            return () =>
+            {
+                FirstRowAdded(project);
+                TheseusLog.Information("Created {Lead} to lead project {Project}", key, project);
+                Notice = $"Started project {project} in {home}, with {lead.Title} as its lead, starting now.";
+                StartMany([card.Workstream]);
+            };
+        });
     }
 
-    /// <summary>Adds a card as the first row of a new project's first objective, and returns its records folder.</summary>
-    private string AddFirstRow(string home, string project, WorkstreamCardViewModel card, string repos, string? branch)
+    private void FirstRowAdded(string project)
     {
-        string records = new ProjectFirstRow(_stores.Projects).Add(home, project, card.Key, repos, branch);
         _projectReads.MarkStale(project);
         WireProjects();
-
-        return records;
     }
 
     /// <summary>Starts a project from the starter and returns its reading-to-be's folder, or null with a notice.</summary>
@@ -958,21 +970,16 @@ public sealed partial class ShellViewModel
     /// <summary>The project as last read, by name, when it reads.</summary>
     private ProjectFileReading? Readable(string project) => ProjectReadingOf(project) is { IsReadable: true } reading ? reading : null;
 
-    /// <summary>Applies an edit to a project's file and shows it at once. Throws <see cref="ProjectEditRefusedException"/> when it is refused.</summary>
-    public string WriteProjectFile(string project, Func<string, string> edit) => Write(project, edit, ShowProjectWritten);
-
-    /// <summary>Applies a project tool's edit on the tool's thread, so a slow disk holds the tool and not the window.</summary>
-    public string WriteProjectFileFromTool(string project, Func<string, string> edit) =>
-        Write(project, edit, name => _dispatcher.Post(() => ShowProjectWritten(name)));
-
-    private string Write(string project, Func<string, string> edit, Action<string> show)
+    /// <summary>Makes a project tool's change on the tool's thread, so a slow disk holds the tool and not the window.</summary>
+    public void ChangeProjectFromTool(string project, Action<Project> change)
     {
         ProjectFileReading board = Readable(project) ?? throw new ProjectEditRefusedException($"{project} does not read");
-        string written = _projectWrites.Write(board, edit).Text!;
-        show(board.Name);
-
-        return written;
+        _projectWrites.Write(board, change);
+        _dispatcher.Post(() => ShowProjectWritten(board.Name));
     }
+
+    /// <summary>Does <paramref name="work"/> away from the window's thread, showing what it is doing, then applies what it gives back.</summary>
+    public Task InBackground(string what, Func<Action> work) => ReadShown(what, work);
 
     private void ShowProjectWritten(string project)
     {
@@ -985,35 +992,21 @@ public sealed partial class ShellViewModel
         }
     }
 
-    private bool EditProject(string project, Func<string, string> edit, string done)
-    {
-        if (Readable(project) is not { } reading)
-        {
-            Warn($"{project} does not read, so Theseus cannot edit it; open its project.md instead.");
+    private void ChangeInBackground(string project, Action<Project> change, Action changed, Action<Exception> failed) =>
+        new ProjectChangesInBackground(Readable, _projectWrites, ReadShown, ShowProjectWritten).Change(project, change, changed, failed);
 
-            return false;
-        }
-
-        try
+    private void EditProject(string project, Action<Project> change, string done, Action? then = null, Action? refused = null) =>
+        ChangeInBackground(project, change, () =>
         {
-            Write(reading.Name, edit, ShowProjectWritten);
-            TheseusLog.Information("Edited the project file of {Project}: {Edit}", project, done);
+            TheseusLog.Information("Changed the project {Project}: {Change}", project, done);
             Notice = done;
-
-            return true;
-        }
-        catch (ProjectEditRefusedException refused)
+            then?.Invoke();
+        }, exception =>
         {
-            TheseusLog.Warning(refused, "The project file of {Project} was not edited", project);
-            Warn($"{project}: {refused.Message}");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            Fail($"{project}: project.md could not be written: {exception.Message}");
-        }
-
-        return false;
-    }
+            TheseusLog.Warning(exception, "The project {Project} was not changed", project);
+            (exception is ProjectEditRefusedException ? (Action<string>)Warn : Fail)($"{project}: {exception.Message}");
+            refused?.Invoke();
+        });
 
     /// <summary>What a card's row says about its code, from the repos its worktrees are in, never its start folder.</summary>
     private CardRowGuess RowGuessOf(WorkstreamCardViewModel card) => new CardRowGuess(card.Repos, _settings.Read().ClonesFolder);
@@ -1037,7 +1030,7 @@ public sealed partial class ShellViewModel
 
         if (addition is not null)
         {
-            EditProject(addition.Project, text => ProjectFileEditor.AddRow(text, addition.Objective, addition.Row), addition.Done);
+            EditProject(addition.Project, plan => plan.AddMember(addition.Objective, addition.Row), addition.Done);
         }
     }
 
@@ -1060,16 +1053,20 @@ public sealed partial class ShellViewModel
                    + (WhyCannotApprove(proposal) ?? "it has no records folder name; add it with Add to project….");
         }
 
-        if (!EditProject(project, text => ProjectFileEditor.AddRow(text, placed.Objective, placed.Row),
-                $"Created {card.Title}, in {project} as {placed.Row.Slug} under objective {placed.Objective}."))
+        // Written here, on the window's thread, so the card is in the project before a Start now starts it and the
+        // proposing session is told where it is.
+        try
         {
-            return $"Created {card.Title}, not in {project}: {Notice}";
+            ChangeProjectFromTool(project, plan => plan.AddMember(placed.Objective, placed.Row));
+        }
+        catch (Exception exception) when (exception is ProjectEditRefusedException or IOException or UnauthorizedAccessException)
+        {
+            return $"Created {card.Title}, not in {project}: {exception.Message}";
         }
 
-        // In the project now, not when the read lands, so a Start now opens it in the project's window.
         card.Workstream = card.Workstream with { Project = project, Slug = placed.Row.Slug };
 
-        return Notice;
+        return $"Created {card.Title}, in {project} as {placed.Row.Slug} under objective {placed.Objective}.";
     }
 
     /// <summary>
@@ -1088,17 +1085,17 @@ public sealed partial class ShellViewModel
         ProjectWorkstreamRow row = ProposalRow.ForVerifier(file, slug, verifier.Key);
         string name = row.Slug;
 
-        if (EditProject(project, text => ProjectFileEditor.AddRow(text, objective.Number, row),
-                $"Created {verifier.Title}, in {project} as {name} under objective {objective.Number}. Start it when you are ready."))
-        {
-            verifier.Workstream = verifier.Workstream with { Project = project, Slug = name };
-            Board.Persist(verifier);
-        }
+        EditProject(project, plan => plan.AddMember(objective.Number, row),
+            $"Created {verifier.Title}, in {project} as {name} under objective {objective.Number}. Start it when you are ready.", () =>
+            {
+                verifier.Workstream = verifier.Workstream with { Project = project, Slug = name };
+                Board.Persist(verifier);
+            });
     }
 
     /// <summary>Remove from project on a card (1.1c AC 7): removes its rows; its records stay.</summary>
     private void KeepInProject(string cardKey, string keep) => _projectReads.Members.LeftBy(cardKey, keep).ToList().ForEach(other => EditProject(other,
-        text => ProjectFileEditor.RemoveRows(text, cardKey), $"{Board.Card(cardKey)?.Title ?? cardKey} is kept in {keep}, and is no longer in {other}."));
+        plan => plan.RemoveMember(cardKey), $"{Board.Card(cardKey)?.Title ?? cardKey} is kept in {keep}, and is no longer in {other}."));
 
     private void RemoveFromProject(WorkstreamCardViewModel card)
     {
@@ -1107,7 +1104,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        EditProject(project, text => ProjectFileEditor.RemoveRows(text, card.Key),
+        EditProject(project, plan => plan.RemoveMember(card.Key),
             $"{card.Title} is no longer in {project}. Its records in the project's work folder are kept.");
     }
 
@@ -1115,7 +1112,7 @@ public sealed partial class ShellViewModel
     /// Convert to project… on a card (1.1c AC 7): a new project named after the card, the card as the first row of its
     /// first objective, and its handoff copied in as the project's first record.
     /// </summary>
-    private void ConvertToProject(WorkstreamCardViewModel card)
+    private async void ConvertToProject(WorkstreamCardViewModel card)
     {
         string name = ProjectMembership.IsSlug(card.Key) ? card.Key : string.Empty;
 
@@ -1124,31 +1121,27 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        try
+        await ReadShown($"Making {card.Title} project {details.Name}…", () =>
         {
-            string records = AddFirstRow(home, details.Name, card,
-                string.IsNullOrWhiteSpace(details.RowRepos) ? ProposalRow.ReadOnlyRepos : details.RowRepos.Trim(), details.RowBranch);
-            string copied = string.Empty;
-
-            if (card.Workstream.StatusDocumentPath is { } handoff && File.Exists(handoff))
+            try
             {
-                try
-                {
-                    File.Copy(handoff, Path.Combine(records, "handoff.md"), overwrite: false);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    copied = $" Its handoff could not be copied in: {exception.Message}";
-                }
-            }
+                ProjectFirstRow firstRow = new(_stores.Projects);
+                string records = firstRow.Add(home, details.Name, card.Key,
+                    string.IsNullOrWhiteSpace(details.RowRepos) ? ProposalRow.ReadOnlyRepos : details.RowRepos.Trim(), details.RowBranch);
+                string copied = firstRow.CopyHandoff(card.Workstream.StatusDocumentPath, records);
 
-            Notice = $"{card.Title} is now project {details.Name}, as its first workstream. Fill in its project.md.{copied}";
-            SayGrant();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ProjectEditRefusedException)
-        {
-            Fail($"Project {details.Name} was started, but {card.Title} could not be added to it: {exception.Message}");
-        }
+                return () =>
+                {
+                    FirstRowAdded(details.Name);
+                    Notice = $"{card.Title} is now project {details.Name}, as its first workstream. Fill in its project.md.{copied}";
+                    SayGrant();
+                };
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ProjectEditRefusedException)
+            {
+                return () => Fail($"Project {details.Name} was started, but {card.Title} could not be added to it: {exception.Message}");
+            }
+        });
     }
 
     /// <summary>Add objective… on a project card (1.1c AC 8), adding to a phase as a phase heading's does (1.1d AC 49).</summary>
@@ -1159,9 +1152,9 @@ public sealed partial class ShellViewModel
     /// written by <see cref="EditProject"/>.
     /// </summary>
     private ProjectViewEdits EditsOf(string project) =>
-        ProjectViewFileEdits.For(project, EditProject, () => AskObjective?.Invoke(),
-            (title, prompt, current) => AskText?.Invoke(title, prompt, current),
-            () => WireProjectChoices(), _launcher.RunModes);
+        ProjectViewFileEdits.For(project, (name, edit, done, refused) => EditProject(name, edit, done, refused: refused), () => PlanAsks?.Objective(), (title, prompt, current) => AskText?.Invoke(title, prompt, current),
+            () => WireProjectChoices(), _launcher.RunModes, PlanAsks?.Choose, () => Readable(project)?.File,
+            () => DateOnly.FromDateTime(_clock.UtcNow.ToLocalTime().DateTime));
 
     /// <summary>
     /// Reads the projects in the projects folder; the cards they name are put in them when the read lands. With no folder
@@ -1248,6 +1241,8 @@ public sealed partial class ShellViewModel
         {
             _projectReads.MarkStale();
         }
+
+        _projectReads.CardsAtWork(Board.Cards.Where(card => card.IsLive).Select(card => card.Key));
 
         // The read runs off this thread and the project cards are laid out again when it lands.
         _projectReads.Request(folder);
@@ -1378,7 +1373,8 @@ public sealed partial class ShellViewModel
             ? ProjectBoardFacts.Empty
             : new ProjectBoardFacts(stores.Acceptances, stores.Reported, pieceCards, links, StageReports));
         List<ProjectFileReading> dimmed = readings.Where(reading =>
-                !reading.IsReadable && reading.Folder is { } home && File.Exists(Path.Combine(home, ProjectFile.FileName)))
+                !reading.IsReadable && (reading.Condition == ProjectCondition.Unreadable
+                    || (reading.Folder is { } home && File.Exists(Path.Combine(home, ProjectFile.FileName)))))
             .ToList();
         IReadOnlyDictionary<string, string> colours = ProjectColoursFor([.. readable.Concat(dimmed).Select(reading => reading.Name)]);
         Dictionary<string, int> waitsByProject = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -1387,7 +1383,7 @@ public sealed partial class ShellViewModel
 
         ForgetStandupStages();
 
-        foreach (Project project in projects.All)
+        foreach (BoardProject project in projects.All)
         {
             ProjectFileReading reading = project.Reading;
             IReadOnlyList<PieceOfWork> pieces = project.Pieces;
@@ -1509,11 +1505,14 @@ public sealed partial class ShellViewModel
             string name = reading.Name;
             string problem = ProblemOf(reading);
 
-            projectCard.OpenCommand ??= new Command(_ => UpdateProjectFile(name));
+            projectCard.OpenCommand ??= new Command(_ => (projectCard.NeedsRecovery ? ReadProjectAgain : (Action<string>)UpdateProjectFile)(name));
             projectCard.OpenFileCommand = null;
             projectCard.HideCommand ??= new Command(_ => HideProjectFolder(name));
             projectCard.Problem = problem;
-            projectCard.PhaseText = ProjectUpdaterCard.Face(updater is { IsLive: true }, _settings.Read().ProjectUpdaterRuns.ContainsKey(name));
+            Recovery.Offer(projectCard, reading);
+            projectCard.PhaseText = projectCard.NeedsRecovery
+                ? ProjectRecovery.Face
+                : ProjectUpdaterCard.Face(updater is { IsLive: true }, _settings.Read().ProjectUpdaterRuns.ContainsKey(name));
             projectCard.ObjectivesText = string.Empty;
             WireProjectCard(projectCard, reading, colours);
             ProjectCardFace.Dim(projectCard);

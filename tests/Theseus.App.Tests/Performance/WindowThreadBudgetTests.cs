@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
+using Theseus.App.ViewModels;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Questions;
 
@@ -70,6 +71,30 @@ public class WindowThreadBudgetTests
         }
 
         Assert.That(fastest, Is.LessThanOrEqualTo(_allowed), "a command's refresh reads in the background, after the command has returned");
+    }
+
+    [Test]
+    public void AnEditToAProject_GivesTheWindowBack_WhileItsChangeIsStillToBeMade()
+    {
+        WorkstreamCardViewModel card = _shell.Shell.Board.Cards.First(each => each.Workstream.Project is not null && each.RemoveFromProjectCommand is not null);
+        TaskCompletionSource<Action> neverMade = new();
+        _shell.Shell.ReadOffThread = _ => neverMade.Task;
+        Stopwatch held = Stopwatch.StartNew();
+
+        try
+        {
+            _shell.Window.Run(() => card.RemoveFromProjectCommand!.Execute(null));
+        }
+        finally
+        {
+            held.Stop();
+            _shell.Shell.ReadOffThread = read => Task.Run(read);
+            neverMade.SetResult(() => { });
+            _shell.Settle();
+        }
+
+        Assert.That(held.Elapsed.TotalMilliseconds, Is.LessThanOrEqualTo(_allowed),
+            "the change, its save and project.md's write happen away from the window's thread");
     }
 
     [Test]
