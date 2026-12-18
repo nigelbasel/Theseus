@@ -24,9 +24,6 @@ public sealed partial class ProjectMarkdownImport
     private bool _inHeader = true;
     private int _nextId = 1;
 
-    /// <summary>Reads a project file's text.</summary>
-    /// <param name="name">The project's name.</param>
-    /// <param name="text">The text.</param>
     /// <exception cref="ProjectEditRefusedException">The text does not read.</exception>
     public ProjectMarkdownImport(string name, string text)
     {
@@ -44,7 +41,6 @@ public sealed partial class ProjectMarkdownImport
     public IReadOnlyList<string> MarkedDoneWithOpenCriteria =>
         [.. _file.Objectives.Where(objective => objective.State == PlanState.Done && !objective.IsDone).Select(objective => objective.Number)];
 
-    /// <summary>The project, under this id.</summary>
     public Project As(ProjectId id)
     {
         _nextId = 1;
@@ -116,7 +112,7 @@ public sealed partial class ProjectMarkdownImport
 
         if (line == "## Rounds")
         {
-            while (!_lines[index + 1].TrimStart().StartsWith('|'))
+            while (index + 1 < _lines.Length && !_lines[index + 1].TrimStart().StartsWith('|'))
             {
                 index++;
             }
@@ -127,7 +123,11 @@ public sealed partial class ProjectMarkdownImport
             }
 
             _sections.Add(() => new Rounds([.. _file.RoundsTable.Select(round =>
-                new PlanRound(round.Number, round.Name, round.Began!.Value, round.Why, round.By))]) { After = Prose(lines) });
+                new PlanRound(round.Number, round.Name,
+                    round.Began ?? throw new ProjectEditRefusedException($"round {round.Number} has no date it began"), round.Why, round.By))])
+            {
+                After = Prose(lines),
+            });
         }
         else if (line == "## Decisions")
         {

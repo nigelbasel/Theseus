@@ -407,37 +407,29 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void MirrorDutiesToProjects(IReadOnlyList<Duty> live)
     {
-        foreach (ProjectFileReading? reading in _projectReads.Current.Where(reading => reading.IsReadable && reading.File is not null && reading.Text is not null))
+        foreach (ProjectFileReading reading in _projectReads.Current)
         {
-            Dictionary<string, IReadOnlyList<string>> byObjective = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-
-            foreach (ProjectObjective objective in reading.File!.Objectives)
-            {
-                HashSet<string> cards = objective.Workstreams.Select(row => row.Workstream).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                IReadOnlyList<string> lines = [.. live.Where(duty => cards.Contains(duty.Card))
-                    .OrderBy(duty => TitleOf(duty.Card)).ThenBy(duty => duty.Name)
-                    .Select(duty => ProjectDutyLines.Line(duty, TitleOf(duty.Card)))];
-
-                if (lines.Count > 0)
-                {
-                    byObjective[objective.Number] = lines;
-                }
-            }
-
-            if (ProjectDutyLines.AreAs(reading.Text!, byObjective))
+            if (reading is not { IsReadable: true, File: { } file, Text: { } text })
             {
                 continue;
             }
 
-            try
+            Dictionary<string, IReadOnlyList<string>> byObjective = file.Objectives
+                .Select(objective => (objective.Number, Cards: objective.Workstreams.Select(row => row.Workstream).ToHashSet(StringComparer.OrdinalIgnoreCase)))
+                .Select(each => (each.Number, Lines: (IReadOnlyList<string>)[.. live.Where(duty => each.Cards.Contains(duty.Card))
+                    .OrderBy(duty => TitleOf(duty.Card)).ThenBy(duty => duty.Name).Select(duty => ProjectDutyLines.Line(duty, TitleOf(duty.Card)))]))
+                .Where(each => each.Lines.Count > 0)
+                .DistinctBy(each => each.Number)
+                .ToDictionary(each => each.Number, each => each.Lines, StringComparer.Ordinal);
+
+            if (ProjectDutyLines.AreAs(text, byObjective))
             {
-                ChangeProject(reading.Name, plan => plan.SetDuties(byObjective));
-                TheseusLog.Information("Wrote the duty lines of {Project}", reading.Name);
+                continue;
             }
-            catch (ProjectEditRefusedException refused)
-            {
-                TheseusLog.Information("The duty lines of {Project} were not written now: {Why}", reading.Name, refused.Message);
-            }
+
+            ChangeInBackground(reading.Name, plan => plan.SetDuties(byObjective),
+                () => TheseusLog.Information("Wrote the duty lines of {Project}", reading.Name),
+                exception => TheseusLog.Information("The duty lines of {Project} were not written now: {Why}", reading.Name, exception.Message));
         }
     }
 

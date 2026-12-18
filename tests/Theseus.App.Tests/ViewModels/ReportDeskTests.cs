@@ -78,6 +78,12 @@ public class ReportDeskTests
         Confirm = _ => null,
         Reject = (_, _) => null,
         ChangeProject = (project, change) => _plan = new PlanText(project, _plan).After(change),
+        InBackground = (_, work) =>
+        {
+            work()();
+
+            return Task.CompletedTask;
+        },
         PieceEvents = () => null,
         Now = () => Nine,
         CardOfPiece = (_, slug) => slug,

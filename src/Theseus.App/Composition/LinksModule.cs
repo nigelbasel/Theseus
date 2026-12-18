@@ -108,7 +108,8 @@ public sealed class LinksModule(StartupState startup)
         AcceptBetweenSteps = chains.AcceptBetweenSteps,
         Confirm = chains.Confirm,
         Reject = chains.Reject,
-        ChangeProject = shell.ChangeProject,
+        ChangeProject = shell.ChangeProjectFromTool,
+        InBackground = shell.InBackground,
         PieceEvents = () => shell.PieceEvents,
         Now = () => DateTimeOffset.UtcNow,
         CardOfPiece = (project, slug) => shell.ProjectReadingOf(project)?.File?.Workstreams

@@ -37,17 +37,15 @@ public sealed partial class ObjectiveMoves
     public string In(string text) => Reference().Replace(text, match => _moves.GetValueOrDefault(match.Value) ?? match.Value);
 
     /// <summary>The section with every objective moved, and the references in the text Theseus writes.</summary>
-    public PlanSection In(PlanSection section) => section switch
+    public PlanSection In(PlanSection section)
     {
-        Phase phase => phase with { Objectives = [.. phase.Objectives.Select(In)] },
-        Rounds rounds => rounds with
-        {
-            All = [.. rounds.All.Select(round => round with { Name = In(round.Name), Why = In(round.Why), By = In(round.By) })],
-        },
-        _ => section,
-    };
+        ArgumentNullException.ThrowIfNull(section);
 
-    private Objective In(Objective objective) => objective with
+        return section.Renumbered(this);
+    }
+
+    /// <summary>The objective with its number moved, and the references in the text Theseus writes.</summary>
+    public Objective In(Objective objective) => objective with
     {
         Number = _moves.GetValueOrDefault(objective.Number) ?? objective.Number,
         Criteria = [.. objective.Criteria.Select(criterion => criterion with

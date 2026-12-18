@@ -52,7 +52,7 @@ public sealed class OddLinesTests
     }
 
     [Test]
-    public void ALineTakenAway_IsNeverPutBack_AndOneDoubled_IsNeverSilentlyMadeOne()
+    public void ALineWrittenTwice_IsKeptTwice_OrTheFileIsRefused()
     {
         string[] lines = Plan.Split('\n');
 

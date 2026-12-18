@@ -9,7 +9,6 @@ namespace Theseus.Infrastructure.Formats.Projects;
 /// as the original file did and has every one of its lines.
 /// </summary>
 /// <param name="original">The original file's text.</param>
-/// <param name="project">The project brought in from it.</param>
 public sealed partial class ImportCheck(string original, Project project)
 {
     private static readonly string[] _rewritten = ["**Round:**", "| Workstream "];
@@ -30,7 +29,12 @@ public sealed partial class ImportCheck(string original, Project project)
                 return $"what Theseus would write does not read: {again.Reason}";
             }
 
-            List<string> before = Facts(ProjectFileReader.Read(project.Name, original).File!);
+            if (ProjectFileReader.Read(project.Name, original).File is not { } source)
+            {
+                return "the original file does not read";
+            }
+
+            List<string> before = Facts(source);
             List<string> after = Facts(file);
 
             if (!before.SequenceEqual(after, StringComparer.Ordinal))
@@ -51,7 +55,7 @@ public sealed partial class ImportCheck(string original, Project project)
         }
     }
 
-    // A line must be there as often as it was. Only its spacing, a state word and a label it was joined under may differ.
+    // A line must be there as often as it was. Only its spacing, its letter case, a state word and a label it was joined under may differ.
     private string? LostLine(string written)
     {
         string[] before = [.. Lines(original)];

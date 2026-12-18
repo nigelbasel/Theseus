@@ -2,13 +2,10 @@ namespace Theseus.Model.Projects;
 
 /// <summary>Something that must be true for an objective to be met.</summary>
 /// <param name="Id">Its id, which no rewording changes.</param>
-/// <param name="Text">What must be true.</param>
 public sealed record Criterion(string Id, string Text)
 {
-    /// <summary>Whether it is met.</summary>
     public bool IsMet { get; init; }
 
-    /// <summary>What shows it is met.</summary>
     public string? Evidence { get; init; }
 
     /// <summary>Whom it waits on and for what; null when it waits on no one.</summary>

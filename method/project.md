@@ -132,7 +132,7 @@ starts only with `start_now`, and needs no approval. Any session starts, stops, 
 project but its own, with `start_workstream` and the rest; never another project's or an ad hoc card. A card the owner
 paused waits for their Allow: the start is filed as a request, and `events()` tells the answer.
 
-**Theseus writes the structured lines; sessions write the prose.** When a session in a project creates a card,
+**Theseus writes the file; sessions never edit it.** When a session in a project creates a card,
 Theseus adds the new card's row under the objective it names, with the branch and repos it names
 (none named: branch `none`, repos `read-only`, never invented). It writes a verifier card's row too. A proposal from a
 project's card must name its objective. Every other line Theseus reads is written through its tools, never by hand,
@@ -156,8 +156,9 @@ so a session cannot leave the file unreadable:
 Each change to the plan's shape adds a dated Decisions row naming the places by title. Decisions rows are history:
 no renumbering changes them.
 
-Each is refused, with its reason, when the file changed since Theseus read it or the edit would not read. Prose
-(descriptions, notes under a table, everything Theseus does not read) is written by hand.
+Each is refused, with its reason, when what it changes is not as the session says or the edit would not read. Prose
+(descriptions, notes under a table, everything Theseus does not read) has no tool yet: a session puts it in its handover
+or report and tells the owner, because a hand edit is kept aside and written over.
 
 ## Rounds
 

@@ -96,7 +96,8 @@ public class ProjectChangesShowAtOnceTests
     [Test]
     public void AnEditToAProjectsFile_ShowsAtOnce()
     {
-        Shell.ChangeProject(OneProject, plan => plan.SetTitle("One", "One renamed"));
+        Shell.ChangeProjectFromTool(OneProject, plan => plan.SetTitle("One", "One renamed"));
+        _fixture.Dispatcher.RunAll();
 
         Assert.That(Shell.ProjectView!.Title, Does.Contain("renamed"));
     }
