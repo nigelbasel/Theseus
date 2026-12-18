@@ -22,8 +22,11 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
     /// <summary>Whether the last pass found nothing to fix and every test passed.</summary>
     public bool IsConverged => Passes.Count > 0 && Passes[^1].IsClean && Current is null;
 
-    /// <summary>Whether the loop has run its five passes without converging, so it stops and asks.</summary>
-    public bool HasGivenUp => Passes.Count >= PassLimit && !IsConverged && Current is null;
+    /// <summary>Whether the loop has run its five passes without converging, and the owner has not let it go on, so it stops and asks.</summary>
+    public bool HasGivenUp => Passes.Count >= PassLimit && Passes.Count > LetRunOnAfter && !IsConverged && Current is null;
+
+    /// <summary>How many finished passes the owner let it go on past: it gives up again only once a later pass has not settled.</summary>
+    public int LetRunOnAfter { get; init; }
 
     /// <summary>The number the next pass takes.</summary>
     public int NextPass => (Current?.Pass ?? Passes.Count) + 1;

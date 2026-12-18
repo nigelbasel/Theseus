@@ -201,6 +201,8 @@ public sealed record ProjectCommands(
 
     void IProjectCommands.StartChecksAgain(string card) => StalledChecks?.StartAgain(card);
 
+    void IProjectCommands.LetChecksRunOn(string card) => StalledChecks?.LetRunOn(card);
+
     string? IProjectCommands.ChecksHold(string card) => StalledChecks?.HoldOf(card);
 
     void IProjectCommands.ClearChecks(string card) => StalledChecks?.Clear(card);

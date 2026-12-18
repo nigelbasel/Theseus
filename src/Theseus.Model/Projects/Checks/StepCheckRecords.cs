@@ -34,7 +34,22 @@ public sealed class StepCheckRecords
     {
         lock (_gate)
         {
-            return new CheckHistory(_passes.Read(), Under());
+            return new CheckHistory(_passes.Read(), Under()) { LetRunOnAfter = _current.Load()?.LetRunOnAfter ?? 0 };
+        }
+    }
+
+    /// <summary>
+    /// The owner lets a step that gave up go on: it no longer counts as given up, and the next pass starts when its building
+    /// card asks for it, on its fixed commit. Nothing changes while a pass is under way.
+    /// </summary>
+    public void LetRunOn()
+    {
+        lock (_gate)
+        {
+            if (Under() is null)
+            {
+                _current.Save(new PassInProgress(0) { LetRunOnAfter = _passes.Read().Count });
+            }
         }
     }
 

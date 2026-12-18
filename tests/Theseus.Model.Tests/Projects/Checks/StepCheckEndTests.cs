@@ -67,4 +67,43 @@ public class StepCheckEndTests
         Assert.That(_cards.Paused.Single(), Is.EqualTo(("builder", "Review and tests did not converge after 5 passes: Name the class for what it does.")));
         Assert.That(_cards.Told[^1].Start, Is.False);
     }
+
+    [Test]
+    public void LetItRunAgain_NoLongerCountsTheStepAsGivenUp_StartsNoPass_AndAnUnsettledNextPassPausesItAgain()
+    {
+        for (int pass = 1; pass <= 5; pass++)
+        {
+            Finish([Finding($"{pass}.1", text: "Name the class for what it does.")]);
+        }
+
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        Assert.That(records.Read().HasGivenUp, Is.True);
+
+        records.LetRunOn();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(records.Read().HasGivenUp, Is.False, "the wait does not come back while the builder fixes");
+            Assert.That(records.Read().IsUnderway, Is.False, "the next pass waits for the builder to ask for it");
+        });
+
+        Finish([Finding("6.1", text: "Name the class for what it does.")]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(records.Read().HasGivenUp, Is.True, "a sixth pass that does not settle gives up again");
+            Assert.That(_cards.Paused, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void LetItRunAgain_WhileAPassIsUnderWay_ChangesNothing()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        records.Begin();
+
+        records.LetRunOn();
+
+        Assert.That(records.Read().Current?.Pass, Is.EqualTo(1));
+    }
 }

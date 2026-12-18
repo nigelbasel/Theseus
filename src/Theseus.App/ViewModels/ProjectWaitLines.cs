@@ -133,8 +133,8 @@ public sealed class ProjectWaitLines
             (WaitAnswerAction.LetItRun, WaitKind.ChecksStuck) when card is not null && _actions.WhyNot(ProjectCommand.UnpauseAndStart) is null =>
                 new Command(_ =>
                 {
+                    _actions.LetChecksRunOn(card);
                     _actions.UnpauseAndStart(card);
-                    _actions.StartChecksAgain(card);
                 }),
             (WaitAnswerAction.StartChecksAgain, _) when card is not null => _actions.ChecksHold(card) is { } hold
                 ? new UnavailableCommand(hold)

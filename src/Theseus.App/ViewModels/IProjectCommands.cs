@@ -73,6 +73,8 @@ public interface IProjectCommands
 
     void StartChecksAgain(string card);
 
+    void LetChecksRunOn(string card);
+
     string? ChecksHold(string card);
 
     void ClearChecks(string card);

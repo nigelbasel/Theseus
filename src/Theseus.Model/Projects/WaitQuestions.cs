@@ -69,7 +69,7 @@ public static class WaitQuestions
             ]),
             WaitKind.ChecksStuck => new WaitQuestion($"Review and tests of {work} went round five times without settling. Let it try again?", why,
             [
-                new("Let it run again", "Your pause is lifted and another pass of review and tests starts at once.", WaitAnswerAction.LetItRun),
+                new("Let it run again", "Your pause is lifted and it starts, to fix what the review found and go round again.", WaitAnswerAction.LetItRun),
                 new("Open its card", "Its card shows every pass, what each found and what was fixed.", WaitAnswerAction.OpenCard),
             ]),
             WaitKind.ChecksStalled => new WaitQuestion($"Review and tests of {work} could not start. Start them again?", why,
