@@ -376,7 +376,7 @@ classDiagram
     ChainsViewModel *-- WaitingForYouViewModel
     ReportDesk --> ReportDeskShell
     ReportDesk *-- ReportGate
-    ReportDesk --> SentBackBook : sent-back.json
+    ReportDesk --> SentBackBook : sent-back.json, sent-back.history.jsonl
     ReportDesk ..> ReportWindowViewModel : opens
     ReportGate ..> ReportGateKind
     ReportDeskShell ..> ChainsViewModel : Confirm, Reject, AcceptBetweenSteps

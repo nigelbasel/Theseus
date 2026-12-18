@@ -14,6 +14,7 @@ public sealed class MeasuresViewModel : ObservableObject
     private readonly string _project;
     private ProjectMeasures? _measures;
     private int _reading;
+    private bool _readFailed;
     private string _summary = string.Empty;
     private string _findings = string.Empty;
     private string _leftOut = string.Empty;
@@ -102,6 +103,7 @@ public sealed class MeasuresViewModel : ObservableObject
         }
         catch (Exception failed) when ((failed is IOException or UnauthorizedAccessException) && reading == _reading)
         {
+            _readFailed = true;
             Notice = $"The measures could not be read: {failed.Message}";
         }
     }
@@ -117,11 +119,12 @@ public sealed class MeasuresViewModel : ObservableObject
     // A list that says the same is kept, so a refresh of the board leaves its scroll and selection alone.
     private void Show(ProjectMeasures measures, IReadOnlyList<MeasuresWeekRow> weeks, IReadOnlyList<MeasuresStepRow> steps)
     {
-        if (_measures is null)
+        if (_measures is null || _readFailed)
         {
             Notice = string.Empty;
         }
 
+        _readFailed = false;
         _measures = measures;
         Summary = measures.Steps.Count == 0 ? "No step has been reviewed and tested, or sent back, yet." : Sentence(measures);
         Findings = measures.Findings.Total == 0 ? string.Empty : $"Review findings by kind, {measures.Findings.Words}";

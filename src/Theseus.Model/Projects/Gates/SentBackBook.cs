@@ -13,12 +13,12 @@ public sealed class SentBackBook
     private readonly object _gate = new();
     private Dictionary<string, SentBack>? _sent;
 
-    /// <summary>Creates the book over its file, read when first asked.</summary>
-    public SentBackBook(string path, StoreHealth? health = null)
+    /// <summary>Creates the book over its two files: the latest per card, read when first asked, and the history.</summary>
+    public SentBackBook(string path, string historyPath, StoreHealth? health = null)
     {
         _store = new JsonDocumentStore<Dictionary<string, SentBack>>(path, "what you sent back", StoreFailureMode.ReadOnly, health,
             options: JsonSerializerOptions.Default);
-        _history = new JsonLinesLog<SentBack>(Path.ChangeExtension(path, ".history.jsonl"));
+        _history = new JsonLinesLog<SentBack>(historyPath);
     }
 
     /// <summary>What was last sent back to a card and not yet answered, or null.</summary>

@@ -95,7 +95,7 @@ public class ReportDeskTests
         ReadingOf = _ => _reading,
         IsRunning = _running.Contains,
         RoleOf = _ => _role,
-    }, new SentBackBook(Path.Combine(_folder, "sent-back.json")));
+    }, new SentBackBook(Path.Combine(_folder, "sent-back.json"), Path.Combine(_folder, "sent-back.history.jsonl")));
 
     [Test]
     public void AReportBetweenSteps_IsAcceptedByTheseus_WhenItsCardReports_AndIsNotTheUsers()
