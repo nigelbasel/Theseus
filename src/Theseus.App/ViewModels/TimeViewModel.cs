@@ -16,7 +16,6 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 public sealed class TimeViewModel : ObservableObject
 {
-    private readonly Func<TimeRange, TimeData> _load;
     private readonly Func<DateOnly> _today;
     private TimeRange _range;
     private TimeData _data = TimeData.Empty;
@@ -49,7 +48,7 @@ public sealed class TimeViewModel : ObservableObject
     /// <param name="today">Today's local date.</param>
     public TimeViewModel(Func<TimeRange, TimeData> load, Func<DateOnly> today)
     {
-        _load = load;
+        Records = load;
         _today = today;
         _range = TimeRange.For(TimeRangeKind.Today, today());
         RangeKinds =
@@ -106,7 +105,8 @@ public sealed class TimeViewModel : ObservableObject
     /// <summary>Puts text on the clipboard; whether it took it. Set by the window.</summary>
     public Func<string, bool>? SetClipboard { get; set; }
 
-    /// <summary>Runs a reading away from the window's thread. Set by the app; unset, it runs in place.</summary>
+    public Func<TimeRange, TimeData> Records { get; set; }
+
     public Func<Func<Action>, Task<Action>> OffThread { get; set; } = read => Task.FromResult(read());
 
     /// <summary>Shows a card on the board, by key. Set by the shell.</summary>
@@ -468,7 +468,7 @@ public sealed class TimeViewModel : ObservableObject
     {
         try
         {
-            TimeData data = loaded ?? _load(range);
+            TimeData data = loaded ?? Records(range);
             TimeTable table = query.Run(data);
             string status = string.Join("  |  ", TimeCaveats.For(data, table));
 

@@ -15,6 +15,7 @@ using Theseus.Model.Terminal;
 using Theseus.Tests.Duties;
 using Theseus.ViewModels.Ports;
 using Theseus.Infrastructure.Persistence.Projects;
+using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.ViewModels;
 
@@ -82,7 +83,7 @@ internal sealed class ShellFixture : IDisposable
         _plans = new CountingPlans(new PlanStore(Settings.Settings.PlanDirectory));
         _board = new CountingBoard(new BoardStore(Path.Combine(Folders.Data, "board.json")));
         _runs = new CountingRuns(new RunLog(Path.Combine(Folders.Data, "runs.jsonl")));
-        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, new ProjectFileRepository(),
+        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, new ProjectFilesOnDisk(),
             new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)),
             new Theseus.Model.Method.MethodInUse(new Theseus.Model.Method.MethodFolder(() => string.Empty, () => null),
                 new Theseus.Infrastructure.Persistence.Method.MethodFolderText(), new Theseus.Model.Method.BuiltInMethod()),
@@ -169,6 +170,8 @@ internal sealed class ShellFixture : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        Shell.Duties = null;
+
         try
         {
             foreach (string file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))

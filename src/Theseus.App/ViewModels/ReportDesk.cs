@@ -146,27 +146,44 @@ public sealed class ReportDesk
         }
 
         int left = objective.Criteria.Count - objective.TickedCount;
-        List<string> said = [];
 
-        if (link.SatisfiedBy != LinkBook.AcceptedBetweenSteps)
+        if (link.SatisfiedBy == LinkBook.AcceptedBetweenSteps)
         {
-            string text = Read(report.Document) ?? string.Empty;
-            (string ticked, int? notTicked) = TickDelivered(place.Project, objective, report.Document, text);
-            bool isUnreadable = new DeliveredCriteria(text).IsUnreadable;
+            Said(link, objective, left, []);
 
-            if (isUnreadable)
-            {
-                said.Add($"{_shell.TitleOf(link.From)}'s report was accepted, but its Delivers line cannot be read, so nothing was ticked: {report.Document}");
-            }
-
-            if (!isUnreadable || notTicked is not > 0)
-            {
-                said.Add(ticked);
-            }
-
-            left = notTicked ?? left;
+            return;
         }
 
+        TickInBackground(link, report, place.Project, objective, left);
+    }
+
+    private async void TickInBackground(Link link, LinkReport report, string project, ProjectObjective objective, int left) =>
+        await _shell.InBackground("Ticking what the report delivered…", () =>
+        {
+            string text = Read(report.Document) ?? string.Empty;
+            (string ticked, int? notTicked) = TickDelivered(project, objective, report.Document, text);
+            bool isUnreadable = new DeliveredCriteria(text).IsUnreadable;
+
+            return () =>
+            {
+                List<string> said = [];
+
+                if (isUnreadable)
+                {
+                    said.Add($"{_shell.TitleOf(link.From)}'s report was accepted, but its Delivers line cannot be read, so nothing was ticked: {report.Document}");
+                }
+
+                if (!isUnreadable || notTicked is not > 0)
+                {
+                    said.Add(ticked);
+                }
+
+                Said(link, objective, notTicked ?? left, said);
+            };
+        });
+
+    private void Said(Link link, ProjectObjective objective, int left, List<string> said)
+    {
         if (left > 0 && IsToCarryOn(link, objective))
         {
             said.Add(_shell.Deliver(link.From,
@@ -183,7 +200,7 @@ public sealed class ReportDesk
     {
         try
         {
-            AcceptedReportOutcome outcome = new AcceptReport(_shell.WriteProjectFile, _shell.PieceEvents())
+            AcceptedReportOutcome outcome = new AcceptReport(_shell.ChangeProject, _shell.PieceEvents())
                 .Accepted(project, objective.Number, document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime));
             string ticked = outcome.Ticks.Ticked.Count.ToString(CultureInfo.InvariantCulture);
             string missing = outcome.Ticks.NotFound.Count == 0
@@ -195,7 +212,7 @@ public sealed class ReportDesk
                 : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.") + missing,
                 outcome.NotTicked);
         }
-        catch (ProjectEditRefusedException refused)
+        catch (Exception refused) when (refused is ProjectEditRefusedException or IOException or UnauthorizedAccessException)
         {
             return ($"The report was accepted, but objective {objective.Number} could not be marked Done: {refused.Message}", null);
         }

@@ -75,6 +75,9 @@ public sealed partial class ShellViewModel : ObservableObject
         _dispatcher = dispatcher;
         Board = board;
         _viewHost = new ProjectViewHost(board);
+        Board.Filtering.Now = () => _clock.UtcNow;
+        TabFilter = new ProjectTabFilterViewModel(board);
+        TabFilter.PropertyChanged += (_, _) => { Raise(nameof(ProjectTabs)); Raise(nameof(OpenProjectTab)); };
         _runs = runs;
         _todos = todos;
         _endings = endings;
@@ -364,7 +367,7 @@ public sealed partial class ShellViewModel : ObservableObject
             sessionId => Sessions.Snapshot.WithSessionId(sessionId).Count > 0);
         MakeStandup();
 
-        Time = new TimeViewModel(range => Figures.Records(range),
+        Time = new TimeViewModel(_ => Theseus.Model.Reporting.Time.TimeData.Empty,
             () => DateOnly.FromDateTime(_clock.UtcNow.LocalDateTime))
         {
             ShowCard = key => Board.Select(Board.Cards.FirstOrDefault(card => string.Equals(card.Key, key, StringComparison.OrdinalIgnoreCase))),

@@ -11,7 +11,8 @@ public static class ProjectUpdate
     {
         ArgumentNullException.ThrowIfNull(reading);
 
-        return reading.Status == ProjectReadingStatus.Pinned
+        return reading.Condition == ProjectCondition.Unreadable ? $"Theseus cannot read its plan: {reading.Reason}"
+            : reading.Status == ProjectReadingStatus.Pinned
             ? $"Pinned to {MethodKits.Pinned}: its project.md is in the older shape"
             : $"Does not read: {reading.Reason}";
     }

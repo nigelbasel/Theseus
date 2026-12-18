@@ -706,6 +706,7 @@ public sealed partial class ShellViewModel
             RefreshHoldouts([.. Board.Cards.Select(card => card.Workstream)]);
         }
 
+        Board.Filtering.LastOpen = byCard.LastOpenUtc;
         foreach (WorkstreamCardViewModel card in Board.Cards)
         {
             LiveSessionViewModel? session = Sessions.Find(card.Workstream.LastSessionId);

@@ -92,8 +92,10 @@ public sealed partial class McpHandler
         + "In a project, starting a card the user paused waits for their Allow, and events() tells you their answer. "
         + "In a project, call now_at(stage, doing) on entering each stage, doing in under 80 characters; a skipped stage "
         + "is now_at(stage, \"skipped: <reason>\"). Theseus writes project.md's structured lines through record_round, "
-        + "tick_criterion, add_objective, set_criteria, record_decision and set_waiting; write prose by hand, never those "
-        + "lines. "
+        + "tick_criterion, add_objective, set_criteria, record_decision and set_waiting, and reshapes the plan through "
+        + "move_objective, move_criterion, merge_criterion, remove_criterion, merge_objectives and remove_objective. Never "
+        + "edit project.md: Theseus keeps the plan and writes the file, so an edit is kept aside and written over. Prose you "
+        + "would have added goes in your handover or report, and to the owner. "
         + "To tell the owner's morning standup something the records cannot show, such as a Jira status, call standup_note. "
         + AskSentence
         + LastSentence;
@@ -344,6 +346,11 @@ public sealed partial class McpHandler
     private JsonObject ToolsFor(string sessionId)
     {
         JsonObject tools = ToolsList();
+
+        foreach (JsonObject definition in new PlanShapeToolList().Definitions)
+        {
+            ((JsonArray)tools["tools"]!).Add(definition);
+        }
 
         if (IsArbiter(_sessions(sessionId)))
         {
@@ -647,7 +654,7 @@ public sealed partial class McpHandler
                 {
                     ["phase"] = new JsonObject { ["type"] = "integer", ["description"] = "The phase's number." },
                     ["after"] = Property("Optional: the number of the objective of that phase it follows, such as 4.1. It takes the next number and the rest move down one."),
-                    ["state"] = Property("Optional: Done, Under way, Next or Later, written in its heading. Later in a phase marked Later, else Next, when left out."),
+                    ["state"] = Property("Optional: Later to put it off. Theseus works out every other state from its criteria and cards."),
                     ["title"] = Property("The objective's title."),
                     ["criteria"] = new JsonObject
                     {

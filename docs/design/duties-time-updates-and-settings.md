@@ -92,7 +92,7 @@ How this differs from the placement rules in [Architecture](../architecture.md):
 
 - The view models are in `src/Theseus.App/ViewModels`, and `ObservableObject` with them, not in `Theseus.ViewModels`.
 - Time has no `Model/Time` folder: recording is in `Model/Attention`, the Time window's model in `Model/Reporting/Time`.
-- The duty timer, delivery and the mirror into `project.md` are in `ShellViewModel.Duties.cs`, not in a Model use case.
+- The duty timer, delivery and the mirror into the project are in `ShellViewModel.Duties.cs`, not in a Model use case.
 - The MCP tools are in `Model/Mcp`; `Theseus.Server` holds no code.
 - Stores (`DutyStore`, `SettingsDocument`, `AttentionLog`, `WorkLog`) are in Model and write files themselves;
   `GitHubReleaseFeed` and `UpdateDownloader` make web calls and write the installer from Model.
@@ -354,7 +354,7 @@ classDiagram
     ShellViewModel *-- QueueReasons
     ShellViewModel ..> DutyCard : builds from each board card
     ShellViewModel ..> DutyPrompt : words the run
-    ShellViewModel ..> ProjectDutyLines : mirrors into project.md
+    ShellViewModel ..> ProjectDutyLines : mirrors into the project
     ShellViewModel ..> DutyDelivery : returns from Deliver
     DutyScheduler ..> DutyDecision : returns
     DutyScheduler ..> DutySettings : reads
@@ -802,7 +802,7 @@ sequenceDiagram
     participant Sched as DutyScheduler
     participant Reads as BackgroundProjectReads
     participant Book as DutyBook
-    participant File as project.md via WriteProjectFile
+    participant File as the project, via ChangeProject
     Shell->>Sched: Decide(live, cards, settings, now, zone, CriterionTicked)
     opt duty ends on a criterion
         Sched->>Shell: CriterionTicked(duty)
@@ -1136,8 +1136,8 @@ Sessions say what they work on and never how long. `now_at` records the stage of
 `stop_work` append work marks to `work.jsonl`: each mark is a moment, never a length. Headless runs have no window to
 sample, so their machine time comes from the run ledger and `MachineTime.Merge` folds it into the sampled intervals
 with overlaps removed. `TimeModule` is where these are joined: it builds the sampler with a stamp function over the
-projects and the stage reports, starts the stale-start timer, and gives the shell's `TimeFigures` the reading the
-Time window and the cards share.
+projects and the stage reports, starts the stale-start timer, and gives the Time window its reading
+(`TimeViewModel.Records`) and the cards' adding up (`TimeFigures.AddUp`), both over the same `TimeFactBuilder`.
 
 ### Time: the Time window's model
 
@@ -1233,7 +1233,7 @@ classDiagram
         <<static>>
         +For(data, table)$
     }
-    TimeViewModel ..> TimeData : loads through the shell's TimeFigures
+    TimeViewModel ..> TimeData : loads through its Records, set by TimeModule
     TimeData *-- TimeFact
     TimeFactBuilder ..> TimeFact : makes
     TimeViewModel ..> TimeQuery : builds from its filter bar
@@ -1271,7 +1271,6 @@ classDiagram
         +NotOnAnyOf(project, pieces) TimeSpent
     }
     class TimeFigures {
-        +Records Func
         +AddUp Func
         +OffThread Func
         +Totals
@@ -1467,7 +1466,7 @@ sequenceDiagram
     actor User
     participant Main as MainWindow
     participant VM as TimeViewModel
-    participant Shell as TimeFigures Records
+    participant Shell as TimeViewModel Records
     participant Builder as TimeFactBuilder
     participant Query as TimeQuery
     participant Win as TimeWindow
@@ -1504,24 +1503,26 @@ reading a newer one has overtaken is not shown. Copy as worklog uses `WorklogTex
 
 ```mermaid
 sequenceDiagram
-    participant Timer as DispatcherTimer, 1 min
+    participant Timer as DispatcherTimer, first after 5 s, then each minute
     participant Figures as TimeFigures
     participant Pool as Background thread
     participant Board as BoardViewModel
     participant View as ProjectViewModel, open or on All projects
     participant Step as Refresh step "time"
-    Timer->>Figures: ReadAsync()
     alt the machine is under pressure
         Timer->>Timer: nothing, until the next minute
-    else a reading is under way
-        Figures-->>Timer: nothing
     else
-        Figures->>Pool: AddUp, the records and the board's published snapshot
-        Pool-->>Figures: TimeTotals
-        Figures->>Board: each card's and project card's Time, on the window's thread
-        Figures->>View: ShowTimes()
+        Timer->>Figures: ReadAsync()
+        alt a reading is under way
+            Figures-->>Timer: nothing
+        else
+            Figures->>Pool: AddUp, the records and the board's published snapshot
+            Pool-->>Figures: TimeTotals
+            Figures->>Board: each card's and project card's Time, on the window's thread
+            Figures->>View: ShowTimes()
+        end
     end
-    opt a record file cannot be read
+    opt the reading fails
         Timer->>Timer: logged, the last figures stay
     end
     Step->>Figures: Show(board), for cards new since the last reading

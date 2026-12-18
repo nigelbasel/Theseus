@@ -148,6 +148,9 @@ Source: `src/Theseus.App/ViewModels/LockColours.cs`.
 No refresh step or command holds the window's thread for more than 100 ms. Files, git, processes and building
 what a view shows happen in the background; the window's thread applies only the finished result. Background work
 is shown, naming what it does, with no modal wait, and no background thread waits on the window's thread.
+One exception, for the owner to confirm: approving a proposal in a project writes the new card's row in the plan on
+the window's thread, so the card is in the project before a Start now starts it and the proposing session's answer
+says where it is. Every other change to a project is made in the background.
 *Breaks if* a step or command reads a file, runs git or a process, or loops over every run, record or card per card
 on the window's thread; or background work runs with nothing on screen to say so.
 Source: `tests/Theseus.App.Tests/Performance/WindowThreadBudgetTests.cs`; `src/Theseus.App/ViewModels/Reconciliation.cs`

@@ -17,7 +17,7 @@ public class TickDeliveredCriteriaTests
 
     private string _text = Plan;
 
-    private string Write(string project, Func<string, string> edit) => _text = edit(_text);
+    private void Write(string project, Action<Project> change) => _text = new PlanText(project, _text).After(change);
 
     [Test]
     public void ADeliversLine_NamesCriteriaByObjectiveAndPlace()

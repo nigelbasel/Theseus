@@ -21,6 +21,9 @@ The project file:
 - tick_criterion, add_objective, set_criteria, record_round: edit the project file by hand, in the shape
   `method/project.md` gives. Adding an objective, setting criteria and recording a round are the owner's acts: do
   them only when the owner asks.
+- move_objective, move_criterion, merge_criterion, remove_criterion, merge_objectives, remove_objective: the owner's
+  acts on the plan's shape. Ask the owner, naming the change; the owner makes it, and records it as a Decisions row
+  naming both places by title. Do not edit the file yourself to make one.
 - now_at: needs Theseus. Write the stage you are entering at the top of `work/<slug>/` records as you reach it; the
   stage skills say what each produces.
 

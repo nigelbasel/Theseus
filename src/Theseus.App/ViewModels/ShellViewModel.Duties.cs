@@ -1,6 +1,5 @@
 using System.IO;
 using System.Globalization;
-using System.Windows.Threading;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Duties;
@@ -18,13 +17,13 @@ public sealed partial class ShellViewModel
 {
     private static readonly TimeSpan DutyLook = TimeSpan.FromSeconds(30);
     private DutyBook? _duties;
-    private DispatcherTimer? _dutyTimer;
+    private readonly DutyLooks _dutyLooks = new(DutyLook);
     private bool _dutyTicking;
     private IReadOnlyList<QueueCandidate> _queueCandidates = [];
     private readonly QueueReasons _queueReasons = new();
     private bool? _queueOn;
 
-    /// <summary>The board's duties, set once at start-up; the timer starts with it.</summary>
+    /// <summary>The board's duties, set at start-up; the looks start with it, and stop when it is cleared.</summary>
     public DutyBook? Duties
     {
         get => _duties;
@@ -32,15 +31,14 @@ public sealed partial class ShellViewModel
         {
             _duties = value;
 
-            if (value is null || _dutyTimer is not null)
+            if (value is null)
             {
-                return;
+                _dutyLooks.Stop();
             }
-
-            _dutyTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = DutyLook };
-            _dutyTimer.Tick += (_, _) => TickDuties();
-            _dutyTimer.Start();
-            value.Changed += (_, _) => _dispatcher.Post(ShowDuties);
+            else if (_dutyLooks.Start(TickDuties))
+            {
+                value.Changed += (_, _) => _dispatcher.Post(ShowDuties);
+            }
         }
     }
 
@@ -407,44 +405,29 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void MirrorDutiesToProjects(IReadOnlyList<Duty> live)
     {
-        foreach (ProjectFileReading? reading in _projectReads.Current.Where(reading => reading.IsReadable && reading.File is not null && reading.Text is not null))
+        foreach (ProjectFileReading reading in _projectReads.Current)
         {
-            Dictionary<string, IReadOnlyList<string>> byObjective = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-
-            foreach (ProjectObjective objective in reading.File!.Objectives)
-            {
-                HashSet<string> cards = objective.Workstreams.Select(row => row.Workstream).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                IReadOnlyList<string> lines = [.. live.Where(duty => cards.Contains(duty.Card))
-                    .OrderBy(duty => TitleOf(duty.Card)).ThenBy(duty => duty.Name)
-                    .Select(duty => ProjectDutyLines.Line(duty, TitleOf(duty.Card)))];
-
-                if (lines.Count > 0)
-                {
-                    byObjective[objective.Number] = lines;
-                }
-            }
-
-            string text = reading.Text!;
-
-            if (byObjective.Count == 0 && !text.Contains(ProjectDutyLines.Prefix, StringComparison.Ordinal))
+            if (reading is not { IsReadable: true, File: { } file, Text: { } text })
             {
                 continue;
             }
 
-            if (string.Equals(ProjectDutyLines.Write(text, byObjective), text, StringComparison.Ordinal))
+            Dictionary<string, IReadOnlyList<string>> byObjective = file.Objectives
+                .Select(objective => (objective.Number, Cards: objective.Workstreams.Select(row => row.Workstream).ToHashSet(StringComparer.OrdinalIgnoreCase)))
+                .Select(each => (each.Number, Lines: (IReadOnlyList<string>)[.. live.Where(duty => each.Cards.Contains(duty.Card))
+                    .OrderBy(duty => TitleOf(duty.Card)).ThenBy(duty => duty.Name).Select(duty => ProjectDutyLines.Line(duty, TitleOf(duty.Card)))]))
+                .Where(each => each.Lines.Count > 0)
+                .DistinctBy(each => each.Number)
+                .ToDictionary(each => each.Number, each => each.Lines, StringComparer.Ordinal);
+
+            if (ProjectDutyLines.AreAs(text, byObjective))
             {
                 continue;
             }
 
-            try
-            {
-                WriteProjectFile(reading.Name, current => ProjectDutyLines.Write(current, byObjective));
-                TheseusLog.Information("Wrote the duty lines of {Project}", reading.Name);
-            }
-            catch (ProjectEditRefusedException refused)
-            {
-                TheseusLog.Information("The duty lines of {Project} were not written now: {Why}", reading.Name, refused.Message);
-            }
+            ChangeInBackground(reading.Name, plan => plan.SetDuties(byObjective),
+                () => TheseusLog.Information("Wrote the duty lines of {Project}", reading.Name),
+                exception => TheseusLog.Information("The duty lines of {Project} were not written now: {Why}", reading.Name, exception.Message));
         }
     }
 

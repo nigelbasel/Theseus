@@ -165,6 +165,13 @@ mark for what it means.
 A stage is stuck only because of its records or the card's **Blocked** mark, never because time has passed. Busy and a
 session waiting on you come from the session itself.
 
+## Filtering
+
+The filter at the top of the window applies here as it does on the board (see [Finding cards](board.md#finding-cards)).
+What the search, the tags or **Worked on** matches is highlighted, **Hide the rest** hides the other boxes, and **Active
+only** hides every box whose card has no session and nothing waiting on you. A heading left with no box goes too, and
+"4 pieces hidden" says how many are hidden.
+
 ## Filtering by state
 
 Under the two view tabs is a row of chips, one per state, each with its count: done, busy, waiting on you, being
@@ -226,7 +233,7 @@ Each project keeps its own choice, across restarts.
   gives its dates and state, and a banner before it says "⟲ The requirements changed", when, by whom and why, and which
   objectives it added or reopened. **Set out to meet** lists the objectives the round set out to meet, one line folded
   and a table open. In each round the pieces of work follow the plan: phase by phase, and
-  under each phase a heading for each objective, such as **3.5 The layers exist · Under way**. An objective project.md marks Done starts folded,
+  under each phase a heading for each objective, such as **3.5 The layers exist · Under way**. An objective that is Done starts folded,
   naming what it holds; the rest start open. A piece another handed work to sits under its own objective, not beneath
   the piece that handed it on.
 - **Objectives only** shows every phase of the project's file as a heading, in file order, such as **Phase 3: Sound
@@ -237,20 +244,33 @@ Each project keeps its own choice, across restarts.
   boxes. Pieces linked into the project but listed in no project file come last, under **Not in project.md**; each of
   their boxes, and its Properties, offers **Add to project…**, which opens the board's window with this project chosen.
 
-The state of a phase or an objective is the one project.md writes at the end of its heading: **Done**, **Under way**,
-**Next** or **Later**. Theseus never works one out. Where the file and the work disagree, the heading says so in
-words: an objective marked Later that a session is working on, or one marked Done with criteria not ticked.
+Theseus works out the state of each objective. It is **Done** when every criterion is ticked; **Under way** when a
+session is working on it or a criterion is ticked; **Later** when it, or its phase, is put off; otherwise **Next**. A
+phase is Done when every objective not put off is Done, and Under way when any is Done or Under way.
 
-Headings fold and open with their chevron, **Enter** or **Space**; a phase or objective project.md marks Done starts
+Headings fold and open with their chevron, **Enter** or **Space**; a phase or objective that is Done starts
 folded, and the view opens at the first phase that is not Done. Click an objective heading to show it in Properties: its
 pieces of work, its criteria, and **Rename objective…**, which changes its title. Click a phase heading to see its exit
-gate and objectives, with **Add objective…**, which adds one at the end of that phase. An objective heading's menu also
-has **Run its cards headless**, as do its Properties (a box, ticked while it is on) and the Project menu, which acts on
-the selected objective heading: every card of the objective then runs with no tab from its next start, unless a card has
-a run mode of its own. The switch is kept by the objective's title, so a renamed objective's cards go back to their
-project's mode. Sessions add work where it belongs instead: after the objective it follows, with the rest of the phase
-renumbered and the move recorded in the Decisions table. Right-click a heading, or press **Shift+F10** or the Menu key
-on it, for the same.
+gate and objectives, with **Add objective…**, which adds one at the end of that phase. Sessions add work where it
+belongs instead: after the objective it follows, with the rest of the phase renumbered and the move recorded in the
+Decisions table. An objective heading's menu also has **Run its cards headless**, as do its Properties (a box, ticked
+while it is on) and the Project menu, which acts on the selected objective heading: every card of the objective then
+runs with no tab from its next start, unless a card has a run mode of its own. The switch is kept by the objective's
+title, so a renamed objective's cards go back to their project's mode.
+
+An objective heading's menu also changes the plan's shape. Each asks with a list, offers only what can be done, and
+records the change as a dated row of the Decisions table naming the places by title:
+
+- **Move objective…** moves it to the start of a phase, or after another objective. The objectives around both places
+  are renumbered, and their numbers in Waiting, Evidence and Round lines follow them. Rows already in the Decisions
+  table are not changed.
+- **Merge into objective…**, for an objective with no cards: its criteria, ticks and prose go to the one chosen.
+- **Remove objective…**, for an objective with no cards and no criteria.
+- **Move a criterion…**, **Merge a criterion…** and **Remove a criterion…**: a criterion goes to another objective with
+  its tick, is folded into another that says the same, or is removed, with the reason you give.
+- A criterion's wording is still edited in project.md.
+
+Right-click a heading, or press **Shift+F10** or the Menu key on it, for the same.
 
 ## Measures
 

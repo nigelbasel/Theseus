@@ -316,7 +316,7 @@ public class ProjectViewGroupingTests
     {
         MemorySettingsStore settings = new MemorySettingsStore();
         ObjectiveRunModes modes = new ObjectiveRunModes(settings, _ => null, _ => null);
-        ProjectViewEdits edits = ProjectViewFileEdits.For(TheseusProject, (_, _, _) => true, () => null, (_, _, current) => current,
+        ProjectViewEdits edits = ProjectViewFileEdits.For(TheseusProject, (_, _, _, _) => { }, () => null, (_, _, current) => current,
             () => Redraws++, modes);
         ObjectiveHeadingViewModel heading = Objective(Objectives(TheseusWithFileEdits(edits)), "0.3");
 
@@ -372,7 +372,7 @@ public class ProjectViewGroupingTests
     {
         modes = new ObjectiveRunModes(new MemorySettingsStore(), _ => null, _ => null);
 
-        return ProjectViewFileEdits.For(TheseusProject, (_, _, _) => true, () => null, (_, _, current) => current, () => Redraws++, modes);
+        return ProjectViewFileEdits.For(TheseusProject, (_, _, _, _) => { }, () => null, (_, _, current) => current, () => Redraws++, modes);
     }
 
     [Test]
@@ -440,24 +440,21 @@ public class ProjectViewGroupingTests
         Assert.That(Phase(rebuilt, 1).IsSelected, Is.True);
     }
 
-    // The edits as the shell wires them, over a shell's EditProject: the file as last read, a refusal said and returning
-    // false. Redraws counts how often a refusal asked for the view to be drawn again.
+    // The edits as the shell wires them, over a shell's EditProject: the file as last read, a refusal said and called
+    // back. Redraws counts how often a refusal asked for the view to be drawn again.
     private ProjectViewEdits FileEdits(List<string> notices, Func<NewObjective?>? ask = null, string? title = null) =>
         ProjectViewFileEdits.For(TheseusProject,
-            (project, edit, done) =>
+            (project, edit, done, refused) =>
             {
                 try
                 {
-                    new ProjectFileRepository().Apply(Read(_folder, project), edit);
+                    new ProjectFilesOnDisk().Change(Read(_folder, project), edit);
                     notices.Add(done);
-
-                    return true;
                 }
-                catch (ProjectEditRefusedException refused)
+                catch (ProjectEditRefusedException refusal)
                 {
-                    notices.Add($"{project}: {refused.Message}");
-
-                    return false;
+                    notices.Add($"{project}: {refusal.Message}");
+                    refused();
                 }
             },
             ask ?? (() => null),

@@ -235,8 +235,9 @@ The left column, **Needs you**, is everything waiting on you. Rows by **Area** k
 the view for the working day. Columns by **Stage** (Today, In flight, Parked, Done, or names of your own) is the view
 for planning, and the one where you drag cards to move them.
 
-**To show fewer cards**, use **Show** beside the toolbar: **Projects**, **Workstreams**, or **Active only**
-(**Ctrl+K**), which hides every card with no session and nothing waiting on you.
+**To show fewer cards**, use **Show** beside the toolbar: **Projects** or **Workstreams**. **Active
+only** (**Ctrl+K**), beside the search box, hides every card, box and project tab with no session and nothing waiting
+on you, and **Worked on** finds what had a session open in the last day, 3 days, week or month.
 
 **To find a card**, press **Ctrl+F** and type part of its title, project, tag, branch or repository. Cards that do not
 match are dimmed. Type `#` and a tag to match only that tag.
@@ -601,12 +602,11 @@ Why objectives rather than tasks? Because agents make many small decisions on th
 but not why, so an agent that meets something unexpected has nothing to decide against. An objective with criteria
 says what success looks like, and lets an agent, a reviewer and you check the result against the same words.
 
-All of this lives in `project.md`, a file people and agents both read. It has a fixed shape, so Theseus can read it
-too: a title, a `Kit:` line naming the method version, a `Primary branch:` line, the objective, the criteria, a table
+Theseus keeps all of this, and writes it to `project.md`, a file people and agents both read. It has a fixed shape: a title, a `Kit:` line naming the method version, a `Primary branch:` line, the objective, the criteria, a table
 of repositories, then each phase with its objectives, and a Decisions table at the end. Each objective has a `Pipeline:`
 line and a table of the workstreams serving it. Under a criterion, a `Waiting: owner: …` line says it waits on you, and
-an `Evidence: …` line says what met it. A file that does not follow the shape is shown as unreadable, with the line
-and the reason, never guessed at.
+an `Evidence: …` line says what met it. Theseus reads the file once, when the project is new to it; one that does
+not follow the shape is shown as unreadable, with the line and the reason, never guessed at.
 
 When you change the requirements and work goes back to research, a new **round** begins. The round is recorded with the
 reason in your words, so an objective that is reopened is never mistaken for one that was never finished.
@@ -827,8 +827,8 @@ The split between Theseus and the sessions is deliberate, and it explains most o
 
 **Theseus never writes code and never decides anything that is yours.** It launches, resumes and stops sessions. It
 measures time. It holds the machine's locks. It works out each piece of work's stage from its records. It records your
-acceptances and confirmations. It writes the structured lines of `project.md` through its own tools, refusing any edit
-that would leave the file unreadable. It makes the Review and Tests cards. It shows each question with a button per
+acceptances and confirmations. It keeps each project's plan, changes it through its own tools, and writes it out as
+`project.md`. It makes the Review and Tests cards. It shows each question with a button per
 answer, and delivers your answer.
 
 **The sessions do the work.** They research, write specs and plans, build, test, review and verify. They write the
