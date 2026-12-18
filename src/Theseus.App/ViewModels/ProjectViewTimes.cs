@@ -2,7 +2,6 @@ using Theseus.Model.Reporting.Time;
 
 namespace Theseus.App.ViewModels;
 
-/// <summary>Puts the recorded time on a project view's boxes, headings and summary.</summary>
 internal sealed class ProjectViewTimes(ProjectViewModel view)
 {
     public void Show(TimeTotals totals)

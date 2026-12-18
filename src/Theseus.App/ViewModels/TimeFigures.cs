@@ -2,14 +2,11 @@ using Theseus.Model.Reporting.Time;
 
 namespace Theseus.App.ViewModels;
 
-/// <summary>The recorded time shown on cards and headings: added up away from the window's thread, and only shown on it.</summary>
 public sealed class TimeFigures
 {
     private bool _isReading;
 
     public event EventHandler? Changed;
-
-    public Func<TimeRange, TimeData> Records { get; set; } = _ => TimeData.Empty;
 
     public Func<TimeTotals> AddUp { get; set; } = () => TimeTotals.None;
 
