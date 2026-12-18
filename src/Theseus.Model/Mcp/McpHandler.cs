@@ -751,8 +751,25 @@ public sealed partial class McpHandler
                 {
                     ["commit"] = Property("The commit you tested: git rev-parse HEAD."),
                     ["run"] = new JsonObject { ["type"] = "integer", ["description"] = "How many tests ran." },
-                    ["failed"] = new JsonObject { ["type"] = "integer", ["description"] = "How many failed." },
-                    ["failures"] = Property("Each failing test by name with its message; empty when none failed."),
+                    ["failed"] = new JsonObject { ["type"] = "integer", ["description"] = "How many failed, those that fail on the base commit too among them." },
+                    ["failures"] = Property("Each failing test that passes on the base commit, by name with its message; empty when there is none."),
+                    ["base_commit"] = Property("The step's base commit, where you ran each failing test again. Needed when any failed."),
+                    ["failing_on_base"] = new JsonObject
+                    {
+                        ["type"] = "array",
+                        ["description"] = "Each failing test that fails on the base commit too. It does not count against the step, and the project's lead is told.",
+                        ["items"] = new JsonObject
+                        {
+                            ["type"] = "object",
+                            ["properties"] = new JsonObject
+                            {
+                                ["test"] = Property("The test's name."),
+                                ["error"] = Property("Its error there, in one line."),
+                            },
+                            ["required"] = new JsonArray("test", "error"),
+                        },
+                    },
+                    ["base_not_run"] = Property("Why the failing tests could not be run on the base commit; only when they could not."),
                     ["scenarios"] = new JsonObject
                     {
                         ["type"] = "array",

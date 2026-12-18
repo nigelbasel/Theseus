@@ -12,6 +12,8 @@ internal sealed class FakeCheckCards : ICheckCards
 
     public List<(string Card, string Text, bool Start)> Told { get; } = [];
 
+    public List<(string Builder, string Text)> ToldLead { get; } = [];
+
     public List<(string Card, string Reason)> Paused { get; } = [];
 
     public HashSet<string> Running { get; } = [];
@@ -51,6 +53,8 @@ internal sealed class FakeCheckCards : ICheckCards
     }
 
     public void Tell(string builder, string text, bool start) => Told.Add((builder, text, start));
+
+    public void TellLead(string builder, string text) => ToldLead.Add((builder, text));
 
     public void Pause(string builder, string reason) => Paused.Add((builder, reason));
 }

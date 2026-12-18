@@ -35,7 +35,7 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     /// <summary>The steps' Review and Tests cards on the board. On the UI thread.</summary>
     public BoardCheckCards CheckCards => _checkCards ??= new BoardCheckCards(Board, _plans, () => [.. Chains?.TakenKeys ?? []], Refresh, Started,
         workstream => StartMany([workstream], startMode: StartMode.Fresh, explain: false, trigger: "ReviewAndTests"),
-        () => _launcher.Impediment ?? _launcher.LastRefusal, TellStep, PauseStep, () => _clock.UtcNow);
+        () => _launcher.Impediment ?? _launcher.LastRefusal, TellStep, LeadOf, Deliver, PauseStep, () => _clock.UtcNow);
 
     /// <summary>Start again and Clear the pass on a step whose review and tests are stalled. Set by the app.</summary>
     public StalledChecks? StalledChecks { get; set; }
@@ -86,12 +86,7 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
 
         HoldoutLocation location = _holdouts.LocationOfProject(member.Project);
 
-        if (string.IsNullOrWhiteSpace(location.Folder) || location.IsMissing || (location.IsDefault && !location.Ensure()))
-        {
-            return string.Empty;
-        }
-
-        return location.Folder;
+        return string.IsNullOrWhiteSpace(location.Folder) || location.IsMissing || (location.IsDefault && !location.Ensure()) ? string.Empty : location.Folder;
     }
 
     // Told, and started with it when it is stopped and nobody holds it, so it acts on what it is told.
@@ -104,6 +99,10 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
             StartForSession([card.Workstream], "ReviewAndTests");
         }
     }
+
+    private string? LeadOf(string builder) =>
+        _projectReads.Members.Of(builder) is { } member && ProjectReadingOf(member.Project)?.File is { } file
+            ? ProjectLead.KeyOf(file, _settings.Read().ProjectLeads) : null;
 
     private void PauseStep(WorkstreamCardViewModel card, string reason)
     {

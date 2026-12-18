@@ -20,6 +20,7 @@ public sealed class CheckPassViewModel
                 $"{finding.Id} ({new FindingKindName(finding.Kind).Words}), {(history.IsFixed(pass.Pass, finding) ? "fixed" : "open")}: {finding.Text}"),
             .. pass.Tests.Scenarios.Select(scenario => $"Hidden scenario {scenario.Name}: {(scenario.Passed ? "passed" : $"failed, {scenario.Reason}")}"),
             .. pass.Tests.Failed > 0 ? [$"Failing tests: {pass.Tests.Failures}"] : Array.Empty<string>(),
+            .. pass.Tests.FailingOnBase.Select(failure => failure.Line),
         ];
         Comments = pass.Review.Comments;
     }

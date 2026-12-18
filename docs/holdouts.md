@@ -88,13 +88,14 @@ ready (it moves to Verify or Review, or reports back), Theseus makes two cards b
   its spec and the reviewer rubric, and always checks readability: clear names and structure, small classes, no class
   split into partial files to shorten it, minimal comments, and any comment that disagrees with the code, restates it
   or records a plan. Each finding has its kind.
-- The **Tests** card runs the full suite, then the hidden scenarios whose Checks line names the step. It reads the
-  scenarios as a verifier does, writes its details to the holdout's `results` folder, and reports only each scenario's
-  name, pass or fail, and one line. It also has a throwaway worktree of the step's own git worktree, at a detached
-  commit in Theseus's own scratch folder, `Theseus-scratch` beside its data folder, where it may break the change in a
-  copy to show the tests catch it, or add a scratch test. That worktree is the only new place it may write; it is
-  removed when the pass is in or cannot go on, and any left from a step with no pass under way is removed once the
-  board is open.
+- The **Tests** card runs the full suite, runs each failing test again on the commit the step started from or last
+  merged, and counts only those that pass there; the project's lead is told of the others. Then it runs the hidden
+  scenarios whose Checks line names the step. It reads the scenarios as a verifier does, writes its details to the
+  holdout's `results` folder, and reports only each scenario's name, pass or fail, and one line. It also has a
+  throwaway worktree of the step's own git worktree, at a detached commit in Theseus's own scratch folder,
+  `Theseus-scratch` beside its data folder, where it may break the change in a copy to show the tests catch it, or add
+  a scratch test. That worktree is the only new place it may write; it is removed when the pass is in or cannot go on,
+  and any left from a step with no pass under way is removed once the board is open.
 
 Both cards run in the folder where the step's branch is checked out, its own worktree. If either cannot be made or
 started, the pass is not left looking under way: the step's box says why, and one line in **Waits for you** offers

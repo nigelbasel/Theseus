@@ -96,7 +96,8 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
                 string fixedWords = findings == 0 ? string.Empty : open == 0 ? ", all fixed" : $", {open} open";
                 TestsHalf tests = Passes[^1].Tests;
                 parts.Add($"Review: {Count(Passes.Count, "pass")}, {Count(findings, "finding")}{fixedWords}");
-                parts.Add($"Tests: {Number(tests.Run)} run, {Number(tests.Failed)} failed");
+                string onPrimary = tests.FailingOnBase.Count == 0 ? string.Empty : $", {Number(tests.FailingOnBase.Count)} failing on the primary too";
+                parts.Add($"Tests: {Number(tests.Run)} run, {Number(tests.Failed)} failed{onPrimary}");
             }
 
             if (Current is { } current)

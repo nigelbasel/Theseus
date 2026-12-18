@@ -23,6 +23,8 @@ public sealed class BoardCheckCards : ICheckCards
     private readonly Action<Workstream> _start;
     private readonly Func<string?> _whyNotStarted;
     private readonly Action<WorkstreamCardViewModel, string, bool> _tell;
+    private readonly Func<string, string?> _leadOf;
+    private readonly Func<string, string, string> _deliver;
     private readonly Action<WorkstreamCardViewModel, string> _pause;
     private readonly Func<DateTimeOffset> _clock;
 
@@ -35,11 +37,14 @@ public sealed class BoardCheckCards : ICheckCards
     /// <param name="start">Starts a card afresh, quietly.</param>
     /// <param name="whyNotStarted">Why the last start was refused, when the launcher says.</param>
     /// <param name="tell">Tells a card something, and whether to start it with it when it is stopped.</param>
+    /// <param name="leadOf">The lead card of a building card's project, by the building card's key, or null.</param>
+    /// <param name="deliver">Gives a card something to act on, waking or starting it, and says how it was given.</param>
     /// <param name="pause">Pauses a card, saying why, stopping its session if it runs.</param>
     /// <param name="clock">The time now.</param>
     public BoardCheckCards(BoardViewModel board, ISessionPlanFiles plans, Func<IReadOnlyList<string>> takenKeys, Action refresh,
         Func<string, bool> isRunning, Action<Workstream> start, Func<string?> whyNotStarted,
-        Action<WorkstreamCardViewModel, string, bool> tell, Action<WorkstreamCardViewModel, string> pause, Func<DateTimeOffset> clock)
+        Action<WorkstreamCardViewModel, string, bool> tell, Func<string, string?> leadOf, Func<string, string, string> deliver,
+        Action<WorkstreamCardViewModel, string> pause, Func<DateTimeOffset> clock)
     {
         _board = board;
         _plans = plans;
@@ -49,6 +54,8 @@ public sealed class BoardCheckCards : ICheckCards
         _start = start;
         _whyNotStarted = whyNotStarted;
         _tell = tell;
+        _leadOf = leadOf;
+        _deliver = deliver;
         _pause = pause;
         _clock = clock;
     }
@@ -140,6 +147,15 @@ public sealed class BoardCheckCards : ICheckCards
         if (_board.Card(builder) is { } card)
         {
             _tell(card, text, start);
+        }
+    }
+
+    /// <inheritdoc />
+    public void TellLead(string builder, string text)
+    {
+        if (_leadOf(builder) is { } lead)
+        {
+            _deliver(lead, text);
         }
     }
 

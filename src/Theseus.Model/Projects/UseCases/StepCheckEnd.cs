@@ -4,7 +4,8 @@ namespace Theseus.Model.Projects.UseCases;
 
 /// <summary>
 /// A pass of review and tests has finished: the building card is told to finish when it found nothing, or what to fix
-/// when it did. After five passes without converging the step is paused, and Waits for you names what it cannot get past.
+/// when it did. Tests that fail on the step's base commit too are the project's, so its lead is told of them. After five
+/// passes without converging the step is paused, and Waits for you names what it cannot get past.
 /// </summary>
 public sealed class StepCheckEnd
 {
@@ -33,6 +34,7 @@ public sealed class StepCheckEnd
         }
 
         CheckPass pass = history.Passes[^1];
+        TellLeadOfProjectDefects(step, history, pass);
 
         if (pass.IsClean)
         {
@@ -60,6 +62,22 @@ public sealed class StepCheckEnd
         return history;
     }
 
+    private void TellLeadOfProjectDefects(CheckStepFacts step, CheckHistory history, CheckPass pass)
+    {
+        HashSet<string> told = [.. history.Passes.SkipLast(1).SelectMany(earlier => earlier.Tests.FailingOnBase).Select(failure => failure.Test)];
+        List<BaseFailure> found = [.. pass.Tests.FailingOnBase.Where(failure => !told.Contains(failure.Test))];
+
+        if (found.Count > 0)
+        {
+            _cards.TellLead(step.Builder, string.Join(Environment.NewLine,
+            [
+                $"A defect for the project, found by the tests of {step.Title}, pass {pass.Pass}. These fail on the primary too "
+                + $"(commit {pass.Tests.BaseCommit}), so they do not count against the step:",
+                .. found.Select(failure => $"- {failure.Test}: {failure.Error}"),
+            ]));
+        }
+    }
+
     private static string Found(CheckPass pass)
     {
         List<string> lines = [$"Pass {pass.Pass} of review and tests found work to do."];
@@ -71,6 +89,7 @@ public sealed class StepCheckEnd
             lines.Add($"- {pass.Tests.Failed.ToString(CultureInfo.InvariantCulture)} of {pass.Tests.Run.ToString(CultureInfo.InvariantCulture)} tests failed: {pass.Tests.Failures}");
         }
 
+        lines.AddRange(pass.Tests.FailingOnBase.Select(failure => $"- leave this one, the lead has it: {failure.Line}"));
         lines.AddRange(pass.Tests.Scenarios.Where(scenario => !scenario.Passed)
             .Select(scenario => $"- hidden scenario {scenario.Name} failed: {scenario.Reason}"));
 

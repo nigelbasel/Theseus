@@ -860,6 +860,7 @@ classDiagram
         IsRunning(key) bool
         Start(key, brief) string?
         Tell(builder, text, start)
+        TellLead(builder, text)
         Pause(builder, reason)
     }
     class BoardCheckCards
@@ -901,6 +902,11 @@ halves, recorded by the two cards through `record_review` and `record_tests`; wh
 `StepCheckEnd` then tells the builder to finish if the pass is clean, to fix the findings and go round again if not, or,
 after five passes that never converge, pauses the builder and asks the user. The use cases reach the board only through
 `ICheckCards`, implemented over the shell by `BoardCheckCards`.
+
+A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
+there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit without the step's
+change nor why it could not be run. What fails there too is a `BaseFailure` of the `TestsHalf`, left out of `Failed`, so the
+pass can settle; `StepCheckEnd` tells the project's lead of each such test the first time a pass of the step finds it.
 
 A check card's plan is written once and whole: its brief as the prompt and the step's own worktree as its folder,
 falling back to the building card's folder only when the step has none. The plan store ignores a plan with no prompt,

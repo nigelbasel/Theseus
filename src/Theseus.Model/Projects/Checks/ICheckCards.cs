@@ -25,6 +25,9 @@ public interface ICheckCards
     /// <param name="start">Whether to start it, if it is stopped, so it acts on what it is told.</param>
     void Tell(string builder, string text, bool start);
 
+    /// <summary>Tells the lead of the building card's project something for the whole project, waking or starting it to read it.</summary>
+    void TellLead(string builder, string text);
+
     /// <summary>Pauses the building card, saying why.</summary>
     void Pause(string builder, string reason);
 }

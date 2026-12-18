@@ -1445,7 +1445,8 @@ sequenceDiagram
   T->>R: makes or starts it, pass n
   T->>X: makes or starts it in a throwaway worktree
   R->>T: record_review: findings by kind, fixed ids
-  X->>T: record_tests: run, failed, scenario verdicts
+  X->>X: each failing test again, on the base commit
+  X->>T: record_tests: run, failed, failing on base, verdicts
   alt Nothing to fix and every test passed
     T->>B: checks passed: merge, report, report_back
   else Findings or failures
@@ -1468,7 +1469,10 @@ scenarios.
   scenarios as a verifier does, writes its details to the holdout's `results` folder, and reports only each scenario's
   name, pass or fail, and one line. It works in a throwaway worktree of the step's own worktree, where it may break the
   change in a copy to show the tests catch it; the worktree is removed when the pass is in.
-- When a pass finds nothing and every test passes, the step finishes by itself: it merges, reports, and its report
+- A failing test counts against the step only if it passes on the step's base commit, the primary branch it last merged. The
+  Tests card runs each one there first. One that fails there too is recorded as "fails on the primary too, not this step's",
+  does not send the step round again, and is told to the project's lead as a defect of the project.
+- When a pass finds nothing and every test counted passes, the step finishes by itself: it merges, reports, and its report
   carries the checks, such as "Review: 3 passes, 7 findings, all fixed · Tests: 4,612 run, 0 failed".
 - After five passes that do not settle, the step is paused and one line in Waits for you names what it cannot get past.
 

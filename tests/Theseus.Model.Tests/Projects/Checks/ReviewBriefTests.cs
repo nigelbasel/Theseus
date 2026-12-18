@@ -1,3 +1,4 @@
+using Theseus.Model.Launching;
 using Theseus.Model.Projects;
 
 namespace Theseus.Tests.Projects.Checks;
@@ -30,7 +31,14 @@ public class ReviewBriefTests
     [Test]
     public void TheTestsBrief_WithNoHoldout_SaysThereAreNoHiddenScenarios()
     {
-        Assert.That(new TestsBrief("Build the login", "login", @"C:\home\work\login", string.Empty, 1).Text,
+        Assert.That(new TestsBrief("Build the login", "login", @"C:\home\work\login", "nigel/theseus", string.Empty, 1).Text,
             Does.Contain("no hidden scenarios").And.Contain("record_tests"));
+    }
+
+    [Test]
+    public void TheTestsBrief_HasEachFailingTestRunOnTheBaseCommit_InTheScratchWorktree()
+    {
+        Assert.That(new TestsBrief("Build the login", "login", @"C:\home\work\login", "nigel/theseus", string.Empty, 1).Text,
+            Does.Contain("git merge-base HEAD origin/nigel/theseus").And.Contain(ScratchFolders.Variable).And.Contain("up to three times"));
     }
 }

@@ -67,6 +67,11 @@ public sealed class CheckTools
             return ProjectToolOutcome.Refused("Give the commit you checked (git rev-parse HEAD).");
         }
 
+        if (name == RecordTests && WhyBaseIsMissing(commit, arguments) is { } missing)
+        {
+            return ProjectToolOutcome.Refused(missing);
+        }
+
         StepCheckRecords records = _records(step.RecordsFolder);
         int pass = records.Read().Current?.Pass ?? records.Read().NextPass;
         CheckPass? finished = name == RecordReview
@@ -114,9 +119,49 @@ public sealed class CheckTools
             }
         }
 
-        return new TestsHalf(card, commit, Number(arguments, "run"), Number(arguments, "failed"), Text(arguments, "failures") ?? string.Empty,
-            scenarios, _clock());
+        List<BaseFailure> onBase = FailingOnBase(arguments);
+
+        return new TestsHalf(card, commit, Number(arguments, "run"), Number(arguments, "failed") - onBase.Count,
+            Text(arguments, "failures") ?? string.Empty, scenarios, _clock())
+        {
+            BaseCommit = Text(arguments, "base_commit") ?? string.Empty,
+            FailingOnBase = onBase,
+        };
     }
+
+    private static string? WhyBaseIsMissing(string commit, JsonObject arguments)
+    {
+        int failed = Number(arguments, "failed");
+        string baseCommit = Text(arguments, "base_commit") ?? string.Empty;
+
+        if (FailingOnBase(arguments).Count > failed)
+        {
+            return "More tests fail on the base commit than failed: failed counts every failing test, those that fail on the base commit too among them.";
+        }
+
+        if (failed == 0 || Text(arguments, "base_not_run") is { Length: > 0 })
+        {
+            return null;
+        }
+
+        if (baseCommit.Length == 0)
+        {
+            return "Run each failing test on the step's base commit first, as your brief says, and give base_commit and failing_on_base. "
+                   + "If it cannot be built or run there, say why in base_not_run.";
+        }
+
+        return commit.StartsWith(baseCommit, StringComparison.OrdinalIgnoreCase) || baseCommit.StartsWith(commit, StringComparison.OrdinalIgnoreCase)
+            ? "The base commit is the commit you tested, so it has the step's change. Use the commit before the step's first."
+            : null;
+    }
+
+    private static List<BaseFailure> FailingOnBase(JsonObject arguments) =>
+    [
+        .. (arguments["failing_on_base"] as JsonArray ?? []).OfType<JsonObject>()
+            .Where(failure => Text(failure, "test") is { Length: > 0 })
+            .Select(failure => new BaseFailure(Text(failure, "test")!, FirstLine(Text(failure, "error") ?? string.Empty)))
+            .DistinctBy(failure => failure.Test),
+    ];
 
     private static string? Text(JsonObject arguments, string name) =>
         arguments[name] is JsonValue value && value.TryGetValue(out string? text) ? text.Trim() : null;

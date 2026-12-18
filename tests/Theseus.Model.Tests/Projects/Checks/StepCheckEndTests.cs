@@ -23,12 +23,14 @@ public class StepCheckEndTests
 
     private CheckStepFacts Step => new("builder", "Build the login", "login", _folder, "nigel/theseus", string.Empty, DateTimeOffset.UnixEpoch);
 
-    private CheckHistory Finish(IReadOnlyList<CheckFinding> findings, int failed = 0)
+    private CheckHistory Finish(IReadOnlyList<CheckFinding> findings, int failed = 0) => Finish(findings, TestRun(failed: failed));
+
+    private CheckHistory Finish(IReadOnlyList<CheckFinding> findings, TestsHalf tests)
     {
         StepCheckRecords records = new StepCheckRecords(_folder);
         records.Begin();
         records.Review(Review(findings));
-        records.Tests(TestRun(failed: failed));
+        records.Tests(tests);
 
         return new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).Run(Step);
     }
@@ -54,6 +56,31 @@ public class StepCheckEndTests
         Assert.That(text, Does.Contain("- 1.1 (ClassSize): Split ShellViewModel."));
         Assert.That(text, Does.Contain("- 2 of 410 tests failed"));
         Assert.That(text, Does.Contain("now_at(\"review\", ...) for pass 2"));
+    }
+
+    [Test]
+    public void ATestThatFailsOnTheBaseCommitToo_IsNotCounted_AndTheStepSettles_AndTheLeadIsToldOnce()
+    {
+        TestsHalf onBase = TestRun() with
+        {
+            BaseCommit = "897f5be8",
+            FailingOnBase = [new BaseFailure("DocsDiagramsTests.EveryDiagramInTheDocs_Draws", "Edge finished without drawing the diagrams.")],
+        };
+
+        Finish([Finding("1.1")], onBase);
+        CheckHistory settled = Finish([], onBase);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(settled.IsConverged, Is.True);
+            Assert.That(settled.Summary, Does.EndWith("0 failed, 1 failing on the primary too"));
+            Assert.That(_cards.Told[0].Text, Does.Contain("leave this one").And.Contain("fails on the primary too, not this step's"));
+            Assert.That(_cards.Told[1].Text, Does.Contain("Review and tests passed on pass 2"));
+            (string builder, string text) = _cards.ToldLead.Single();
+            Assert.That(builder, Is.EqualTo("builder"));
+            Assert.That(text, Does.Contain("897f5be8")
+                .And.Contain("- DocsDiagramsTests.EveryDiagramInTheDocs_Draws: Edge finished without drawing the diagrams."));
+        });
     }
 
     [Test]

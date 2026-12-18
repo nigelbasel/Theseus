@@ -79,6 +79,65 @@ public class CheckToolsTests
         Assert.That(Call(CheckTools.RecordReview, card, AReview).IsError, Is.True);
     }
 
+    private static JsonObject AFailingRun(params string[] failingOnBase) => new()
+    {
+        ["commit"] = "abc1234",
+        ["run"] = 4612,
+        ["failed"] = 1,
+        ["base_commit"] = "897f5be8",
+        ["failing_on_base"] = new JsonArray([.. failingOnBase.Select(test => new JsonObject { ["test"] = test, ["error"] = "Edge drew nothing.\nAt line 3" })]),
+    };
+
+    [Test]
+    public void AFailingTest_ThatFailsOnTheBaseCommitToo_IsRecordedAsThePrimarys_AndThePassIsClean()
+    {
+        Call(CheckTools.RecordReview, "review", new JsonObject { ["commit"] = "abc1234" });
+        Call(CheckTools.RecordTests, "tests", AFailingRun("DocsDiagramsTests"));
+
+        CheckPass pass = new StepCheckRecords(_folder).Read().Passes.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(pass.IsClean, Is.True);
+            Assert.That(pass.Tests.Failed, Is.Zero);
+            Assert.That(pass.Tests.BaseCommit, Is.EqualTo("897f5be8"));
+            Assert.That(pass.Tests.FailingOnBase.Single(), Is.EqualTo(new BaseFailure("DocsDiagramsTests", "Edge drew nothing.")));
+        });
+    }
+
+    [Test]
+    public void AFailingTest_ThatPassesOnTheBaseCommit_CountsAgainstTheStep()
+    {
+        Call(CheckTools.RecordReview, "review", new JsonObject { ["commit"] = "abc1234" });
+        Call(CheckTools.RecordTests, "tests", AFailingRun());
+
+        CheckPass pass = new StepCheckRecords(_folder).Read().Passes.Single();
+
+        Assert.That((pass.IsClean, pass.Tests.Failed), Is.EqualTo((false, 1)));
+    }
+
+    [TestCase(null, "Run each failing test on the step's base commit first")]
+    [TestCase("abc1234ffff", "it has the step's change")]
+    public void AFailingRun_NotRunOnTheBaseCommit_IsRefused_AndNothingIsRecorded(string? baseCommit, string why)
+    {
+        JsonObject run = AFailingRun();
+        run["base_commit"] = baseCommit;
+
+        Assert.That(Call(CheckTools.RecordTests, "tests", run).Text, Does.Contain(why));
+        Assert.That(new StepCheckRecords(_folder).Read().HasAny, Is.False);
+    }
+
+    [Test]
+    public void AFailingRun_WhoseBaseCommitCannotBeRun_SaysWhy_AndCountsAgainstTheStep()
+    {
+        JsonObject run = AFailingRun();
+        run.Remove("base_commit");
+        run["base_not_run"] = "It does not build.";
+
+        Assert.That(Call(CheckTools.RecordTests, "tests", run).IsError, Is.False);
+        Assert.That(new StepCheckRecords(_folder).Read().Current?.Tests?.Failed, Is.EqualTo(1));
+    }
+
     [Test]
     public void AHalfWithNoCommit_IsRefused()
     {

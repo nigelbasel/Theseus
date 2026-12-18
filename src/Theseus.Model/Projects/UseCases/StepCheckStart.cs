@@ -52,7 +52,7 @@ public sealed class StepCheckStart
         history = records.Begin();
         PassInProgress pass = history.Current!;
         string reviewBrief = new ReviewBrief(step.Title, step.RecordsFolder, step.BaseBranch, pass.Pass, history.Open, _codingRules).Text;
-        string testsBrief = new TestsBrief(step.Title, step.Slug, step.RecordsFolder, ResultsFile(step, pass.Pass), pass.Pass).Text;
+        string testsBrief = new TestsBrief(step.Title, step.Slug, step.RecordsFolder, step.BaseBranch, ResultsFile(step, pass.Pass), pass.Pass).Text;
         List<string> started = [];
 
         try

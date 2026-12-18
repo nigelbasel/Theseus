@@ -6,8 +6,8 @@ namespace Theseus.Model.Projects;
 /// <param name="Card">The Tests card's key.</param>
 /// <param name="Commit">The commit it tested.</param>
 /// <param name="Run">How many tests ran.</param>
-/// <param name="Failed">How many failed.</param>
-/// <param name="Failures">The failures, by name with their message, or empty.</param>
+/// <param name="Failed">How many failed that pass on the step's base commit, so count against it.</param>
+/// <param name="Failures">The failures counted, by name with their message, or empty.</param>
 /// <param name="Scenarios">Each hidden scenario that names the step, with its verdict only.</param>
 /// <param name="AtUtc">When it reported.</param>
 public sealed record TestsHalf(
@@ -19,7 +19,13 @@ public sealed record TestsHalf(
     IReadOnlyList<ScenarioVerdict> Scenarios,
     DateTimeOffset AtUtc)
 {
-    /// <summary>Whether every test and every scenario passed.</summary>
+    /// <summary>The commit the step's branch was made from or last merged, where the failing tests were run again; empty when none was.</summary>
+    public string BaseCommit { get; init; } = string.Empty;
+
+    /// <summary>The tests that fail on the base commit too.</summary>
+    public IReadOnlyList<BaseFailure> FailingOnBase { get; init; } = [];
+
+    /// <summary>Whether every scenario passed, and every test but those that fail on the base commit too.</summary>
     public bool Passed => Failed == 0 && Scenarios.All(scenario => scenario.Passed);
 
     /// <summary>How many hidden scenarios failed.</summary>

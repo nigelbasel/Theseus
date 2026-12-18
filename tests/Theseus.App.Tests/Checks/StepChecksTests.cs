@@ -231,6 +231,10 @@ public class StepChecksTests
 
         public void Tell(string builder, string text, bool start) => Called(builder);
 
+        public void TellLead(string builder, string text)
+        {
+        }
+
         public void Pause(string builder, string reason) => Called(builder);
 
         private string Called(string key)
@@ -263,6 +267,10 @@ public class StepChecksTests
 
         public void Tell(string builder, string text, bool start) => batch.Request();
 
+        public void TellLead(string builder, string text)
+        {
+        }
+
         public void Pause(string builder, string reason) => batch.Request();
     }
 
@@ -275,6 +283,10 @@ public class StepChecksTests
         public string? Start(string key, string brief) => null;
 
         public void Tell(string builder, string text, bool start)
+        {
+        }
+
+        public void TellLead(string builder, string text)
         {
         }
 
