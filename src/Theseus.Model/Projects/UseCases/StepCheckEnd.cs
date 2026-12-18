@@ -99,8 +99,9 @@ public sealed class StepCheckEnd
     /// <param name="step">The step.</param>
     /// <param name="finished">Why its work is over.</param>
     /// <param name="isRunning">Whether the step's Review or Tests card, or for no role its building card, is running, starting or queued.</param>
+    /// <param name="cannotBeTold">Whether telling its last pass's result has been given up, so the pass is closed like any other.</param>
     /// <returns>Whether they were closed.</returns>
-    public bool CloseIfIdle(CheckStepFacts step, FinishedStep finished, Func<WorkstreamRole, bool> isRunning)
+    public bool CloseIfIdle(CheckStepFacts step, FinishedStep finished, Func<WorkstreamRole, bool> isRunning, bool cannotBeTold = false)
     {
         ArgumentNullException.ThrowIfNull(step);
         ArgumentNullException.ThrowIfNull(finished);
@@ -109,7 +110,8 @@ public sealed class StepCheckEnd
         StepCheckRecords records = _records(step.RecordsFolder);
         CheckHistory history = records.Read();
 
-        if (!history.HasAny || history.IsConverged || history.IsUntold || history.ClosedBecause is not null || WillGoOn(step, history, finished, isRunning))
+        if (!history.HasAny || history.IsConverged || (history.IsUntold && !cannotBeTold) || history.ClosedBecause is not null
+            || WillGoOn(step, history, finished, isRunning))
         {
             return false;
         }

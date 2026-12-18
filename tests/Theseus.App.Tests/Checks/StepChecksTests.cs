@@ -214,6 +214,21 @@ public class StepChecksTests
         Assert.That(_book.Of(_records).Read().IsUntold, Is.True);
     }
 
+    [Test]
+    public void AReportedStep_WhoseResultCannotBeTold_HasItsChecksClosed_SoItsReportReachesTheOwner()
+    {
+        FinishAPass();
+        StepChecks checks = Checks(new TellingCards { CannotTell = new InvalidOperationException("The session would not start.") });
+        checks.FinishedOf = _ => new FinishedStep("it has reported back", false) { ReportedUtc = DateTimeOffset.UnixEpoch.AddMinutes(1) };
+
+        for (int look = 0; look < 4; look++)
+        {
+            checks.CloseIfFinished("builder").Wait();
+        }
+
+        Assert.That(_book.Of(_records).Read().ClosedBecause, Is.EqualTo("it has reported back"));
+    }
+
     private void FinishAPass()
     {
         StepCheckRecords records = _book.Of(_records);

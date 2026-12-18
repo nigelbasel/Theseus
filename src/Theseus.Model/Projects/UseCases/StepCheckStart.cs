@@ -48,6 +48,11 @@ public sealed class StepCheckStart
             return $"{step.Title} has been checked already.";
         }
 
+        if (history.IsUntold)
+        {
+            return $"Pass {history.Passes.Count} of {step.Title} has just come in, and its result is told first.";
+        }
+
         bool resuming = history.IsUnderway;
         history = records.Begin();
         PassInProgress pass = history.Current!;

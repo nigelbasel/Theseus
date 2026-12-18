@@ -168,6 +168,8 @@ public sealed class StepChecks
         }
     }
 
+    private bool CannotBeTold(string builder) => _failedTells.GetValueOrDefault(builder) >= TellTries;
+
     private bool CannotSeeCards() => IsArchiveShown?.Invoke() == true;
 
     private Task RemoveScratch(string builder) => Shown("Removing a scratch worktree…", () => RemoveScratchQuietly(builder));
@@ -180,7 +182,7 @@ public sealed class StepChecks
     {
         CheckStepFacts? step = _stepOf(builder);
 
-        if (step is not null && _records.Of(step.RecordsFolder).Read().IsUntold && _failedTells.GetValueOrDefault(builder) < TellTries)
+        if (step is not null && _records.Of(step.RecordsFolder).Read().IsUntold && !CannotBeTold(builder))
         {
             await ActOnFinishedPass(step);
         }
@@ -204,7 +206,7 @@ public sealed class StepChecks
 
         bool isNews = _finished.TryAdd(builder, true);
         bool closed = await _window.Run(() => !CannotSeeCards() && new StepCheckEnd(_cards, _records.Of)
-            .CloseIfIdle(step!, finished, role => IsBeingChecked?.Invoke(builder, role) == true));
+            .CloseIfIdle(step!, finished, role => IsBeingChecked?.Invoke(builder, role) == true, CannotBeTold(builder)));
 
         if (closed || isNews)
         {

@@ -937,7 +937,8 @@ with any half already in, and takes no late half. Meanwhile `PieceCard.IsWorkOve
 to the owner, and its wait and Report window say that they were not settled and what was last found.
 
 A finished pass is marked untold in `checks-pass.json` until `StepCheckEnd` has acted on it, once:
-when telling fails it stays untold, and the minute's look tries again, up to three times in a run of Theseus. Whatever takes the step's
+when telling fails it stays untold, and the minute's look tries again, up to three times in a run of Theseus,
+after which a step whose work is over has its checks closed, so its report reaches the owner. Whatever takes the step's
 next turn, the pass's end, a request for another pass or the minute's look, acts on an untold pass first, so no result is
 skipped, even across a restart. Its scratch worktree is removed after, so one that is held keeps nobody from being told.
 

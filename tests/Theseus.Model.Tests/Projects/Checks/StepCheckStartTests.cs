@@ -53,6 +53,20 @@ public class StepCheckStartTests
     }
 
     [Test]
+    public void APassWhoseResultNobodyHasBeenTold_IsNotFollowedByAnother()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        records.Begin();
+        records.Review(Review([Finding("1.1")]));
+        records.Tests(TestRun());
+
+        Run(Step());
+
+        Assert.That(_cards.Started, Is.Empty);
+        Assert.That((new StepCheckRecords(_folder).Read().IsUntold, new StepCheckRecords(_folder).Read().IsUnderway), Is.EqualTo((true, false)));
+    }
+
+    [Test]
     public void APassUnderWay_WithBothCardsRunning_IsNotStartedTwice()
     {
         Run(Step());
@@ -82,6 +96,7 @@ public class StepCheckStartTests
         records.Begin();
         records.Review(Review([Finding("1.1", FindingKind.CommentDrift, "The comment says it retries; it does not.")]));
         records.Tests(TestRun());
+        records.Told();
 
         Run(Step());
 
