@@ -243,7 +243,7 @@ public sealed class ShellCharacterisationTests
         {
             "board: Board", "lanes: Board", "sessions: Sessions", "lifecycles: Sessions", "projects: Projects", "snapshot: Board",
             "regroup: Board", "pull requests: Workstreams", "adoption: Sessions", "stops: Sessions", "account: Frame",
-            "sweeps: Sessions", "drawer: Workstreams", "duties: Duties", "waiting: Board",
+            "sweeps: Sessions", "drawer: Workstreams", "duties: Duties", "time: Time", "waiting: Board",
         }));
     }
 

@@ -200,11 +200,7 @@ public sealed class StopRequestStore : IStopRequestStore
             ? Parse(path)
             : null;
 
-    /// <summary>
-    /// Withdraws the requests to stop a workstream that is being started again under <paramref name="sessionId"/>: one still
-    /// waiting, and one already handed over. A resumed session keeps its identifier, so either would otherwise reach the new
-    /// session and stop it before it had done anything.
-    /// </summary>
+    /// <inheritdoc />
     public void StartedAgain(string workstreamKey, string sessionId, Func<PendingStopRequest, bool> closed, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(closed);
@@ -263,7 +259,7 @@ public sealed class StopRequestStore : IStopRequestStore
         }
     }
 
-    /// <summary>Whether a sweep would find anything to remove; safe on any thread, where a sweep is not.</summary>
+    /// <inheritdoc />
     public bool HasExpired(DateTimeOffset now) => Pending().Concat(Handed()).Any(request => request.ExpiresUtc <= now);
 
     /// <inheritdoc />

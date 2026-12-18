@@ -1,6 +1,7 @@
 using Theseus.App.Services;
 using Theseus.Model.Domain;
 using Theseus.Model.Questions;
+using Theseus.Model.Settings;
 using Theseus.Model.Sessions;
 using Theseus.Model.Stopping;
 using TranscriptTail = Theseus.Model.Questions.TranscriptTail;
@@ -9,12 +10,14 @@ namespace Theseus.App.ViewModels;
 
 /// <summary>
 /// What the files of the cards' sessions say: the question and the prompt each has open, whether a stop waits for it, and
-/// of an idle one, whether its turn ended on a network error and when it last wrote a scenario.
+/// of an idle one, whether its turn ended on a network error and when it last wrote a scenario; and the stops asked for
+/// and handed out, with the settings that say which cards are held.
 /// Read ahead off the window's thread; a session that was not is read when it is asked for.
 /// </summary>
 public sealed class SessionFiles
 {
     private readonly ShellStores _stores;
+    private readonly ISettingsStore _settings;
     private readonly string _claudeProjects;
     private readonly Action<Exception> _unreadable;
     private readonly Dictionary<string, OwnerQuestion?> _questions = new(StringComparer.OrdinalIgnoreCase);
@@ -23,10 +26,15 @@ public sealed class SessionFiles
 
     private readonly Dictionary<string, DateTimeOffset?> _transportErrors = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset?> _scenarios = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTimeOffset?> _handoffsWritten = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<PendingStopRequest>? _handed;
+    private IReadOnlyList<PendingStopRequest>? _pending;
+    private TheseusSettings? _settingsRead;
 
-    public SessionFiles(ShellStores stores, string claudeProjects, Action<Exception> unreadable)
+    public SessionFiles(ShellStores stores, ISettingsStore settings, string claudeProjects, Action<Exception> unreadable)
     {
         _stores = stores;
+        _settings = settings;
         _claudeProjects = claudeProjects;
         _unreadable = unreadable;
     }
@@ -70,8 +78,37 @@ public sealed class SessionFiles
             _scenarios[card.Workstream.Key] = LastScenarioOf(card.Workstream);
         }
 
+        _handed = _stores.StopRequests.Handed();
+        _pending = _stores.StopRequests.Pending();
+        _settingsRead = _settings.Read();
+
+        foreach (string handoff in _handed.Select(request => request.HandoffPath).OfType<string>())
+        {
+            _handoffsWritten[handoff] = StopTiming.HandoffWrittenUtc(handoff);
+        }
+
         return this;
     }
+
+    /// <summary>The stops handed to sessions and not yet finished with.</summary>
+    public IReadOnlyList<PendingStopRequest> Handed => _handed ?? _stores.StopRequests.Handed();
+
+    /// <summary>The stops asked for and not yet handed over.</summary>
+    public IReadOnlyList<PendingStopRequest> Pending => _pending ?? _stores.StopRequests.Pending();
+
+    public TheseusSettings Settings => _settingsRead ?? _settings.Read();
+
+    /// <summary>Finishes with the stop handed to <paramref name="session"/>, here as well as on disk; whether it was there.</summary>
+    public bool Retire(string session)
+    {
+        _handed = _handed?.Where(request => !string.Equals(request.SessionId, session, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        return _stores.StopRequests.Retire(session);
+    }
+
+    /// <summary>When the handoff a stop names was last written, or null.</summary>
+    public DateTimeOffset? HandoffWritten(string? path) =>
+        path is not null && _handoffsWritten.TryGetValue(path, out DateTimeOffset? read) ? read : StopTiming.HandoffWrittenUtc(path);
 
     /// <summary>When the session's turn ended on a network error, or null.</summary>
     public DateTimeOffset? TransportErrorOf(string session) =>

@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using Microsoft.Win32;
+using Theseus.App.Controls;
 using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Reporting.Time;
@@ -37,36 +38,11 @@ public partial class TimeWindow : Window
         DetailList.IsVisibleChanged += (_, _) => Dispatcher.BeginInvoke(NameGrippers, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
-    // The column headers' resize grips come from the list view's own template, unnamed; a screen reader says "thumb".
     private void NameGrippers()
     {
-        foreach (ListView? list in new[] { SummaryList, DetailList })
+        foreach (ListView list in new[] { SummaryList, DetailList })
         {
-            foreach (Thumb? gripper in Descendants(list).OfType<Thumb>().Where(thumb => thumb.Name == "PART_HeaderGripper"))
-            {
-                string? heading = (gripper.TemplatedParent as GridViewColumnHeader)?.Column?.Header switch
-                {
-                    string text => text,
-                    TextBlock block => block.Text,
-                    _ => null,
-                };
-                System.Windows.Automation.AutomationProperties.SetName(gripper,
-                    string.IsNullOrEmpty(heading) ? "Resize the column" : $"Resize the {heading} column");
-            }
-        }
-    }
-
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
-    {
-        for (int index = 0; index < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); index++)
-        {
-            DependencyObject child = System.Windows.Media.VisualTreeHelper.GetChild(parent, index);
-            yield return child;
-
-            foreach (DependencyObject below in Descendants(child))
-            {
-                yield return below;
-            }
+            new ColumnGrippers(list).Name();
         }
     }
 

@@ -12,7 +12,9 @@ public class ProjectViewGroupingDocsTests
     private static string Doc(string name) => File.ReadAllText(Path.Combine(new SourceTree().Root, "docs", name));
 
     [TestCase("## Rounds and work, or Objectives only")]
-    [TestCase("**Rounds and work | Objectives only**")]
+    [TestCase("**Rounds and work | Objectives only | Measures**")]
+    [TestCase("## Measures")]
+    [TestCase("**Export CSV…**")]
     [TestCase("**View > Group by > Project by rounds and work**")]
     [TestCase("**No work started yet**")]
     [TestCase("**Not in project.md**")]

@@ -54,4 +54,14 @@ public interface IStopRequestStore
     /// into ones that had since been resumed - closing the same window twice.
     /// </summary>
     bool Retire(string? sessionId);
+
+    /// <summary>
+    /// Withdraws the requests to stop a workstream that is being started again under <paramref name="sessionId"/>: one still
+    /// waiting, and one already handed over. A resumed session keeps its identifier, so either would otherwise reach the new
+    /// session and stop it before it had done anything.
+    /// </summary>
+    void StartedAgain(string workstreamKey, string sessionId, Func<PendingStopRequest, bool> closed, DateTimeOffset nowUtc);
+
+    /// <summary>Whether a sweep would find anything to remove; safe on any thread, where a sweep is not.</summary>
+    bool HasExpired(DateTimeOffset now);
 }

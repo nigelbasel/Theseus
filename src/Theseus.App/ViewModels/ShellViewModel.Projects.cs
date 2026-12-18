@@ -1647,6 +1647,7 @@ public sealed partial class ShellViewModel
                 Jumped = Jumped,
                 GoBack = GoBackCommand,
                 GoForward = GoForwardCommand,
+                Times = () => Figures.Totals,
                 ReviewProposal = ReviewProposal,
                 TellCard = (key, text) => Tell(Board.Card(key), text),
                 AnswerStartRequest = (request, allow) => AnswerStartRequest(request, allow),
@@ -1672,7 +1673,7 @@ public sealed partial class ShellViewModel
                     _stores.ReportsOpened.Open(link, at);
                     Refresh();
                 },
-                Overviews = Reports?.Overviews,
+                Reports = Reports,
                 ProposalsOf = key => [.. Chains?.Proposals?.Pending.Where(row =>
                     string.Equals(row.Proposal.RequesterKey, key, StringComparison.OrdinalIgnoreCase)) ?? []],
             },

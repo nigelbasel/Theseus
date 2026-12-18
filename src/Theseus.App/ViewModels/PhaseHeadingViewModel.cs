@@ -17,6 +17,7 @@ public sealed class PhaseHeadingViewModel : ObservableObject, IFoldable
     private bool _isOpen;
     private bool _isShown = true;
     private bool _isSelected;
+    private Theseus.Model.Reporting.Time.TimeSpent _time = Theseus.Model.Reporting.Time.TimeSpent.None;
 
     internal PhaseHeadingViewModel(PhaseGroup group, IReadOnlyList<ObjectiveHeadingViewModel> objectives, bool isOpen,
         Action<IFoldable> toggle, Action<object> select, ProjectViewEdits? edits)
@@ -42,6 +43,12 @@ public sealed class PhaseHeadingViewModel : ObservableObject, IFoldable
         }
 
         MenuItems = menu;
+    }
+
+    public Theseus.Model.Reporting.Time.TimeSpent Time
+    {
+        get => _time;
+        internal set => Set(ref _time, value);
     }
 
     /// <summary>The phase and its objectives.</summary>

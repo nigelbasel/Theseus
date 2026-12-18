@@ -30,6 +30,29 @@ public class SentBackBookTests
     }
 
     [Test]
+    public void EverySendBack_StaysInTheHistory_AfterItIsAnswered_AndAcrossARestart()
+    {
+        SentBackBook book = new(StorePath);
+        book.Add(new SentBack("build", "spec", "split criterion 2", Nine, "theseus", "build-step"));
+        book.Answered("build");
+        book.Add(new SentBack("build", "report", "no diagrams", Nine.AddHours(1), "theseus", "build-step"));
+
+        Assert.That(new SentBackBook(StorePath).History().Select(sent => (sent.Reason, sent.Project, sent.Step)), Is.EqualTo(new[]
+        {
+            ("split criterion 2", "theseus", "build-step"), ("no diagrams", "theseus", "build-step"),
+        }));
+    }
+
+    [Test]
+    public void ASendBackStillUnanswered_FromBeforeTheHistoryWasKept_IsInIt()
+    {
+        new SentBackBook(StorePath).Add(new SentBack("build", "report", "no diagrams", Nine));
+        File.Delete(Path.ChangeExtension(StorePath, ".history.jsonl"));
+
+        Assert.That(new SentBackBook(StorePath).History().Single().Reason, Is.EqualTo("no diagrams"));
+    }
+
+    [Test]
     public void TheInstruction_SaysWhatToRework_AndHowToHandItBackAgain()
     {
         SentBack report = new("build", "report", "split criterion 2", Nine);

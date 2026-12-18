@@ -22,7 +22,7 @@ public class ProjectViewGroupingMarkupTests
         document.Descendants().Single(element => (string?)element.Attribute(Xaml + "Name") == name);
 
     [Test]
-    public void TheTwoViews_AreASelectorBarOverThePage_OneSelected_OneTabStop()
+    public void TheThreeViews_AreASelectorBarOverThePage_OneSelected_OneTabStop()
     {
         XDocument view = View();
         List<XElement> buttons = Named(view, "GroupBy").Elements(Presentation + "RadioButton").ToList();
@@ -31,6 +31,7 @@ public class ProjectViewGroupingMarkupTests
         Assert.That(buttons.Select(button => ((string?)button.Attribute("Content"), (string?)button.Attribute("IsChecked"))), Is.EqualTo(new[]
         {
             ("Rounds and work", "{Binding IsGroupedByFlow, Mode=TwoWay}"), ("Objectives only", "{Binding IsGroupedByObjectives, Mode=TwoWay}"),
+            ("Measures", "{Binding IsMeasures, Mode=TwoWay}"),
         }));
         // Walkthrough row 44: two views of the same data are tabs over the page (checklist G124, G125), not a toolbar's toggles.
         Assert.That(Named(view, "Toolbar").Descendants().Any(element => (string?)element.Attribute(Xaml + "Name") == "GroupBy"), Is.False);
@@ -47,13 +48,14 @@ public class ProjectViewGroupingMarkupTests
         // set has the project view's own names (C25) and is disabled, not hidden, with no project open (W31).
         XElement view = Load("MainWindow.xaml").Descendants(Presentation + "MenuItem").Single(item => (string?)item.Attribute("Header") == "_View");
         XElement group = view.Elements(Presentation + "MenuItem").Single(item => (string?)item.Attribute("Header") == "_Group by");
-        List<XElement> project = group.Elements(Presentation + "MenuItem").TakeLast(2).ToList();
+        List<XElement> project = group.Elements(Presentation + "MenuItem").TakeLast(3).ToList();
 
         Assert.That(project.Select(item =>
             ((string?)item.Attribute("Header"), (string?)item.Attribute("IsEnabled"), (string?)item.Attribute("IsChecked"))), Is.EqualTo(new[]
         {
             ("Project by _rounds and work", "{Binding IsProjectOpen}", "{Binding ProjectView.IsGroupedByFlow, Mode=TwoWay}"),
             ("Project by o_bjectives only", "{Binding IsProjectOpen}", "{Binding ProjectView.IsGroupedByObjectives, Mode=TwoWay}"),
+            ("Project _measures", "{Binding IsProjectOpen}", "{Binding ProjectView.IsMeasures, Mode=TwoWay}"),
         }));
         Assert.That(project.Select(item => (string?)item.Attribute("Style")), Is.All.EqualTo("{StaticResource RadioMenuItem}"));
     }
