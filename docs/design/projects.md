@@ -912,6 +912,11 @@ also stalled when a half that has not reported has no card, or a card neither ru
 again and keeps its number, and Clear the pass, which drops it; `StalledChecks` runs both, and gives the step's box
 their buttons and Independent check….
 
+The owner's Let it run again, on a step that gave up, is `StalledChecks.LetRunOn`. It records in `checks-pass.json` how
+many passes the step was let past (`PassInProgress.LetRunOnAfter`), so `CheckHistory.HasGivenUp` stays false until a later
+pass finishes unsettled. It unpauses and starts the builder, and starts no pass: the builder's own request for review
+begins the next one, on its fixed commit.
+
 What keeps Theseus from starting a step's checks is a `ChecksHold`, read by `CheckHolds` from the board, the settings and
 the launcher: its `Reason` names the card or its project in plain words and, where the owner can lift it (the card
 archived, blocked, paused or stopped by him, or its project stopped), says how. `StepChecks` logs the reason when it
