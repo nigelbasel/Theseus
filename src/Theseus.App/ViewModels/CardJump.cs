@@ -7,6 +7,11 @@ internal sealed class CardJump(ShellViewModel shell)
     /// <summary>Goes to a card, lifting whatever filter hides it.</summary>
     public void To(string key)
     {
+        if (shell.Board.Stored(key) is { } stored && stored.IsArchived != shell.Board.ShowArchived)
+        {
+            shell.Board.ShowArchived = stored.IsArchived;
+        }
+
         if (shell.Board.Card(key) is not { } card)
         {
             shell.Warn($"{key} is no longer on the board.");
@@ -52,6 +57,7 @@ internal sealed class CardJump(ShellViewModel shell)
         }
 
         shell.Board.Select(card);
+        shell.Board.ClickSelect(card, toggle: false, extend: false);
         shell.Reveal(card);
     }
 

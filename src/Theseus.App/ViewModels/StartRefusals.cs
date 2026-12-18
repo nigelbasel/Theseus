@@ -10,7 +10,7 @@ namespace Theseus.App.ViewModels;
 /// <param name="projectFileOf">The project.md a project's rows are corrected in, or null when it cannot be read.</param>
 /// <param name="openFile">Opens a file.</param>
 /// <param name="startAgain">Starts a card again by its key.</param>
-/// <param name="showCard">Selects a card on the board by its key.</param>
+/// <param name="showCard">Goes to a card, by its key, on the board or in its project.</param>
 public sealed class StartRefusals(
     Action<IReadOnlyList<WaitingStartRefusalRow>> show,
     Func<string, string?> projectFileOf,

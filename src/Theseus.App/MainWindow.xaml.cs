@@ -360,7 +360,9 @@ public partial class MainWindow : Window
     {
         BoardRowViewModel? row = Board?.Rows.FirstOrDefault(candidate =>
             candidate.Cells.Any(cell => cell.Cards.Contains(item) || cell.Projects.Contains(item)));
-        BoardReveal.Show(BoardSurface, item, row);
+
+        // A row just unfolded, or a board just shown in place of a project, draws its cards at the next layout.
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => BoardReveal.Show(BoardSurface, item, row));
     }
 
     /// <summary>

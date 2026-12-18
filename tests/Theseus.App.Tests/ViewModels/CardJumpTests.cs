@@ -1,4 +1,5 @@
 using Theseus.App.ViewModels;
+using Theseus.Model.Links;
 using Theseus.Model.Projects;
 using Theseus.Tests.Projects;
 
@@ -90,6 +91,7 @@ public class CardJumpTests
     {
         object? scrolledTo = null;
         Shell.MatchShown += card => scrolledTo = card;
+        Shell.Board.Card("lead")!.IsSelected = true;
         Shell.OpenProject(Project);
 
         new CardJump(Shell).To("ad-hoc");
@@ -97,10 +99,43 @@ public class CardJumpTests
         Assert.Multiple(() =>
         {
             Assert.That(Shell.IsBoardShown, Is.True);
-            Assert.That(Shell.Board.SelectedCard?.Key, Is.EqualTo("ad-hoc"));
+            Assert.That(Shell.Board.Cards.Where(card => card.IsSelected).Select(card => card.Key), Is.EqualTo(new[] { "ad-hoc" }), "no other card stays selected");
             Assert.That(scrolledTo, Is.SameAs(Shell.Board.Card("ad-hoc")));
             Assert.That(Shell.Drawer.Card, Is.Null);
         });
+    }
+
+    [Test]
+    public void ARefusedStartsOpenCard_GoesThereToo()
+    {
+        Shell.Chains = new ChainsViewModel(new LinkBook(new LinkStateStore(Path.Combine(_fixture.Folders.Data, "links.json")), _fixture.Clock),
+            () => [.. Shell.Board.Cards], () => "briefs", () => { }, _ => { });
+        string empty = Directory.CreateDirectory(Path.Combine(_fixture.Folders.Data, "no-clones")).FullName;
+        _fixture.Settings.Settings = _fixture.Settings.Settings with { ClonesFolder = empty, WorktreesFolder = empty };
+        Shell.Board.Card("step")!.ResumeCommand!.Execute(null);
+
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return Shell.Chains.WaitingForYou.StartRefusals.Count > 0;
+        }, TimeSpan.FromSeconds(10)), Is.True, "its repo has no clone, so its start is refused");
+
+        Shell.Chains.WaitingForYou.StartRefusals.Single().Show!.Execute(null);
+
+        Assert.That(SelectedBox?.Piece.CardKey, Is.EqualTo("step"));
+        Assert.That(Shell.Drawer.Card, Is.Null);
+    }
+
+    [Test]
+    public void WhileTheArchiveIsShown_ACurrentCard_BringsTheBoardBack()
+    {
+        Shell.Board.ShowArchived = true;
+
+        new CardJump(Shell).To("ad-hoc");
+
+        Assert.That(Shell.Board.ShowArchived, Is.False);
+        Assert.That(Shell.Board.Card("ad-hoc")?.IsSelected, Is.True);
     }
 
     [Test]
