@@ -140,6 +140,10 @@ public sealed record ProjectCommands(
     /// <summary>The pending proposals a card raised, as the board's Chains panel shows them (1.1e item 30); null in tests.</summary>
     public Func<string, IReadOnlyList<ProposalRowViewModel>>? ProposalsOf { get; init; }
 
+    public Func<Theseus.Model.Reporting.Time.TimeTotals>? Times { get; init; }
+
+    Theseus.Model.Reporting.Time.TimeTotals IProjectCommands.Times => Times?.Invoke() ?? Theseus.Model.Reporting.Time.TimeTotals.None;
+
     string? IProjectCommands.WhyNot(ProjectCommand command) => Offers(command) ? null : NotHere;
 
     string? IProjectCommands.WhyNotFor(string card, StageAction action) => WhyNot?.Invoke(card, action);
@@ -219,8 +223,12 @@ public sealed record ProjectCommands(
 
     void IProjectCommands.KeepInProject(string card, string project) => KeepInProject?.Invoke(card, project);
 
-    /// <summary>Makes and shows overview reports, and writes the brief for their prose; null where the view cannot.</summary>
-    public OverviewDesk? Overviews { get; init; }
+    /// <summary>Where reports are read and sent back, and overview reports made; null where the view cannot.</summary>
+    public ReportDesk? Reports { get; init; }
+
+    private OverviewDesk? Overviews => Reports?.Overviews;
+
+    IReadOnlyList<SentBack> IProjectCommands.SentBack() => Reports?.SentBackHistory() ?? [];
 
     void IProjectCommands.MakeOverview(OverviewRequest request) => _ = Overviews?.OpenAsync(request);
 

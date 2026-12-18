@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.Services;
 using Theseus.App.ViewModels;
@@ -120,20 +121,63 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
         JsonLinesLog<Theseus.Model.Attention.AttentionGap> gaps = services.GetRequiredService<JsonLinesLog<Theseus.Model.Attention.AttentionGap>>();
         JsonLinesLog<Theseus.Model.Attention.MethodBreak> methods = services.GetRequiredService<JsonLinesLog<Theseus.Model.Attention.MethodBreak>>();
 
-        shell.TimeSource = range =>
+        BoardSnapshotSource board = services.GetRequiredService<BoardSnapshotSource>();
+
+        IReadOnlyList<Workstream> Cards() => [.. board.Current.Cards.Select(card => card.Workstream)];
+
+        IReadOnlyList<Theseus.Model.Reporting.Time.TimeFact> Facts(IReadOnlyList<Workstream> cards, DateTimeOffset now) =>
+            Theseus.Model.Reporting.Time.TimeFactBuilder.Build(
+                Measured(services), workLog.Read(), Theseus.Model.Attention.LockWaits.From(lockHistory.Read(), cards), cards, shell.MemberOf,
+                TimeZoneInfo.Local, now);
+
+        shell.Time.Records = range =>
         {
-            IReadOnlyList<Workstream> cards = [.. shell.Board.Cards.Select(card => card.Workstream), .. shell.Board.ArchivedWorkstreams];
+            IReadOnlyList<Workstream> cards = Cards();
             DateTimeOffset now = DateTimeOffset.Now;
 
             return new Theseus.Model.Reporting.Time.TimeData(
-                Theseus.Model.Reporting.Time.TimeFactBuilder.Build(
-                    Measured(services), workLog.Read(), Theseus.Model.Attention.LockWaits.From(lockHistory.Read(), cards), cards, shell.MemberOf,
-                    TimeZoneInfo.Local, now),
+                Facts(cards, now),
                 Theseus.Model.Reporting.Time.RunFactBuilder.Build(ledger.Read(), cards, TimeZoneInfo.Local),
                 Theseus.Model.Reporting.Time.OpenTimeBuilder.For(range.First, range.Last, runs.Read(), cards,
                     sessionId => shell.Sessions.Snapshot.WithSessionId(sessionId).Count > 0, now),
                 gaps.Read(),
                 methods.Read());
         };
+        shell.Figures.AddUp = () => new Theseus.Model.Reporting.Time.TimeTotals(
+            new Theseus.Model.Reporting.Time.TimeData(Facts(Cards(), DateTimeOffset.Now), [], [], [], methods.Read()), shell.PieceIds.Pieces);
+        shell.Figures.OffThread = read => Task.Run(read);
+        shell.Time.OffThread = read => Task.Run(read);
+        shell.Figures.Changed += (_, _) =>
+        {
+            shell.Figures.Show(shell.Board);
+            shell.ProjectView?.ShowTimes();
+
+            foreach (KanbanRowViewModel row in shell.AllProjectsView?.Rows ?? [])
+            {
+                row.Source.View?.ShowTimes();
+            }
+        };
+
+        DispatcherTimer timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
+        timer.Tick += async (_, _) =>
+        {
+            timer.Interval = TimeSpan.FromMinutes(1);
+
+            if (startup.Resources?.UnderPressure == true)
+            {
+                return;
+            }
+
+            try
+            {
+                await shell.Figures.ReadAsync();
+            }
+            catch (Exception exception)
+            {
+                // A timer's async handler that throws ends the app; the figures wait for the next minute instead.
+                startup.Warning(exception, "The recorded time could not be added up for the cards");
+            }
+        };
+        timer.Start();
     }
 }

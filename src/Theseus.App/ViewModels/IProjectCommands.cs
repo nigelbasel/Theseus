@@ -13,6 +13,8 @@ public interface IProjectCommands
 
     ICommand? GoForward { get; }
 
+    Theseus.Model.Reporting.Time.TimeTotals Times { get; }
+
     /// <summary>Why a command cannot run here, or null when it can.</summary>
     string? WhyNot(ProjectCommand command);
 
@@ -96,4 +98,7 @@ public interface IProjectCommands
     void MakeOverview(OverviewRequest request);
 
     void AskOverviewProse(OverviewRequest request, string lead);
+
+    /// <summary>Everything the user sent back, oldest first. Reads a file, so it is called in the background.</summary>
+    IReadOnlyList<SentBack> SentBack();
 }

@@ -17,7 +17,7 @@ public sealed class CheckPassViewModel
         Findings =
         [
             .. pass.Review.Findings.Select(finding =>
-                $"{finding.Id} ({Words(finding.Kind)}), {(history.IsFixed(pass.Pass, finding) ? "fixed" : "open")}: {finding.Text}"),
+                $"{finding.Id} ({new FindingKindName(finding.Kind).Words}), {(history.IsFixed(pass.Pass, finding) ? "fixed" : "open")}: {finding.Text}"),
             .. pass.Tests.Scenarios.Select(scenario => $"Hidden scenario {scenario.Name}: {(scenario.Passed ? "passed" : $"failed, {scenario.Reason}")}"),
             .. pass.Tests.Failed > 0 ? [$"Failing tests: {pass.Tests.Failures}"] : Array.Empty<string>(),
         ];
@@ -35,17 +35,6 @@ public sealed class CheckPassViewModel
 
     /// <summary>Whether the reviewer wrote comments.</summary>
     public bool HasComments => Comments.Length > 0;
-
-    private static string Words(FindingKind kind) => kind switch
-    {
-        FindingKind.ClassSize => "class size",
-        FindingKind.PartialClass => "partial class",
-        FindingKind.ExtraComment => "comment not needed",
-        FindingKind.CommentDrift => "comment disagrees with the code",
-        FindingKind.Diagram => "diagram disagrees with the text or the code",
-        FindingKind.CodingRule => "coding rule",
-        _ => kind.ToString().ToLowerInvariant(),
-    };
 
     private static string Short(string commit) => commit.Length > 7 ? commit[..7] : commit;
 }

@@ -16,7 +16,6 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 public sealed class TimeViewModel : ObservableObject
 {
-    private readonly Func<TimeRange, TimeData> _load;
     private readonly Func<DateOnly> _today;
     private TimeRange _range;
     private TimeData _data = TimeData.Empty;
@@ -42,13 +41,14 @@ public sealed class TimeViewModel : ObservableObject
 
     // Nothing is read until the window is first opened; until then a filter change has nothing to recompute.
     private bool _built;
+    private int _asked;
 
     /// <summary>Creates the window's model over a function that loads the records for a range.</summary>
     /// <param name="load">Reads every record, with the old report's open time for the range's days. Called on each refresh.</param>
     /// <param name="today">Today's local date.</param>
     public TimeViewModel(Func<TimeRange, TimeData> load, Func<DateOnly> today)
     {
-        _load = load;
+        Records = load;
         _today = today;
         _range = TimeRange.For(TimeRangeKind.Today, today());
         RangeKinds =
@@ -104,6 +104,10 @@ public sealed class TimeViewModel : ObservableObject
 
     /// <summary>Puts text on the clipboard; whether it took it. Set by the window.</summary>
     public Func<string, bool>? SetClipboard { get; set; }
+
+    public Func<TimeRange, TimeData> Records { get; set; }
+
+    public Func<Func<Action>, Task<Action>> OffThread { get; set; } = read => Task.FromResult(read());
 
     /// <summary>Shows a card on the board, by key. Set by the shell.</summary>
     public Action<string>? ShowCard { get; set; }
@@ -437,32 +441,64 @@ public sealed class TimeViewModel : ObservableObject
         return new TimeQuery(new TimeFilter(_range, _project.Value, _card.Value, _kind), groupBy, [.. Measures]);
     }
 
-    private void Recompute()
+    private async void Recompute()
     {
         if (!_built)
         {
             return;
         }
 
+        int asked = ++_asked;
+        TimeData? loaded = _loadedFor == _range ? _data : null;
+
+        if (loaded is null)
+        {
+            Status = "Reading the time records…";
+        }
+
+        Action show = await OffThread(Reading(_range, Query(), loaded));
+
+        if (asked == _asked)
+        {
+            show();
+        }
+    }
+
+    private Func<Action> Reading(TimeRange range, TimeQuery query, TimeData? loaded) => () =>
+    {
         try
         {
-            if (_loadedFor != _range)
-            {
-                _data = _load(_range);
-                _loadedFor = _range;
-                FillChoices();
-            }
+            TimeData data = loaded ?? Records(range);
+            TimeTable table = query.Run(data);
+            string status = string.Join("  |  ", TimeCaveats.For(data, table));
 
-            _table = Query().Run(_data);
-            Status = string.Join("  |  ", TimeCaveats.For(_data, _table));
+            return () => Show(range, data, table, status, isNew: loaded is null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            Notice = "The time records could not be read: " + exception.Message;
+            return () => (Status, Notice) = (string.Empty, "The time records could not be read: " + exception.Message);
+        }
+    };
 
-            return;
+    private void Show(TimeRange range, TimeData data, TimeTable table, string status, bool isNew)
+    {
+        if (isNew)
+        {
+            TimeFilter asked = table.Query.Filter;
+            _data = data;
+            _loadedFor = range;
+            FillChoices();
+
+            if (Query().Filter != asked)
+            {
+                Recompute();
+
+                return;
+            }
         }
 
+        _table = table;
+        Status = status;
         Rows.Clear();
         List<TimeRowViewModel> parents = new List<TimeRowViewModel>();
 

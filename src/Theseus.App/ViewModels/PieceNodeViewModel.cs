@@ -23,6 +23,7 @@ public sealed class PieceNodeViewModel : ObservableObject, IFoldable
     private bool _isSelected;
     private bool _isShown = true;
     private bool _isHighlighted;
+    private Theseus.Model.Reporting.Time.TimeSpent _time = Theseus.Model.Reporting.Time.TimeSpent.None;
 
     internal PieceNodeViewModel(PieceNode node, IReadOnlyList<PieceNodeViewModel> children,
         IReadOnlyList<StageNodeViewModel> stages, IReadOnlyList<PieceActionViewModel> actions, bool isOpen,
@@ -41,6 +42,12 @@ public sealed class PieceNodeViewModel : ObservableObject, IFoldable
         {
             stage.Piece = this;
         }
+    }
+
+    public Theseus.Model.Reporting.Time.TimeSpent Time
+    {
+        get => _time;
+        internal set => Set(ref _time, value);
     }
 
     /// <summary>Its place in the tree.</summary>
