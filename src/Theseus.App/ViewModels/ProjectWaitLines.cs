@@ -131,7 +131,11 @@ public sealed class ProjectWaitLines
             (WaitAnswerAction.ReadAndDecide, WaitKind.ConfirmReport or WaitKind.Proposal) when card is not null =>
                 Run(ProjectCommand.OpenLinks, () => _actions.OpenLinks(card)),
             (WaitAnswerAction.LetItRun, WaitKind.ChecksStuck) when card is not null && _actions.WhyNot(ProjectCommand.UnpauseAndStart) is null =>
-                new Command(_ => _actions.UnpauseAndStart(card)),
+                new Command(_ =>
+                {
+                    _actions.UnpauseAndStart(card);
+                    _actions.StartChecksAgain(card);
+                }),
             (WaitAnswerAction.StartChecksAgain, _) when card is not null => _actions.ChecksHold(card) is { } hold
                 ? new UnavailableCommand(hold)
                 : Run(ProjectCommand.StartChecksAgain, () => _actions.StartChecksAgain(card)),

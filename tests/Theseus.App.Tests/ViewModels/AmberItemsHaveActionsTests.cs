@@ -1,3 +1,4 @@
+using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Projects;
 using Theseus.Tests.Projects;
@@ -68,6 +69,35 @@ public class AmberItemsHaveActionsTests
 
         Assert.That(line.Answers.Select(answer => answer.Label), Is.EqualTo(new[] { "Show its work" }));
         Assert.That(view.Waits, Has.Count.EqualTo(view.Overview.Waits.Count), "the band counts what the board and the sentence count");
+    }
+
+    [Test]
+    public void LetItRunAgain_OnChecksThatDidNotSettle_LiftsThePause_AndStartsAnotherPass()
+    {
+        List<string> asked = [];
+        ProjectCommands actions = _views.Actions with
+        {
+            StalledChecks = new StalledChecks(asked.Add, _ => null, _ => null, new StepCheckRecordBook(), _ => null, new SaidChecks(), () => { }),
+        };
+        ProjectViewModel view = _views.BuildYourMarket(actions: actions, otherWaits: pieces =>
+            [new WaitItem(WaitKind.ChecksStuck, "Did not settle.", [pieces.First(piece => piece.IsCurrentPiece).Name]) { Subject = "A build", CardKey = "a-build" }]);
+        WaitAnswerViewModel letItRun = view.Waits.Single(wait => wait.Item.Kind == WaitKind.ChecksStuck).Answers.Single(answer => answer.Label == "Let it run again");
+
+        letItRun.Command.Execute(null);
+
+        Assert.That(_views.Ran, Is.EqualTo(new[] { "UnpauseAndStart:a-build" }));
+        Assert.That(asked, Is.EqualTo(new[] { "a-build" }), "another pass of review and tests is asked for, so the banner does not come straight back");
+    }
+
+    private sealed class SaidChecks : ICheckLog
+    {
+        public void Did(string builder, string what)
+        {
+        }
+
+        public void Failed(string builder, Exception exception)
+        {
+        }
     }
 
     [Test]
