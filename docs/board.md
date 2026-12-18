@@ -162,6 +162,8 @@ something in them:
   card's row, **Start again**, **Open card** and **Dismiss**.
 - **Questions**: what sessions have asked you, each with a button for each answer. A question Theseus guessed from the
   end of a session's turn, because the session did not ask it properly, says so and offers **Not a question**.
+  A question shows here even while its card or project is paused or stopped: your answer is kept and given to the
+  session when it next runs.
 - **Proposed**: new workstreams sessions have proposed, with **Review…**, which opens the proposal to approve or reject it, and **Open brief**.
 - **Needs you**: reports and hand-overs waiting for you, with **Read the report…**, **Not yet**, **Open handoff** and
   **Mark satisfied…**.

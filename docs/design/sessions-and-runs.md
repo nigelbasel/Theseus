@@ -940,6 +940,9 @@ when it runs. Opening a card from any of them lifts whatever hides it (`BoardVie
 search's Hide the rest, Show, a folded row or column, and the folded project card that keeps it. The notice line says
 what was lifted, as "Active only, the folded Build column hid <card>, so they were lifted."
 
+A question its session asked with ask_owner is the exception: it stays in Waiting for you's Questions, with a button per
+answer, because the session refuses instructions until it is answered; a held card's answer is kept until it next runs.
+
 ### A launch ticket
 
 ```mermaid
