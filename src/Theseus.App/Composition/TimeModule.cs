@@ -130,7 +130,7 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
                 Measured(services), workLog.Read(), Theseus.Model.Attention.LockWaits.From(lockHistory.Read(), cards), cards, shell.MemberOf,
                 TimeZoneInfo.Local, now);
 
-        shell.Figures.Records = range =>
+        shell.Time.Records = range =>
         {
             IReadOnlyList<Workstream> cards = Cards();
             DateTimeOffset now = DateTimeOffset.Now;

@@ -233,12 +233,12 @@ public sealed class FrameModule(StartupState startup)
             specWindows[key] = window;
             window.Show();
         };
-        shell.AskObjective = () =>
+        shell.PlanAsks = new PlanAsks(() =>
         {
             AddObjectiveWindow window = new AddObjectiveWindow { Owner = startup.MainWindow };
 
             return window.ShowDialog() == true ? window.Objective : null;
-        };
+        }, (title, label, items) => new ChoiceWindow(title, label, items) { Owner = startup.ActiveWindow }.Ask());
         shell.AskAddToProject = (projects, slug, chosen) =>
         {
             AddToProjectWindow window = new AddToProjectWindow(projects, slug, chosen) { Owner = startup.MainWindow };

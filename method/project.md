@@ -132,7 +132,7 @@ starts only with `start_now`, and needs no approval. Any session starts, stops, 
 project but its own, with `start_workstream` and the rest; never another project's or an ad hoc card. A card the owner
 paused waits for their Allow: the start is filed as a request, and `events()` tells the answer.
 
-**Theseus writes the structured lines; sessions write the prose.** When a session in a project creates a card,
+**Theseus writes the file; sessions never edit it.** When a session in a project creates a card,
 Theseus adds the new card's row under the objective it names, with the branch and repos it names
 (none named: branch `none`, repos `read-only`, never invented). It writes a verifier card's row too. A proposal from a
 project's card must name its objective. Every other line Theseus reads is written through its tools, never by hand,
@@ -146,9 +146,19 @@ so a session cannot leave the file unreadable:
 | `tick_criterion(objective, criterion, text, ticked, evidence)` | A tick, with its Evidence line; unticking removes the Evidence line |
 | `set_waiting(objective, criterion, text, who, what)` | A criterion's `Waiting:` line: `who` is `owner`, `work`, a name (written `on <who>:`), or `none` to remove it |
 | `record_decision(decision, by)` | A dated row of the Decisions table |
+| `move_objective(objective, title, phase, after)` | An objective moved to the start of a phase (`after` is `start`), after one of its objectives, or to its end: the objectives after the place it left move up one, those after its new place move down one, and their numbers in the Waiting, Evidence and Round lines and the Rounds table follow them. Its criteria, ticks and cards go with it. It asks the owner in the tab first |
+| `move_criterion(objective, criterion, text, into)` | A criterion moved to the end of another objective's criteria, with its tick, Evidence and Waiting lines; refused when that objective has it already. It asks the owner in the tab first |
+| `merge_criterion(objective, criterion, text, into, into_criterion, into_text)` | A criterion folded into another that says the same: the one kept keeps its words, and takes the other's tick and Evidence when it is not met and the other is. It asks the owner in the tab first |
+| `remove_criterion(objective, criterion, text, why)` | A criterion removed. It asks the owner in the tab first |
+| `merge_objectives(objective, title, into, into_title)` | An objective with no cards merged into another: its criteria go to the end of the other's (one the other has already is folded into it), its prose under the other's, and references to its number follow the objective it went into. It asks the owner in the tab first |
+| `remove_objective(objective, title, why)` | An empty objective, with no cards and no criteria, removed; the objectives after it move up one. It asks the owner in the tab first |
 
-Each is refused, with its reason, when the file changed since Theseus read it or the edit would not read. Prose
-(descriptions, notes under a table, everything Theseus does not read) is written by hand.
+Each change to the plan's shape adds a dated Decisions row naming the places by title. Decisions rows are history:
+no renumbering changes them.
+
+Each is refused, with its reason, when what it changes is not as the session says or the edit would not read. Prose
+(descriptions, notes under a table, everything Theseus does not read) has no tool yet: a session puts it in its handover
+or report and tells the owner, because a hand edit is kept aside and written over.
 
 ## Rounds
 

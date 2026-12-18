@@ -8,4 +8,8 @@ namespace Theseus.Model.Projects;
 [JsonDerivedType(typeof(Note), "note")]
 [JsonDerivedType(typeof(Rounds), "rounds")]
 [JsonDerivedType(typeof(Decisions), "decisions")]
-public abstract record PlanSection;
+public abstract record PlanSection
+{
+    /// <summary>It with the objective numbers in it moved; a part that holds none is as it is.</summary>
+    public virtual PlanSection Renumbered(ObjectiveMoves moves) => this;
+}

@@ -63,7 +63,7 @@ public sealed class ProjectTools
 
     /// <summary>The tools' names.</summary>
     public static IReadOnlyList<string> Names { get; } =
-        ["now_at", "record_round", "tick_criterion", "add_objective", "set_criteria", "record_decision", "set_waiting"];
+        ["now_at", "record_round", "tick_criterion", "add_objective", "set_criteria", "record_decision", "set_waiting", .. PlanShapeTools.Names];
 
     /// <summary>Runs one of the tools for a session.</summary>
     public const string NotReadYet =
@@ -105,6 +105,7 @@ public sealed class ProjectTools
                 "set_criteria" => SetCriteria(session, reading, arguments),
                 "record_decision" => RecordDecision(session, reading, arguments),
                 "set_waiting" => SetWaiting(session, reading, arguments),
+                _ when PlanShapeTools.Names.Contains(name) => Reshape(session, reading, name, arguments),
                 _ => ProjectToolOutcome.Refused($"Unknown tool: {name}"),
             };
         }
@@ -356,6 +357,25 @@ public sealed class ProjectTools
         return new ProjectToolOutcome(written!.IsNone
             ? $"Criterion {at.Index + 1} of objective {at.Objective} no longer says what it waits on."
             : $"Criterion {at.Index + 1} of objective {at.Objective} now waits on {written.Who}: {written.What}.");
+    }
+
+    private ProjectToolOutcome Reshape(McpSession session, ProjectFileReading reading, string tool, JsonObject arguments)
+    {
+        (IPlanReshaping? change, string usage) = new PlanShapeTools().Read(tool, arguments);
+
+        if (change is null)
+        {
+            return ProjectToolOutcome.Refused(usage);
+        }
+
+        string decision = string.Empty;
+        Write(session, reading, tool, project => decision = project.Reshape(change, Today()).OrRefuse().Decision, () =>
+        {
+            Log(session, reading, decision);
+            _pieceEvents?.Wrote(session.WorkstreamKey, reading.Name, PieceEventKind.Decision, decision, detail: session.WorkstreamKey);
+        });
+
+        return new ProjectToolOutcome($"Done, and recorded as a decision: {decision}.");
     }
 
     private static (string Objective, int Index, string Text)? Criterion(JsonObject arguments)

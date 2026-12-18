@@ -4,8 +4,7 @@ using System.Text.RegularExpressions;
 namespace Theseus.Model.Projects;
 
 /// <summary>
-/// The objectives of a phase that move down one to make room for another, and the references to their numbers that move
-/// with them.
+/// The objectives whose numbers change, and the references to their numbers that move with them.
 /// </summary>
 public sealed partial class ObjectiveMoves
 {
@@ -23,6 +22,14 @@ public sealed partial class ObjectiveMoves
                 objective => string.Create(CultureInfo.InvariantCulture, $"{phase.Number}.{objective.Minor + 1}"), StringComparer.Ordinal);
     }
 
+    /// <summary>Moves each objective numbered as a key to the number beside it.</summary>
+    public ObjectiveMoves(IReadOnlyDictionary<string, string> moves)
+    {
+        ArgumentNullException.ThrowIfNull(moves);
+
+        _moves = new Dictionary<string, string>(moves, StringComparer.Ordinal);
+    }
+
     /// <summary>"4.2 to 4.3, 4.3 to 4.4", or empty when nothing moves.</summary>
     public string Described => string.Join(", ", _moves.Select(move => $"{move.Key} to {move.Value}"));
 
@@ -30,17 +37,15 @@ public sealed partial class ObjectiveMoves
     public string In(string text) => Reference().Replace(text, match => _moves.GetValueOrDefault(match.Value) ?? match.Value);
 
     /// <summary>The section with every objective moved, and the references in the text Theseus writes.</summary>
-    public PlanSection In(PlanSection section) => section switch
+    public PlanSection In(PlanSection section)
     {
-        Phase phase => phase with { Objectives = [.. phase.Objectives.Select(In)] },
-        Rounds rounds => rounds with
-        {
-            All = [.. rounds.All.Select(round => round with { Name = In(round.Name), Why = In(round.Why), By = In(round.By) })],
-        },
-        _ => section,
-    };
+        ArgumentNullException.ThrowIfNull(section);
 
-    private Objective In(Objective objective) => objective with
+        return section.Renumbered(this);
+    }
+
+    /// <summary>The objective with its number moved, and the references in the text Theseus writes.</summary>
+    public Objective In(Objective objective) => objective with
     {
         Number = _moves.GetValueOrDefault(objective.Number) ?? objective.Number,
         Criteria = [.. objective.Criteria.Select(criterion => criterion with
@@ -50,6 +55,6 @@ public sealed partial class ObjectiveMoves
         })],
     };
 
-    [GeneratedRegex(@"(?<![\d.])\d+\.\d+(?!\d|\.\d)")]
+    [GeneratedRegex(@"(?<![\w.])\d+\.\d+(?!\w|\.\d)")]
     private static partial Regex Reference();
 }

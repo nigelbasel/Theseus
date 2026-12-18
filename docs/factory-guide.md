@@ -724,6 +724,7 @@ flowchart LR
   S -->|tick_criterion| T
   S -->|set_waiting| T
   S -->|record_decision| T
+  S -->|"move_objective, move_criterion,<br/>merge_criterion, remove_criterion,<br/>merge_objectives, remove_objective"| T
   S -->|propose_workstream<br/>in a project| T
   O(["Owner accepts<br/>a report"]) -->|"Delivers line"| T
   T --> P[("the plan")]
@@ -740,6 +741,16 @@ Figure 17. The plan is changed through Theseus's tools and written out as `proje
 | `tick_criterion(objective, criterion, text, ticked, evidence)` | A tick with its Evidence line; unticking removes the Evidence line |
 | `set_waiting(objective, criterion, text, who, what)` | A criterion's Waiting line, or removes it |
 | `record_decision(decision, by)` | A dated row of the Decisions table |
+| `move_objective(objective, title, phase, after)` | Moves an objective to the start of a phase, after one of its objectives, or to its end. The rest of both phases is renumbered, numbers in Waiting, Evidence and Round lines follow their objective, and its criteria, ticks and cards go with it. Asks the owner first |
+| `move_criterion(objective, criterion, text, into)` | Moves a criterion, with its tick and Evidence, to the end of another objective. Asks the owner first |
+| `merge_criterion(objective, criterion, text, into, into_criterion, into_text)` | Folds a criterion into another that says the same; the one kept takes the other's tick when it has none. Asks the owner first |
+| `remove_criterion(objective, criterion, text, why)` | Removes a criterion, keeping why in the decision row. Asks the owner first |
+| `merge_objectives(objective, title, into, into_title)` | Merges an objective with no cards into another: its criteria, ticks and prose go to the other, and its place closes up. Asks the owner first |
+| `remove_objective(objective, title, why)` | Removes an empty objective, one with no cards and no criteria, and closes up its place. Asks the owner first |
+
+Each change to the plan's shape is also recorded as a dated decision row that names the places by title, so it still
+reads right after later renumbering. Rows already in the Decisions table are history and are never renumbered. The
+owner makes the same changes from an objective's menu in the project view, through the same rules.
 
 Theseus also writes a workstream's row when a session in the project creates its card with `propose_workstream`, and
 the ticks an accepted report delivers (see "Reports", below).
@@ -1398,6 +1409,7 @@ asking; tools that act on other cards ask for permission unless the session runs
 | Other cards | `workstreams`, `start_workstream`, `stop_workstream`, `pause_workstream`, `resume_workstream` | List and act on the cards this session may reach |
 | Gates and asking | `gates`, `accept_spec`, `ask_owner` | The spec gate's state; report an acceptance said in the tab; show a question on the board |
 | Project file | `now_at`, `record_round`, `add_objective`, `set_criteria`, `tick_criterion`, `set_waiting`, `record_decision` | Say which stage it is in; write the structured lines of `project.md` |
+| Plan shape | `move_objective`, `move_criterion`, `merge_criterion`, `remove_criterion`, `merge_objectives`, `remove_objective` | Move, merge or remove an objective or a criterion, never by editing `project.md` |
 | Checks | `record_review`, `record_tests` | A Review or Tests card records its half of a pass |
 | Reporting | `standup_note` | Tell the owner's morning standup something the records cannot show |
 | Duties | `set_duty`, `duties`, `pause_duty`, `end_duty` | Recurring instructions, kept by Theseus |

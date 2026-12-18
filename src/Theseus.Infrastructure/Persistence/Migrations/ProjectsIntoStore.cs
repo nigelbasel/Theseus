@@ -28,8 +28,28 @@ public sealed class ProjectsIntoStore(ProjectIntake intake)
             {
                 said.Add($"{home} was not moved: {refused.Message}");
             }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // One project that cannot be moved must never stop Theseus starting.
+                string reason = $"{exception.GetType().Name}: {exception.Message}";
+                said.Add($"{home} was not moved, and is tried again when the board reads it: {reason}{Listed(home, reason)}");
+            }
         }
 
         return said;
+    }
+
+    private string Listed(string home, string reason)
+    {
+        try
+        {
+            intake.NotMoved(home, reason);
+
+            return string.Empty;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return $" (and it could not be listed as not moved: {exception.Message})";
+        }
     }
 }

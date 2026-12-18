@@ -116,7 +116,7 @@ public sealed class CompositionGraphTests
         TimeTotals totals = await shell.Figures.OffThread(shell.Figures.AddUp).ConfigureAwait(false);
 
         TimeRange range = TimeRange.Custom(new DateOnly(2026, 12, 6), new DateOnly(2026, 12, 8));
-        TimeTable table = new TimeQuery(new TimeFilter(range), [TimeDimension.Project], TimeMeasures.All).Run(shell.Figures.Records(range));
+        TimeTable table = new TimeQuery(new TimeFilter(range), [TimeDimension.Project], TimeMeasures.All).Run(shell.Time.Records(range));
         TimeRow atlas = table.Rows.Single(row => row.Label == "atlas");
         TimeSpent cards = totals.ForCard("cache").Plus(totals.ForCard("auth")).Plus(totals.ForCard("tidy"));
         TimeSpent pieces = totals.ForPiece("atlas", "cache-spike");

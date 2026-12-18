@@ -6,8 +6,6 @@ using Theseus.Model.Projects;
 namespace Theseus.Infrastructure.Persistence.Projects;
 
 /// <summary>Brings a project in from its project file, keeping the file as it was and checking nothing was lost.</summary>
-/// <param name="copies">The folder originals are kept in.</param>
-/// <param name="now">The time.</param>
 public sealed class ProjectFileImport(string copies, Func<DateTimeOffset> now) : IProjectImport
 {
     /// <inheritdoc />
@@ -48,6 +46,10 @@ public sealed class ProjectFileImport(string copies, Func<DateTimeOffset> now) :
         catch (DecoderFallbackException)
         {
             return new ImportedProject($"{ProjectFile.FileName} is not plain UTF-8 text");
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return new ImportedProject($"Theseus could not bring it in ({exception.GetType().Name}): {exception.Message}");
         }
     }
 

@@ -110,8 +110,13 @@ cards is running. **Not a project** on its menu hides a folder's card; **Tools >
 
 One whose plan Theseus cannot read, because its stored file is damaged, is dimmed and says **Its plan cannot be read**.
 Its menu has **Retry**; **Restore backup**, which goes back to the plan as it was before it was last saved; and **Import
-again**, which takes the plan from its `project.md` and keeps the damaged one aside. Theseus writes nothing to the
-project until one of them works.
+again**, which takes the plan from its `project.md` and keeps the damaged one aside. Import again starts the plan's
+history afresh, since `project.md` does not hold it, and leaves the backup as it was, so Restore backup still works
+after it. Theseus writes nothing to the project until one of them works.
+
+One that Theseus could not bring in, because something in its `project.md` would have been lost or the file could not be
+opened, says **Needs updating** with the reason in its tooltip, and its `project.md` is left as it was. **Update**
+starts the session that mends the file, as above, and Theseus tries again as soon as the file changes.
 
 **↗ Open**, the first button on a project card that reads, a double-click,
 **Enter** on it, **Open** on its menu, or **Go > Open project**, opens the project's tab: see

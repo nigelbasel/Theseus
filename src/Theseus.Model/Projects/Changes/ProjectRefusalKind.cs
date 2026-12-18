@@ -50,4 +50,16 @@ public enum ProjectRefusalKind
 
     /// <summary>The owner has already answered the question.</summary>
     AlreadyAnswered,
+
+    /// <summary>The objective's title no longer reads as the caller saw it.</summary>
+    TitleChangedSince,
+
+    /// <summary>The place named is where it already is, or is itself.</summary>
+    SamePlace,
+
+    /// <summary>The objective has cards, so it is not empty.</summary>
+    HasCards,
+
+    /// <summary>The objective has criteria, which a removal would lose.</summary>
+    HasCriteria,
 }

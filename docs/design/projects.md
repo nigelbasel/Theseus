@@ -31,10 +31,10 @@ flowchart TD
         Pieces["Pieces: PieceOfWork, StageNode, PieceTree"]
         Gates["Gates: SpecGates, ReportGate, stores"]
         Life["Lifecycle: overview, waits, start requests"]
-        Uses["UseCases: AcceptReport,<br/>ProjectRun, StepCheckStart, StepCheckEnd"]
+        Uses["UseCases: AcceptReport,<br/>ProjectRun, StepCheckStart, StepCheckEnd,<br/>MoveObjective, MergeObjectives, ..."]
         Checks["Checks: CheckHistory, StepCheckRecords"]
     end
-    Mcp["Model/Mcp: ProjectTools, CheckTools"]
+    Mcp["Model/Mcp: ProjectTools, PlanShapeTools, CheckTools"]
     Kanban["Model/Kanban"]
     Infra["Theseus.Infrastructure<br/>StoredProjects, ProjectDocumentRepository,<br/>ProjectMarkdown, ProjectFolderWatcher,<br/>OverviewRecordFiles, Edge"]
     Views --> VMs
@@ -239,7 +239,7 @@ classDiagram
         +At
         +By
         +ProjectChangeKind Kind
-        +string What
+        +string Subject
     }
     class ProjectStates {
         +Of(objective, phase) PlanState
@@ -252,11 +252,24 @@ classDiagram
         +Load(id) Project
         +Save(project) bool
         +RestoreBackup(id) bool
+        +SetAside(id) bool
+    }
+    class ObjectiveMembers {
+        cards and their duties
+    }
+    class CriterionAsks {
+        what criteria wait on
+    }
+    class PlanRecords {
+        rounds and decisions
     }
     class ProjectDocumentRepository {
         projects.json, projects/id.json
     }
     Project --> ProjectState
+    Project ..> ObjectiveMembers : passes calls to
+    Project ..> CriterionAsks : passes calls to
+    Project ..> PlanRecords : passes calls to
     ProjectState *-- "many" PlanSection
     ProjectState *-- "many" HistoryEntry
     PlanSection <|-- Phase
@@ -270,7 +283,9 @@ classDiagram
 
 `Project` is the plan and its rules; its state is never changed in place. Each project has its own document, and
 `projects.json` lists every project's id and home folder. Whether an objective is Done, Under way or Next is never kept:
-`ProjectStates` works it out from its criteria and the cards at work. Only Later is kept.
+`ProjectStates` works it out from its criteria and the cards at work. Only Later is kept. `Project` is the one way in;
+it passes the changes to its cards, to what its criteria wait on, and to its rounds and decisions on to the class that
+keeps each. Each kind of section renumbers its own objectives when the plan is reshaped.
 
 ### Reading and changing a project
 
@@ -494,6 +509,86 @@ flowchart LR
     P --> R["IProjectReadings<br/>load, change, save"]
     R --> S[("the project's document")]
     R --> F["project.md, written out"]
+```
+
+### Reshaping the plan
+
+```mermaid
+classDiagram
+    class IPlanReshaping {
+        <<interface>>
+        +Decide(Project) ProjectDecision~PlanReshape~
+    }
+    class Project {
+        +Reshape(IPlanReshaping, date) ProjectDecision~PlanReshape~
+    }
+    class PlanReshape {
+        +Sections
+        +ProjectChangeKind Kind
+        +string Subject
+        +string Decision
+    }
+    class ReshapedPlan {
+        +Take(objective)
+        +Put(objective, phase, index)
+        +Replace(objective)
+        +Merged(gone, into)
+        +Sections
+        +Renumbered
+    }
+    class ShownPlan {
+        +TryObjective(number, shownTitle) bool
+        +TryCriterion(objective, index, shown) bool
+        +Named(objective)
+    }
+    IPlanReshaping <|.. MoveObjective
+    IPlanReshaping <|.. MoveCriterion
+    IPlanReshaping <|.. MergeCriterion
+    IPlanReshaping <|.. RemoveCriterion
+    IPlanReshaping <|.. MergeObjectives
+    IPlanReshaping <|.. RemoveObjective
+    Project ..> IPlanReshaping : asks it to decide
+    MoveObjective ..> ShownPlan : finds as shown
+    MoveObjective ..> ReshapedPlan : renumbers
+    ReshapedPlan ..> ObjectiveMoves : moves references
+    IPlanReshaping ..> PlanReshape : returns
+```
+
+Moving an objective, and moving, merging or removing a criterion or an empty objective, are use cases in
+`Projects/UseCases`, one record each. Each finds what it changes as the caller saw it (`ShownPlan`), refuses with a
+`ProjectRefusal` when it is not there or reads otherwise, and builds the plan as it would be with `ReshapedPlan`: an
+objective taken out closes its gap, one put in opens a place, gaps the plan already had are kept, and `ObjectiveMoves`
+carries every renumbered number in Waiting, Evidence and Round lines and the Rounds table with its objective. A merged
+objective's number maps to the one it went into. Decisions rows are history and are never renumbered.
+
+`Project.Reshape` is the one way in: it applies the plan the use case built, records the change in the history, and adds
+a dated decision row naming the places by title. The six tools (`PlanShapeTools`, read by `ProjectTools`) and the
+objective's menu in the project view (`PlanShapeMenu`) both make these records, so a change and its decision row are
+the same whoever makes it.
+
+```mermaid
+flowchart LR
+    S[Session] -->|move_objective etc.| T["ProjectTools,<br/>PlanShapeTools"]
+    B["Board: objective menu,<br/>PlanShapeMenu"] --> U
+    T --> U["Use case:<br/>MoveObjective, ..."]
+    U --> P["Project.Reshape"]
+    P --> R["IProjectReadings:<br/>the store, then project.md"]
+    P --> D["Decision row naming<br/>both places by title"]
+```
+
+```mermaid
+sequenceDiagram
+    participant Lead as Lead session
+    participant Tool as move_objective
+    participant Plan as Project
+    participant Case as MoveObjective
+    Lead->>Tool: move "Plain words" after 4.26
+    Tool->>Plan: Reshape(MoveObjective, today)
+    Plan->>Case: Decide(project)
+    Case-->>Plan: sections renumbered, decision text
+    Plan->>Plan: apply, history, decision row
+    Plan-->>Tool: PlanReshape
+    Tool-->>Lead: moved, with its decision row
 ```
 
 ### Pieces of work and stage nodes
@@ -1190,29 +1285,38 @@ sequenceDiagram
     actor User
     participant View as ProjectViewModel
     participant Shell as ShellViewModel
+    participant Bg as ProjectChangesInBackground
+    participant Writes as ProjectFileWrites
     participant Repo as StoredProjects
     participant Proj as Project
     participant Reads as BackgroundProjectReads
     User->>View: tick a criterion, add an objective or a row
     View->>Shell: EditProject(project, change, done)
-    Shell->>Repo: Change(reading, change)
+    Shell->>Bg: Change(project, change, changed, failed)
+    Bg-->>User: the window is free again, the busy line says Saving
+    Bg->>Writes: Write(reading, change), on a worker thread
+    Writes->>Repo: Change(latest reading, change)
     Repo->>Proj: change
     alt made and saved
         Repo->>Repo: write project.md out
-        Repo-->>Shell: the project as it is now
+        Bg->>Shell: on the window's thread: show the reading as written
         Shell->>Reads: Replace(reading)
-        Shell->>User: Notice(done)
+        Shell->>User: Notice(done), then what follows the change
     else refused, or not saved
-        Repo-->>Shell: ProjectEditRefusedException
-        Shell->>User: Warn(project, why)
+        Repo-->>Bg: ProjectEditRefusedException
+        Bg->>Shell: on the window's thread: failed(why)
+        Shell->>User: Warn(project, why), and the view drawn again
     end
 ```
 
-Every write, from the user or from a session, goes through one writer, `ProjectFileWrites`, which makes them one at a
-time. Until the board's reading shows a write, the writer gives the reading as written, so a second edit is checked
-against the plan as just changed and a tool's next call sees it. The user's edits run on the window's thread and replace
-the reading at once. A session's edits run on the tool's own thread, so a slow disk holds the tool and not the window,
-and the window replaces the reading once it is free.
+Every write, from the user or from a session, goes through one writer, `ProjectFileWrites`, which makes each project's
+writes one at a time; writes to two projects never wait for each other. Until the board's reading shows a write, the
+writer gives the reading as written, so a second edit is checked against the plan as just changed and a tool's next
+call sees it. Neither kind of edit runs on the window's thread. The user's edits run on a worker thread, and what
+follows (the notice, a card put in the project, the cleared-up cards put back) runs on the window's thread once the
+change is saved. A session's edits run on the tool's own thread, so a slow disk holds the tool and not the window, and
+the window replaces the reading once it is free. Starting a project and Convert to project add their first row the same
+way, and so does accepting a report, which ticks what it delivered.
 
 ### A session ticks a criterion
 
@@ -1252,7 +1356,7 @@ sequenceDiagram
 ```
 
 Sessions never write the plan by hand: they call a tool, and the tool writes through the same path as the
-user, one write at a time. The writes wait for each other and never for a reader: `Latest` takes only the short lock
+user, one write at a time for each project. The writes wait for each other and never for a reader: `Latest` takes only the short lock
 over the readings as written, so the window's thread never waits for a write on a slow disk. A criterion's text must match the plan's, so a session cannot tick the wrong
 one after it has moved.
 
@@ -1337,7 +1441,10 @@ sequenceDiagram
     Recovery->>Reads: MarkStale(project), Request(folder)
 ```
 
-While a stored plan does not read, nothing writes its `project.md`, so the file is there to import again.
+While a stored plan does not read, nothing writes its `project.md`, so the file is there to import again. The damaged
+plan is kept aside once, not at every read, and is read again only once its file has changed. Restore backup and Import
+again are refused on a plan that reads. Import again moves the damaged plan aside before saving, so the last good backup
+stays as it was.
 
 ### The projects move into the store
 
@@ -1352,11 +1459,13 @@ sequenceDiagram
     Start->>Move: Move(projects folder)
     loop each home folder with a project.md
         Move->>Intake: Take(home)
-        Intake->>Import: read project.md, keep a copy as it was
+        Intake->>Store: list it as being brought in
+        Intake->>Import: read project.md
         Import->>Check: every fact and line is still there
         alt it is
-            Intake->>Store: Save(project), then list it
-        else it is not, or the file does not read
+            Import->>Import: keep a copy of project.md as it was
+            Intake->>Store: Save(project), then list it as moved
+        else it is not, or the file does not read or cannot be opened
             Intake->>Store: list it as not moved, with the reason
         end
     end
@@ -1364,7 +1473,8 @@ sequenceDiagram
 
 A home is listed before it is brought in and marked when it has been, so a start that dies part way carries on at the
 next under the same id, and one already in is left alone. A project that was not moved
-is tried again whenever it is read, and its `project.md` is left as it is. `project.md` is first written out when the
+is tried again when it is read after its `project.md` has changed, and the file is left as it is. A file that cannot be
+opened at the first start is passed over, so it never stops Theseus starting. `project.md` is first written out when the
 board reads the project, not by the migration.
 
 ### Creating a project

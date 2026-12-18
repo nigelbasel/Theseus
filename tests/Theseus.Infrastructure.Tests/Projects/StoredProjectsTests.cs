@@ -290,6 +290,131 @@ public sealed class StoredProjectsTests
     }
 
     [Test]
+    public void APlanBroughtInAgain_KeepsTheLastGoodBackup_AndTheDamagedPlan()
+    {
+        StoredProjects projects = Projects();
+        projects.Change(Read(projects), project => project.SetTitle("Shop", "One"));
+        projects.Change(Read(projects), project => project.SetTitle("One", "Two"));
+        File.WriteAllText(Directory.GetFiles(Copies, "*.json").Single(), "{");
+        StoredProjects restarted = Projects();
+
+        restarted.ImportAgain(Read(restarted));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Read(restarted).File!.Title, Is.EqualTo("Two"));
+            Assert.That(File.ReadAllText(Directory.GetFiles(Copies, "*.json.bak").Single()), Does.Contain("One").And.Not.Contain("Two"));
+            Assert.That(Directory.GetFiles(Copies, "*.json.*").Select(File.ReadAllText), Does.Contain("{"));
+        });
+    }
+
+    [Test]
+    public void APlanThatDoesNotRead_IsKeptAsideOnce_HoweverOftenItIsRead()
+    {
+        Read(Projects());
+        File.WriteAllText(Directory.GetFiles(Copies, "*.json").Single(), "{");
+        StoredProjects projects = Projects();
+
+        Read(projects);
+        Read(projects);
+        Read(projects);
+
+        Assert.That(Directory.GetFiles(Copies, "*.json.unreadable*"), Has.Length.EqualTo(1));
+    }
+
+    [Test]
+    public void APlanMended_ReadsAgainWithoutARestart()
+    {
+        StoredProjects projects = Projects();
+        Read(projects);
+        string plan = Directory.GetFiles(Copies, "*.json").Single();
+        string good = File.ReadAllText(plan);
+        File.WriteAllText(plan, "{");
+        Read(projects);
+
+        File.WriteAllText(plan, good);
+
+        Assert.That(Read(projects).IsReadable, Is.True);
+    }
+
+    [Test]
+    public void APlanThatReads_IsNeitherRestoredNorBroughtInAgain()
+    {
+        StoredProjects projects = Projects();
+        projects.Change(Read(projects), project => project.SetTitle("Shop", "One"));
+        projects.Change(Read(projects), project => project.SetTitle("One", "Two"));
+
+        Assert.Throws<ProjectEditRefusedException>(() => projects.RestoreBackup(Read(projects)));
+        Assert.Throws<ProjectEditRefusedException>(() => projects.ImportAgain(Read(projects)));
+        Assert.That(Read(Projects()).File!.Title, Is.EqualTo("Two"));
+    }
+
+    [Test]
+    public void AFileThatCouldNotBeBroughtIn_IsTriedAgainOnlyOnceItChanges()
+    {
+        File.WriteAllText(FilePath, "no title\n");
+        CountedImport import = new(new ProjectFileImport(Copies, () => _now));
+        IProjectRepository repository = Repository();
+        StoredProjects projects = new(repository, new ProjectIntake(repository, import), new ProjectFileExport(Copies, () => _now), () => _now);
+
+        Read(projects);
+        Read(projects);
+        Read(projects);
+        int unchanged = import.Imports;
+        File.WriteAllText(FilePath, Text());
+
+        Assert.That((unchanged, Read(projects).IsReadable, import.Imports), Is.EqualTo((1, true, 2)));
+    }
+
+    [Test]
+    public void AnImportThatThrows_IsTriedAgainOnlyOnceTheFileChanges()
+    {
+        CountedImport import = new(new FailsFor(Shop, new ProjectFileImport(Copies, () => _now)));
+        IProjectRepository repository = Repository();
+        StoredProjects projects = new(repository, new ProjectIntake(repository, import), new ProjectFileExport(Copies, () => _now), () => _now);
+
+        Read(projects);
+        Read(projects);
+        int unchanged = import.Imports;
+        File.WriteAllText(FilePath, Text(" (Next)"));
+        Read(projects);
+
+        Assert.That((unchanged, import.Imports), Is.EqualTo((1, 2)));
+    }
+
+    [Test]
+    public void AReadingTakenBeforeACardCameToWork_IsStillCurrent()
+    {
+        StoredProjects projects = Projects();
+        ProjectFileReading reading = Read(projects);
+
+        projects.ActiveCards = new HashSet<string> { "seller" };
+
+        Assert.That(projects.IsCurrent(reading), Is.True);
+    }
+
+    [Test]
+    public void AChange_NeverWaitsForAnotherProjectBeingBroughtIn()
+    {
+        _projects.Write("another/project.md", Text());
+        using ManualResetEventSlim importing = new();
+        using ManualResetEventSlim release = new();
+        IProjectRepository repository = Repository();
+        StoredProjects projects = new(repository, new ProjectIntake(repository, new HeldFor("another", importing, release,
+            new ProjectFileImport(Copies, () => _now))), new ProjectFileExport(Copies, () => _now), () => _now);
+        ProjectFileReading shop = projects.Read(_projects.Folder, Shop)!;
+        Task reading = Task.Run(() => projects.Read(_projects.Folder, "another"));
+        importing.Wait(TimeSpan.FromSeconds(10));
+
+        Task change = Task.Run(() => projects.Change(shop, project => project.SetTitle("Shop", "One")));
+        bool changedMeanwhile = change.Wait(TimeSpan.FromSeconds(5));
+        release.Set();
+        reading.Wait(TimeSpan.FromSeconds(10));
+
+        Assert.That(changedMeanwhile, Is.True, "a change to one project went ahead while another was being brought in");
+    }
+
+    [Test]
     public void AListThatDoesNotRead_BringsNothingInAgain()
     {
         Read(Projects());
@@ -420,7 +545,7 @@ public sealed class StoredProjectsTests
     [Test]
     public void AFileChangedBetweenTwoTriesAtMovingIt_IsMovedAsItNowIs_AndBothAreKept()
     {
-        Assert.Throws<InvalidOperationException>(() => new ProjectsIntoStore(Intake(new StopsAt(Repository(), 3))).Move(_projects.Folder));
+        Assert.That(new ProjectsIntoStore(Intake(new StopsAt(Repository(), 3))).Move(_projects.Folder), Has.One.Contains("was not moved"));
         string first = OnDisk;
         File.WriteAllText(FilePath, first.Replace("It sells", "It sells well", StringComparison.Ordinal));
         string second = OnDisk;
@@ -452,6 +577,37 @@ public sealed class StoredProjectsTests
 
         Assert.That(before, Is.SubsetOf(Data()));
         Assert.That(Directory.Exists(Copies), Is.False);
+    }
+
+    [Test]
+    public void TheMigration_PastAFileItCannotOpen_MovesTheRest_AndStartsTheBoard()
+    {
+        _projects.Write("another/project.md", Text());
+        string held = Path.Combine(_projects.Home("another"), ProjectFile.FileName);
+        IReadOnlyList<string> said;
+
+        using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            said = new ProjectsIntoStore(Intake(Repository())).Move(_projects.Folder);
+        }
+
+        Assert.That(said.Count(line => line.Contains("another was not moved", StringComparison.Ordinal)), Is.EqualTo(1));
+        Assert.That(said, Has.One.EndsWith($"{Shop} was moved"));
+        Assert.That(Projects().ReadAll(_projects.Folder), Has.All.Matches<ProjectFileReading>(reading => reading.IsReadable));
+    }
+
+    [Test]
+    public void TheMigration_PastAnImportThatFailsUnexpectedly_MovesTheRest_AndListsItNotMoved()
+    {
+        _projects.Write("another/project.md", Text());
+        IProjectRepository repository = Repository();
+        ProjectIntake intake = new(repository, new FailsFor("another", new ProjectFileImport(Copies, () => _now)));
+
+        IReadOnlyList<string> said = new ProjectsIntoStore(intake).Move(_projects.Folder);
+
+        Assert.That(said, Has.One.EndsWith($"{Shop} was moved"));
+        Assert.That(repository.List().Single(listed => listed.Home.EndsWith("another", StringComparison.Ordinal)).NotMoved,
+            Does.Contain("not as expected"));
     }
 
     [TestCase(null)]
@@ -520,6 +676,8 @@ public sealed class StoredProjectsTests
 
         public void Reopen(ProjectId id) => real.Reopen(id);
 
+        public bool SetAside(ProjectId id) => real.SetAside(id);
+
         public bool HasBackup(ProjectId id) => real.HasBackup(id);
 
         public bool RestoreBackup(ProjectId id) => real.RestoreBackup(id);
@@ -539,6 +697,40 @@ public sealed class StoredProjectsTests
             {
                 throw new InvalidOperationException("stopped");
             }
+        }
+    }
+
+    private sealed class HeldFor(string folder, ManualResetEventSlim importing, ManualResetEventSlim release, IProjectImport real)
+        : IProjectImport
+    {
+        public ImportedProject Import(string home, ProjectId id)
+        {
+            if (home.EndsWith(folder, StringComparison.Ordinal))
+            {
+                importing.Set();
+                release.Wait(TimeSpan.FromSeconds(30));
+            }
+
+            return real.Import(home, id);
+        }
+    }
+
+    private sealed class FailsFor(string folder, IProjectImport real) : IProjectImport
+    {
+        public ImportedProject Import(string home, ProjectId id) => home.EndsWith(folder, StringComparison.Ordinal)
+            ? throw new InvalidOperationException("not as expected")
+            : real.Import(home, id);
+    }
+
+    private sealed class CountedImport(IProjectImport real) : IProjectImport
+    {
+        public int Imports { get; private set; }
+
+        public ImportedProject Import(string home, ProjectId id)
+        {
+            Imports++;
+
+            return real.Import(home, id);
         }
     }
 }

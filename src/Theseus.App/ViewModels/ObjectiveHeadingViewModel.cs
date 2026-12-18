@@ -61,6 +61,11 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
             menu.Add(new PieceActionViewModel("Rename objective…", () => edit.Execute(null), toolTip: EditObjectiveToolTip));
         }
 
+        if (Objective is { } shaped && edits?.ShapeItems is { } shapeItems)
+        {
+            menu.AddRange(shapeItems(shaped));
+        }
+
         if (Objective is { } switched && edits is { RunsHeadless: { } runsHeadless, ToggleHeadless: { } toggleHeadless })
         {
             RunsHeadless = runsHeadless(switched);
@@ -172,7 +177,6 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
 
     public bool CanSwitchHeadless => ToggleHeadlessCommand is not null;
 
-    /// <summary>Its right-click menu: Properties (the default), then Rename objective….</summary>
     public IReadOnlyList<PieceActionViewModel> MenuItems { get; private set; }
 
     /// <summary>Its right-click menu as drawn: each item with the access key the menu gave it (W26, C9).</summary>

@@ -1,7 +1,6 @@
 namespace Theseus.Model.Projects;
 
 /// <summary>Works out the state of a project's objectives and phases from its plan and the cards at work.</summary>
-/// <param name="activeCards">The cards at work now.</param>
 public sealed class ProjectStates(IReadOnlySet<string> activeCards)
 {
     /// <summary>The states with no card at work.</summary>
@@ -10,8 +9,6 @@ public sealed class ProjectStates(IReadOnlySet<string> activeCards)
     {
     }
 
-    /// <summary>An objective's state.</summary>
-    /// <param name="objective">The objective.</param>
     /// <param name="phase">Its phase: one put off puts its objectives off.</param>
     public PlanState Of(Objective objective, Phase phase)
     {
@@ -36,7 +33,6 @@ public sealed class ProjectStates(IReadOnlySet<string> activeCards)
         return objective.Criteria.Any(criterion => criterion.IsMet) ? PlanState.UnderWay : PlanState.Next;
     }
 
-    /// <summary>A phase's state.</summary>
     public PlanState Of(Phase phase)
     {
         ArgumentNullException.ThrowIfNull(phase);

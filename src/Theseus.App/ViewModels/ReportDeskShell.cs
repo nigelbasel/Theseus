@@ -32,8 +32,11 @@ public sealed class ReportDeskShell
     /// <summary>Rejects a report with the user's reason; why not, or null.</summary>
     public required Func<string, string, string?> Reject { get; init; }
 
-    /// <summary>Changes a project, by name.</summary>
+    /// <summary>Changes a project, by name, on the caller's thread.</summary>
     public required Action<string, Action<Project>> ChangeProject { get; init; }
+
+    /// <summary>Does work away from the window's thread, saying what, then applies what it gives back.</summary>
+    public required Func<string, Func<Action>, Task> InBackground { get; init; }
 
     /// <summary>Where criterion ticks are kept, or null.</summary>
     public required Func<PieceEvents?> PieceEvents { get; init; }

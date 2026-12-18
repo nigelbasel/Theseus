@@ -69,8 +69,9 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/ux-review | Frame, Projects, Board, Workstreams |
 | nigel/method-plugin-works-end-to-end | Shell, Projects |
 | nigel/stopping-a-project-stops-everything | Shell, Sessions, Projects, Questions, Duties, Runs, Settings |
-| nigel/measures | Projects |
 | nigel/project-store | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
+| nigel/plan-reshaped-through-tools | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
+| nigel/measures | Projects |
 | nigel/filters-everywhere | Shell, Frame, Board, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time, Links, Workstreams |
 <!-- /branches -->
 

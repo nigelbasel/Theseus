@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using Theseus.Infrastructure.Formats.Projects;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Primitives;
@@ -9,9 +11,10 @@ namespace Theseus.Infrastructure.Persistence.Projects;
 /// The projects as the board reads them: each plan from Theseus's own store, with the records in its home folder. A read
 /// also writes out any project whose file is not as it should be.
 /// </summary>
-public sealed class StoredProjects(IProjectRepository projects, ProjectIntake intake, IProjectExport export, Func<DateTimeOffset> now) : IProjectReadings
+public sealed partial class StoredProjects(IProjectRepository projects, ProjectIntake intake, IProjectExport export, Func<DateTimeOffset> now) : IProjectReadings
 {
-    private readonly Lock _gate = new();
+    // One lock for each project, so a change to one never waits while another is brought in or written out.
+    private readonly ConcurrentDictionary<string, Lock> _gates = new(StringComparer.OrdinalIgnoreCase);
     private readonly WorkstreamRecordsFolder _records = new();
     private volatile IReadOnlySet<string> _activeCards = new HashSet<string>();
 
@@ -59,7 +62,8 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
         ArgumentNullException.ThrowIfNull(reading);
 
         return reading is { Folder: { } home, Text: { } text } && Listed(home) is { NotMoved: null } listed
-               && projects.Load(listed.Id) is { } project && string.Equals(Markdown().Render(project.State), text, StringComparison.Ordinal);
+               && projects.Load(listed.Id) is { } project
+               && string.Equals(Stateless(Markdown().Render(project.State)), Stateless(text), StringComparison.Ordinal);
     }
 
     /// <inheritdoc />
@@ -73,7 +77,7 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
             throw new ProjectEditRefusedException($"{reading.Name} is not one of Theseus's projects");
         }
 
-        lock (_gate)
+        lock (GateOf(home))
         {
             Project project = projects.Load(listed.Id) ?? throw new ProjectEditRefusedException($"{reading.Name}'s plan does not read");
             ProjectState before = project.State;
@@ -85,14 +89,15 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
                 return reading;
             }
 
-            ProjectFileReading changed = Reading(home, project);
+            string text = Markdown().Render(project.State);
+            ProjectFileReading changed = Reading(home, text);
 
             if (!projects.Save(project))
             {
                 throw new ProjectEditRefusedException($"{reading.Name} could not be saved, so nothing was changed");
             }
 
-            WriteOut(home, project, changed.Text!);
+            WriteOut(home, project, text);
 
             return changed with { Artefacts = reading.Artefacts };
         }
@@ -103,9 +108,9 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
     {
         ArgumentNullException.ThrowIfNull(reading);
 
-        lock (_gate)
+        lock (GateOf(reading))
         {
-            if (!projects.RestoreBackup(Required(reading).Id))
+            if (!projects.RestoreBackup(Damaged(reading).Id))
             {
                 throw new ProjectEditRefusedException($"there is no earlier plan of {reading.Name} that reads");
             }
@@ -117,11 +122,29 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
     {
         ArgumentNullException.ThrowIfNull(reading);
 
-        lock (_gate)
+        lock (GateOf(reading))
         {
-            intake.TakeAgain(Required(reading));
+            ListedProject listed = Damaged(reading);
+
+            if (!projects.SetAside(listed.Id))
+            {
+                throw new ProjectEditRefusedException($"{reading.Name}'s plan could not be moved out of the way, so nothing was changed");
+            }
+
+            intake.TakeAgain(listed);
         }
     }
+
+    private ListedProject Damaged(ProjectFileReading reading)
+    {
+        ListedProject listed = Required(reading);
+
+        return projects.Load(listed.Id) is null ? listed : throw new ProjectEditRefusedException($"{reading.Name}'s plan reads, so it is not replaced");
+    }
+
+    private Lock GateOf(ProjectFileReading reading) => GateOf(reading.Folder ?? reading.Name);
+
+    private Lock GateOf(string home) => _gates.GetOrAdd(Path.TrimEndingDirectorySeparator(home), _ => new Lock());
 
     private ListedProject Required(ProjectFileReading reading) => reading.Folder is { } home && Listed(home) is { } listed
         ? listed
@@ -138,7 +161,7 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
         {
             ProjectFileReading reading;
 
-            lock (_gate)
+            lock (GateOf(home))
             {
                 reading = Read(home);
             }
@@ -175,18 +198,18 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
             return NotLoaded(home, "its stored file is damaged");
         }
 
-        ProjectFileReading reading = Reading(home, project);
-        WriteOut(home, project, reading.Text!);
+        string text = Markdown().Render(project.State);
+        ProjectFileReading reading = Reading(home, text);
+        WriteOut(home, project, text);
 
         return reading;
     }
 
-    private ProjectFileReading Reading(string home, Project project)
-    {
-        string text = Markdown().Render(project.State);
+    private static ProjectFileReading Reading(string home, string text) =>
+        ProjectFileReader.Read(FolderName(home), text) with { Folder = home, Text = text };
 
-        return ProjectFileReader.Read(FolderName(home), text) with { Folder = home, Text = text };
-    }
+    // States follow the cards at work, which change without the plan changing.
+    private static string Stateless(string text) => StateWord().Replace(text, "$1");
 
     private ProjectMarkdown Markdown() => new(new ProjectStates(_activeCards));
 
@@ -254,4 +277,7 @@ public sealed class StoredProjects(IProjectRepository projects, ProjectIntake in
 
     private static bool Same(string one, string other) =>
         string.Equals(Path.TrimEndingDirectorySeparator(one), Path.TrimEndingDirectorySeparator(other), StringComparison.OrdinalIgnoreCase);
+
+    [GeneratedRegex(@"(?m)^(#{2,3} .*?) \((Done|Under way|Next)\)(?=\r?$)")]
+    private static partial Regex StateWord();
 }

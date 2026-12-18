@@ -9,7 +9,6 @@ public sealed class ProjectMarkdown(ProjectStates states)
 {
     private const string Columns = "| Workstream | Slug | Branch | Repos |";
 
-    /// <summary>The whole text.</summary>
     public string Render(ProjectState project)
     {
         ArgumentNullException.ThrowIfNull(project);

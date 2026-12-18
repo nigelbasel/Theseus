@@ -13,29 +13,26 @@ public static class ProjectViewFileEdits
 {
     /// <summary>The edits for one project.</summary>
     /// <param name="project">The project's name.</param>
-    /// <param name="editProject">Writes an edit to the project's file, saying <c>done</c> in the status bar; false when refused.</param>
-    /// <param name="fileOf">The project's file as last read, or null.</param>
+    /// <param name="editProject">Makes an edit to the project, saying <c>done</c> in the status bar, and calls back when it is refused.</param>
     /// <param name="askObjective">Asks for a new objective's title and criteria, or null when cancelled.</param>
     /// <param name="askText">Asks for a line of text (title, prompt, current value), or null when cancelled.</param>
     /// <param name="redraw">
     /// Draws the view again from the file as last read: after an edit was refused, since a criterion or objective that no
     /// longer reads as shown means the view is older than the file, and after a switch that changes no file.
     /// </param>
-    public static ProjectViewEdits For(string project, Func<string, Action<Project>, string, bool> editProject,
-        Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action redraw, ObjectiveRunModes? runModes = null)
+    /// <param name="choose">Asks to choose one of a list, for the plan's shape menu; none is offered when null.</param>
+    /// <param name="fileOf">The project's plan as last read, for the plan's shape menu.</param>
+    /// <param name="today">The day a change to the plan's shape is dated.</param>
+    public static ProjectViewEdits For(string project, Action<string, Action<Project>, string, Action> editProject,
+        Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action redraw, ObjectiveRunModes? runModes = null,
+        Func<string, string, IReadOnlyList<string>, int?>? choose = null, Func<ProjectFile?>? fileOf = null, Func<DateOnly>? today = null)
     {
         ArgumentNullException.ThrowIfNull(editProject);
         ArgumentNullException.ThrowIfNull(askObjective);
         ArgumentNullException.ThrowIfNull(askText);
         ArgumentNullException.ThrowIfNull(redraw);
 
-        void Write(Action<Project> edit, string done)
-        {
-            if (!editProject(project, edit, done))
-            {
-                redraw();
-            }
-        }
+        void Write(Action<Project> edit, string done) => editProject(project, edit, done, redraw);
 
         return new ProjectViewEdits(
             objective =>
@@ -57,6 +54,10 @@ public static class ProjectViewFileEdits
         {
             EditFile = Write,
             AskText = askText,
+            ShapeItems = choose is null || fileOf is null || today is null ? null : objective => fileOf() is { } file
+                ? new PlanShapeMenu(objective, file, new PlanShapeAsks(choose, askText),
+                    (change, done) => Write(plan => plan.Reshape(change, today()).OrRefuse(), done)).Items
+                : [],
             RunsHeadless = runModes is null ? null : objective => runModes.RunsHeadless(project, objective),
             ToggleHeadless = runModes is null ? null : objective =>
             {
