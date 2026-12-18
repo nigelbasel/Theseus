@@ -117,6 +117,40 @@ public partial class ProjectView : UserControl
             // The tab strip, outside the view, takes the focus back after this when an arrow key in it opened the project.
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () => FocusView());
         }
+
+        ScrollToTarget();
+    }
+
+    private void ScrollToTarget() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+    {
+        if (DataContext is ProjectViewModel view && view.TakeScrollTarget() is { } target)
+        {
+            UpdateLayout();
+            DrawnFor(Flow, target)?.BringIntoView();
+        }
+    });
+
+    private static FrameworkElement? DrawnFor(DependencyObject parent, object item)
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            if (VisualTreeHelper.GetChild(parent, index) is not UIElement { Visibility: Visibility.Visible } child)
+            {
+                continue;
+            }
+
+            if (child is FrameworkElement element && ReferenceEquals(element.DataContext, item))
+            {
+                return element;
+            }
+
+            if (DrawnFor(child, item) is { } deeper)
+            {
+                return deeper;
+            }
+        }
+
+        return null;
     }
 
     // A new grouping lays out other boxes entirely, so it starts at the top; a visit to Measures leaves the work where it was.
@@ -127,6 +161,11 @@ public partial class ProjectView : UserControl
             _grouping = view.Grouping;
             Flow.ScrollToHome();
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, RevealOpenPhase);
+        }
+
+        if (e.PropertyName == nameof(ProjectViewModel.ScrollTarget))
+        {
+            ScrollToTarget();
         }
     }
 

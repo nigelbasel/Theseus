@@ -215,6 +215,7 @@ public sealed class StepChecks
 
         if (closed)
         {
+            _failedTells.TryRemove(builder, out _);
             _log.Did(builder, $"closed before they settled, since {finished.Why}");
             await RemoveScratch(builder);
         }

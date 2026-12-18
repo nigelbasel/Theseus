@@ -107,7 +107,8 @@ When both have recorded a pass, the step is told the result. If the pass found n
 the step finishes by itself: it merges and reports, and its report carries the checks, for example "Review: 3 passes,
 7 findings, all fixed · Tests: 4,612 run, 0 failed". Otherwise the step is told each finding and failure, fixes them and
 asks for the next pass. After five passes that do not settle, the step is paused and one line in **Waits for you** names
-what it cannot get past, with **Let it run again** and **Open its card**.
+what it cannot get past, with **Let it run again** and **Open its card**, which
+selects the step's box in its project.
 
 The step's box and its card on the projects kanban show the same line, and the **Checks** section of its Properties
 lists every pass: the commit checked, each finding with its kind and whether it was fixed, the tests run and failed,

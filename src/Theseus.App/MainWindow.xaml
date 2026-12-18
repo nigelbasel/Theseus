@@ -2914,7 +2914,7 @@
                                                             ToolTip="Start it again, once what refused it is corrected."
                                                             AutomationProperties.HelpText="Start it again, once what refused it is corrected." Command="{Binding StartAgain}" />
                                                     <Button Style="{StaticResource CommandButton}" Content="Open card" FontSize="12" Margin="0,0,8,0"
-                                                            ToolTip="Selects its card on the board." AutomationProperties.HelpText="Selects its card on the board."
+                                                            ToolTip="Selects its card, on the board or in its project." AutomationProperties.HelpText="Selects its card, on the board or in its project."
                                                             Command="{Binding Show}" />
                                                     <Button Style="{StaticResource CommandButton}" Content="Dismiss" FontSize="12"
                                                             ToolTip="Take it off this list. It comes back if a start is refused again."
@@ -2973,8 +2973,8 @@
                                                             Command="{Binding NotAQuestion}"
                                                             Visibility="{Binding IsGuess, Converter={StaticResource BoolToVisibility}}" />
                                                     <Button Style="{StaticResource CommandButton}" Content="_Open card" FontSize="12"
-                                                            ToolTip="Selects its card on the board."
-                                                            AutomationProperties.HelpText="Selects its card on the board." Command="{Binding Show}" />
+                                                            ToolTip="Selects its card, on the board or in its project."
+                                                            AutomationProperties.HelpText="Selects its card, on the board or in its project." Command="{Binding Show}" />
                                                 </WrapPanel>
                                             </StackPanel>
                                         </Border>

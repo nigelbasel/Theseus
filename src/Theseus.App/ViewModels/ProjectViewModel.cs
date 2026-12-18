@@ -352,6 +352,26 @@ public sealed class ProjectViewModel : ObservableObject
 
     public void GoToCard(string key) => _navigation.GoToCard(key);
 
+    public PieceNodeViewModel? BoxOf(string key) => _navigation.BoxOf(key);
+
+    /// <summary>The box the view is to scroll to once it is laid out; null when there is none.</summary>
+    public object? ScrollTarget { get; private set; }
+
+    internal void ScrollTo(object box)
+    {
+        ScrollTarget = box;
+        Raise(nameof(ScrollTarget));
+    }
+
+    /// <summary>Takes what the view is to scroll to, so a later layout leaves where he scrolled alone.</summary>
+    public object? TakeScrollTarget()
+    {
+        object? target = ScrollTarget;
+        ScrollTarget = null;
+
+        return target;
+    }
+
     public void GoToPiece(string name) => _navigation.GoToPiece(name);
 
     public void GoTo(string? lens, string? selection) => _navigation.GoTo(lens, selection);

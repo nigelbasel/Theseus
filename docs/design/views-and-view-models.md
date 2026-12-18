@@ -454,6 +454,11 @@ classDiagram
         +Select(item, reveal)
         +Escape()
         +GoTo(lens, selection)
+        +GoToCard(key)
+        +BoxOf(key)
+    }
+    class CardJump {
+        +To(key)
     }
     class ProjectViewFolds
     class ProjectViewPane
@@ -488,6 +493,7 @@ classDiagram
     ProjectViewModel *-- ProjectViewPosition : survives every refresh
     ProjectViewModel *-- ProjectViewFilter
     ProjectViewModel *-- ProjectViewNavigation
+    CardJump ..> ProjectViewModel : opens, then GoToCard
     ProjectViewModel *-- ProjectViewFolds
     ProjectViewModel *-- ProjectViewPane
     ProjectViewModel --> IProjectCommands : every button

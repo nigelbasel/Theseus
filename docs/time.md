@@ -62,7 +62,7 @@ Hover over a column heading for its definition.
 Tick rows to act on the intervals beneath them. Ticking a group ticks every row under it.
 
 - **Show intervals** shows them on Detailed.
-- **Open card** shows their card on the board.
+- **Open card** selects their card, on the board or in its project.
 - **Copy as worklog text** copies a line per Jira issue per day, on attended or on machine time as you choose, ready to
   paste into the session that logs the worklog. Theseus writes nothing to Jira itself.
 - **Export selected** exports only them to Excel.

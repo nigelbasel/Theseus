@@ -99,8 +99,7 @@ internal sealed class ProjectViewNavigation
     {
         if (_view.AllNodes.FirstOrDefault(node => node.Name == name) is { } node)
         {
-            _folds.Reveal(node);
-            Select(node, reveal: true);
+            Show(node);
             _view.Actions.Jumped(name);
         }
     }
@@ -216,14 +215,31 @@ internal sealed class ProjectViewNavigation
         _ => null,
     };
 
-    // The box a card works now, or else one it worked; selected and shown, or the card opened when it works none here.
+    /// <summary>The box a card works now, else one it worked, else the box of the step it checks; null when it has none here.</summary>
+    public PieceNodeViewModel? BoxOf(string key) =>
+        _view.AllNodes.Where(node => string.Equals(node.Piece.CardKey, key, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(node => node.Piece.IsCurrentPiece).FirstOrDefault()
+        ?? _view.AllNodes.FirstOrDefault(node => node.Piece.CheckCards.Any(check => string.Equals(check.Key, key, StringComparison.OrdinalIgnoreCase)));
+
+    // Selected, with nothing folded or filtered over it, and scrolled to.
+    private void Show(PieceNodeViewModel node)
+    {
+        if (!node.IsShown)
+        {
+            _filter.Clear();
+        }
+
+        _folds.Reveal(node);
+        Select(node, reveal: true);
+        _view.ScrollTo(node);
+    }
+
+    // A card's box selected and shown, or the card opened elsewhere when it has none here.
     private PieceNodeViewModel? RevealCard(string key)
     {
-        if (_view.AllNodes.Where(node => string.Equals(node.Piece.CardKey, key, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(node => node.Piece.IsCurrentPiece).FirstOrDefault() is { } node)
+        if (BoxOf(key) is { } node)
         {
-            _folds.Reveal(node);
-            Select(node, reveal: true);
+            Show(node);
 
             return node;
         }

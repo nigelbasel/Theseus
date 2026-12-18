@@ -1643,7 +1643,7 @@ public sealed partial class ShellViewModel
                 ResetBreaker = key => ResetBreakers([key]),
                 ResetBreakerAndStart = ResetBreakerAndStart,
                 StalledChecks = StalledChecks,
-                OpenCard = key => ShowCard(Board.Card(key), DrawerTab.Overview),
+                OpenCard = new CardJump(this).To,
                 OpenOptions = () => Settings.OpenCommand.Execute(null),
                 UndoClearVerifiers = UndoClearUp,
                 DismissClearUp = DismissClearUp,

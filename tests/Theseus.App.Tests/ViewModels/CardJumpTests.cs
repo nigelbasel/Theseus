@@ -1,0 +1,113 @@
+using Theseus.App.ViewModels;
+using Theseus.Model.Projects;
+using Theseus.Tests.Projects;
+
+namespace Theseus.Tests.ViewModels;
+
+/// <summary>Open its card goes to the card itself, on the board or in its project, never only its Properties.</summary>
+[TestFixture]
+public class CardJumpTests
+{
+    private const string Project = "a-project";
+
+    private const string Objective =
+        "## Phase 0: Start\n\n### Objective 0.1: Something\n- [ ] A criterion.\n\n**Pipeline:** feature\n"
+        + "| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n| lead | lead | owner/lead | a-repo |\n| step | step | owner/step | a-repo |\n";
+
+    private ShellFixture _fixture = null!;
+    private TestProjectsFolder _projects = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _fixture = new ShellFixture(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+        _projects = TestProjectsFolder.Create();
+        _fixture.Card("lead");
+        _fixture.Card("step");
+        _fixture.Card("ad-hoc");
+        _projects.Write($"{Project}/{ProjectFile.FileName}", TestProjectsFolder.ProjectText("A project", body: Objective));
+        _fixture.Settings.Settings = _fixture.Settings.Settings with { ProjectsFolder = _projects.Folder };
+        _fixture.Shell.Reconcile.Run();
+
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return Shell.OpenAllProjectsCommand.CanExecute(null);
+        }, TimeSpan.FromSeconds(10)), Is.True, "the project was never read");
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _fixture.Dispose();
+        _projects.Dispose();
+    }
+
+    private ShellViewModel Shell => _fixture.Shell;
+
+    private PieceNodeViewModel? SelectedBox => Shell.ProjectView?.Selection as PieceNodeViewModel;
+
+    [Test]
+    public void AProjectsCard_IsSelectedInItsProjectsView_WhichIsOpened_WithItsActions()
+    {
+        new CardJump(Shell).To("step");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shell.ProjectView?.Name, Is.EqualTo(Project));
+            Assert.That(SelectedBox?.Piece.CardKey, Is.EqualTo("step"));
+            Assert.That(SelectedBox?.Actions, Is.Not.Empty);
+            Assert.That(Shell.ProjectView?.ScrollTarget, Is.SameAs(SelectedBox), "the view scrolls to it");
+            Assert.That(Shell.Drawer.Card, Is.Null, "Properties is not what was asked for");
+        });
+    }
+
+    [Test]
+    public void ItsWaitsOpenItsCard_GoesThereToo_FromItsOwnProject()
+    {
+        Shell.OpenProject(Project);
+
+        Shell.ProjectView!.Actions.OpenCard("step");
+
+        Assert.That(SelectedBox?.Piece.CardKey, Is.EqualTo("step"));
+        Assert.That(Shell.Drawer.Card, Is.Null);
+    }
+
+    [Test]
+    public void ACardHiddenByTheBoardsSearch_IsShown()
+    {
+        Shell.Board.Search.Text = "lead";
+        Shell.Board.Search.HideRest = true;
+
+        new CardJump(Shell).To("step");
+
+        Assert.That(SelectedBox?.IsShown, Is.True);
+    }
+
+    [Test]
+    public void AMainBoardCard_IsSelectedAndScrolledToOnTheBoard_WithTheProjectClosed()
+    {
+        object? scrolledTo = null;
+        Shell.MatchShown += card => scrolledTo = card;
+        Shell.OpenProject(Project);
+
+        new CardJump(Shell).To("ad-hoc");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shell.IsBoardShown, Is.True);
+            Assert.That(Shell.Board.SelectedCard?.Key, Is.EqualTo("ad-hoc"));
+            Assert.That(scrolledTo, Is.SameAs(Shell.Board.Card("ad-hoc")));
+            Assert.That(Shell.Drawer.Card, Is.Null);
+        });
+    }
+
+    [Test]
+    public void ACardNoLongerOnTheBoard_IsSaid()
+    {
+        new CardJump(Shell).To("gone");
+
+        Assert.That(Shell.Notice, Does.Contain("gone is no longer on the board"));
+    }
+}

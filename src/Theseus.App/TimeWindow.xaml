@@ -79,7 +79,7 @@
                 <AccessText Text="Show _intervals" />
             </Button>
             <Button x:Name="OpenCardButton" Style="{StaticResource BarButton}" Command="{Binding OpenCardCommand}"
-                    ToolTip="Show the ticked rows' card on the board. Tick the rows of one card" AutomationProperties.Name="Open card">
+                    ToolTip="Select the ticked rows' card, on the board or in its project. Tick the rows of one card" AutomationProperties.Name="Open card">
                 <AccessText Text="Open car_d" />
             </Button>
             <Button x:Name="CopyWorklogButton" Style="{StaticResource BarButton}" Click="OnOpenMenu"

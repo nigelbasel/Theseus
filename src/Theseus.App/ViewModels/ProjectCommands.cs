@@ -116,7 +116,7 @@ public sealed record ProjectCommands(
     /// </summary>
     public Action<ViewPlace>? GoToPlace { get; init; }
 
-    /// <summary>Opens a card's Properties, by key: the Waits question's Open its card.</summary>
+    /// <summary>Goes to a card, by key, where it is drawn: the Waits question's Open its card.</summary>
     public Action<string>? OpenCard { get; init; }
 
     /// <summary>Opens Options, where the headless limits are raised.</summary>

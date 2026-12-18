@@ -174,6 +174,9 @@ something in them:
   end of a session's turn, because the session did not ask it properly, says so and offers **Not a question**.
   A question shows here even while its card or project is paused or stopped: your answer is kept and given to the
   session when it next runs.
+
+**Open card** goes to the card itself: on the board, or, for a project's card, its box in that project's view, selected
+and scrolled into sight, where a right-click offers its actions.
 - **Proposed**: new workstreams sessions have proposed, with **Review…**, which opens the proposal to approve or reject it, and **Open brief**.
 - **Needs you**: reports and hand-overs waiting for you, with **Read the report…**, **Not yet**, **Open handoff** and
   **Mark satisfied…**.

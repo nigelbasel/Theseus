@@ -370,7 +370,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Time = new TimeViewModel(_ => Theseus.Model.Reporting.Time.TimeData.Empty,
             () => DateOnly.FromDateTime(_clock.UtcNow.LocalDateTime))
         {
-            ShowCard = key => Board.Select(Board.Cards.FirstOrDefault(card => string.Equals(card.Key, key, StringComparison.OrdinalIgnoreCase))),
+            ShowCard = new CardJump(this).To,
         };
 
         // Anything already delivered when the board opens is a stop nobody finished. Held back until

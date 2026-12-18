@@ -60,7 +60,7 @@ public sealed class LinksModule(StartupState startup)
         chains.ReportArrived = shell.Say;
         chains.FocusCard = key => shell.FocusCardCommand.Execute(shell.Board.Card(key));
         chains.WaitingForYou.Actions = new WaitingQuestionActions((key, given) => shell.AnswerQuestion(key, given),
-            key => shell.FocusCardCommand.Execute(shell.Board.Card(key)), key => NotAQuestion(shell, key), key => ShowOnBoard(shell, key));
+            key => shell.FocusCardCommand.Execute(shell.Board.Card(key)), key => NotAQuestion(shell, key), new CardJump(shell).To);
         chains.ReportConfirmed = shell.ReportConfirmed;
         ReportDesk reports = new(DeskShell(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>()),
             new SentBackBook(startup.Files.Claim("sent-back.json"), startup.Files.Claim("sent-back.history.jsonl"), services.GetRequiredService<StoreHealth>()));
@@ -135,21 +135,5 @@ public sealed class LinksModule(StartupState startup)
             shell.Questions.ClearGuess(session);
             shell.RefreshInBackground();
         }
-    }
-
-    private static void ShowOnBoard(ShellViewModel shell, string key)
-    {
-        if (shell.Board.Card(key) is not { } card)
-        {
-            return;
-        }
-
-        if (shell.IsProjectViewShown)
-        {
-            shell.CloseProject();
-        }
-
-        shell.Board.Select(card);
-        shell.Reveal(card);
     }
 }
