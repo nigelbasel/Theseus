@@ -873,6 +873,7 @@ classDiagram
         +Begin() CheckHistory
         +Stall(why)
         +Clear()
+        +Told()
         +Close(why)
         +Review(half) CheckPass
         +Tests(half) CheckPass
@@ -929,10 +930,15 @@ A step whose work is over never pauses its builder nor asks the owner about its 
 its branch has landed in the primary, or its latest report said done and no session was started and no work handed to it
 since. `StepChecks` looks as each pass ends, as a report arrives and every minute, taking one thing at a time for each step.
 A pass still running finishes; what it finds in landed work goes to the project's lead, unless the card's session goes on
-without having reported (`FinishedStep.GoesOn`): having landed a part, it is given the findings to fix. Checks that gave up,
+without having reported (`FinishedStep.GoesOn`): having landed a part, it is given the findings to fix, however many passes
+it has had, and is told when a stalled pass is closed. Checks that gave up,
 stalled, or were left unsettled by a report are closed by `StepCheckRecords.Close`, which keeps why in `checks-pass.json`,
 with any half already in, and takes no late half. Meanwhile `PieceCard.IsWorkOver` keeps their wait from showing. Closed checks never count as converged, so `ReportGate` gives the step's report
 to the owner, and its wait and Report window say that they were not settled and what was last found.
+
+A finished pass is marked untold in `checks-pass.json` until `StepCheckEnd` has acted on it, once. Whatever takes the step's
+next turn, the pass's end, a request for another pass or the minute's look, acts on an untold pass first, so no result is
+skipped, even across a restart. Its scratch worktree is removed after, so one that is held keeps nobody from being told.
 
 A check card's plan is written once and whole: its brief as the prompt and the step's own worktree as its folder,
 falling back to the building card's folder only when the step has none. The plan store ignores a plan with no prompt,

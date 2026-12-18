@@ -17,4 +17,7 @@ public sealed record PassInProgress(int Pass, ReviewHalf? Review = null, TestsHa
 
     /// <summary>While none is under way: why the step's review and tests were closed before they settled, beside any half the last pass had; null when they were not.</summary>
     public string? Closed { get; init; }
+
+    /// <summary>While none is under way: whether the last finished pass has not been acted on, so its building card has not been told its result.</summary>
+    public bool IsUntold { get; init; }
 }

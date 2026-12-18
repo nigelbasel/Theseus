@@ -28,6 +28,9 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
     /// <summary>Why they were closed before they settled, since the step's work is over; null when they were not.</summary>
     public string? ClosedBecause { get; init; }
 
+    /// <summary>Whether the last finished pass has not been acted on yet.</summary>
+    public bool IsUntold { get; init; }
+
     /// <summary>The pass closed before both its halves were in, with any it had; null when none was closed.</summary>
     public PassInProgress? Unfinished { get; init; }
 

@@ -111,6 +111,13 @@ public class FinishedStepsTests
 
         Assert.That(stalled.ChecksStalledBecause, Is.Not.Null);
         Assert.That((stalled with { Card = piece.Card! with { IsWorkOver = true } }).ChecksStalledBecause, Is.Null);
+
+        CheckPass unsettled = new CheckPass(1, new ReviewHalf("r", "abc", [new CheckFinding("1.1", FindingKind.Naming, "Name it.")], [], string.Empty, Nine),
+            new TestsHalf("t", "abc", 10, 0, string.Empty, [], Nine));
+        PieceOfWork stuck = piece with { Checks = new CheckHistory([.. Enumerable.Range(1, CheckHistory.PassLimit).Select(pass => unsettled with { Pass = pass })]) };
+
+        Assert.That(stuck.AsksAboutStuckChecks, Is.True);
+        Assert.That((stuck with { Card = piece.Card! with { IsWorkOver = true } }).AsksAboutStuckChecks, Is.False);
     }
 
     private sealed class FakeGit(bool isMerged) : IGit

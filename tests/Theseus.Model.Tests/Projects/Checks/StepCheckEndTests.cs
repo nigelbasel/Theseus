@@ -199,7 +199,7 @@ public class StepCheckEndTests
         CheckHistory history = Finish([Finding("1.1")]);
         FinishedStep reported = Reported with { ReportedUtc = history.Passes[^1].FinishedUtc.AddHours(hoursAfterThePass) };
 
-        Assert.That(new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).CloseIfIdle(Step, reported, NothingRuns), Is.EqualTo(isClosed));
+        Assert.That(new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).CloseIfIdle(Step, reported, role => role == WorkstreamRole.None), Is.EqualTo(isClosed));
     }
 
     [Test]
@@ -213,6 +213,63 @@ public class StepCheckEndTests
             Assert.That(_cards.ToldLead, Is.Empty);
             Assert.That(history.ClosedBecause, Is.Null);
         });
+    }
+
+    [Test]
+    public void ACardThatGoesOn_IsGivenWhatWasFound_HoweverManyPassesItHasHad()
+    {
+        for (int pass = 1; pass <= 5; pass++)
+        {
+            Finish([Finding($"{pass}.1")]);
+        }
+
+        _cards.Told.Clear();
+        CheckHistory history = Finish([Finding("6.1")], TestRun(), Landed with { GoesOn = true });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_cards.Told.Single().Text, Does.Contain("Fix each"));
+            Assert.That(_cards.ToldLead, Is.Empty);
+            Assert.That((history.HasGivenUp, history.ClosedBecause), Is.EqualTo((false, (string?)null)));
+        });
+    }
+
+    [Test]
+    public void ACardThatGoesOn_IsToldItsStalledPassWasClosed_AndWhatItsHalfFound()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        records.Begin();
+        records.Review(new ReviewHalf("r", "abc", [Finding("1.1", text: "Name the class for what it does.")], [], string.Empty, DateTimeOffset.UnixEpoch));
+
+        new StepCheckEnd(_cards, _ => records).CloseIfIdle(Step, Landed with { GoesOn = true }, NothingRuns);
+
+        Assert.That(_cards.Told.Single().Text, Does.Contain("Name the class for what it does.").And.Contain("was closed").And.Contain("now_at"));
+        Assert.That(_cards.ToldLead, Is.Empty);
+    }
+
+    [Test]
+    public void ATestThatFailsOnTheBase_InAPassThatIsClosed_StillReachesTheLead()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        records.Begin();
+        records.Tests(TestRun() with { BaseCommit = "897f5be8", FailingOnBase = [new BaseFailure("DocsDiagramsTests", "Edge drew nothing.")] });
+
+        new StepCheckEnd(_cards, _ => records).CloseIfIdle(Step, Reported, NothingRuns);
+
+        Assert.That(_cards.ToldLead.Single().Text, Does.Contain("DocsDiagramsTests: Edge drew nothing."));
+    }
+
+    [TestCase(true, 60, false)]
+    [TestCase(false, 1, false)]
+    [TestCase(false, 60, true)]
+    public void AStepSentBack_IsClosed_OnlyWhenItsBuilderNeverStartsOnIt(bool isBuilding, int minutesSince, bool isClosed)
+    {
+        CheckHistory history = Finish([Finding("1.1")]);
+        CheckStepFacts step = Step with { Now = history.Passes[^1].FinishedUtc.AddMinutes(minutesSince) };
+        FinishedStep reported = Reported with { ReportedUtc = history.Passes[^1].FinishedUtc.AddMinutes(-1) };
+
+        Assert.That(new StepCheckEnd(_cards, folder => new StepCheckRecords(folder))
+            .CloseIfIdle(step, reported, role => isBuilding && role == WorkstreamRole.None), Is.EqualTo(isClosed));
     }
 
     [Test]

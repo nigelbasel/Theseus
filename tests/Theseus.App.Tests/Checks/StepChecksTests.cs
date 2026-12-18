@@ -125,9 +125,50 @@ public class StepChecksTests
     [Test]
     public void AFinishedPass_RemovesItsScratchWorktree()
     {
+        FinishAPass();
+
         Checks(new WindowOnlyCards(_window)).PassFinished("builder").Wait();
 
         Assert.That(_scratch.Removed, Is.EqualTo(new[] { "builder" }));
+    }
+
+    [Test]
+    public void APassThatEndsAsTheNextIsAskedFor_IsToldFirst_AndTheNextOneIsNotBegunOnTheSameWork()
+    {
+        FinishAPass();
+        TellingCards cards = new TellingCards();
+        StepChecks checks = Checks(cards);
+
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+        checks.PassFinished("builder").Wait();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cards.Told, Has.Count.EqualTo(1), "once, whichever came first");
+            Assert.That(cards.Told.Single(), Does.Contain("Name the class for what it does."));
+            Assert.That(_book.Of(_records).Read().IsUnderway, Is.False);
+        });
+    }
+
+    [Test]
+    public void AScratchWorktreeThatCannotBeRemoved_DoesNotKeepTheStepFromBeingTold()
+    {
+        FinishAPass();
+        TellingCards cards = new TellingCards();
+        _scratch.CannotRemove = new UnauthorizedAccessException("A file is held.");
+
+        Checks(cards).PassFinished("builder").Wait();
+
+        Assert.That(cards.Told, Has.Count.EqualTo(1));
+        Assert.That(_log.Failures, Has.Count.EqualTo(1));
+    }
+
+    private void FinishAPass()
+    {
+        StepCheckRecords records = _book.Of(_records);
+        records.Begin();
+        records.Review(new ReviewHalf("r", "abc", [new CheckFinding("1.1", FindingKind.Naming, "Name the class for what it does.")], [], string.Empty, DateTimeOffset.UnixEpoch));
+        records.Tests(new TestsHalf("t", "abc", 10, 0, string.Empty, [], DateTimeOffset.UnixEpoch));
     }
 
     [TestCase(false, true)]
@@ -166,16 +207,13 @@ public class StepChecksTests
     [Test]
     public void APassThatEndsOnLandedWork_ClosesTheChecks_AndPausesNothing()
     {
-        StepCheckRecords records = _book.Of(_records);
-        records.Begin();
-        records.Review(new ReviewHalf("r", "abc", [new CheckFinding("1.1", FindingKind.Naming, "Name the class for what it does.")], [], string.Empty, DateTimeOffset.UnixEpoch));
-        records.Tests(new TestsHalf("t", "abc", 10, 0, string.Empty, [], DateTimeOffset.UnixEpoch));
+        FinishAPass();
         StepChecks checks = Checks(new WindowOnlyCards(_window));
         checks.FinishedOf = _ => new FinishedStep("its work has landed in main", true);
 
         checks.PassFinished("builder").Wait();
 
-        Assert.That(records.Read().ClosedBecause, Is.EqualTo("its work has landed in main"));
+        Assert.That(_book.Of(_records).Read().ClosedBecause, Is.EqualTo("its work has landed in main"));
     }
 
     [Test]
@@ -326,6 +364,29 @@ public class StepChecksTests
         public void Pause(string builder, string reason) => batch.Request();
     }
 
+    private sealed class TellingCards : ICheckCards
+    {
+        public List<string> Told { get; } = [];
+
+        public string CardFor(CheckStepFacts step, WorkstreamRole role, IReadOnlyList<string> reach, string brief) => role.ToString();
+
+        public bool IsRunning(string key) => false;
+
+        public string? Start(string key, string brief) => null;
+
+        public void Tell(string builder, string text, bool start) => Told.Add(text);
+
+        public bool TellLead(string builder, string text) => true;
+
+        public void LiftPause(string builder)
+        {
+        }
+
+        public void Pause(string builder, string reason)
+        {
+        }
+    }
+
     private sealed class FailingCards(Exception failure) : ICheckCards
     {
         public string CardFor(CheckStepFacts step, WorkstreamRole role, IReadOnlyList<string> reach, string brief) => throw failure;
@@ -368,8 +429,15 @@ public class StepChecksTests
             return null;
         }
 
+        public Exception? CannotRemove { get; set; }
+
         public void Remove(string builder)
         {
+            if (CannotRemove is { } why)
+            {
+                throw why;
+            }
+
             Removed.Add(builder);
             _there.Remove(builder);
         }

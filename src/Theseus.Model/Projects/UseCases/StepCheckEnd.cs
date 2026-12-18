@@ -10,6 +10,9 @@ namespace Theseus.Model.Projects.UseCases;
 /// </summary>
 public sealed class StepCheckEnd
 {
+    // How long a builder that was told what to fix is given to start, before it counts as not at work.
+    private static readonly TimeSpan TimeToStart = TimeSpan.FromMinutes(5);
+
     private readonly ICheckCards _cards;
     private readonly Func<string, StepCheckRecords> _records;
 
@@ -22,27 +25,24 @@ public sealed class StepCheckEnd
         _records = records;
     }
 
-    /// <summary>Acts on the step's latest finished pass; the step's checks as they now stand.</summary>
+    /// <summary>Acts on the step's latest finished pass, once; the step's checks as they now stand.</summary>
     /// <param name="step">The step.</param>
     /// <param name="finished">Why the step's work is over, or null while it goes on.</param>
     public CheckHistory Run(CheckStepFacts step, FinishedStep? finished = null)
     {
         ArgumentNullException.ThrowIfNull(step);
 
-        CheckHistory history = _records(step.RecordsFolder).Read();
+        StepCheckRecords records = _records(step.RecordsFolder);
+        CheckHistory history = records.Read();
 
-        if (history.Passes.Count == 0 || history.IsUnderway)
+        if (!history.IsUntold)
         {
             return history;
         }
 
+        records.Told();
         CheckPass pass = history.Passes[^1];
-        TellLeadOfProjectDefects(step, history, pass);
-
-        if (history.ClosedBecause is not null)
-        {
-            return history;
-        }
+        TellLeadOfProjectDefects(step, history.Passes.SkipLast(1), pass.Pass, pass.Tests);
 
         if (pass.IsClean)
         {
@@ -54,6 +54,12 @@ public sealed class StepCheckEnd
         }
 
         string found = Found(pass);
+
+        if (finished is { GoesOn: true } && history.HasGivenUp)
+        {
+            records.LetRunOn();
+            history = records.Read();
+        }
 
         if (finished is not null && (history.HasGivenUp || finished is { HasLanded: true, GoesOn: false }))
         {
@@ -79,11 +85,11 @@ public sealed class StepCheckEnd
 
     /// <summary>
     /// Closes the checks of a step whose work is over when nothing will settle them: no card yet to report its half of the pass
-    /// runs, or no pass is under way and nobody is left to fix what the last one found.
+    /// runs, or no pass is under way and its builder is not at work on what the last one found.
     /// </summary>
     /// <param name="step">The step.</param>
     /// <param name="finished">Why its work is over.</param>
-    /// <param name="isRunning">Whether the step's Review or Tests card is running, starting or queued, by its role.</param>
+    /// <param name="isRunning">Whether the step's Review or Tests card, or for no role its building card, is running, starting or queued.</param>
     /// <returns>Whether they were closed.</returns>
     public bool CloseIfIdle(CheckStepFacts step, FinishedStep finished, Func<WorkstreamRole, bool> isRunning)
     {
@@ -93,7 +99,7 @@ public sealed class StepCheckEnd
 
         CheckHistory history = _records(step.RecordsFolder).Read();
 
-        if (!history.HasAny || history.IsConverged || history.ClosedBecause is not null || WillGoOn(history, finished, isRunning))
+        if (!history.HasAny || history.IsConverged || history.IsUntold || history.ClosedBecause is not null || WillGoOn(step, history, finished, isRunning))
         {
             return false;
         }
@@ -103,16 +109,22 @@ public sealed class StepCheckEnd
         return true;
     }
 
-    private static bool WillGoOn(CheckHistory history, FinishedStep finished, Func<WorkstreamRole, bool> isRunning)
+    private static bool WillGoOn(CheckStepFacts step, CheckHistory history, FinishedStep finished, Func<WorkstreamRole, bool> isRunning)
     {
         if (history.Current is { } pass)
         {
             return (pass.Review is null && isRunning(WorkstreamRole.Reviewer)) || (pass.Tests is null && isRunning(WorkstreamRole.Tester));
         }
 
-        bool fixesWhatWasFound = finished.GoesOn || (!finished.HasLanded && !(finished.ReportedUtc > history.Passes[^1].FinishedUtc));
+        if (finished.GoesOn)
+        {
+            return true;
+        }
 
-        return !history.HasGivenUp && fixesWhatWasFound;
+        DateTimeOffset found = history.Passes[^1].FinishedUtc;
+        bool wasSentBack = !finished.HasLanded && !history.HasGivenUp && !(finished.ReportedUtc > found);
+
+        return wasSentBack && (isRunning(WorkstreamRole.None) || step.Now - found < TimeToStart);
     }
 
     private CheckHistory Close(CheckStepFacts step, FinishedStep finished, CheckHistory history)
@@ -121,7 +133,20 @@ public sealed class StepCheckEnd
         records.Close(finished.Why);
         _cards.LiftPause(step.Builder);
 
-        if (finished.HasLanded && Unsettled(history) is { } unsettled)
+        if (history.Current is { Tests: { } tests } current)
+        {
+            TellLeadOfProjectDefects(step, history.Passes, current.Pass, tests);
+        }
+
+        string? unsettled = Unsettled(history);
+
+        if (finished.GoesOn)
+        {
+            string closed = "The pass under way was closed, since its cards stopped before both had reported. Fix anything found, commit, then "
+                + "call now_at(\"review\", ...) for another.";
+            _cards.Tell(step.Builder, unsettled is null ? closed : $"{unsettled}{Environment.NewLine}{closed}", start: false);
+        }
+        else if (finished.HasLanded && unsettled is not null)
         {
             TellLead(step, $"A defect for the project: {step.Title} has landed with its review and tests not settled. {unsettled}");
         }
@@ -140,17 +165,17 @@ public sealed class StepCheckEnd
         return history.Passes.Count > 0 && !history.Passes[^1].IsClean ? Found(history.Passes[^1]) : null;
     }
 
-    private void TellLeadOfProjectDefects(CheckStepFacts step, CheckHistory history, CheckPass pass)
+    private void TellLeadOfProjectDefects(CheckStepFacts step, IEnumerable<CheckPass> before, int pass, TestsHalf tests)
     {
-        HashSet<string> told = [.. history.Passes.SkipLast(1).SelectMany(earlier => earlier.Tests.FailingOnBase).Select(failure => failure.Test)];
-        List<BaseFailure> found = [.. pass.Tests.FailingOnBase.Where(failure => !told.Contains(failure.Test))];
+        HashSet<string> told = [.. before.SelectMany(earlier => earlier.Tests.FailingOnBase).Select(failure => failure.Test)];
+        List<BaseFailure> found = [.. tests.FailingOnBase.Where(failure => !told.Contains(failure.Test))];
 
         if (found.Count > 0)
         {
             TellLead(step, string.Join(Environment.NewLine,
             [
-                $"A defect for the project, found by the tests of {step.Title}, pass {pass.Pass}. These fail on the primary too "
-                + $"(commit {pass.Tests.BaseCommit}), so they do not count against the step:",
+                $"A defect for the project, found by the tests of {step.Title}, pass {pass}. These fail on the primary too "
+                + $"(commit {tests.BaseCommit}), so they do not count against the step:",
                 .. found.Select(failure => $"- {failure.Test}: {failure.Error}"),
             ]));
         }

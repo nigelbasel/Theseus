@@ -64,7 +64,7 @@ public sealed class StepChecks
     /// <summary>Why a step's work is over, or null while it goes on. Called off the window's thread. Unset, no step's is.</summary>
     public Func<CheckStepFacts, FinishedStep?>? FinishedOf { get; set; }
 
-    /// <summary>Whether a step's Review or Tests card is running, starting or queued, by the building card's key and the role. On the window's thread.</summary>
+    /// <summary>Whether a step's Review or Tests card, or for no role its building card, is running, starting or queued, by the building card's key. On the window's thread.</summary>
     public Func<string, WorkstreamRole, bool>? IsBeingChecked { get; set; }
 
     /// <summary>Whether a step's work was over when it was last looked at, so nothing is asked of the owner about its checks. From any thread.</summary>
@@ -88,6 +88,14 @@ public sealed class StepChecks
         }
 
         CheckHistory before = _records.Of(step.RecordsFolder).Read();
+
+        if (before.IsUntold)
+        {
+            await ActOnFinishedPass(step);
+
+            return;
+        }
+
         bool newPass = !before.IsUnderway && !(onlyIfNeverChecked && before.HasAny);
 
         if (newPass || (before.IsUnderway && !_scratch.Exists(builder)))
@@ -104,17 +112,26 @@ public sealed class StepChecks
     /// <summary>Both halves of a pass are in: the building card is told to finish, what to fix, or is paused, in the background.</summary>
     public Task PassFinished(string builder) => Background(builder, async () =>
     {
-        await Shown("Removing a scratch worktree…", () => _scratch.Remove(builder));
-
         if (_stepOf(builder) is not { } step)
         {
-            return;
+            await RemoveScratch(builder);
         }
+        else if (_records.Of(step.RecordsFolder).Read().IsUntold)
+        {
+            await ActOnFinishedPass(step);
+        }
+    }, removeScratchOnFailure: true);
 
+    // The step hears the result first, so a scratch worktree that cannot be removed never keeps it from being told.
+    private async Task ActOnFinishedPass(CheckStepFacts step)
+    {
         FinishedStep? finished = FinishedOf?.Invoke(step);
         CheckHistory history = await _window.Run(() => new StepCheckEnd(_cards, _records.Of).Run(step, finished));
-        _log.Did(builder, $"pass {history.Passes.Count} is in: {history.Summary}");
-    }, removeScratchOnFailure: false);
+        _log.Did(step.Builder, $"pass {history.Passes.Count} is in: {history.Summary}");
+        await RemoveScratch(step.Builder);
+    }
+
+    private Task RemoveScratch(string builder) => Shown("Removing a scratch worktree…", () => RemoveScratchQuietly(builder));
 
     /// <summary>
     /// Closes the checks of a step whose work is over, when nothing will settle them, so the owner is not asked about them.
@@ -122,10 +139,18 @@ public sealed class StepChecks
     /// </summary>
     public Task CloseIfFinished(string builder) => Background(builder, async () =>
     {
+        if (_stepOf(builder) is { } told && _records.Of(told.RecordsFolder).Read().IsUntold)
+        {
+            await ActOnFinishedPass(told);
+        }
+
         if (_stepOf(builder) is not { } step || _records.Of(step.RecordsFolder).Read() is not { HasAny: true, IsConverged: false, ClosedBecause: null }
             || FinishedOf?.Invoke(step) is not { } finished)
         {
-            _finished.TryRemove(builder, out _);
+            if (_finished.TryRemove(builder, out _))
+            {
+                await ReadBoardAgain();
+            }
 
             return;
         }
@@ -136,20 +161,22 @@ public sealed class StepChecks
 
         if (closed || isNews)
         {
-            await _window.Run(() =>
-            {
-                _refreshes.Request();
-
-                return true;
-            });
+            await ReadBoardAgain();
         }
 
         if (closed)
         {
             _log.Did(builder, $"closed before they settled, since {finished.Why}");
-            await Shown("Removing a scratch worktree…", () => _scratch.Remove(builder));
+            await RemoveScratch(builder);
         }
     }, removeScratchOnFailure: false);
+
+    private Task ReadBoardAgain() => _window.Run(() =>
+    {
+        _refreshes.Request();
+
+        return true;
+    });
 
     /// <summary>Closes the checks of each step given whose work is over, one at a time; does nothing while an earlier look runs.</summary>
     public async Task CloseFinished(IReadOnlyList<string> builders)

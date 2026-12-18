@@ -40,6 +40,7 @@ public sealed class StepCheckRecords
             {
                 LetRunOnAfter = current?.LetRunOnAfter ?? 0,
                 ClosedBecause = current?.Closed,
+                IsUntold = current?.IsUntold == true,
                 Unfinished = current is { Closed: not null } closed ? closed : null,
             };
         }
@@ -103,6 +104,18 @@ public sealed class StepCheckRecords
         }
     }
 
+    /// <summary>The last finished pass has been acted on.</summary>
+    public void Told()
+    {
+        lock (_gate)
+        {
+            if (_current.Load() is { IsUntold: true } current)
+            {
+                _current.Save(current with { IsUntold = false });
+            }
+        }
+    }
+
     /// <summary>Closes checks that have not settled, since the step's work is over: none is under way until a pass is begun again. A half already in is kept.</summary>
     public void Close(string why)
     {
@@ -144,7 +157,7 @@ public sealed class StepCheckRecords
             }
 
             _passes.Append(finished);
-            _current.Save(new PassInProgress(0));
+            _current.Save(new PassInProgress(0) { IsUntold = true });
 
             return finished;
         }

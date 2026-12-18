@@ -119,7 +119,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             Busy = shell.BusyLine.Begin,
             FinishedOf = new FinishedSteps(git, key => snapshots.Current.Card(key), () => provider.GetRequiredService<LinkBook>().All,
                 shell.LastHandedWorkUtc).Of,
-            IsBeingChecked = (builder, role) => shell.Board.Everything.Any(card => card.Role == role
+            IsBeingChecked = (builder, role) => role == WorkstreamRole.None ? shell.Started(builder) : shell.Board.Everything.Any(card => card.Role == role
                 && string.Equals(card.ChecksFor, builder, StringComparison.OrdinalIgnoreCase) && shell.Started(card.Key)),
         };
         shell.IsWorkOver = checks.IsFinished;
