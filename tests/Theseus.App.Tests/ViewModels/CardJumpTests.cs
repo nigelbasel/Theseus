@@ -139,6 +139,30 @@ public class CardJumpTests
     }
 
     [Test]
+    public void WhileTheArchiveIsShown_AProjectsCard_IsStillFoundInItsProject_WhichStaysOpen()
+    {
+        Shell.Board.ShowArchived = true;
+        Shell.OpenProject(Project);
+
+        new CardJump(Shell).To("step");
+
+        Assert.That(Shell.ProjectView?.Name, Is.EqualTo(Project));
+        Assert.That(SelectedBox?.Piece.CardKey, Is.EqualTo("step"));
+    }
+
+    [Test]
+    public void AnArchivedProjectCard_IsShownInItsProject_WithoutLeavingTheBoardOnItsArchive()
+    {
+        Shell.Board.SetArchived(Shell.Board.Card("step")!, archived: true);
+
+        new CardJump(Shell).To("step");
+
+        Assert.That(Shell.ProjectView?.Name, Is.EqualTo(Project));
+        Assert.That(SelectedBox?.Piece.CardKey, Is.EqualTo("step"));
+        Assert.That(Shell.Board.ShowArchived, Is.False);
+    }
+
+    [Test]
     public void ACardNoLongerOnTheBoard_IsSaid()
     {
         new CardJump(Shell).To("gone");

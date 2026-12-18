@@ -7,35 +7,28 @@ internal sealed class CardJump(ShellViewModel shell)
     /// <summary>Goes to a card, lifting whatever filter hides it.</summary>
     public void To(string key)
     {
-        if (shell.Board.Stored(key) is { } stored && stored.IsArchived != shell.Board.ShowArchived)
-        {
-            shell.Board.ShowArchived = stored.IsArchived;
-        }
+        string? project = shell.MemberOf(key)?.Project ?? shell.Board.Stored(key)?.Project;
 
-        if (shell.Board.Card(key) is not { } card)
+        if (project is not null && shell.ProjectReadingOf(project) is { IsReadable: true })
         {
-            shell.Warn($"{key} is no longer on the board.");
-        }
-        else if (card.Workstream.Project is { } project && shell.ProjectReadingOf(project) is { IsReadable: true })
-        {
-            ToBox(card, project);
+            ToBox(key, project);
         }
         else
         {
-            ToCardOnBoard(card);
+            ToCardOnBoard(key);
         }
     }
 
-    private void ToBox(WorkstreamCardViewModel card, string project)
+    private void ToBox(string key, string project)
     {
         if (!IsOpen(project))
         {
             shell.OpenProject(project);
         }
 
-        if (!IsOpen(project) || shell.ProjectView!.BoxOf(card.Key) is not { } box)
+        if (!IsOpen(project) || shell.ProjectView!.BoxOf(key) is not { } box)
         {
-            card.PropertiesCommand?.Execute(null);
+            OpenProperties(key, project);
 
             return;
         }
@@ -46,19 +39,44 @@ internal sealed class CardJump(ShellViewModel shell)
             shell.Board.Search.Clear();
         }
 
-        shell.ProjectView.GoToCard(card.Key);
+        shell.ProjectView.GoToCard(key);
     }
 
-    private void ToCardOnBoard(WorkstreamCardViewModel card)
+    private void OpenProperties(string key, string project)
     {
+        if (shell.Board.Card(key)?.PropertiesCommand is { } properties)
+        {
+            properties.Execute(null);
+        }
+        else
+        {
+            shell.Warn($"{shell.Board.Stored(key)?.Title ?? key} has no box in {project}.");
+        }
+    }
+
+    // The archive is a saved setting that stops steps hearing their checks' results, so it changes only where it is seen to.
+    private void ToCardOnBoard(string key)
+    {
+        if (shell.Board.Stored(key) is not { } stored)
+        {
+            shell.Warn($"{key} is no longer on the board.");
+
+            return;
+        }
+
         if (shell.IsProjectViewShown)
         {
             shell.CloseProject();
         }
 
-        shell.Board.Select(card);
-        shell.Board.ClickSelect(card, toggle: false, extend: false);
-        shell.Reveal(card);
+        shell.Board.ShowArchived = stored.IsArchived;
+
+        if (shell.Board.Card(key) is { } card)
+        {
+            shell.Board.Select(card);
+            shell.Board.ClickSelect(card, toggle: false, extend: false);
+            shell.Reveal(card);
+        }
     }
 
     private bool IsOpen(string project) => string.Equals(shell.ProjectView?.Name, project, StringComparison.OrdinalIgnoreCase);
