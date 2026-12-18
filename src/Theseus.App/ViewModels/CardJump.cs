@@ -7,7 +7,7 @@ internal sealed class CardJump(ShellViewModel shell)
     /// <summary>Goes to a card, lifting whatever filter hides it.</summary>
     public void To(string key)
     {
-        string? project = shell.MemberOf(key)?.Project ?? shell.Board.Stored(key)?.Project;
+        string? project = shell.ProjectOf(key);
 
         if (project is not null && shell.ProjectReadingOf(project) is { IsReadable: true })
         {
@@ -26,21 +26,25 @@ internal sealed class CardJump(ShellViewModel shell)
             shell.OpenProject(project);
         }
 
-        if (!IsOpen(project) || shell.ProjectView!.BoxOf(key) is not { } box)
+        if (shell.ProjectView is not { } view || !IsOpen(project) || BoxOf(key, view) is not { } box)
         {
             OpenProperties(key, project);
 
             return;
         }
 
-        if (!box.IsShown && shell.ProjectView.HiddenText.Length > 0)
+        if (!box.IsShown && view.HiddenText.Length > 0)
         {
             shell.Board.ShowsActiveOnly = false;
             shell.Board.Search.Clear();
         }
 
-        shell.ProjectView.GoToCard(key);
+        view.GoToCard(box.Piece.CardKey);
     }
+
+    // While the board shows its archive a step's box does not know its check cards, so the step they check is looked for.
+    private PieceNodeViewModel? BoxOf(string key, ProjectViewModel view) =>
+        view.BoxOf(key) ?? (shell.Board.Stored(key)?.ChecksFor is { } step ? view.BoxOf(step) : null);
 
     private void OpenProperties(string key, string project)
     {

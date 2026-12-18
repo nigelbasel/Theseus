@@ -1,4 +1,5 @@
 using Theseus.App.ViewModels;
+using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Projects;
 using Theseus.Tests.Projects;
@@ -160,6 +161,25 @@ public class CardJumpTests
         Assert.That(Shell.ProjectView?.Name, Is.EqualTo(Project));
         Assert.That(SelectedBox?.Piece.CardKey, Is.EqualTo("step"));
         Assert.That(Shell.Board.ShowArchived, Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ACheckCard_IsFoundAtTheStepItChecks(bool isArchiveShown)
+    {
+        _fixture.Card("tests-of-step");
+        Shell.Board.Refresh();
+        WorkstreamCardViewModel card = Shell.Board.Card("tests-of-step")!;
+        card.Workstream = card.Workstream with { Role = WorkstreamRole.Tester, ChecksFor = "step" };
+        Shell.Board.Persist(card);
+        Shell.Refresh();
+        _fixture.Dispatcher.RunAll();
+        Shell.Board.ShowArchived = isArchiveShown;
+
+        new CardJump(Shell).To("tests-of-step");
+
+        Assert.That(Shell.ProjectView?.Name, Is.EqualTo(Project));
+        Assert.That(SelectedBox?.Piece.CardKey, Is.EqualTo("step"));
     }
 
     [Test]

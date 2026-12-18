@@ -1283,10 +1283,7 @@ public sealed partial class ShellViewModel
         _projectsShown.LayOut(() => WireProjectBoard(readings, memberOf, _projectReads.HasLanded && _projectReads.Members.ByCard.Count > 0, read));
     }
 
-    /// <summary>
-    /// A card's current piece of work, as the project files last read say, for the hand-over a link records (1.1f D15).
-    /// Read from any thread: the members are replaced whole, never changed in place.
-    /// </summary>
+    // Read from any thread: the members are replaced whole, never changed in place.
     public string? CurrentPieceOf(string cardKey) => _projectReads.Members.Of(cardKey)?.Slug;
 
     /// <summary>A card's project and current piece, as the project files last read say; null when no project names it.</summary>
@@ -1301,13 +1298,16 @@ public sealed partial class ShellViewModel
     /// <summary>What sessions said about their stages through now_at (1.1f E24); none until the app sets it.</summary>
     public StageReports StageReports { get; set; } = StageReports.None;
 
-    /// <summary>
-    /// Sets each card's project and slug from the members. A verifier no table names takes its subject's, its subject
-    /// being the card it reports back to (1.1c plan, departure 1). Only a card whose place changed is touched.
-    /// </summary>
+    /// <summary>The project a card is in, a check card's being that of the step it checks, whether or not the board shows it; null for none.</summary>
+    public string? ProjectOf(string cardKey) => PlacesIn(_projectReads.Members).Of(cardKey, Board.Stored(cardKey)?.Role ?? WorkstreamRole.None)?.Project;
+
+    private CardPlaces PlacesIn(ProjectMembers members) =>
+        new(members, Chains?.AllLinks ?? [], key => (Board.Card(key)?.Workstream ?? Board.Stored(key))?.ChecksFor);
+
+    // Sets each card's project and slug from the members; only a card whose place changed is touched.
     private Func<WorkstreamCardViewModel, ProjectMember?> ApplyMembership(ProjectMembers members)
     {
-        CardPlaces places = new CardPlaces(members, Chains?.AllLinks ?? [], key => Board.Card(key)?.Workstream.ChecksFor);
+        CardPlaces places = PlacesIn(members);
 
         ProjectMember? MemberOf(WorkstreamCardViewModel card) => places.Of(card.Key, card.Workstream.Role);
 
