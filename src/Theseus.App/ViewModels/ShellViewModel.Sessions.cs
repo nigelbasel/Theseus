@@ -611,7 +611,7 @@ public sealed partial class ShellViewModel
         StopStep step = _stopQueue[0];
         _stopQueue.RemoveAt(0);
 
-        if (!ClipboardText.TryCopy(step.Text))
+        if (!ClipboardText.Desktop.TryCopy(step.Text))
         {
             Fail("The stop request could not be put on the clipboard. The log has the reason.");
 

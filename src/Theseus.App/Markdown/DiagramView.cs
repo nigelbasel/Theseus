@@ -91,7 +91,7 @@ public sealed class DiagramView : StackPanel
 
     private void Copy()
     {
-        if (!ClipboardText.TryCopy(Text))
+        if (!ClipboardText.Desktop.TryCopy(Text))
         {
             new NotCopied(this).Say();
         }

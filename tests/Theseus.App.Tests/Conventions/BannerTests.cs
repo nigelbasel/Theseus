@@ -101,7 +101,7 @@ public class BannerTests
         Border banner = Banner(out _, "Theseus 1.4.2 is available.");
         Button copy = (Button)((DockPanel)banner.Child).Children[0];
         Window window = SelectableTextTests.Host(banner, SelectableTextTests.Shared(), null);
-        copy.SetValue(Theseus.App.Controls.Banner.ClipboardProperty, (Func<string, bool>)(_ => false));
+        copy.SetValue(Theseus.App.Controls.Banner.ClipboardProperty, (Func<string, bool>)Copying.ClipboardTextTests.Held().TryCopy);
 
         try
         {

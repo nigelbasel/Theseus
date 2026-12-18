@@ -100,7 +100,7 @@ public sealed class PaneSelection
 
         PlainTextCopy copied = Copied();
 
-        if (ClipboardText.TryCopy(copied.Text))
+        if (ClipboardText.Desktop.TryCopy(copied.Text))
         {
             UIElementAutomationPeer.CreatePeerForElement(_pane)?.RaiseNotificationEvent(AutomationNotificationKind.ActionCompleted,
                 AutomationNotificationProcessing.ImportantMostRecent,

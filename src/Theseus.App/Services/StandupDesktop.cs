@@ -11,7 +11,7 @@ namespace Theseus.App.Services;
 public static class StandupDesktop
 {
     /// <summary>The actions.</summary>
-    public static StandupActions Actions { get; } = new(ClipboardText.TryCopy, Choose, Write, Reveal, Open);
+    public static StandupActions Actions { get; } = new(ClipboardText.Desktop.TryCopy, Choose, Write, Reveal, Open);
 
     private static string? Choose(string suggested)
     {
