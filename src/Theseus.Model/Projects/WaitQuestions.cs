@@ -67,10 +67,12 @@ public static class WaitQuestions
                 new("Let it run again", item.AndStart ? "It starts again now." : "It can be started again from its card.", WaitAnswerAction.LetItRun),
                 new("Leave it paused", "It stays paused, and this question is not asked again unless it is paused again.", WaitAnswerAction.LeavePaused),
             ]),
-            WaitKind.ChecksStuck => new WaitQuestion($"Review and tests of {work} went round five times without settling. Let it try again?", why,
+            WaitKind.ChecksStuck => new WaitQuestion($"Review and tests of {work} did not settle. What should happen next?", why,
             [
-                new("Let it run again", "Your pause is lifted and it starts, to fix what the review found and go round again.", WaitAnswerAction.LetItRun),
-                new("Open its card", "Its card shows every pass, what each found and what was fixed.", WaitAnswerAction.OpenCard),
+                new("Run review and tests again", "Its pause ends and another pass starts now, on the work as it is committed.", WaitAnswerAction.RunChecksAgain),
+                new("Accept as it stands…", "You give a reason. Its review and tests close, and it goes on to merge and report.", WaitAnswerAction.AcceptAsItStands),
+                new("Send back with a note…", "You say what to do. Its pause ends and it starts on your note.", WaitAnswerAction.SendBack),
+                new("Stop the card", "It stays stopped until you start it, and this question goes.", WaitAnswerAction.StopCard),
             ]),
             WaitKind.ChecksStalled => new WaitQuestion($"Review and tests of {work} could not start. Start them again?", why,
             [

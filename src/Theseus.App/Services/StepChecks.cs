@@ -31,6 +31,7 @@ public sealed class StepChecks
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _turns = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, bool> _finished = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, int> _failedTells = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, int> _commitsSince = new(StringComparer.OrdinalIgnoreCase);
     private int _isLooking;
 
     /// <summary>Creates the checks.</summary>
@@ -76,6 +77,12 @@ public sealed class StepChecks
     /// nothing closed until it shows them again. On the window's thread. Unset, it never does.
     /// </summary>
     public Func<bool>? IsArchiveShown { get; set; }
+
+    /// <summary>How many commits a step's worktree has had since a commit, by the building card's key, or null when not known. Called off the window's thread. Unset, none is known.</summary>
+    public Func<string, string, int?>? CommitsSinceOf { get; set; }
+
+    /// <summary>How many commits a step that gave up had had since its last pass when it was last looked at, or null. From any thread.</summary>
+    public int? CommitsSinceLastPass(string builder) => _commitsSince.TryGetValue(builder, out int count) ? count : null;
 
     /// <summary>Whether a step's work was over when it was last looked at, so nothing is asked of the owner about its checks. From any thread.</summary>
     public bool IsFinished(string builder) => _finished.ContainsKey(builder);
@@ -147,6 +154,11 @@ public sealed class StepChecks
             return;
         }
 
+        if (LookForCommits(step.Builder, step))
+        {
+            await ReadBoardAgain();
+        }
+
         _log.Did(step.Builder, $"pass {history.Passes.Count} is in: {history.Summary}");
         await RemoveScratch(step.Builder);
     }
@@ -194,8 +206,15 @@ public sealed class StepChecks
             return;
         }
 
+        bool hasNewCount = LookForCommits(builder, step);
+
         if (!isUnsettled || FinishedOf?.Invoke(step!) is not { } finished)
         {
+            if (hasNewCount)
+            {
+                await ReadBoardAgain();
+            }
+
             if (_finished.TryRemove(builder, out _))
             {
                 await ReadBoardAgain();
@@ -220,6 +239,25 @@ public sealed class StepChecks
             await RemoveScratch(builder);
         }
     }, removeScratchOnFailure: false);
+
+    private bool LookForCommits(string builder, CheckStepFacts? step)
+    {
+        int? before = CommitsSinceLastPass(builder);
+        int? now = step is not null && _records.Of(step.RecordsFolder).Read() is { HasGivenUp: true } history
+            ? CommitsSinceOf?.Invoke(builder, history.Passes[^1].Commit)
+            : null;
+
+        if (now is { } count)
+        {
+            _commitsSince[builder] = count;
+        }
+        else
+        {
+            _commitsSince.TryRemove(builder, out _);
+        }
+
+        return now != before;
+    }
 
     private Task ReadBoardAgain() => _window.Run(() =>
     {

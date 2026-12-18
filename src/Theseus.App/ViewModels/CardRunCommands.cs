@@ -182,6 +182,19 @@ public sealed class CardRunCommands
         _runner.Started([key]);
     }
 
+    /// <summary>Stops a card, running or not, until the owner starts it.</summary>
+    public void StopUntilStarted(WorkstreamCardViewModel card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+
+        Remember([card.Key]);
+
+        if (card.IsLive)
+        {
+            _stop([card.Key]);
+        }
+    }
+
     private void MarkStoppedByOwner(IReadOnlyList<WorkstreamCardViewModel> cards)
     {
         List<string> caught = cards.Where(card => card.IsLive && ProjectCardGuard.Question([card], _projects(), "Stop") is not null)
@@ -190,12 +203,17 @@ public sealed class CardRunCommands
 
         if (caught.Count > 0)
         {
-            TheseusSettings settings = _settings.Read();
-            _settings.Write(settings with
-            {
-                CardsStoppedByOwner = [.. settings.CardsStoppedByOwner.Union(caught, StringComparer.OrdinalIgnoreCase)],
-            });
+            Remember(caught);
         }
+    }
+
+    private void Remember(IReadOnlyList<string> stopped)
+    {
+        TheseusSettings settings = _settings.Read();
+        _settings.Write(settings with
+        {
+            CardsStoppedByOwner = [.. settings.CardsStoppedByOwner.Union(stopped, StringComparer.OrdinalIgnoreCase)],
+        });
     }
 
     private static HashSet<string> Covered(IReadOnlyList<ProjectCardViewModel> projects) =>

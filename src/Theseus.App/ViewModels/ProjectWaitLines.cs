@@ -130,12 +130,14 @@ public sealed class ProjectWaitLines
                 Run(ProjectCommand.OpenReport, () => _actions.OpenReport(link.Id, report.AtUtc, report.Document)),
             (WaitAnswerAction.ReadAndDecide, WaitKind.ConfirmReport or WaitKind.Proposal) when card is not null =>
                 Run(ProjectCommand.OpenLinks, () => _actions.OpenLinks(card)),
-            (WaitAnswerAction.LetItRun, WaitKind.ChecksStuck) when card is not null && _actions.WhyNot(ProjectCommand.UnpauseAndStart) is null =>
-                new Command(_ =>
-                {
-                    _actions.LetChecksRunOn(card);
-                    _actions.UnpauseAndStart(card);
-                }),
+            (WaitAnswerAction.RunChecksAgain, _) when card is not null => _actions.ChecksHoldOnceLifted(card) is { } hold
+                ? new UnavailableCommand(hold)
+                : Run(ProjectCommand.SettleChecks, () => _actions.RunChecksAgain(card)),
+            (WaitAnswerAction.AcceptAsItStands, _) when card is not null => Run(ProjectCommand.SettleChecks, () =>
+                WithWords("Why accept it as it stands?", question.Question, reason => _actions.AcceptAsItStands(card, reason))),
+            (WaitAnswerAction.SendBack, _) when card is not null => Run(ProjectCommand.SettleChecks, () =>
+                WithWords("What should it do?", question.Question, note => _actions.SendBack(card, note))),
+            (WaitAnswerAction.StopCard, _) when card is not null => Run(ProjectCommand.SettleChecks, () => _actions.StopStuckCard(card)),
             (WaitAnswerAction.StartChecksAgain, _) when card is not null => _actions.ChecksHold(card) is { } hold
                 ? new UnavailableCommand(hold)
                 : Run(ProjectCommand.StartChecksAgain, () => _actions.StartChecksAgain(card)),
@@ -163,6 +165,15 @@ public sealed class ProjectWaitLines
             }),
             _ => null,
         };
+    }
+
+    // Nothing happens without words: he cancelled, or left it empty.
+    private void WithWords(string title, string about, Action<string> act)
+    {
+        if (_edits?.AskText?.Invoke(title, about, string.Empty) is { } words && !string.IsNullOrWhiteSpace(words))
+        {
+            act(words);
+        }
     }
 
     // A command this host cannot run still shows, disabled, saying why.

@@ -119,16 +119,21 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             Busy = shell.BusyLine.Begin,
             FinishedOf = new FinishedSteps(git, key => snapshots.Current.Card(key), () => provider.GetRequiredService<LinkBook>().All,
                 shell.LastHandedWorkUtc).Of,
+            CommitsSinceOf = new CommitsSinceCheck(git, key => snapshots.Current.Card(key)?.Workstream is { } builder ? scratchWorktrees.SourceOf(builder) : null).Of,
             IsArchiveShown = () => shell.Board.ShowArchived || snapshots.Current.ShowsArchive,
             IsBeingChecked = (builder, role) => role == WorkstreamRole.None ? shell.Started(builder) : shell.Board.Everything.Any(card => card.Role == role
                 && string.Equals(card.ChecksFor, builder, StringComparison.OrdinalIgnoreCase) && shell.Started(card.Key)),
         };
         shell.IsWorkOver = checks.IsFinished;
+        shell.CommitsSinceChecked = checks.CommitsSinceLastPass;
         startup.FinishedSteps = new Timer(_ => _ = checks.CloseFinished([.. snapshots.Current.Cards.Select(card => card.Key)]), null,
             TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         shell.StalledChecks = new StalledChecks(key => _ = checks.Asked(key, onlyIfNeverChecked: false), shell.ChecksHoldOf,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null, shell.CheckRecords,
             shell.Board.Card, shell, shell.Refresh);
+        shell.StuckChecks = new StuckChecks(key => shell.Board.Card(key) is { } card ? shell.CheckStepOf(card.Workstream) : null, shell.CheckRecords,
+            shell.CheckCards.LiftPause, key => _ = checks.Asked(key, onlyIfNeverChecked: false), shell.Deliver, shell.StopUntilStarted, shell,
+            shell.Say);
         Theseus.Infrastructure.Platform.Git.ScratchWorktree insideTheDataFolder = new Theseus.Infrastructure.Platform.Git.ScratchWorktree(git,
             new Theseus.Model.Launching.ScratchFolders(Path.Combine(startup.DataDirectory, "scratch")));
         startup.WhenInteractive.Add(() => _ = checks.RemoveEndedScratch(insideTheDataFolder));

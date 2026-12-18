@@ -41,6 +41,12 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     /// <summary>Start again and Clear the pass on a step whose review and tests are stalled. Set by the app.</summary>
     public StalledChecks? StalledChecks { get; set; }
 
+    /// <summary>The owner's ways out of review and tests that did not settle. Set by the app.</summary>
+    public StuckChecks? StuckChecks { get; set; }
+
+    /// <summary>How many commits a step has had since its last pass, by its card's key, or null when not known; set by the app.</summary>
+    public Func<string, int?> CommitsSinceChecked { get; set; } = _ => null;
+
     /// <summary>Whether a step's work is over, by its card's key, so its checks ask nothing of the owner; set by the app.</summary>
     public Func<string, bool> IsWorkOver { get; set; } = _ => false;
 
@@ -133,19 +139,12 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
                                                && string.Equals(link.From, verifier, StringComparison.OrdinalIgnoreCase))
             .OrderBy(link => link.CreatedUtc).LastOrDefault()?.To;
 
-    /// <summary>"Let it run again" on a card the owner paused that Theseus made: unpaused and started.</summary>
-    public void UnpauseAndStart(string cardKey)
+    /// <summary>Stops a card, running or not, until the owner starts it.</summary>
+    public void StopUntilStarted(string cardKey)
     {
-        if (Board.Card(cardKey) is not { } card)
+        if (Board.Card(cardKey) is { } card)
         {
-            return;
-        }
-
-        PauseAll([card], pause: false);
-
-        if (Board.Card(cardKey) is { IsLive: false } unpaused)
-        {
-            StartMany([unpaused.Workstream], trigger: "LetItRunAgain");
+            RunCommands.StopUntilStarted(card);
         }
     }
 

@@ -229,6 +229,29 @@ public class StepChecksTests
         Assert.That(_book.Of(_records).Read().ClosedBecause, Is.EqualTo("it has reported back"));
     }
 
+    [Test]
+    public void AStepThatGaveUp_HasItsCommitsSinceCounted_AndTheBoardIsReadAgainOnlyWhenTheyChange()
+    {
+        for (int pass = 1; pass <= CheckHistory.PassLimit; pass++)
+        {
+            FinishAPass();
+        }
+
+        int commits = 0;
+        StepChecks checks = Checks(new TellingCards());
+        checks.CommitsSinceOf = (_, commit) => commit == "abc" ? commits : null;
+
+        checks.PassFinished("builder").Wait();
+        Assert.That((checks.CommitsSinceLastPass("builder"), _refreshes), Is.EqualTo(((int?)0, 1)));
+
+        checks.CloseIfFinished("builder").Wait();
+        Assert.That(_refreshes, Is.EqualTo(1));
+
+        commits = 2;
+        checks.CloseIfFinished("builder").Wait();
+        Assert.That((checks.CommitsSinceLastPass("builder"), _refreshes), Is.EqualTo(((int?)2, 2)));
+    }
+
     private void FinishAPass()
     {
         StepCheckRecords records = _book.Of(_records);

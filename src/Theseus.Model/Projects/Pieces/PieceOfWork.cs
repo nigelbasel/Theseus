@@ -116,8 +116,9 @@ public sealed record PieceOfWork(
         }
     }
 
-    /// <summary>Whether its checks gave up and ask the owner what to do: not once its work is over.</summary>
-    public bool AsksAboutStuckChecks => Checks.HasGivenUp && Card?.IsWorkOver != true;
+    /// <summary>Whether its checks hold its card paused and ask the owner what to do: not once its work is over.</summary>
+    public bool AsksAboutStuckChecks => IsCurrentPiece && Card is { IsPausedByChecks: true, IsWorkOver: false }
+                                        && Checks is { HasAny: true, IsUnderway: false, IsConverged: false, ClosedBecause: null };
 
     private string? IdleHalf(WorkstreamRole role, string name) =>
         CheckCards.FirstOrDefault(card => card.Role == role && !card.IsArchived) is not { } card ? $"its {name} card was never made"

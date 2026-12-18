@@ -65,7 +65,6 @@ internal sealed class ProjectViews
         AnswerStartRequest = (id, allow) => Ran.Add($"AnswerStartRequest:{id}:{allow}"),
         AnswerQuestion = (key, answer) => Ran.Add($"AnswerQuestion:{key}:{answer ?? "(own words)"}"),
         LeavePaused = (key, at) => Ran.Add($"LeavePaused:{key}:{at:O}"),
-        UnpauseAndStart = key => Ran.Add($"UnpauseAndStart:{key}"),
         OpenCard = key => Ran.Add($"OpenCard:{key}"),
         ResetBreaker = key => Ran.Add($"ResetBreaker:{key}"),
         ResetBreakerAndStart = key => Ran.Add($"ResetBreakerAndStart:{key}"),

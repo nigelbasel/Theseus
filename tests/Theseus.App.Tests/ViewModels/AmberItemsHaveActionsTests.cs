@@ -1,4 +1,3 @@
-using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Projects;
 using Theseus.Tests.Projects;
@@ -14,7 +13,6 @@ namespace Theseus.Tests.ViewModels;
 [Apartment(ApartmentState.STA)]
 public class AmberItemsHaveActionsTests
 {
-    private static readonly DateTimeOffset Nine = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
     private TestProjectsFolder _folder = null!;
     private ProjectViews _views = null!;
 
@@ -70,58 +68,6 @@ public class AmberItemsHaveActionsTests
 
         Assert.That(line.Answers.Select(answer => answer.Label), Is.EqualTo(new[] { "Show its work" }));
         Assert.That(view.Waits, Has.Count.EqualTo(view.Overview.Waits.Count), "the band counts what the board and the sentence count");
-    }
-
-    [Test]
-    public void LetItRunAgain_OnChecksThatDidNotSettle_LiftsThePause_AndLeavesTheNextPassToTheBuilder()
-    {
-        string folder = Directory.CreateTempSubdirectory("theseus-let-it-run-").FullName;
-
-        try
-        {
-            StepCheckRecordBook books = new StepCheckRecordBook();
-            StepCheckRecords records = books.Of(folder);
-
-            for (int pass = 1; pass <= CheckHistory.PassLimit; pass++)
-            {
-                records.Begin();
-                records.Review(new ReviewHalf("review", "abc1234", [new CheckFinding($"{pass}.1", FindingKind.Naming, "Rename it.")], [], "", Nine));
-                records.Tests(new TestsHalf("tests", "abc1234", 10, 0, string.Empty, [], Nine));
-            }
-
-            List<string> asked = [];
-            CheckStepFacts step = new("a-build", "A build", "a-build", folder, "nigel/theseus", string.Empty, Nine);
-            ProjectCommands actions = _views.Actions with
-            {
-                StalledChecks = new StalledChecks(asked.Add, _ => null, _ => step, books, _ => null, new SaidChecks(), () => { }),
-            };
-            ProjectViewModel view = _views.BuildYourMarket(actions: actions, otherWaits: pieces =>
-                [new WaitItem(WaitKind.ChecksStuck, "Did not settle.", [pieces.First(piece => piece.IsCurrentPiece).Name]) { Subject = "A build", CardKey = "a-build" }]);
-
-            view.Waits.Single(wait => wait.Item.Kind == WaitKind.ChecksStuck).Answers.Single(answer => answer.Label == "Let it run again").Command.Execute(null);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(_views.Ran, Is.EqualTo(new[] { "UnpauseAndStart:a-build" }));
-                Assert.That(records.Read().HasGivenUp, Is.False, "the step no longer waits on the owner while the builder fixes");
-                Assert.That(asked, Is.Empty, "no pass starts until the builder asks for one");
-            });
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
-    private sealed class SaidChecks : ICheckLog
-    {
-        public void Did(string builder, string what)
-        {
-        }
-
-        public void Failed(string builder, Exception exception)
-        {
-        }
     }
 
     [Test]

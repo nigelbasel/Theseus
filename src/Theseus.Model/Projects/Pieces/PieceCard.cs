@@ -61,6 +61,12 @@ public sealed record PieceCard(
     /// <summary>The card whose session paused it, or null (1.1e AC 14): a project's Start skips it while it stands.</summary>
     public string? PausedBy { get; init; }
 
+    /// <summary>Whether its review and tests paused it, since they did not settle: while it stands, the owner is asked what to do.</summary>
+    public bool IsPausedByChecks { get; init; }
+
+    /// <summary>How many commits its branch has had since the last pass of its review and tests, or null when that is not known.</summary>
+    public int? CommitsSinceChecked { get; init; }
+
     /// <summary>When the owner granted its project branch rules, for its mark (1.1e AC 12b); null when not granted.</summary>
     public DateTimeOffset? BranchRulesSince { get; init; }
 

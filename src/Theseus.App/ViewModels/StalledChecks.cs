@@ -58,19 +58,6 @@ public sealed class StalledChecks
         _ask(builder);
     }
 
-    /// <summary>Let it run again on a step that gave up: it goes on, and its next pass starts when its building card asks.</summary>
-    public void LetRunOn(string builder)
-    {
-        if (_stepOf(builder) is not { } step)
-        {
-            return;
-        }
-
-        _records.Of(step.RecordsFolder).LetRunOn();
-        _log.Did(builder, "the owner lets its review and tests go on past the limit");
-        _refresh();
-    }
-
     /// <summary>Clear the pass: dropped, with any half it has, so none is under way.</summary>
     public void Clear(string builder)
     {

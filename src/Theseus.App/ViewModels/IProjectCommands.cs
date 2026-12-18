@@ -63,8 +63,6 @@ public interface IProjectCommands
 
     void LeavePaused(string card, DateTimeOffset since);
 
-    void UnpauseAndStart(string card);
-
     void ClearVerifiers(string project);
 
     void ResetBreaker(string card);
@@ -73,7 +71,15 @@ public interface IProjectCommands
 
     void StartChecksAgain(string card);
 
-    void LetChecksRunOn(string card);
+    void RunChecksAgain(string card);
+
+    void AcceptAsItStands(string card, string reason);
+
+    void SendBack(string card, string note);
+
+    void StopStuckCard(string card);
+
+    string? ChecksHoldOnceLifted(string card);
 
     string? ChecksHold(string card);
 

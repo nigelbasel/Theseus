@@ -95,9 +95,6 @@ public sealed record ProjectCommands(
     /// <summary>Leaves a card paused, by key and the time of the pause, so its question is not asked again (1.6b).</summary>
     public Action<string, DateTimeOffset>? LeavePaused { get; init; }
 
-    /// <summary>Lifts the owner's pause on a card Theseus made and starts it, by key (review of 1.6b, finding 3).</summary>
-    public Action<string>? UnpauseAndStart { get; init; }
-
     /// <summary>Clear up verifiers… for a project: stops, archives and rejects the verifier cards that should not be kept.</summary>
     public Action<string>? ClearVerifiers { get; init; }
 
@@ -109,6 +106,12 @@ public sealed record ProjectCommands(
 
     /// <summary>Start again and Clear the pass on a step whose review and tests are stalled, and its box's buttons for them.</summary>
     public StalledChecks? StalledChecks { get; init; }
+
+    /// <summary>The owner's ways out of review and tests that did not settle.</summary>
+    public StuckChecks? StuckChecks { get; init; }
+
+    /// <summary>What would still hold a card's review and tests once the pause they put on it ends, or null.</summary>
+    public Func<string, string?>? ChecksHoldOnceLifted { get; init; }
 
     /// <summary>
     /// Opens another project at a place in it, for a link in a question to a card of the asking card's project when another
@@ -191,8 +194,6 @@ public sealed record ProjectCommands(
 
     void IProjectCommands.LeavePaused(string card, DateTimeOffset since) => LeavePaused?.Invoke(card, since);
 
-    void IProjectCommands.UnpauseAndStart(string card) => UnpauseAndStart?.Invoke(card);
-
     void IProjectCommands.ClearVerifiers(string project) => ClearVerifiers?.Invoke(project);
 
     void IProjectCommands.ResetBreaker(string card) => ResetBreaker?.Invoke(card);
@@ -201,7 +202,15 @@ public sealed record ProjectCommands(
 
     void IProjectCommands.StartChecksAgain(string card) => StalledChecks?.StartAgain(card);
 
-    void IProjectCommands.LetChecksRunOn(string card) => StalledChecks?.LetRunOn(card);
+    void IProjectCommands.RunChecksAgain(string card) => StuckChecks?.RunAgain(card);
+
+    void IProjectCommands.AcceptAsItStands(string card, string reason) => StuckChecks?.Accept(card, reason);
+
+    void IProjectCommands.SendBack(string card, string note) => StuckChecks?.SendBack(card, note);
+
+    void IProjectCommands.StopStuckCard(string card) => StuckChecks?.Stop(card);
+
+    string? IProjectCommands.ChecksHoldOnceLifted(string card) => ChecksHoldOnceLifted?.Invoke(card);
 
     string? IProjectCommands.ChecksHold(string card) => StalledChecks?.HoldOf(card);
 
@@ -253,7 +262,7 @@ public sealed record ProjectCommands(
         ProjectCommand.AnswerStartRequest => AnswerStartRequest is not null,
         ProjectCommand.AnswerQuestion => AnswerQuestion is not null,
         ProjectCommand.LeavePaused => LeavePaused is not null,
-        ProjectCommand.UnpauseAndStart => UnpauseAndStart is not null,
+        ProjectCommand.SettleChecks => StuckChecks is not null,
         ProjectCommand.ClearVerifiers => ClearVerifiers is not null,
         ProjectCommand.ResetBreaker => ResetBreaker is not null,
         ProjectCommand.ResetBreakerAndStart => ResetBreakerAndStart is not null,

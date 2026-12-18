@@ -893,6 +893,15 @@ classDiagram
         +bool GoesOn
         +DateTimeOffset? ReportedUtc
     }
+    class StuckChecks {
+        +RunAgain(builder)
+        +Accept(builder, reason)
+        +SendBack(builder, note)
+        +Stop(builder)
+    }
+    class CommitsSinceCheck {
+        +Of(builder, commit) int?
+    }
     class CheckTools {
         record_review
         record_tests
@@ -911,6 +920,8 @@ classDiagram
     StepChecks --> RefreshBatch
     StepChecks ..> ChecksHold
     StalledChecks ..> ChecksHold
+    StuckChecks --> StepCheckRecords
+    StepChecks ..> CommitsSinceCheck
     StepCheckRecords ..> CheckHistory
     CheckTools --> StepCheckRecords
 ```
@@ -955,10 +966,18 @@ also stalled when a half that has not reported has no card, or a card neither ru
 again and keeps its number, and Clear the pass, which drops it; `StalledChecks` runs both, and gives the step's box
 their buttons and Independent check….
 
-The owner's Let it run again, on a step that gave up, is `StalledChecks.LetRunOn`. It records in `checks-pass.json` how
-many passes the step was let past (`PassInProgress.LetRunOnAfter`), so `CheckHistory.HasGivenUp` stays false until a later
-pass finishes unsettled. It unpauses and starts the builder, and starts no pass: the builder's own request for review
-begins the next one, on its fixed commit.
+A step that gives up is paused by its checks, and that pause is the one fact: `PieceOfWork.AsksAboutStuckChecks`, its
+Verify stage and its "checks stuck" wait all read the card's hold (`PieceCard.IsPausedByChecks`), never the records, so
+however the pause ends, the wait ends with it. `UnsettledChecks` is what the wait says: what was last found, whether it has
+been fixed since, from the commits the worktree has had since the last pass, and what to do. `StepChecks` counts those
+commits (`CommitsSinceCheck`) as the pass ends and at each look.
+
+`StuckChecks` runs the owner's four answers, and each ends the pause. Run review and tests again asks for another pass at
+once; it is off, with the reason, while something else holds the card (`CheckHolds.OnceLifted`). Accept as it stands
+closes the checks with his reason and tells the builder to finish. Send back with a note gives the builder his note.
+Stop the card leaves it stopped until he starts it. Run again and Send back also record in `checks-pass.json` how many
+passes the step was let past (`PassInProgress.LetRunOnAfter`), so `CheckHistory.HasGivenUp` stays false until a later pass
+finishes unsettled.
 
 What keeps Theseus from starting a step's checks is a `ChecksHold`, read by `CheckHolds` from the board, the settings and
 the launcher: its `Reason` names the card or its project in plain words and, where the owner can lift it (the card

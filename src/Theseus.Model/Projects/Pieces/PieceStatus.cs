@@ -102,9 +102,9 @@ public sealed record PieceStatus(StageNodeState State, string Text)
             if (piece.AsksAboutStuckChecks)
             {
                 return new PieceStatus(StageNodeState.Stuck,
-                    $"Stuck: review and tests did not converge after {piece.Checks.Passes.Count} passes. {piece.Checks.Summary}.")
+                    $"Stuck: review and tests did not settle after {piece.Checks.Passes.Count} passes. {piece.Checks.Summary}.")
                 {
-                    WhoActs = $"You: it cannot get past {piece.Checks.Sticking}. Resume it to try again, or change its brief.",
+                    WhoActs = new UnsettledChecks(piece.Checks, piece.Card?.CommitsSinceChecked).Text,
                     WaitsForYou = true,
                 };
             }
@@ -309,6 +309,7 @@ public sealed record PieceStatus(StageNodeState State, string Text)
             WhoActs = piece.Checks.IsUnderway ? "Its Review and Tests cards are checking it; no action needed."
                 : !piece.Checks.HasAny ? "Review and tests start once it is ready; no action needed."
                 : isWorking ? $"{piece.Workstream} is fixing what was found; Theseus starts the next pass when it is ready."
+                : piece.IsCurrentPiece && piece.Card?.ChecksHeld is not null ? "Nobody, until you let it go on."
                 : "Theseus starts the next pass itself; no action needed.",
         };
     }

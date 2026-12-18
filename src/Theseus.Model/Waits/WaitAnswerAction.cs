@@ -22,7 +22,7 @@ public enum WaitAnswerAction
     GoToTerminal,
 
 
-    /// <summary>Lets a card Theseus paused run again: for making no progress, or for review and tests that did not settle.</summary>
+    /// <summary>Lets a card Theseus paused for making no progress run again.</summary>
     LetItRun,
 
     /// <summary>Leaves a card paused, and keeps the wait out of the list until it is paused again.</summary>
@@ -60,4 +60,16 @@ public enum WaitAnswerAction
 
     /// <summary>Drops a step's stalled pass of review and tests, so none is under way and it can be checked another way.</summary>
     ClearChecks,
+
+    /// <summary>Ends the pause of a step whose review and tests did not settle, and starts another pass.</summary>
+    RunChecksAgain,
+
+    /// <summary>Closes the review and tests of a step that did not settle, for the owner's reason, and lets it finish.</summary>
+    AcceptAsItStands,
+
+    /// <summary>Ends the pause of a step whose review and tests did not settle, and gives it the owner's note to work on.</summary>
+    SendBack,
+
+    /// <summary>Stops a step whose review and tests did not settle, until the owner starts it.</summary>
+    StopCard,
 }

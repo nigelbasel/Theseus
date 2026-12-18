@@ -106,9 +106,15 @@ half. The step's box offers both, and **Independent check…** too, while the pa
 When both have recorded a pass, the step is told the result. If the pass found nothing to fix and no test counted against it,
 the step finishes by itself: it merges and reports, and its report carries the checks, for example "Review: 3 passes,
 7 findings, all fixed · Tests: 4,612 run, 0 failed". Otherwise the step is told each finding and failure, fixes them and
-asks for the next pass. After five passes that do not settle, the step is paused and one line in **Waits for you** names
-what it cannot get past, with **Let it run again** and **Open its card**, which
-selects the step's box in its project.
+asks for the next pass. After five passes that do not settle, the step is paused and one line in **Waits for you** says
+what was last found and whether anything has been committed since. Choose one:
+
+- **Run review and tests again** starts another pass now, on the work as it is committed.
+- **Accept as it stands…** asks for your reason, closes the step's review and tests, and tells it to merge and report.
+- **Send back with a note…** gives the step your note and starts it again.
+- **Stop the card** leaves it stopped until you start it.
+
+Resuming the card any other way also answers the question.
 
 The step's box and its card on the projects kanban show the same line, and the **Checks** section of its Properties
 lists every pass: the commit checked, each finding with its kind and whether it was fixed, the tests run and failed,

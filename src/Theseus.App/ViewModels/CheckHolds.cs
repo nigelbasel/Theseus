@@ -16,6 +16,18 @@ public sealed class CheckHolds(BoardViewModel board, TheseusSettings settings, b
     /// <summary>What holds a building card's review and tests now, naming the card or its project, or null when nothing does.</summary>
     public string? Of(string builder) => (Hold(builder) with { CannotLaunch = cannotLaunch() }).Reason;
 
+    /// <summary>What would still hold a building card's review and tests once the pause they put on it ends, or null when nothing would.</summary>
+    public string? OnceLifted(string builder)
+    {
+        ChecksHold hold = Hold(builder);
+
+        return (hold with
+        {
+            CannotLaunch = cannotLaunch(),
+            Card = hold.Card?.PausedBy == BoardCheckCards.Pauser ? hold.Card.Resume() : hold.Card,
+        }).Reason;
+    }
+
     /// <summary>What the owner holds a building card's review and tests by, or null when nothing he chose does.</summary>
     public string? OwnerOf(string builder) => Hold(builder).OwnerHold;
 
