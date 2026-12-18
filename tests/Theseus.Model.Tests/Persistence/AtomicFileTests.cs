@@ -100,8 +100,10 @@ public class AtomicFileTests
         Task saving = Task.Run(() => AtomicFile.WriteAllText(_path, "third"));
 
         // Held open, the file stops the save at its step, so what is on disk now is what a kill there would leave.
-        Assert.That(SpinWait.SpinUntil(() => Directory.GetFiles(_directory, "*.tmp").Any(file => new FileInfo(file).Length > 0), TimeSpan.FromSeconds(2)), Is.True);
-        Thread.Sleep(100);
+        Func<bool> stopped = share == FileShare.None
+            ? () => Directory.GetFiles(_directory, "*.bak.tmp").Any(file => new FileInfo(file).Length > 0)
+            : () => AtomicFile.TryReadAllText(_path + ".bak") == "second";
+        Assert.That(SpinWait.SpinUntil(stopped, TimeSpan.FromSeconds(2)), Is.True);
         string? old = new GuardedFile(_path, "the things", StoreFailureMode.ReadOnly).Read().Text;
         FileReading backup = new GuardedFile(_path + ".bak", "the backup", StoreFailureMode.ReadOnly).Read();
         held.Dispose();
