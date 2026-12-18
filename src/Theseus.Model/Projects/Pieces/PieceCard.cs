@@ -34,6 +34,9 @@ public sealed record PieceCard(
     /// <summary>What the owner holds its review and tests by, such as its project stopped, or null when nothing he chose does.</summary>
     public string? ChecksHeld { get; init; }
 
+    /// <summary>Whether its work has landed or been reported, so its review and tests ask nothing of the owner.</summary>
+    public bool IsWorkOver { get; init; }
+
     /// <summary>Why its last start failed, when Theseus knows, or null: said beside Start again.</summary>
     public string? StartFailure { get; init; }
 

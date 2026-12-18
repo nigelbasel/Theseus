@@ -36,7 +36,12 @@ public sealed class StepCheckRecords
         {
             PassInProgress? current = _current.Load();
 
-            return new CheckHistory(_passes.Read(), Under()) { LetRunOnAfter = current?.LetRunOnAfter ?? 0, ClosedBecause = current?.Closed };
+            return new CheckHistory(_passes.Read(), Under())
+            {
+                LetRunOnAfter = current?.LetRunOnAfter ?? 0,
+                ClosedBecause = current?.Closed,
+                Unfinished = current is { Closed: not null } closed ? closed : null,
+            };
         }
     }
 
@@ -98,14 +103,14 @@ public sealed class StepCheckRecords
         }
     }
 
-    /// <summary>Closes checks that have not settled, since the step's work is over: none is under way until a pass is begun again.</summary>
+    /// <summary>Closes checks that have not settled, since the step's work is over: none is under way until a pass is begun again. A half already in is kept.</summary>
     public void Close(string why)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(why);
 
         lock (_gate)
         {
-            _current.Save(new PassInProgress(0) { Closed = why });
+            _current.Save((Under() ?? new PassInProgress(0)) with { Pass = 0, Stalled = null, Closed = why });
         }
     }
 

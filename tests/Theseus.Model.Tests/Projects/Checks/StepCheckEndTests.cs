@@ -1,3 +1,4 @@
+using Theseus.Model.Domain;
 using Theseus.Model.Projects;
 using Theseus.Model.Projects.UseCases;
 using static Theseus.Tests.Projects.Checks.CheckPasses;
@@ -147,7 +148,7 @@ public class StepCheckEndTests
         StepCheckRecords records = new StepCheckRecords(_folder);
         records.Begin();
 
-        bool closed = new StepCheckEnd(_cards, _ => records).CloseIfIdle(Step, Landed, isBeingChecked);
+        bool closed = new StepCheckEnd(_cards, _ => records).CloseIfIdle(Step, Landed, role => isBeingChecked && role == WorkstreamRole.Tester);
 
         Assert.That((closed, records.Read().IsUnderway), Is.EqualTo((isClosed, !isClosed)));
     }
@@ -160,10 +161,82 @@ public class StepCheckEndTests
             Finish([Finding($"{pass}.1", text: "Name the class for what it does.")]);
         }
 
-        new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).CloseIfIdle(Step, Landed, isBeingChecked: false);
+        new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).CloseIfIdle(Step, Landed, _ => false);
 
         Assert.That(_cards.ToldLead.Single().Text, Does.Contain("has landed").And.Contain("5.1").And.Contain("Name the class for what it does."));
         Assert.That(_cards.PausesLifted, Is.EqualTo(new[] { "builder" }));
+    }
+
+    private static Func<WorkstreamRole, bool> NothingRuns => _ => false;
+
+    [Test]
+    public void WhatAHalfFound_InLandedWork_ReachesTheLeadAndTheOwner_WhenItsPassIsClosed()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        records.Begin();
+        records.Review(new ReviewHalf("r", "abc", [Finding("1.1", text: "Name the class for what it does.")], [], string.Empty, DateTimeOffset.UnixEpoch));
+
+        new StepCheckEnd(_cards, _ => records).CloseIfIdle(Step, Landed, NothingRuns);
+
+        Assert.That(_cards.ToldLead.Single().Text, Does.Contain("Name the class for what it does."));
+        Assert.That(records.Read().Unsettled, Is.EqualTo("Its review and tests were not settled. Last found: Name the class for what it does."));
+    }
+
+    [Test]
+    public void APassWhoseMissingHalfIsDead_IsClosed_ThoughTheCardThatReportedStillRuns()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        records.Begin();
+        records.Review(new ReviewHalf("r", "abc", [], [], string.Empty, DateTimeOffset.UnixEpoch));
+
+        Assert.That(new StepCheckEnd(_cards, _ => records).CloseIfIdle(Step, Landed, role => role == WorkstreamRole.Reviewer), Is.True);
+    }
+
+    [TestCase(1, true)]
+    [TestCase(-1, false)]
+    public void AStepReported_WithThePassBeforeItUnsettled_IsClosed_ButOneSentBackToFixIsNot(int hoursAfterThePass, bool isClosed)
+    {
+        CheckHistory history = Finish([Finding("1.1")]);
+        FinishedStep reported = Reported with { ReportedUtc = history.Passes[^1].FinishedUtc.AddHours(hoursAfterThePass) };
+
+        Assert.That(new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).CloseIfIdle(Step, reported, NothingRuns), Is.EqualTo(isClosed));
+    }
+
+    [Test]
+    public void ACardThatLandedAPart_AndGoesOn_IsGivenWhatWasFound_AndItsChecksStayOpen()
+    {
+        CheckHistory history = Finish([Finding("1.1")], TestRun(), Landed with { GoesOn = true });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_cards.Told.Single().Text, Does.Contain("Fix each"));
+            Assert.That(_cards.ToldLead, Is.Empty);
+            Assert.That(history.ClosedBecause, Is.Null);
+        });
+    }
+
+    [Test]
+    public void APassThatEnds_AfterItsChecksWereClosed_TellsNobodyAgain()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        Finish([Finding("1.1")]);
+        _cards.Told.Clear();
+        records.Close("its work has landed in nigel/theseus");
+
+        new StepCheckEnd(_cards, _ => records).Run(Step);
+
+        Assert.That(_cards.Told, Is.Empty);
+    }
+
+    [Test]
+    public void ACleanPass_ThenOneClosed_IsNotConverged()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        Finish([], TestRun());
+        records.Begin();
+        records.Close("it has reported back");
+
+        Assert.That(records.Read().IsConverged, Is.False);
     }
 
     [Test]

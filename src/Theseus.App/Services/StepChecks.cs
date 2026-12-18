@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.IO;
+using Theseus.Model.Domain;
 using Theseus.Model.Projects;
 using Theseus.Model.Projects.UseCases;
 using Theseus.Model.Worktrees;
@@ -23,6 +25,8 @@ public sealed class StepChecks
     private readonly IWindowThread _window;
     private readonly RefreshBatch _refreshes;
     private readonly Func<string> _codingRules;
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _turns = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, bool> _finished = new(StringComparer.OrdinalIgnoreCase);
     private int _isLooking;
 
     /// <summary>Creates the checks.</summary>
@@ -60,8 +64,11 @@ public sealed class StepChecks
     /// <summary>Why a step's work is over, or null while it goes on. Called off the window's thread. Unset, no step's is.</summary>
     public Func<CheckStepFacts, FinishedStep?>? FinishedOf { get; set; }
 
-    /// <summary>Whether a card of a step's pass is running, starting or queued, by the building card's key. On the window's thread.</summary>
-    public Func<string, bool>? IsBeingChecked { get; set; }
+    /// <summary>Whether a step's Review or Tests card is running, starting or queued, by the building card's key and the role. On the window's thread.</summary>
+    public Func<string, WorkstreamRole, bool>? IsBeingChecked { get; set; }
+
+    /// <summary>Whether a step's work was over when it was last looked at, so nothing is asked of the owner about its checks. From any thread.</summary>
+    public bool IsFinished(string builder) => _finished.ContainsKey(builder);
 
     /// <summary>A building card said its change is ready: the next pass of its review and tests starts, in the background.</summary>
     /// <param name="builder">The building card's key.</param>
@@ -110,27 +117,37 @@ public sealed class StepChecks
     }, removeScratchOnFailure: false);
 
     /// <summary>
-    /// Closes the checks of a step whose work is over, when they gave up or their pass has stalled, so the owner is not asked
-    /// about them. In the background.
+    /// Closes the checks of a step whose work is over, when nothing will settle them, so the owner is not asked about them.
+    /// In the background.
     /// </summary>
     public Task CloseIfFinished(string builder) => Background(builder, async () =>
     {
-        if (_stepOf(builder) is not { } step || _records.Of(step.RecordsFolder).Read() is { HasGivenUp: false, IsUnderway: false }
+        if (_stepOf(builder) is not { } step || _records.Of(step.RecordsFolder).Read() is not { HasAny: true, IsConverged: false, ClosedBecause: null }
             || FinishedOf?.Invoke(step) is not { } finished)
         {
+            _finished.TryRemove(builder, out _);
+
             return;
         }
 
-        if (await _window.Run(() => new StepCheckEnd(_cards, _records.Of).CloseIfIdle(step, finished, IsBeingChecked?.Invoke(builder) == true)))
+        bool isNews = _finished.TryAdd(builder, true);
+        bool closed = await _window.Run(() => new StepCheckEnd(_cards, _records.Of)
+            .CloseIfIdle(step, finished, role => IsBeingChecked?.Invoke(builder, role) == true));
+
+        if (closed || isNews)
         {
-            _scratch.Remove(builder);
-            _log.Did(builder, $"closed before they settled, since {finished.Why}");
             await _window.Run(() =>
             {
                 _refreshes.Request();
 
                 return true;
             });
+        }
+
+        if (closed)
+        {
+            _log.Did(builder, $"closed before they settled, since {finished.Why}");
+            await Shown("Removing a scratch worktree…", () => _scratch.Remove(builder));
         }
     }, removeScratchOnFailure: false);
 
@@ -206,9 +223,13 @@ public sealed class StepChecks
         }
     }
 
-    // A session's tool call returns at once and nobody awaits this task, so whatever fails here is logged, or it is lost.
+    // A session's tool call returns at once and nobody awaits this task, so whatever fails here is logged, or it is lost. A
+    // step's work takes turns, so a pass is never closed, and its scratch worktree never removed, while another one starts.
     private Task Background(string builder, Func<Task> work, bool removeScratchOnFailure) => Task.Run(async () =>
     {
+        SemaphoreSlim turn = _turns.GetOrAdd(builder, _ => new SemaphoreSlim(1, 1));
+        await turn.WaitAsync();
+
         try
         {
             await work();
@@ -221,6 +242,10 @@ public sealed class StepChecks
             {
                 RemoveScratchQuietly(builder);
             }
+        }
+        finally
+        {
+            turn.Release();
         }
     });
 

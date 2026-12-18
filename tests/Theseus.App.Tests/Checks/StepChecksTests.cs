@@ -130,6 +130,54 @@ public class StepChecksTests
         Assert.That(_scratch.Removed, Is.EqualTo(new[] { "builder" }));
     }
 
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public void TheLook_ClosesALandedStepsStalledPass_AndLeavesARunningOne(bool isRunning, bool isClosed)
+    {
+        _book.Of(_records).Begin();
+        StepChecks checks = Checks(new WindowOnlyCards(_window));
+        checks.FinishedOf = _ => new FinishedStep("its work has landed in main", true);
+        checks.IsBeingChecked = (_, _) => isRunning;
+
+        checks.CloseFinished(["builder", "another card"]).Wait();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_log.Failures, Is.Empty);
+            Assert.That(_book.Of(_records).Read().ClosedBecause is not null, Is.EqualTo(isClosed));
+            Assert.That(_scratch.Removed, Has.Count.EqualTo(isClosed ? 1 : 0));
+            Assert.That(checks.IsFinished("builder"), Is.True, "so no banner shows meanwhile");
+            Assert.That(_refreshes, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void TheLook_LeavesAStepStillAtWork()
+    {
+        _book.Of(_records).Begin();
+        StepChecks checks = Checks(new WindowOnlyCards(_window));
+        checks.FinishedOf = _ => null;
+
+        checks.CloseFinished(["builder"]).Wait();
+
+        Assert.That((_book.Of(_records).Read().IsUnderway, checks.IsFinished("builder")), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void APassThatEndsOnLandedWork_ClosesTheChecks_AndPausesNothing()
+    {
+        StepCheckRecords records = _book.Of(_records);
+        records.Begin();
+        records.Review(new ReviewHalf("r", "abc", [new CheckFinding("1.1", FindingKind.Naming, "Name the class for what it does.")], [], string.Empty, DateTimeOffset.UnixEpoch));
+        records.Tests(new TestsHalf("t", "abc", 10, 0, string.Empty, [], DateTimeOffset.UnixEpoch));
+        StepChecks checks = Checks(new WindowOnlyCards(_window));
+        checks.FinishedOf = _ => new FinishedStep("its work has landed in main", true);
+
+        checks.PassFinished("builder").Wait();
+
+        Assert.That(records.Read().ClosedBecause, Is.EqualTo("its work has landed in main"));
+    }
+
     [Test]
     public void LeftoverScratchWorktrees_GoUnlessTheirPassIsUnderway()
     {

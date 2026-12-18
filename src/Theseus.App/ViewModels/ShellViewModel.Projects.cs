@@ -1704,7 +1704,7 @@ public sealed partial class ShellViewModel
             HasRun = HasRun(card),
             StartFailure = _verifierStartFailures.GetValueOrDefault(card.Key) ?? card.Run.State.FailureReason,
             ChecksFor = card.Workstream.ChecksFor,
-            ChecksHeld = CheckHolds.OwnerOf(card.Key),
+            ChecksHeld = CheckHolds.OwnerOf(card.Key), IsWorkOver = IsWorkOver(card.Key),
             IsStarting = _launcher.InFlight.IsInFlight(card.Key),
             IsHeadless = Headless?.Holds(card.Key) == true,
             IsObsolete = IsObsolete(card),

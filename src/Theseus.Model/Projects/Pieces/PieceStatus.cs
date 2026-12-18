@@ -99,7 +99,7 @@ public sealed record PieceStatus(StageNodeState State, string Text)
 
         if (stages.FirstOrDefault(stage => stage.State == StageNodeState.Stuck) is { } stuck)
         {
-            if (piece.Checks.HasGivenUp)
+            if (piece.AsksAboutStuckChecks)
             {
                 return new PieceStatus(StageNodeState.Stuck,
                     $"Stuck: review and tests did not converge after {piece.Checks.Passes.Count} passes. {piece.Checks.Summary}.")

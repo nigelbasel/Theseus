@@ -846,13 +846,16 @@ classDiagram
     class StepChecks {
         +Asked(builder, onlyIfNeverChecked) Task
         +PassFinished(builder) Task
+        +CloseIfFinished(builder) Task
+        +IsFinished(builder) bool
         +RemoveEndedScratch(worktrees) Task
     }
     class StepCheckStart {
         +Run(step, onlyIfNeverChecked) string
     }
     class StepCheckEnd {
-        +Run(step) CheckHistory
+        +Run(step, finished) CheckHistory
+        +CloseIfIdle(step, finished, isRunning) bool
     }
     class ICheckCards {
         <<interface>>
@@ -880,6 +883,15 @@ classDiagram
         +bool HasGivenUp
         +Open findings
     }
+    class FinishedSteps {
+        +Of(step) FinishedStep?
+    }
+    class FinishedStep {
+        +string Why
+        +bool HasLanded
+        +bool GoesOn
+        +DateTimeOffset? ReportedUtc
+    }
     class CheckTools {
         record_review
         record_tests
@@ -887,6 +899,9 @@ classDiagram
     }
     StepChecks ..> StepCheckStart
     StepChecks ..> StepCheckEnd
+    StepChecks ..> FinishedSteps
+    FinishedSteps ..> FinishedStep
+    StepCheckEnd ..> FinishedStep
     StepCheckStart --> ICheckCards
     StepCheckEnd --> ICheckCards
     ICheckCards <|.. BoardCheckCards
@@ -911,10 +926,12 @@ tested, nor why it could not be run. What fails there too is a `BaseFailure` of 
 pass can settle; `StepCheckEnd` tells the project's lead of each such test the first time a pass of the step finds it.
 
 A step whose work is over never pauses its builder nor asks the owner about its checks. `FinishedSteps` says it is over when
-its branch has landed in the primary, or it reported back as done and was given no more work since. `StepChecks` looks as
-each pass ends, as a report arrives and every minute. A pass still running finishes; what it finds in landed work goes to
-the project's lead. One that gave up or stalled is closed by `StepCheckRecords.Close`, which keeps why in
-`checks-pass.json` and takes no late half. Closed checks never count as converged, so `ReportGate` gives the step's report
+its branch has landed in the primary, or its latest report said done and no session was started and no work handed to it
+since. `StepChecks` looks as each pass ends, as a report arrives and every minute, taking one thing at a time for each step.
+A pass still running finishes; what it finds in landed work goes to the project's lead, unless the card's session goes on
+without having reported (`FinishedStep.GoesOn`): having landed a part, it is given the findings to fix. Checks that gave up,
+stalled, or were left unsettled by a report are closed by `StepCheckRecords.Close`, which keeps why in `checks-pass.json`,
+with any half already in, and takes no late half. Meanwhile `PieceCard.IsWorkOver` keeps their wait from showing. Closed checks never count as converged, so `ReportGate` gives the step's report
 to the owner, and its wait and Report window say that they were not settled and what was last found.
 
 A check card's plan is written once and whole: its brief as the prompt and the step's own worktree as its folder,
@@ -1716,6 +1733,12 @@ sequenceDiagram
     else five passes, not converged
         Ending->>Cards: Tell(builder, wait for the user)
         Ending->>Cards: Pause(builder, reason)
+    end
+    loop every minute, and as a report arrives
+        Checks->>Ending: CloseIfIdle(step, finished, is each card running)
+        opt its work is over and nothing will settle its checks
+            Ending->>Cards: LiftPause(builder), TellLead(what was last found, when it landed)
+        end
     end
 ```
 

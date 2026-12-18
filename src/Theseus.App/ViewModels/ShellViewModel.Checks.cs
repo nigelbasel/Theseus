@@ -41,6 +41,9 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     /// <summary>Start again and Clear the pass on a step whose review and tests are stalled. Set by the app.</summary>
     public StalledChecks? StalledChecks { get; set; }
 
+    /// <summary>Whether a step's work is over, by its card's key, so its checks ask nothing of the owner; set by the app.</summary>
+    public Func<string, bool> IsWorkOver { get; set; } = _ => false;
+
     /// <summary>A building card's coding step in a project that reads, or null. Safe to call from any thread.</summary>
     public CheckStepFacts? CheckStepOf(Workstream builder)
     {
@@ -82,8 +85,8 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
         _projectReads.Members.Of(builder) is { } member && _holdouts.LocationOfProject(member.Project) is { IsMissing: false } location
         && !string.IsNullOrWhiteSpace(location.Folder) && (!location.IsDefault || location.Ensure()) ? location.Folder : string.Empty;
 
-    /// <summary>When a card was last given more work, or null. Safe to call from any thread.</summary>
-    public DateTimeOffset? LastGivenWorkUtc(string key) =>
+    /// <summary>When a running card was last handed more work, or null. Safe to call from any thread.</summary>
+    public DateTimeOffset? LastHandedWorkUtc(string key) =>
         _stores.CardEvents.For(key).Where(each => each.Kind == CardEventKind.HandedIn).Select(each => (DateTimeOffset?)each.AtUtc).Max();
 
     // Told, and started with it when it is stopped and nobody holds it, so it acts on what it is told.

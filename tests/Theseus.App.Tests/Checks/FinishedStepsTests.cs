@@ -31,10 +31,12 @@ public class FinishedStepsTests
 
     private CheckStepFacts Step => new("builder", "Login", "login", _folder, "owner/project", string.Empty, Nine) { Branch = "owner/login" };
 
-    private FinishedSteps Steps(bool isMerged = false, LinkReport? report = null, DateTimeOffset? lastGivenWork = null) =>
-        new(new FakeGit(isMerged), key => ProjectCards.Card(key, "p", "login") with { WorkingDirectory = _folder },
-            () => report is null ? [] : [ProjectViewFixtures.NewLink(LinkKind.ReportsBack, "builder", "lead") with { LatestReport = report }],
-            _ => lastGivenWork);
+    private FinishedSteps Steps(bool isMerged = false, LinkReport? report = null, DateTimeOffset? handedWork = null,
+        DateTimeOffset? started = null, bool isLive = false, IReadOnlyList<Link>? links = null) =>
+        new(new FakeGit(isMerged), key => new BoardSnapshotCard(ProjectCards.Card(key, "p", "login") with { WorkingDirectory = _folder }, string.Empty,
+                SessionLifecycle.Idle, isLive, false, started, false),
+            () => links ?? (report is null ? [] : [ProjectViewFixtures.NewLink(LinkKind.ReportsBack, "builder", "lead") with { LatestReport = report }]),
+            _ => handedWork);
 
     private static LinkReport Report(string? verdict) => new(Nine, "session", "REPORT.md", "Done.", verdict);
 
@@ -57,7 +59,7 @@ public class FinishedStepsTests
 
         Assert.That(Waits(), Has.Member(WaitKind.ChecksStalled), "the pass is open and nothing runs it");
 
-        new StepCheckEnd(new NoCheckCards(), _ => records).CloseIfIdle(Step, Steps(isMerged: true).Of(Step)!, isBeingChecked: false);
+        new StepCheckEnd(new NoCheckCards(), _ => records).CloseIfIdle(Step, Steps(isMerged: true).Of(Step)!, _ => false);
 
         Assert.Multiple(() =>
         {
@@ -76,8 +78,40 @@ public class FinishedStepsTests
         Assert.That(Steps(report: Report(verdict)).Of(Step) is not null, Is.EqualTo(isOver));
 
     [Test]
-    public void AStepGivenMoreWorkSinceItReported_GoesOn() =>
-        Assert.That(Steps(report: Report("done"), lastGivenWork: Nine.AddHours(1)).Of(Step), Is.Null);
+    public void AStepGivenMoreWorkSinceItReported_GoesOn()
+    {
+        Assert.That(Steps(report: Report("done"), handedWork: Nine.AddHours(1)).Of(Step), Is.Null, "handed to its running session");
+        Assert.That(Steps(report: Report("done"), started: Nine.AddHours(1)).Of(Step), Is.Null, "started with it");
+    }
+
+    [Test]
+    public void AStepWhoseLatestReportWasRejected_GoesOn_ThoughAnEarlierOneStands()
+    {
+        Link earlier = ProjectViewFixtures.NewLink(LinkKind.ReportsBack, "builder", "lead") with { LatestReport = Report("done") };
+        Link rejected = ProjectViewFixtures.NewLink(LinkKind.ReportsBack, "builder", "other") with
+        {
+            LatestReport = Report("done") with { AtUtc = Nine.AddHours(1) },
+            Rejection = new LinkRejection(Nine.AddHours(2), "not this", null),
+        };
+
+        Assert.That(Steps(links: [earlier, rejected]).Of(Step), Is.Null);
+    }
+
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    public void ALandedStep_GoesOn_WhileItsSessionRunsWithNothingReported(bool isLive, bool goesOn) =>
+        Assert.That(Steps(isMerged: true, isLive: isLive).Of(Step)!.GoesOn, Is.EqualTo(goesOn));
+
+    [Test]
+    public void AStalledOrStuckPass_OfAStepKnownToBeOver_IsNotAskedAbout()
+    {
+        using TestProjectsFolder projects = TestProjectsFolder.Create();
+        PieceOfWork piece = BymPieces(projects, live: false).First(each => each.IsCurrentPiece && each.Card is not null && each.Status.State == StageNodeState.Checking);
+        PieceOfWork stalled = piece with { Checks = new CheckHistory([], new PassInProgress(1)), CheckCards = [] };
+
+        Assert.That(stalled.ChecksStalledBecause, Is.Not.Null);
+        Assert.That((stalled with { Card = piece.Card! with { IsWorkOver = true } }).ChecksStalledBecause, Is.Null);
+    }
 
     private sealed class FakeGit(bool isMerged) : IGit
     {

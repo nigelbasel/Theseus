@@ -163,7 +163,7 @@ public sealed class ProjectOverview
             }
 
             WaitKind kind = piece.ChecksStalledBecause is not null && status.State == StageNodeState.Stuck ? WaitKind.ChecksStalled
-                : piece.Checks.HasGivenUp && status.State == StageNodeState.Stuck ? WaitKind.ChecksStuck : status.Action switch
+                : piece.AsksAboutStuckChecks && status.State == StageNodeState.Stuck ? WaitKind.ChecksStuck : status.Action switch
             {
                 PieceAction.Accept => WaitKind.AcceptSpec,
                 PieceAction.Answer => WaitKind.Answer,
