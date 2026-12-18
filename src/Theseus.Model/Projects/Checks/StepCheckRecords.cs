@@ -56,7 +56,7 @@ public sealed class StepCheckRecords
         {
             if (Under() is null)
             {
-                _current.Save(new PassInProgress(0) { LetRunOnAfter = _passes.Read().Count });
+                _current.Save(NoneUnderWay() with { LetRunOnAfter = _passes.Read().Count });
             }
         }
     }
@@ -100,7 +100,7 @@ public sealed class StepCheckRecords
     {
         lock (_gate)
         {
-            _current.Save(new PassInProgress(0));
+            _current.Save(NoneUnderWay());
         }
     }
 
@@ -147,7 +147,7 @@ public sealed class StepCheckRecords
     {
         lock (_gate)
         {
-            PassInProgress current = fill(Under() ?? new PassInProgress(_passes.Read().Count + 1));
+            PassInProgress current = fill(Under() ?? NoneUnderWay() with { Pass = _passes.Read().Count + 1 });
 
             if (current.Finished is not { } finished)
             {
@@ -162,6 +162,9 @@ public sealed class StepCheckRecords
             return finished;
         }
     }
+
+    // Dropping what else the file holds never drops that a result is still to be told.
+    private PassInProgress NoneUnderWay() => new(0) { IsUntold = _current.Load()?.IsUntold == true };
 
     // A pass numbered 0 is the file's way of saying none is under way, since the store keeps a document rather than deleting it.
     private PassInProgress? Under() => _current.Load() is { Pass: > 0 } current ? current : null;

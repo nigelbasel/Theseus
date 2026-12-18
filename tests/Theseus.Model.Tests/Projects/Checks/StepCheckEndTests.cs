@@ -272,6 +272,43 @@ public class StepCheckEndTests
             .CloseIfIdle(step, reported, role => isBuilding && role == WorkstreamRole.None), Is.EqualTo(isClosed));
     }
 
+    [TestCase(1, false, false)]
+    [TestCase(6, true, true)]
+    [TestCase(1, true, false)]
+    public void AResultThatCouldNotBeTold_IsKept_AndToldNextTime(int passes, bool hasLanded, bool goesOn)
+    {
+        for (int pass = 1; pass < passes; pass++)
+        {
+            Finish([Finding($"{pass}.1")]);
+        }
+
+        _cards.Told.Clear();
+        _cards.CannotTell = new InvalidOperationException("The session would not start.");
+        FinishedStep? finished = hasLanded ? Landed with { GoesOn = goesOn } : null;
+
+        Assert.Throws<InvalidOperationException>(() => Finish([Finding("9.1", text: "Name the class for what it does.")], TestRun(), finished));
+        Assert.That(new StepCheckRecords(_folder).Read().IsUntold, Is.True);
+
+        CheckHistory history = new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).Run(Step, finished);
+
+        Assert.That(_cards.Told.Single().Text, Does.Contain("Name the class for what it does."));
+        Assert.That(history.IsUntold, Is.False);
+    }
+
+    [Test]
+    public void LettingItRunOn_OrClearing_KeepsAResultNobodyHasBeenTold()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        records.Begin();
+        records.Review(Review([Finding("1.1")]));
+        records.Tests(TestRun());
+
+        records.LetRunOn();
+        records.Clear();
+
+        Assert.That(records.Read().IsUntold, Is.True);
+    }
+
     [Test]
     public void APassThatEnds_AfterItsChecksWereClosed_TellsNobodyAgain()
     {

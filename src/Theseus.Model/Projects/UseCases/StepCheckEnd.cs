@@ -25,7 +25,10 @@ public sealed class StepCheckEnd
         _records = records;
     }
 
-    /// <summary>Acts on the step's latest finished pass, once; the step's checks as they now stand.</summary>
+    /// <summary>
+    /// Acts on the step's latest finished pass, once; the step's checks as they now stand. When telling anyone of it fails, it
+    /// stays untold and is acted on again when next asked.
+    /// </summary>
     /// <param name="step">The step.</param>
     /// <param name="finished">Why the step's work is over, or null while it goes on.</param>
     public CheckHistory Run(CheckStepFacts step, FinishedStep? finished = null)
@@ -40,7 +43,14 @@ public sealed class StepCheckEnd
             return history;
         }
 
+        Act(step, finished, records, history);
         records.Told();
+
+        return records.Read();
+    }
+
+    private void Act(CheckStepFacts step, FinishedStep? finished, StepCheckRecords records, CheckHistory history)
+    {
         CheckPass pass = history.Passes[^1];
         TellLeadOfProjectDefects(step, history.Passes.SkipLast(1), pass.Pass, pass.Tests);
 
@@ -50,7 +60,7 @@ public sealed class StepCheckEnd
                 $"Review and tests passed on pass {pass.Pass}: {history.Summary}. Finish the step as your brief says: merge, then "
                 + "write your report and call report_back. Theseus adds the checks to your report's summary.", start: true);
 
-            return history;
+            return;
         }
 
         string found = Found(pass);
@@ -64,8 +74,9 @@ public sealed class StepCheckEnd
         if (finished is not null && (history.HasGivenUp || finished is { HasLanded: true, GoesOn: false }))
         {
             _cards.Tell(step.Builder, $"{found} Nothing here is yours to fix, since {finished.Why}.", start: false);
+            Close(step, finished, records, history);
 
-            return Close(step, finished, history);
+            return;
         }
 
         if (history.HasGivenUp)
@@ -74,13 +85,11 @@ public sealed class StepCheckEnd
             _cards.Tell(step.Builder, $"{found} {reason}. The user has been asked; wait for them.", start: false);
             _cards.Pause(step.Builder, reason);
 
-            return history;
+            return;
         }
 
         _cards.Tell(step.Builder,
             $"{found} Fix each, commit, then call now_at(\"review\", ...) for pass {pass.Pass + 1}.", start: true);
-
-        return history;
     }
 
     /// <summary>
@@ -97,14 +106,15 @@ public sealed class StepCheckEnd
         ArgumentNullException.ThrowIfNull(finished);
         ArgumentNullException.ThrowIfNull(isRunning);
 
-        CheckHistory history = _records(step.RecordsFolder).Read();
+        StepCheckRecords records = _records(step.RecordsFolder);
+        CheckHistory history = records.Read();
 
         if (!history.HasAny || history.IsConverged || history.IsUntold || history.ClosedBecause is not null || WillGoOn(step, history, finished, isRunning))
         {
             return false;
         }
 
-        Close(step, finished, history);
+        Close(step, finished, records, history);
 
         return true;
     }
@@ -127,10 +137,8 @@ public sealed class StepCheckEnd
         return wasSentBack && (isRunning(WorkstreamRole.None) || step.Now - found < TimeToStart);
     }
 
-    private CheckHistory Close(CheckStepFacts step, FinishedStep finished, CheckHistory history)
+    private void Close(CheckStepFacts step, FinishedStep finished, StepCheckRecords records, CheckHistory history)
     {
-        StepCheckRecords records = _records(step.RecordsFolder);
-        records.Close(finished.Why);
         _cards.LiftPause(step.Builder);
 
         if (history.Current is { Tests: { } tests } current)
@@ -151,7 +159,7 @@ public sealed class StepCheckEnd
             TellLead(step, $"A defect for the project: {step.Title} has landed with its review and tests not settled. {unsettled}");
         }
 
-        return records.Read();
+        records.Close(finished.Why);
     }
 
     // What the pass under way has found so far, else what the last finished one did; null when neither found anything.

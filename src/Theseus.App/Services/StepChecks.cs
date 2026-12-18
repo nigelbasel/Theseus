@@ -17,6 +17,9 @@ public sealed class StepChecks
     private readonly Func<string, CheckStepFacts?> _stepOf;
     private readonly Func<string, string?> _holdOf;
     private readonly Func<string, string> _holdoutFolderOf;
+    // A telling that keeps failing is not tried for ever, since each try may tell the lead again.
+    private const int TellTries = 3;
+
     private readonly StepCheckRecordBook _records;
     private readonly ICheckCards _cards;
     private readonly Func<string, string?> _codeOf;
@@ -27,6 +30,7 @@ public sealed class StepChecks
     private readonly Func<string> _codingRules;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _turns = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, bool> _finished = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, int> _failedTells = new(StringComparer.OrdinalIgnoreCase);
     private int _isLooking;
 
     /// <summary>Creates the checks.</summary>
@@ -66,6 +70,12 @@ public sealed class StepChecks
 
     /// <summary>Whether a step's Review or Tests card, or for no role its building card, is running, starting or queued, by the building card's key. On the window's thread.</summary>
     public Func<string, WorkstreamRole, bool>? IsBeingChecked { get; set; }
+
+    /// <summary>
+    /// Whether the board shows its archive, so no current card can be told anything or seen to run: no result is told and
+    /// nothing closed until it shows them again. On the window's thread. Unset, it never does.
+    /// </summary>
+    public Func<bool>? IsArchiveShown { get; set; }
 
     /// <summary>Whether a step's work was over when it was last looked at, so nothing is asked of the owner about its checks. From any thread.</summary>
     public bool IsFinished(string builder) => _finished.ContainsKey(builder);
@@ -125,11 +135,40 @@ public sealed class StepChecks
     // The step hears the result first, so a scratch worktree that cannot be removed never keeps it from being told.
     private async Task ActOnFinishedPass(CheckStepFacts step)
     {
+        if (await _window.Run(CannotSeeCards))
+        {
+            return;
+        }
+
         FinishedStep? finished = FinishedOf?.Invoke(step);
-        CheckHistory history = await _window.Run(() => new StepCheckEnd(_cards, _records.Of).Run(step, finished));
+
+        if (await Told(step, finished) is not { } history)
+        {
+            return;
+        }
+
         _log.Did(step.Builder, $"pass {history.Passes.Count} is in: {history.Summary}");
         await RemoveScratch(step.Builder);
     }
+
+    private async Task<CheckHistory?> Told(CheckStepFacts step, FinishedStep? finished)
+    {
+        try
+        {
+            CheckHistory? history = await _window.Run(() => CannotSeeCards() ? null : new StepCheckEnd(_cards, _records.Of).Run(step, finished));
+            _failedTells.TryRemove(step.Builder, out _);
+
+            return history;
+        }
+        catch
+        {
+            _failedTells.AddOrUpdate(step.Builder, 1, (_, tries) => tries + 1);
+
+            throw;
+        }
+    }
+
+    private bool CannotSeeCards() => IsArchiveShown?.Invoke() == true;
 
     private Task RemoveScratch(string builder) => Shown("Removing a scratch worktree…", () => RemoveScratchQuietly(builder));
 
@@ -139,13 +178,21 @@ public sealed class StepChecks
     /// </summary>
     public Task CloseIfFinished(string builder) => Background(builder, async () =>
     {
-        if (_stepOf(builder) is { } told && _records.Of(told.RecordsFolder).Read().IsUntold)
+        CheckStepFacts? step = _stepOf(builder);
+
+        if (step is not null && _records.Of(step.RecordsFolder).Read().IsUntold && _failedTells.GetValueOrDefault(builder) < TellTries)
         {
-            await ActOnFinishedPass(told);
+            await ActOnFinishedPass(step);
         }
 
-        if (_stepOf(builder) is not { } step || _records.Of(step.RecordsFolder).Read() is not { HasAny: true, IsConverged: false, ClosedBecause: null }
-            || FinishedOf?.Invoke(step) is not { } finished)
+        bool isUnsettled = step is not null && _records.Of(step.RecordsFolder).Read() is { HasAny: true, IsConverged: false, ClosedBecause: null };
+
+        if (isUnsettled && await _window.Run(CannotSeeCards))
+        {
+            return;
+        }
+
+        if (!isUnsettled || FinishedOf?.Invoke(step!) is not { } finished)
         {
             if (_finished.TryRemove(builder, out _))
             {
@@ -156,8 +203,8 @@ public sealed class StepChecks
         }
 
         bool isNews = _finished.TryAdd(builder, true);
-        bool closed = await _window.Run(() => new StepCheckEnd(_cards, _records.Of)
-            .CloseIfIdle(step, finished, role => IsBeingChecked?.Invoke(builder, role) == true));
+        bool closed = await _window.Run(() => !CannotSeeCards() && new StepCheckEnd(_cards, _records.Of)
+            .CloseIfIdle(step!, finished, role => IsBeingChecked?.Invoke(builder, role) == true));
 
         if (closed || isNews)
         {

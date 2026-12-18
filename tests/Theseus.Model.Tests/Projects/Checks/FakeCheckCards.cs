@@ -52,7 +52,20 @@ internal sealed class FakeCheckCards : ICheckCards
         return null;
     }
 
-    public void Tell(string builder, string text, bool start) => Told.Add((builder, text, start));
+    /// <summary>Thrown by the next telling of the building card, once.</summary>
+    public Exception? CannotTell { get; set; }
+
+    public void Tell(string builder, string text, bool start)
+    {
+        if (CannotTell is { } why)
+        {
+            CannotTell = null;
+
+            throw why;
+        }
+
+        Told.Add((builder, text, start));
+    }
 
     public bool HasLead { get; set; } = true;
 

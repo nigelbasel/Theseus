@@ -163,6 +163,57 @@ public class StepChecksTests
         Assert.That(_log.Failures, Has.Count.EqualTo(1));
     }
 
+    [Test]
+    public void WhileTheArchiveIsShown_AResultIsKept_AndToldOnceTheBoardIsBack()
+    {
+        FinishAPass();
+        TellingCards cards = new TellingCards();
+        bool isArchiveShown = true;
+        StepChecks checks = Checks(cards);
+        checks.IsArchiveShown = () => isArchiveShown;
+
+        checks.PassFinished("builder").Wait();
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+        checks.CloseIfFinished("builder").Wait();
+
+        Assert.That(cards.Told, Is.Empty);
+        Assert.That(_book.Of(_records).Read().IsUntold, Is.True);
+
+        isArchiveShown = false;
+        checks.CloseIfFinished("builder").Wait();
+
+        Assert.That(cards.Told.Single(), Does.Contain("Name the class for what it does."));
+    }
+
+    [Test]
+    public void WhileTheArchiveIsShown_APassUnderWay_IsNotClosed()
+    {
+        _book.Of(_records).Begin();
+        StepChecks checks = Checks(new TellingCards());
+        checks.FinishedOf = _ => new FinishedStep("its work has landed in main", true);
+        checks.IsArchiveShown = () => true;
+
+        checks.CloseIfFinished("builder").Wait();
+
+        Assert.That(_book.Of(_records).Read().IsUnderway, Is.True);
+        Assert.That(checks.IsFinished("builder"), Is.False);
+    }
+
+    [Test]
+    public void AResultThatCannotBeTold_IsTriedAgainByTheLook_ButNotForEver()
+    {
+        FinishAPass();
+        StepChecks checks = Checks(new TellingCards { CannotTell = new InvalidOperationException("The session would not start.") });
+
+        for (int look = 0; look < 10; look++)
+        {
+            checks.CloseIfFinished("builder").Wait();
+        }
+
+        Assert.That(_log.Failures, Has.Count.EqualTo(3));
+        Assert.That(_book.Of(_records).Read().IsUntold, Is.True);
+    }
+
     private void FinishAPass()
     {
         StepCheckRecords records = _book.Of(_records);
@@ -374,7 +425,17 @@ public class StepChecksTests
 
         public string? Start(string key, string brief) => null;
 
-        public void Tell(string builder, string text, bool start) => Told.Add(text);
+        public Exception? CannotTell { get; init; }
+
+        public void Tell(string builder, string text, bool start)
+        {
+            if (CannotTell is { } why)
+            {
+                throw why;
+            }
+
+            Told.Add(text);
+        }
 
         public bool TellLead(string builder, string text) => true;
 

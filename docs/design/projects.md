@@ -936,9 +936,13 @@ stalled, or were left unsettled by a report are closed by `StepCheckRecords.Clos
 with any half already in, and takes no late half. Meanwhile `PieceCard.IsWorkOver` keeps their wait from showing. Closed checks never count as converged, so `ReportGate` gives the step's report
 to the owner, and its wait and Report window say that they were not settled and what was last found.
 
-A finished pass is marked untold in `checks-pass.json` until `StepCheckEnd` has acted on it, once. Whatever takes the step's
+A finished pass is marked untold in `checks-pass.json` until `StepCheckEnd` has acted on it, once:
+when telling fails it stays untold, and the minute's look tries again, up to three times in a run of Theseus. Whatever takes the step's
 next turn, the pass's end, a request for another pass or the minute's look, acts on an untold pass first, so no result is
 skipped, even across a restart. Its scratch worktree is removed after, so one that is held keeps nobody from being told.
+
+While the board shows its archive it holds no current card, so none can be told anything and every one reads as not
+running. `StepChecks` then tells no result and closes nothing (`IsArchiveShown`), and the first look after acts on both.
 
 A check card's plan is written once and whole: its brief as the prompt and the step's own worktree as its folder,
 falling back to the building card's folder only when the step has none. The plan store ignores a plan with no prompt,
@@ -1715,6 +1719,9 @@ sequenceDiagram
     participant Ending as StepCheckEnd
     Builder->>Tools: now_at(verify)
     Tools->>Checks: Asked(builder)
+    opt the last finished pass is still untold
+        Checks->>Ending: Run(step, finished), and no new pass begins
+    end
     Checks->>Start: Run(step), on the UI thread
     Start->>Cards: CardFor(reviewer, brief), CardFor(tester, brief)
     Start->>Cards: Start(each, its brief for pass n)
@@ -1744,6 +1751,7 @@ sequenceDiagram
         Checks->>Ending: CloseIfIdle(step, finished, is each card running)
         opt its work is over and nothing will settle its checks
             Ending->>Cards: LiftPause(builder), TellLead(what was last found, when it landed)
+            Ending->>Cards: Tell(builder, its pass was closed), when its session goes on
         end
     end
 ```
