@@ -36,12 +36,7 @@ public sealed class ReportDeskShell
     public required Action<string, Action<Project>> ChangeProject { get; init; }
 
     /// <summary>Does work away from the window's thread, saying what, then applies what it gives back.</summary>
-    public Func<string, Func<Action>, Task> InBackground { get; init; } = (_, work) =>
-    {
-        work()();
-
-        return Task.CompletedTask;
-    };
+    public required Func<string, Func<Action>, Task> InBackground { get; init; }
 
     /// <summary>Where criterion ticks are kept, or null.</summary>
     public required Func<PieceEvents?> PieceEvents { get; init; }

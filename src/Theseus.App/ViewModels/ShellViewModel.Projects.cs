@@ -1121,14 +1121,14 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        string repos = string.IsNullOrWhiteSpace(details.RowRepos) ? ProposalRow.ReadOnlyRepos : details.RowRepos.Trim();
-
         await ReadShown($"Making {card.Title} project {details.Name}…", () =>
         {
             try
             {
-                string records = new ProjectFirstRow(_stores.Projects).Add(home, details.Name, card.Key, repos, details.RowBranch);
-                string copied = new ProjectFirstRow(_stores.Projects).CopyHandoff(card.Workstream.StatusDocumentPath, records);
+                ProjectFirstRow firstRow = new(_stores.Projects);
+                string records = firstRow.Add(home, details.Name, card.Key,
+                    string.IsNullOrWhiteSpace(details.RowRepos) ? ProposalRow.ReadOnlyRepos : details.RowRepos.Trim(), details.RowBranch);
+                string copied = firstRow.CopyHandoff(card.Workstream.StatusDocumentPath, records);
 
                 return () =>
                 {

@@ -3,13 +3,12 @@ using Theseus.Model.Projects;
 
 namespace Theseus.App.ViewModels;
 
-/// <summary>Writes a card as the first row of a new project's first objective, and makes its records folder.</summary>
+/// <summary>
+/// Writes a card as the first row of a new project's first objective, makes its records folder, and copies the card's
+/// handoff into it.
+/// </summary>
 public sealed class ProjectFirstRow(IProjectReadings projects)
 {
-    /// <summary>
-    /// Adds the row with <paramref name="repos"/> and <paramref name="branch"/>, or the project's branch for it when none is
-    /// given, and returns the records folder.
-    /// </summary>
     /// <summary>Copies a card's handoff into the records folder; what went wrong, or nothing.</summary>
     public string CopyHandoff(string? handoff, string records)
     {
@@ -30,6 +29,10 @@ public sealed class ProjectFirstRow(IProjectReadings projects)
         }
     }
 
+    /// <summary>
+    /// Adds the row with <paramref name="repos"/> and <paramref name="branch"/>, or the project's branch for it when none is
+    /// given, and returns the records folder.
+    /// </summary>
     public string Add(string home, string project, string key, string repos, string? branch)
     {
         ProjectFileReading reading = projects.Read(Path.GetDirectoryName(home) ?? throw new ProjectEditRefusedException($"{home} is not in a projects folder"), Path.GetFileName(home))

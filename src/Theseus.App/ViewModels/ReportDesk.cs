@@ -154,7 +154,6 @@ public sealed class ReportDesk
         TickInBackground(link, report, place.Project, objective, left);
     }
 
-    // Reading the report and changing the project happen away from the window's thread.
     private async void TickInBackground(Link link, LinkReport report, string project, ProjectObjective objective, int left) =>
         await _shell.InBackground("Ticking what the report delivered…", () =>
         {
