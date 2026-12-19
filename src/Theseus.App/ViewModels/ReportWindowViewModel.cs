@@ -77,6 +77,14 @@ public sealed class ReportWindowViewModel : ObservableObject
     /// <summary>Said before Accept when accepting would tick nothing, since its <c>Delivers:</c> line names no criterion.</summary>
     public const string NoCriteriaWarning = "This report names no criteria, so accepting it ticks nothing.";
 
+    /// <summary>The criteria accepting it will not tick, since the plan moved or changed them after it was filed; empty for none.</summary>
+    public string ChangedCriteria => Report.ChangedCriteria.Count == 0
+        ? string.Empty
+        : $"The plan changed after this report was filed, so accepting it does not tick: {string.Join("; ", Report.ChangedCriteria)}.";
+
+    /// <summary>Whether the plan moved or changed criteria it names.</summary>
+    public bool HasChangedCriteria => Report.ChangedCriteria.Count > 0;
+
     /// <summary>Whether it is an objective's finished report whose <c>Delivers:</c> line names no criterion.</summary>
     public bool NamesNoCriteria
     {

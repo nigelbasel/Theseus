@@ -52,6 +52,8 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         mcpHandler.PieceEvents = services.GetRequiredService<Theseus.Model.Projects.PieceEvents>();
 
         mcpHandler.MemberOf = shell.MemberOf;
+        mcpHandler.CriteriaNamedIn = new Theseus.Model.Projects.UseCases.CriteriaNamed(shell.MemberOf,
+            project => shell.ProjectReadingOf(project)?.File, new ReadableText().Of).In;
         mcpHandler.ProjectRead = project => shell.ProjectReadingOf(project) is not null;
         mcpHandler.ProjectsRead = () => shell.ProjectsHaveBeenRead;
         mcpHandler.ProposalProjectOf = project => shell.ProjectReadingOf(project)?.Folder is { } home

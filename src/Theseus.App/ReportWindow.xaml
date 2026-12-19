@@ -31,6 +31,10 @@
                      Style="{DynamicResource SelectableText}" FontSize="14" Margin="0,8,0,0"
                      Foreground="{DynamicResource CautionTextBrush}" AutomationProperties.Name="Accepting this report ticks nothing"
                      Visibility="{Binding NamesNoCriteria, Converter={StaticResource Visible}}" />
+            <TextBox x:Name="ChangedCriteriaText" Text="{Binding ChangedCriteria, Mode=OneWay}"
+                     Style="{DynamicResource SelectableText}" FontSize="14" Margin="0,8,0,0"
+                     Foreground="{DynamicResource CautionTextBrush}" AutomationProperties.Name="Criteria accepting this report does not tick"
+                     Visibility="{Binding HasChangedCriteria, Converter={StaticResource Visible}}" />
         </StackPanel>
 
         <FlowDocumentScrollViewer x:Name="ReportView" Grid.Row="2" Margin="0,8,0,0" IsToolBarVisible="False"

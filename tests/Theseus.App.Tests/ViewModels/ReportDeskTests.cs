@@ -251,6 +251,52 @@ public class ReportDeskTests
     }
 
     [Test]
+    public void AnAcceptedReport_WhoseCriterionNowReadsOtherwise_SaysSo_AndTicksNothing()
+    {
+        Link link = Naming("Delivers: 1.1.1", "What it used to say.");
+
+        Desk().Confirmed(link);
+
+        Assert.That(_plan, Does.Contain("- [ ] One."));
+        Assert.That(_notices.Single(), Does.Contain("Not ticked, since the plan changed after the report was filed: 1.1.1 (\"What it used to say.\") was reworded or removed."));
+    }
+
+    [Test]
+    public void AReportWhoseCriterionNowReadsOtherwise_SaysSoInItsWindow_BeforeAccept()
+    {
+        Link link = Naming("Delivers: 1.1.1", "What it used to say.") with { SatisfiedUtc = null, SatisfiedBy = null };
+        _links = [link, Report("second") with { SatisfiedUtc = Nine }];
+        ReportDesk desk = Desk();
+        ReportWindowViewModel? window = null;
+        desk.Show = shown => window = shown;
+
+        desk.Open(link.Id);
+
+        Assert.That(window!.Report.IsDecidedHere, Is.True, window.Report.Gate);
+        Assert.That(window.HasChangedCriteria, Is.True);
+        Assert.That(window.ChangedCriteria, Does.Contain("accepting it does not tick: 1.1.1"));
+    }
+
+    [TestCase(true, false, TestName = "AReportFiledWithItsWording_IsTickedWithoutAWarning")]
+    [TestCase(false, true, TestName = "AReportFiledWithoutItsWording_SaysItWasTickedByNumber")]
+    public void ByNumberAlone(bool isKept, bool isSaid)
+    {
+        Link link = isKept ? Naming("Delivers: 1.1.1", "One.") : AcceptedWith("Delivers: 1.1.1");
+
+        Desk().Confirmed(link);
+
+        Assert.That(_plan, Does.Contain("- [x] One."));
+        Assert.That(_notices.Single().Contains("ticked by number alone", StringComparison.Ordinal), Is.EqualTo(isSaid));
+    }
+
+    private Link Naming(string report, string text)
+    {
+        Link link = AcceptedWith(report);
+
+        return link with { LatestReport = link.LatestReport! with { Delivered = [new ReportedCriterion("1.1", 1, text)] } };
+    }
+
+    [Test]
     public void AReportTheUserAccepts_TicksWhatItNames_ThoughAnotherStepHasNotReported()
     {
         Link link = AcceptedWith("# Report\n\n**Delivers:** 1.1.1");

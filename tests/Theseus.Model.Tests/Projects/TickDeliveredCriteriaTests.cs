@@ -1,6 +1,8 @@
 using Theseus.Model.Projects;
 using Theseus.Model.Projects.UseCases;
 
+using Theseus.Model.Links;
+
 namespace Theseus.Tests.Projects;
 
 /// <summary>
@@ -16,6 +18,9 @@ public class TickDeliveredCriteriaTests
         "## Phase 1: Easy (Under way)\n\n### Objective 1.1: Plan (Under way)\n- [ ] One.\n- [ ] Two.\n- [x] Three.\n      Evidence: earlier\n\n" + Table);
 
     private string _text = Plan;
+
+    [SetUp]
+    public void SetUp() => _text = Plan;
 
     private void Write(string project, Action<Project> change) => _text = new PlanText(project, _text).After(change);
 
@@ -74,6 +79,60 @@ public class TickDeliveredCriteriaTests
         Assert.That(objective.Criteria.Select(criterion => criterion.IsTicked), Is.EqualTo(new[] { true, false, true }), "the second is not named");
         Assert.That(objective.Criteria[0].Evidence, Is.EqualTo("work/plan/REPORT.md, accepted 2026-12-04"));
     }
+
+    [Test]
+    public void APlanReshapedBetweenTheReportAndItsAcceptance_TicksOnlyWhatStillReadsTheSame_AndShowsTheRest()
+    {
+        const string report = "Delivers: 1.1.1, 1.1.2";
+        IReadOnlyList<ReportedCriterion> filed = Filed(report);
+        Write("p", plan => plan.Reshape(new RemoveCriterion("1.1", 0, "One."), new DateOnly(2026, 12, 5)).OrRefuse());
+
+        DeliveredTicks ticks = new TickDeliveredCriteria(Write).Accepted("p", "REPORT.md", report, new DateOnly(2026, 12, 6), filed);
+
+        Assert.That(ticks.Ticked, Is.Empty, "1.1.1 is now what 1.1.2 was, and 1.1.2 is now another");
+        Assert.That(ticks.AlreadyTicked, Is.Empty);
+        Assert.That(ticks.Changed.Select(each => each.ToString()), Is.EqualTo(new[]
+        {
+            "1.1.1 (\"One.\") was reworded or removed",
+            "1.1.2 (\"Two.\") is now 1.1.1",
+        }));
+        Assert.That(ProjectFileReader.Read("p", _text).File!.Objectives[0].Criteria.Select(each => each.IsTicked), Is.EqualTo(new[] { false, true }));
+    }
+
+    [Test]
+    public void ACriterionTheReshapeLeftAlone_IsTickedAsBefore()
+    {
+        const string report = "Delivers: 1.1.1, 1.1.2";
+        IReadOnlyList<ReportedCriterion> filed = Filed(report);
+        Write("p", plan => plan.Reshape(new RemoveCriterion("1.1", 1, "Two."), new DateOnly(2026, 12, 5)).OrRefuse());
+
+        DeliveredTicks ticks = new TickDeliveredCriteria(Write).Accepted("p", "REPORT.md", report, new DateOnly(2026, 12, 6), filed);
+
+        Assert.That(ticks.Ticked, Is.EqualTo(new[] { new DeliveredCriterion("1.1", 1) }));
+        Assert.That(ticks.Changed.Select(each => each.Named), Is.EqualTo(new[] { new DeliveredCriterion("1.1", 2) }));
+    }
+
+    [Test]
+    public void ACriterionAddedToTheReportAfterItWasFiled_IsShownNotTicked()
+    {
+        DeliveredTicks ticks = new TickDeliveredCriteria(Write).Accepted("p", "REPORT.md", "Delivers: 1.1.1, 1.1.2", new DateOnly(2026, 12, 6),
+            Filed("Delivers: 1.1.1"));
+
+        Assert.That(ticks.Ticked, Is.EqualTo(new[] { new DeliveredCriterion("1.1", 1) }));
+        Assert.That(ticks.Changed.Single().ToString(), Is.EqualTo("1.1.2 was not named when the report was filed"));
+    }
+
+    [Test]
+    public void ACardInNoProject_OrAnUnreadableReport_KeepsNoWording()
+    {
+        ProjectFile plan = ProjectFileReader.Read("p", _text).File!;
+
+        Assert.That(new CriteriaNamed(_ => null, _ => plan, _ => "Delivers: 1.1.1").In("card", "REPORT.md"), Is.Null);
+        Assert.That(new CriteriaNamed(_ => new ProjectMember("p", "plan"), _ => plan, _ => null).In("card", "REPORT.md"), Is.Null);
+    }
+
+    private IReadOnlyList<ReportedCriterion> Filed(string report) =>
+        new CriteriaNamed(_ => new ProjectMember("p", "plan"), _ => ProjectFileReader.Read("p", _text).File, _ => report).In("card", "REPORT.md")!;
 
     [Test]
     public void ACriterionAlreadyTicked_KeepsItsEvidence_AndAnUnknownOneIsReportedNotTicked()

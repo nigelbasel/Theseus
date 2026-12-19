@@ -236,6 +236,9 @@ public sealed partial class McpHandler
     /// </summary>
     public Func<string, string?>? ChecksSummaryOf { get; set; }
 
+    /// <summary>The criteria a card's document names as delivered, as the plan has them now; null when that cannot be told.</summary>
+    public Func<string, string, IReadOnlyList<ReportedCriterion>?>? CriteriaNamedIn { get; set; }
+
     /// <summary>The diagrams in the document at a path that do not draw; null checks none.</summary>
     public Func<string, Task<IReadOnlyList<DiagramFault>>>? DiagramFaultsOf { get; set; }
 
@@ -1318,8 +1321,9 @@ public sealed partial class McpHandler
             summary = $"{summary.TrimEnd()}{Environment.NewLine}Checks: {checks}";
         }
 
+        IReadOnlyList<ReportedCriterion>? delivered = CriteriaNamedIn?.Invoke(session.WorkstreamKey, document);
         ReportOutcome outcome = _links.Report(session.WorkstreamKey, session.SessionId, Ids(arguments["links"]), document,
-            summary, Text(arguments["verdict"]));
+            summary, Text(arguments["verdict"]), delivered);
 
         if (outcome.Refusal is { } refused)
         {
@@ -1338,8 +1342,13 @@ public sealed partial class McpHandler
 
         return Result($"Report recorded for {to}. The link shows Reported on the board and is not satisfied until it is accepted: "
                       + "by the user on the board, or, for a report between an objective's steps in a project, by Theseus once this "
-                      + "step's checks agree. Tell the user in this tab that it is recorded and who accepts it." + DiagramsNotDrawing(document));
+                      + "step's checks agree. Tell the user in this tab that it is recorded and who accepts it." + CriteriaRead(delivered) + DiagramsNotDrawing(document));
     }
+
+    private static string CriteriaRead(IReadOnlyList<ReportedCriterion>? delivered) => delivered is not { Count: > 0 }
+        ? string.Empty
+        : $" Its Delivers line names {string.Join("; ", delivered.Select(each => $"{each.Objective}.{each.Place}, \"{each.Text}\""))}. "
+          + "If one is not what you met, the plan was renumbered: correct the line and report again.";
 
     // Blocking is safe here: the server answers on its own threads, and the drawing never needs the window's thread.
     private string DiagramsNotDrawing(string document)

@@ -1843,6 +1843,7 @@ sequenceDiagram
     Desk->>Desk: accepted by the user, not between steps
     Desk->>Accept: Accepted(project, objective, report, text, day)
     Accept->>Ticks: tick what the Delivers line names
+    Ticks->>Ticks: CriteriaAsReported, compare each wording
     Ticks->>Shell: ChangeProject, tick each, the report as evidence
     Accept->>Shell: ChangeProject, count what is still open
     Shell->>Repo: Change(reading, change) each time
@@ -1860,11 +1861,20 @@ sequenceDiagram
     opt it names a criterion the plan does not have
         Desk->>User: Notice, which one
     end
+    opt a criterion reads otherwise than when the report was filed
+        Desk->>User: Notice, not ticked, and its number now
+    end
 ```
 
 The report's opening names what it delivered, as `Delivers:` followed by criteria numbers. The user's acceptance of a
 report ticks exactly those, each with the report as its evidence. A criterion already ticked keeps its own evidence. A
-number the plan does not have is reported, never guessed, and a line that cannot be read is said on the board. The
+number the plan does not have is reported, never guessed, and a line that cannot be read is said on the board.
+
+A number can come to mean another criterion when the plan is reshaped. `report_back` therefore keeps how each named
+criterion read when the report was filed (`CriteriaNamed`, `LinkReport.Delivered`) and reads them back to the session. On
+acceptance `CriteriaAsReported` compares that wording with the plan: a criterion that moved, was reworded, or was added to
+the document after filing is not ticked. The Report window says so before Accept, and the notice says so after, with the
+number the wording has now. A report filed without its wording goes by number, and the notice says that too. The
 objective is Done once every criterion is ticked.
 
 ### Sending a report back

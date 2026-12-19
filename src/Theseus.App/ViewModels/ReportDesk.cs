@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using Theseus.App.Services;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Markdown;
@@ -161,7 +162,7 @@ public sealed class ReportDesk
         await _shell.InBackground("Ticking what the report delivered…", () =>
         {
             string text = Read(report.Document) ?? string.Empty;
-            (string ticked, int? notTicked) = TickDelivered(project, objective, report.Document, text);
+            (string ticked, int? notTicked) = TickDelivered(project, objective, report, text);
             bool isUnreadable = new DeliveredCriteria(text).IsUnreadable;
 
             return () =>
@@ -196,20 +197,26 @@ public sealed class ReportDesk
         }
     }
 
-    private (string Said, int? NotTicked) TickDelivered(string project, ProjectObjective objective, string document, string text)
+    private (string Said, int? NotTicked) TickDelivered(string project, ProjectObjective objective, LinkReport report, string text)
     {
         try
         {
             AcceptedReportOutcome outcome = new AcceptReport(_shell.ChangeProject, _shell.PieceEvents())
-                .Accepted(project, objective.Number, document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime));
+                .Accepted(project, objective.Number, report.Document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime), report.Delivered);
             string ticked = outcome.Ticks.Ticked.Count.ToString(CultureInfo.InvariantCulture);
             string missing = outcome.Ticks.NotFound.Count == 0
                 ? string.Empty
                 : $" project.md has no criterion {string.Join(", ", outcome.Ticks.NotFound)}, which the report names.";
+            string changed = outcome.Ticks.Changed.Count == 0
+                ? string.Empty
+                : $" Not ticked, since the plan changed after the report was filed: {string.Join("; ", outcome.Ticks.Changed)}. Tick by hand what the report did meet.";
+            string byNumber = report.Delivered is null && outcome.Ticks.Ticked.Count > 0
+                ? " The report was filed without its criteria's wording, so they were ticked by number alone: check them if the plan has changed."
+                : string.Empty;
 
             return ((outcome.IsDone
                 ? $"Objective {objective.Number} is Done; {ticked} of its criteria ticked from the report."
-                : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.") + missing,
+                : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.") + missing + changed + byNumber,
                 outcome.NotTicked);
         }
         catch (Exception refused) when (refused is ProjectEditRefusedException or IOException or UnauthorizedAccessException)
@@ -289,7 +296,13 @@ public sealed class ReportDesk
                 .Select(step => _shell.ChecksSummaryOf(step) is { } summary ? $"{_shell.TitleOf(step)}: {summary}. {_shell.ChecksUnsettled(step)}".TrimEnd() : null)
                 .OfType<string>()];
 
-        return new ReportToRead(link.Id, title, report.Document, gate, checks) { TicksCriteria = finished is not null };
+        return new ReportToRead(link.Id, title, report.Document, gate, checks) 
+        {
+            TicksCriteria = finished is not null,
+            ChangedCriteria = gate is null && _shell.MemberOf(link.From) is { } member && _shell.ReadingOf(member.Project) is { File: { } plan }
+                ? [.. new CriteriaAsReported(report.Delivered, new PlanCriteria(plan).All).Changed.Select(each => each.ToString())]
+                : [],
+        };
     }
 
     private ReportGateKind GateOf(Link link)
@@ -315,21 +328,7 @@ public sealed class ReportDesk
 
     private static bool IsPending(Link link) => link.LatestReport is not null && link.SatisfiedUtc is null && !link.ReportIsRejected;
 
-    private static string? Read(string path)
-    {
-        try
-        {
-            return File.Exists(path) ? File.ReadAllText(path) : null;
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
+    private static string? Read(string path) => new ReadableText().Of(path);
 
     private static bool Same(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 }

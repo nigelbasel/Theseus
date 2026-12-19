@@ -1,3 +1,5 @@
+using Theseus.Model.Links;
+
 namespace Theseus.Model.Projects.UseCases;
 
 /// <summary>
@@ -27,11 +29,13 @@ public sealed class AcceptReport
     /// <param name="report">Where the report is.</param>
     /// <param name="text">The report's text.</param>
     /// <param name="acceptedOn">The day the user accepted it.</param>
-    public AcceptedReportOutcome Accepted(string project, string objective, string report, string text, DateOnly acceptedOn)
+    /// <param name="reported">The criteria as they read when it was filed, or null when that was not kept.</param>
+    public AcceptedReportOutcome Accepted(string project, string objective, string report, string text, DateOnly acceptedOn,
+        IReadOnlyList<ReportedCriterion>? reported = null)
     {
         ArgumentNullException.ThrowIfNull(objective);
 
-        DeliveredTicks ticks = _ticks.Accepted(project, report, text, acceptedOn);
+        DeliveredTicks ticks = _ticks.Accepted(project, report, text, acceptedOn, reported);
         int open = 0;
         bool done = false;
         _write(project, current =>
