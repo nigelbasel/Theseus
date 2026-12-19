@@ -44,9 +44,9 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     /// <summary>The owner's ways out of review and tests that did not settle. Set by the app.</summary>
     public StuckChecks? StuckChecks { get; set; }
 
-    /// <summary>The owner's ways out of checks that did not settle, over this board, with what asks for a building card's next pass.</summary>
     public StuckChecks StuckChecksAsking(Action<string> ask) =>
-        new(Board.Card, CheckStepOf, CheckRecords, key => CheckHolds.OnceLifted(key), SetFlags, ask, Deliver, StartWith, card => BeginStop(CardSteps(card)), this, Say);
+        new(Board.Card, CheckStepOf, CheckRecords, key => CheckHolds.OnceLifted(key), SetFlags, ask,
+            () => Theseus.Model.Stopping.HookInstallation.IsInstalled(SettingsFile()), Deliver, StartWith, card => BeginStop(CardSteps(card)), this, Say);
 
     /// <summary>How many commits a step has had since its last pass, by its card's key, or null when not known; set by the app.</summary>
     public Func<string, int?> CommitsSinceChecked { get; set; } = _ => null;

@@ -176,6 +176,18 @@ public class StuckChecksTests
     }
 
     [Test]
+    public void WithNoStopHook_WordsToARunningSession_AreOff_SinceNothingWouldHandThemOver()
+    {
+        RunItsSession();
+        Step.Workstream = Step.Workstream.Pause(BoardCheckCards.Pauser, "It did not settle.");
+        Shell.Board.Persist(Step);
+        File.Delete(_fixture.Folders.HookSettings);
+
+        Assert.That(Shell.StuckChecks!.HoldOfWords("step"), Does.Contain("stop hook is not installed"));
+        Assert.That(Shell.StuckChecks.HoldOf("step"), Is.Null, "another pass needs no session");
+    }
+
+    [Test]
     public void SendBack_ToASessionThatIsNotClosing_TellsItTheNote()
     {
         RunItsSession();
@@ -188,6 +200,7 @@ public class StuckChecksTests
 
         Assert.That(_fixture.Stores.Tells.Waiting(Session)?.Text, Does.Contain("Use the name from the spec."));
         Assert.That(_fixture.Runs, Is.Empty);
+        Assert.That(Shell.Notice, Does.Contain("is sent back with your note.").And.Contain("could not be woken"), "a session that cannot be woken is said so");
     }
 
     [TestCase("Accept as it stands…")]
@@ -200,7 +213,7 @@ public class StuckChecksTests
             {
                 card.Workstream = workstream;
                 Shell.Board.Persist(card);
-            }, _asked.Add, Shell.Deliver, (_, _) => "the terminal would not open", _ => { }, Shell, Shell.Say);
+            }, _asked.Add, () => true, Shell.Deliver, (_, _) => "the terminal would not open", _ => { }, Shell, Shell.Say);
 
         if (answer.StartsWith("Accept", StringComparison.Ordinal))
         {

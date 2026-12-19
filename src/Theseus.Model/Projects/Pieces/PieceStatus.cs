@@ -312,7 +312,7 @@ public sealed record PieceStatus(StageNodeState State, string Text)
                 : piece.IsCurrentPiece && piece.Card?.ChecksHeld is not null ? "Nobody, until you let it go on."
                 : piece is { IsCurrentPiece: true, Card: { HasSession: false, IsStarting: false, IsHeadless: false, CanStart: true }, Checks: { IsUnderway: false, IsUntold: false } }
                     ? $"{piece.Workstream}, when it next runs: start it to fix what was found, unless its next pass is about to start."
-                : "Theseus starts the next pass itself; no action needed.",
+                : "Theseus starts the next pass itself, once what was found is fixed; no action needed.",
         };
     }
 
