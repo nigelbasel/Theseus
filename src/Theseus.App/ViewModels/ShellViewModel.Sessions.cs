@@ -1176,8 +1176,7 @@ public sealed partial class ShellViewModel
         [System.Runtime.CompilerServices.CallerMemberName] string trigger = "", bool worktreesInPlace = false,
         bool byOwner = false, string? askedBy = null)
     {
-        // A card already being started keeps the session that asked for that start.
-        StartRefusals.AskedBy(workstreams.Where(each => !IsStarting(each.Key) && _launcher.Headless?.Holds(each.Key) != true), askedBy);
+        StartRefusals.AskedBy(workstreams, askedBy);
 
         // Which gesture asked: one press that launches twice is one caller run twice, or two callers.
         TheseusLog.Information("{Trigger} asked to start {Count} workstream(s) ({StartMode}): {Keys}",
@@ -1252,9 +1251,11 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say, why => { Warn(why); StartRefusals.TellWhoAsked(workstreams, why); },
+        WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say, Warn,
             (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain, worktreesInPlace, byOwner));
     }
+
+    private bool IsUnderWay(string key) => IsStarting(key) || _launcher.Headless?.Holds(key) == true || Board.Card(key)?.IsLive == true;
 
     private bool IsStarting(string key) => _launcher.InFlight.IsInFlight(key) || WorktreeStarts.IsMaking(key) || CardStarts.IsStarting(key);
 

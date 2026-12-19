@@ -77,7 +77,7 @@ public sealed partial class ShellViewModel
 
     private StartRefusals StartRefusals => _startRefusals ??= new StartRefusals((key, why) => Board.Card(key)?.Run.StartFailure = why, rows => Chains?.WaitingForYou.SetStartRefusals(rows),
         project => Readable(project)?.Folder is { } folder ? Path.Combine(folder, ProjectFile.FileName) : null, OpenFile,
-        key => StartMany(Board.Card(key) is { } card ? [card.Workstream] : [], byOwner: true), new CardJump(this).To, TellKey, () => _clock.UtcNow);
+        key => StartMany(Board.Card(key) is { } card ? [card.Workstream] : [], byOwner: true), new CardJump(this).To, TellKey, IsUnderWay, () => _clock.UtcNow);
 
     /// <summary>What a start needs to prepare a card's worktrees, or null when it is in no readable project or has no row.</summary>
     private WorktreeRequest? WorktreeRequestFor(Workstream workstream)

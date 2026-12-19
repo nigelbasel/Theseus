@@ -155,6 +155,21 @@ public sealed class LostStartTests
     }
 
     [Test]
+    public void ALaterStartThatIsHeldBack_DoesNotSayTheOneUnderWayFailed()
+    {
+        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        string ticket = Launched();
+
+        _fixture.HasClaudeCode = false;
+        Assert.That(Shell.WorkstreamControl.Start(Card, "Again.", Lead), Does.Contain("could not be found"));
+        Assert.That(Told(Lead), Is.Empty);
+
+        _sink.TicketLapsed(ticket, Card);
+        Pump();
+        Assert.That(Told(Lead), Has.Length.EqualTo(1));
+    }
+
+    [Test]
     public void ASessionSeenRunningAfterALostStart_EndsTheFailure()
     {
         Shell.WorkstreamControl.Start(Card, "More work.", Lead);

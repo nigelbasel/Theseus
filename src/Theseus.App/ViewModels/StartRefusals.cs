@@ -16,6 +16,7 @@ namespace Theseus.App.ViewModels;
 /// <param name="startAgain">Starts a card again by its key.</param>
 /// <param name="showCard">Goes to a card, by its key, on the board or in its project.</param>
 /// <param name="tell">Tells a card's session something, by the card's key.</param>
+/// <param name="isUnderWay">Whether a card is starting, queued or running, by its key: a later start of it says nothing about that one.</param>
 /// <param name="clock">The time now.</param>
 public sealed class StartRefusals(
     Action<string, string?> mark,
@@ -25,6 +26,7 @@ public sealed class StartRefusals(
     Action<string> startAgain,
     Action<string> showCard,
     Action<string, string> tell,
+    Func<string, bool> isUnderWay,
     Func<DateTimeOffset> clock)
 {
     // A refresh applied this soon after a start failed may still show the card live from what was read before it.
@@ -62,10 +64,10 @@ public sealed class StartRefusals(
         }
     }
 
-    /// <summary>Remembers which card's session asked for these starts, as for one.</summary>
+    /// <summary>Remembers which card's session asked for these starts, as for one; a card already under way keeps the one that started it.</summary>
     public void AskedBy(IEnumerable<Workstream> workstreams, string? askedBy)
     {
-        foreach (Workstream workstream in workstreams)
+        foreach (Workstream workstream in workstreams.Where(each => !isUnderWay(each.Key)))
         {
             AskedBy(workstream, askedBy);
         }
@@ -83,7 +85,7 @@ public sealed class StartRefusals(
     /// <summary>Tells the sessions that asked for these cards' starts, if any did, why they were not started.</summary>
     public void TellWhoAsked(IEnumerable<Workstream> workstreams, string reason)
     {
-        foreach (Workstream workstream in workstreams)
+        foreach (Workstream workstream in workstreams.Where(each => !isUnderWay(each.Key)))
         {
             TellWhoAsked(workstream.Key, reason);
         }

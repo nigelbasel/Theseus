@@ -792,7 +792,7 @@ public sealed partial class ShellViewModel
 
         StartMany([.. verifiers.Select(verifier => verifier.Workstream)], explain: !quietly);
 
-        List<WorkstreamCardViewModel> unstarted = verifiers.Where(verifier => !IsStarting(verifier.Key)).Where(verifier => Board.Card(verifier.Key) is not { } after || after.Workstream.LastSessionId == before[verifier.Key]).ToList();
+        List<WorkstreamCardViewModel> unstarted = verifiers.Where(verifier => !IsUnderWay(verifier.Key)).Where(verifier => Board.Card(verifier.Key) is not { } after || after.Workstream.LastSessionId == before[verifier.Key]).ToList();
 
         if (unstarted.Count == 0)
         {

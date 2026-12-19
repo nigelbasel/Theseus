@@ -91,7 +91,7 @@ internal sealed class ShellFixture : IDisposable
         string launcher = Path.Combine(Folders.Install, "Theseus.Launcher.exe");
         File.WriteAllText(launcher, string.Empty);
 
-        Launcher = new LaunchCoordinator(Sink, new FakeTerminals(), new FakeClaude(), new FakeSessionIds(), _runs, Clock,
+        Launcher = new LaunchCoordinator(Sink, new FakeTerminals(), new FakeClaude(this), new FakeSessionIds(), _runs, Clock,
             $"theseus-test-{Guid.NewGuid():N}", launcher, Settings, Processes);
         BoardViewModel board = new(_plans, _board, Settings);
         Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _plans, _runs,
@@ -398,9 +398,12 @@ internal sealed class ShellFixture : IDisposable
         public TerminalResolution Resolve() => new(@"C:\terminal\wt.exe", TerminalSource.RunningInstance, 1);
     }
 
-    private sealed class FakeClaude : IClaudeLocator
+    /// <summary>Whether Claude Code is found on this machine.</summary>
+    public bool HasClaudeCode { get; set; } = true;
+
+    private sealed class FakeClaude(ShellFixture fixture) : IClaudeLocator
     {
-        public string? Locate() => @"C:\claude\claude.exe";
+        public string? Locate() => fixture.HasClaudeCode ? @"C:\claude\claude.exe" : null;
     }
 
     private sealed class FakeSessionIds : ISessionIdFactory
