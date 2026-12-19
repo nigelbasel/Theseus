@@ -9,7 +9,10 @@ namespace Theseus.App.ViewModels;
 /// A card whose worktrees are still being made is not started a second time meanwhile, and a card that is no longer
 /// startable by the time they are made, because it was paused, closed, removed or started some other way, is not launched.
 /// </summary>
-public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequest?> requestFor)
+/// <param name="git">The git they are made with.</param>
+/// <param name="requestFor">What a card needs, or null when it needs none.</param>
+/// <param name="refused">Hears of each card not launched once its worktrees were asked for, and why.</param>
+public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequest?> requestFor, Action<Workstream, string> refused)
 {
     private readonly HashSet<string> _making = new(StringComparer.OrdinalIgnoreCase);
 
@@ -91,6 +94,7 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
             {
                 if (WhyNotNow?.Invoke(card) is { } why)
                 {
+                    refused(card, why);
                     failed($"{card.Title} was not started once its worktrees were made: {why}.");
                 }
                 else
@@ -107,6 +111,12 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         catch (Exception failure) when (failure is not OutOfMemoryException)
         {
             Made(workstreams);
+
+            foreach (Workstream workstream in workstreams)
+            {
+                refused(workstream, failure.Message);
+            }
+
             failed($"Not started: {Titles(workstreams)} could not be started once its worktrees were asked for ({failure.Message}).");
         }
     }

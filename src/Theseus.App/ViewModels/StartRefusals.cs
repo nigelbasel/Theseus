@@ -9,12 +9,14 @@ namespace Theseus.App.ViewModels;
 /// <summary>
 /// Starts that were refused, kept on Waiting for you with why until the card starts or the owner dismisses the row.
 /// </summary>
+/// <param name="mark">Tells a card's own face why its start was refused, or with null that it is asked again or has started.</param>
 /// <param name="show">Puts the rows on Waiting for you.</param>
 /// <param name="projectFileOf">The project.md a project's rows are corrected in, or null when it cannot be read.</param>
 /// <param name="openFile">Opens a file.</param>
 /// <param name="startAgain">Starts a card again by its key.</param>
 /// <param name="showCard">Goes to a card, by its key, on the board or in its project.</param>
 public sealed class StartRefusals(
+    Action<string, string?> mark,
     Action<IReadOnlyList<WaitingStartRefusalRow>> show,
     Func<string, string?> projectFileOf,
     Action<string> openFile,
@@ -29,11 +31,18 @@ public sealed class StartRefusals(
         ArgumentNullException.ThrowIfNull(workstream);
 
         _refused[workstream.Key] = (workstream.Title, reason, workstream.Project);
+        mark(workstream.Key, reason);
         Show();
     }
 
-    /// <summary>Takes a card's row away, once it starts or is dismissed.</summary>
+    /// <summary>Forgets why a card was refused, as it is asked to start again or once it has.</summary>
     public void Forget(string key)
+    {
+        mark(key, null);
+        Dismiss(key);
+    }
+
+    private void Dismiss(string key)
     {
         if (_refused.Remove(key))
         {
@@ -41,7 +50,7 @@ public sealed class StartRefusals(
         }
     }
 
-    /// <summary>Why a card's last start was refused, or null once it starts or the owner dismisses it.</summary>
+    /// <summary>Why a card's last start was refused, or null once it starts, is asked to again, or the owner dismisses it.</summary>
     public string? WhyNot(string key) => _refused.TryGetValue(key, out (string Title, string Reason, string? Project) entry) ? entry.Reason : null;
 
     /// <summary>Why a start just asked of a card opened nothing: its project or its marks held it back, or it was refused. Null when not known.</summary>
@@ -56,7 +65,7 @@ public sealed class StartRefusals(
     private void Show() => show([.. _refused.Select(entry => Row(entry.Key, entry.Value.Title, entry.Value.Reason, entry.Value.Project))]);
 
     private WaitingStartRefusalRow Row(string key, string title, string reason, string? project) =>
-        new(key, title, reason, new Command(_ => Forget(key)))
+        new(key, title, reason, new Command(_ => Dismiss(key)))
         {
             OpenProjectFile = project is not null && projectFileOf(project) is { } file ? new Command(_ => openFile(file)) : null,
             StartAgain = new Command(_ => startAgain(key)),

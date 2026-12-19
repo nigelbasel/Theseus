@@ -899,7 +899,8 @@ the window's thread, so the board answers while it runs, and the cards are hande
 A card whose worktrees are still being made is not started again meanwhile: such a card is said and left out of the
 start, and a start that asks only for such cards launches nothing. Once git is done each card is asked again whether it can still start (`WhyNotNow`, which
 `StartRecheck` in `Model/Launching` answers with the start's own checks): a card taken off the board, already running,
-archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched.
+archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched. The shell records
+each such card, and each of a start whose git failed, with `StartRefusals`.
 `WorktreePreparation.Ready` turns each remaining card and its preparation into the card that opens in its worktrees. A
 start a session asks for is counted as soon as it returns, so it makes them in place.
 
@@ -1600,6 +1601,7 @@ sequenceDiagram
     participant Prep as WorktreePreparer
     participant Git as GitProcess
     participant Refusals as StartRefusals
+    participant Card as CardRunFace
     participant Wait as WaitingForYouViewModel
     Shell->>Prep: Prepare(request)
     Prep->>Git: worktree add for the second repo
@@ -1607,13 +1609,15 @@ sequenceDiagram
     Prep-->>Shell: Refused(reason, the worktrees already made)
     Shell->>Shell: refusals.Add(title did not start: reason)
     Shell->>Refusals: Refused(workstream, reason)
+    Refusals->>Card: StartFailure = reason
     Refusals->>Wait: SetStartRefusals(rows)
     Note over Shell: the card does not start, the plan file is unchanged
 ```
 
 The checks before any `git worktree add` refuse most problems with nothing made. A failure during the adds can leave the
 worktrees made before it; they stay, and are adopted as they are on the next start. A timed-out add says the worktree may
-be half made and how to remove it. The refusal is listed under "Waiting for you" with a way to start again.
+be half made and how to remove it. The refusal is listed under "Waiting for you" with a way to start again, and the card's own
+face gives the same reason: `StartRefusals` tells both.
 
 ### S20. Theseus restarts and migrates the data folder
 

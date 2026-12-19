@@ -474,6 +474,7 @@ classDiagram
         +CardMenu(piece, onItsBox)
     }
     class PieceCardActions {
+        +StartAlone
         +Start
         +Stop
         +Menu(piece, onItsBox)
@@ -519,7 +520,8 @@ On each refresh the shell hands the view a `ProjectViewSource`, the `IProjectCom
 fold, selection and focus, and `ProjectViewRedraw` tells the window only of the lists that were replaced. Where the user
 is in the view is held by `ProjectViewPosition`, which outlives every refresh. The view's buttons never call the shell:
 they call `IProjectCommands`, whose `ProjectCommands` record `ProjectViewCommands.For` builds over the shell's own card
-commands, so a box's Start runs exactly what a board card's Start runs.
+commands. A box's Start is the exception: `PieceCardActions.StartAlone` starts that card and no other, where the board's Start runs a
+stopped project again, since a project's view has a Start project of its own.
 
 A box's right-click menu is its card's menu. `PieceNodeViewModel.MenuEntries` asks `PieceCardActions.Menu` each time the
 menu opens, and the All projects card shows the same list through its `Box`. The same class holds the toolbar's Start card

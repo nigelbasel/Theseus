@@ -29,6 +29,7 @@ public class TestsCardFolderTests
     private TestProjectsFolder _projects = null!;
     private ScratchWorktree _scratch = null!;
     private Log _log = null!;
+    private LinkBook _links = null!;
     private string _worktree = string.Empty;
     private string _otherWorktree = string.Empty;
 
@@ -53,8 +54,8 @@ public class TestsCardFolderTests
         };
         _fixture.Card("step");
         _fixture.Plans.Update("step", plan => plan with { AddDirs = [_worktree, _otherWorktree] });
-        LinkBook links = new LinkBook(new LinkStateStore(Path.Combine(_fixture.Folders.Data, "links.json")), _fixture.Clock);
-        _fixture.Shell.Chains = new ChainsViewModel(links, () => [.. _fixture.Shell.Board.Cards], () => "briefs", _fixture.Shell.Refresh, _ => { });
+        _links = new LinkBook(new LinkStateStore(Path.Combine(_fixture.Folders.Data, "links.json")), _fixture.Clock);
+        _fixture.Shell.Chains = new ChainsViewModel(_links, () => [.. _fixture.Shell.Board.Cards], () => "briefs", _fixture.Shell.Refresh, _ => { });
         _fixture.Shell.ReadOffThread = read => Task.FromResult(read());
         _fixture.Shell.Reconcile.Run();
 
@@ -198,6 +199,46 @@ public class TestsCardFolderTests
         card.Workstream = card.Workstream.Pause();
 
         Assert.That(_fixture.Shell.CheckCards.Start(key, "Test it."), Is.EqualTo($"{card.Title} is marked paused or blocked"));
+    }
+
+    [Test]
+    public void AStartHeldForAnInput_SaysSo()
+    {
+        MakeItsCardInAnEarlierPass();
+        string key = Card(WorkstreamRole.Tester).Key;
+        _fixture.Card("other");
+        _fixture.Shell.Refresh();
+        _links.Add(LinkKind.HandsOver, "other", key, output: "HANDOFF.md");
+        _fixture.Shell.Chains!.Update();
+
+        Assert.That(_fixture.Shell.CheckCards.Start(key, "Test it."), Is.EqualTo("it waits for what a link is to hand it"));
+    }
+
+    [Test]
+    public void AStartRefusedWhileItsWorktreesWereMade_GivesThatReason_OnItsBoxAndItsCard_NeverAnEarlierOne()
+    {
+        CheckStepFacts step = _fixture.Shell.CheckStepOf(_fixture.Shell.Board.Card("step")!.Workstream)!;
+        string key = _fixture.Shell.CheckCards.CardFor(step with { Worktree = _worktree }, WorkstreamRole.Reviewer, [], "Review it.");
+        _fixture.Shell.Refresh();
+        _fixture.Processes.Takes = () => throw new InvalidOperationException("Access is denied");
+        Assert.That(_fixture.Shell.CheckCards.Start(key, "Review it."), Does.Contain("Access is denied"));
+
+        TaskCompletionSource git = new TaskCompletionSource();
+        _fixture.Shell.WorktreeStarts.WhyNotNow = _ => "it was paused or blocked meanwhile";
+        _fixture.Shell.WorktreeStarts.OffThread = async prepare =>
+        {
+            await git.Task;
+
+            return prepare();
+        };
+
+        Assert.That(_fixture.Shell.CheckCards.Start(key, "Review it."), Is.Null, "it is starting");
+        WorkstreamCardViewModel card = _fixture.Shell.Board.Card(key)!;
+        Assert.That(card.Run.StartFailure, Is.Null, "the earlier refusal is over");
+        git.SetResult();
+
+        Assert.That(() => _fixture.Shell.PieceCardOf(card).StartFailure, Is.EqualTo("it was paused or blocked meanwhile").After(5000, 20));
+        Assert.That(card.Run.StartFailure, Is.EqualTo("it was paused or blocked meanwhile"));
     }
 
     [Test]

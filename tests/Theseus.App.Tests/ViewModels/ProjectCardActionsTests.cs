@@ -1,6 +1,7 @@
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Projects;
+using Theseus.Model.Settings;
 using Theseus.Tests.Projects;
 using Theseus.ViewModels.Primitives;
 
@@ -311,6 +312,70 @@ public class ProjectCardActionsTests
 
         Assert.That(asked.Count + _fixture.Runs.Count(run => run.WorkstreamKey == "step"), Is.EqualTo(1));
         Assert.That(_fixture.Runs.Where(run => run.WorkstreamKey != "step"), Is.Empty);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void StartingACardOfAStoppedProject_FromItsBox_StartsThatCardAlone(bool onTheToolbar)
+    {
+        _fixture.Settings.Settings = ProjectStops.Stop(_fixture.Settings.Settings, Project, new ProjectStopping(_fixture.Clock.UtcNow)) with
+        {
+            ProjectRunStates = new Dictionary<string, IReadOnlyList<string>> { [Project] = ["lead", "step"] },
+        };
+        Shell.Refresh();
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return Card("step").StopReason?.Kind == WhyStoppedKind.ProjectStopped;
+        }, TimeSpan.FromSeconds(10)), Is.True, "its project is stopped");
+        View.Select(Box("step"));
+
+        (onTheToolbar ? Shell.PieceCards.Start : Item("step", "Start").Command).Execute(null);
+
+        Assert.That(_fixture.Runs.Select(run => run.WorkstreamKey), Is.EqualTo(new[] { "step" }));
+        Assert.That(_fixture.Settings.Settings.ProjectRunStates, Does.ContainKey(Project), "the project stays stopped");
+    }
+
+    [Test]
+    public void AVerifierWhoseTabIsRefusedLate_GivesThatReason_AndNoneWhileItOpens()
+    {
+        string holdout = Path.Combine(_projects.Folder, "holdout");
+        Directory.CreateDirectory(Path.Combine(holdout, "scenarios"));
+        File.WriteAllText(Path.Combine(holdout, "scenarios", "stop.md"), "Checks: step");
+        _fixture.Settings.Settings = _fixture.Settings.Settings with { ProjectHoldoutFolders = new Dictionary<string, string> { [Project] = holdout }, ProjectRunModes = new Dictionary<string, RunMode> { [Project] = RunMode.Tab } };
+        Shell.Refresh();
+        _fixture.Dispatcher.RunAll();
+        _fixture.Processes.Takes = () => throw new InvalidOperationException("Access is denied");
+        TaskCompletionSource opening = new TaskCompletionSource();
+        Shell.CardStarts.OffThread = async open =>
+        {
+            await opening.Task;
+
+            return open();
+        };
+
+        Card("step").VerifyWithHoldoutsCommand!.Execute(null);
+        WorkstreamCardViewModel verifier = Shell.Board.Cards.Single(card => card.Workstream.Role == WorkstreamRole.Verifier);
+
+        Assert.That(Shell.CardStarts.IsStarting(verifier.Key), Is.True);
+        Assert.That(Shell.PieceCardOf(verifier).StartFailure, Is.Null, "it is starting");
+
+        opening.SetResult();
+
+        Assert.That(() => Shell.PieceCardOf(verifier).StartFailure, Does.Contain("Access is denied").After(5000, 20));
+    }
+
+    [Test]
+    public void APieceWhoseCardIsNotOnTheBoard_IsFound_ButNotOfferedToOpen()
+    {
+        Shell.Board.ShowArchived = true;
+        Shell.Refresh();
+        Shell.Board.Search.Text = "step";
+        View.Select(Box("step"));
+
+        Assert.That(View.SearchHits, Does.Contain(Box("step")));
+        Assert.That(Shell.OpenMatchCommand.CanExecute(null), Is.False);
     }
 
     [Test]

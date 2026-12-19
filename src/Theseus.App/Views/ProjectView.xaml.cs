@@ -64,8 +64,8 @@ public partial class ProjectView : UserControl
     // A click on a box leaves the focus on the view itself, so the Menu key and Shift+F10 arrive here for the box selected.
     private void OnViewMenuOpening(object sender, ContextMenuEventArgs e)
     {
-        if (ReferenceEquals(e.OriginalSource, this) && e.CursorLeft < 0 && DataContext is ProjectViewModel { Selection: PieceNodeViewModel node }
-            && DrawnFor(Flow, node) is { } box)
+        if (ReferenceEquals(e.OriginalSource, this) && e.CursorLeft < 0 && DataContext is ProjectViewModel { SelectedPiece: { } piece } view
+            && view.AllNodes.FirstOrDefault(each => ReferenceEquals(each.Piece, piece)) is { } node && DrawnFor(Flow, node) is { } box)
         {
             new PieceMenu(box).Open(node.MenuEntries, (Style)FindResource("StageMenuItem"), e);
         }

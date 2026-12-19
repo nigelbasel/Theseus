@@ -20,17 +20,25 @@ public sealed class PieceCardActions
     /// <param name="shell">The shell whose commands they run.</param>
     /// <param name="chosen">The card of the piece selected just now, or none.</param>
     /// <param name="commands">The shell's commands, re-asked whenever the selection moves.</param>
+    /// <param name="startAlone">Starts a card and no other, its project being stopped or not.</param>
     /// <param name="cannotLaunch">Why Theseus can start no session, or null when it can.</param>
-    public PieceCardActions(ShellViewModel shell, Func<IReadOnlyList<WorkstreamCardViewModel>> chosen, CommandSet commands, Func<string?> cannotLaunch)
+    public PieceCardActions(ShellViewModel shell, Func<IReadOnlyList<WorkstreamCardViewModel>> chosen, CommandSet commands,
+        Action<WorkstreamCardViewModel> startAlone, Func<string?> cannotLaunch)
     {
         ArgumentNullException.ThrowIfNull(commands);
 
         _shell = shell;
         _chosen = chosen;
         _cannotLaunch = cannotLaunch;
-        Start = commands.Track(OnTheSelected(shell.StartCardCommand, WhyNoStart));
+        StartAlone = commands.Track(new Command(asked => startAlone((WorkstreamCardViewModel)asked!), shell.StartCardCommand.CanExecute, shell));
+        Start = commands.Track(OnTheSelected(StartAlone, WhyNoStart));
         Stop = commands.Track(OnTheSelected(shell.StopCardCommand, WhyNoStop));
     }
+
+    /// <summary>
+    /// Starts the card given and no other. The board's Start runs a stopped project again; here the project has a Start of its own.
+    /// </summary>
+    public Command StartAlone { get; }
 
     /// <summary>Start card: starts the selected piece's card.</summary>
     public ReasonedCommand Start { get; }
@@ -62,7 +70,7 @@ public sealed class PieceCardActions
 
         yield return new PieceActionViewModel("Properties", () => card.PropertiesCommand?.Execute(null),
             toolTip: $"Open {card.Title}'s details here, at Overview", isDefault: true);
-        yield return Item("Start", _shell.StartCardCommand, card, $"Start {card.Title}", why.Start);
+        yield return Item("Start", StartAlone, card, $"Start {card.Title}", why.Start);
         yield return Item("Resume the last conversation", card.ResumeCommand, card, card.ResumeTooltip, why.Resume);
         yield return Item("Start fresh from the handoff", card.StartFreshCommand, card, StartModeChoice.FreshTooltip, why.Start);
         yield return Item("Stop", _shell.StopCardCommand, card, $"Ask {card.Title} to write its handover and stop", why.Stop);

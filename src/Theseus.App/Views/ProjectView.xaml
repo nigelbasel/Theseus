@@ -292,7 +292,7 @@
             <Setter Property="Command" Value="{Binding Command}" />
             <Setter Property="ToolTip" Value="{Binding ToolTip}" />
             <Setter Property="AutomationProperties.Name" Value="{Binding SpokenLabel}" />
-            <Setter Property="AutomationProperties.HelpText" Value="{Binding Note}" />
+            <Setter Property="AutomationProperties.HelpText" Value="{Binding Note, TargetNullValue=''}" />
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsDefault}" Value="True">

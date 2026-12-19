@@ -198,8 +198,13 @@
                 <Setter Property="Command" Value="{Binding Command}" />
                 <Setter Property="ToolTip" Value="{Binding ToolTip}" />
                 <Setter Property="AutomationProperties.Name" Value="{Binding SpokenLabel}" />
-                <Setter Property="AutomationProperties.HelpText" Value="{Binding Note}" />
+                <Setter Property="AutomationProperties.HelpText" Value="{Binding Note, TargetNullValue=''}" />
                 <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                </Style.Triggers>
             </Style>
 
             <!-- A link on a card: opens its one row, or lists its rows when it has several (AC 17). -->

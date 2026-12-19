@@ -77,9 +77,9 @@ public sealed partial class ShellViewModel
     public Func<ProjectPropertiesViewModel, bool>? AskProjectProperties { get; set; }
 
     /// <summary>What a project view offers for a piece of work's card.</summary>
-    public PieceCardActions PieceCards => field ??= new PieceCardActions(this, Chosen, _commands, () => _launcher.Impediment);
+    public PieceCardActions PieceCards => field ??= new PieceCardActions(this, Chosen, _commands, RunCommands.StartAlone, () => _launcher.Impediment);
 
-    private SearchSteps Search => field ??= new SearchSteps(Board, () => ProjectView, () => IsBoardShown, StepMatch, OpenMatch, () => ShowCard(Chosen().FirstOrDefault()));
+    private SearchSteps Search => field ??= new SearchSteps(Board, () => ProjectView, () => IsBoardShown, StepMatch, OpenMatch, () => Chosen().FirstOrDefault(), ShowCard);
 
     /// <summary>Starts and stops whole projects. What a Start skipped is added to what the start itself said, or said alone.</summary>
     private ProjectRun Runner => _runner ??= new ProjectRun(Board.OnBoard, _settings,
@@ -506,8 +506,8 @@ public sealed partial class ShellViewModel
                 {
                     IsArchived = card.Workstream.IsArchived,
                     HasRun = HasRun(card),
-                    StartFailure = _verifierStartFailures.GetValueOrDefault(card.Key),
-                    IsStarting = _launcher.InFlight.IsInFlight(card.Key),
+                    StartFailure = StartRefusals.WhyNot(card.Key) ?? _verifierStartFailures.GetValueOrDefault(card.Key),
+                    IsStarting = IsStarting(card.Key),
                     IsHeadless = Headless?.Holds(card.Key) == true,
                     IsObsolete = IsObsolete(card),
                 }),
@@ -792,7 +792,7 @@ public sealed partial class ShellViewModel
 
         StartMany([.. verifiers.Select(verifier => verifier.Workstream)], explain: !quietly);
 
-        List<WorkstreamCardViewModel> unstarted = verifiers.Where(verifier => Board.Card(verifier.Key) is not { } after || after.Workstream.LastSessionId == before[verifier.Key]).ToList();
+        List<WorkstreamCardViewModel> unstarted = verifiers.Where(verifier => !IsStarting(verifier.Key)).Where(verifier => Board.Card(verifier.Key) is not { } after || after.Workstream.LastSessionId == before[verifier.Key]).ToList();
 
         if (unstarted.Count == 0)
         {
@@ -1622,7 +1622,7 @@ public sealed partial class ShellViewModel
     private ProjectViewModel BuildView(ProjectFileReading reading, IReadOnlyList<PieceOfWork> pieces,
         IReadOnlyList<ProjectTabViewModel> tabs, ProjectOverview overview, string? lead, ProjectViewModel? previous) =>
         ProjectViewModel.Build(reading, pieces, Chains?.Status ?? new LinkStatus([], []), tabs, _settings,
-            _projectActions ??= ProjectViewCommands.For(Board.Card, FocusCardCommand, StartCardCommand, StopCardCommand, OpenSpec,
+            _projectActions ??= ProjectViewCommands.For(Board.Card, FocusCardCommand, PieceCards.StartAlone, StopCardCommand, OpenSpec,
                 AcceptSpec, OpenFile, text => Notice = text, (card, project) => AddToProject(card, project), WhyNot, Refuse, place => { Walk.Show(place); Jumped(place.Selection); }) with
             {
                 ShowRecords = ShowRecordsWindow is { } show ? (piece, stage) => show(new RecordsViewModel(piece, stage, OpenFile)) : null,

@@ -1275,6 +1275,7 @@ public sealed partial class ShellViewModel
         if (new StartsHeldBack(_settings.Read(), workstreams, byOwner, ProjectTitle) is { Said: { } stoppedMeanwhile } recheck)
         {
             Warn(stoppedMeanwhile);
+            recheck.Held.ToList().ForEach(kept => StartRefusals.Refused(kept, stoppedMeanwhile));
             preparations = [.. workstreams.Zip(preparations).Where(pair => recheck.Free.Contains(pair.First)).Select(pair => pair.Second)];
             workstreams = recheck.Free;
         }
@@ -1368,7 +1369,6 @@ public sealed partial class ShellViewModel
             if (outcome.Refusal is { } refusal)
             {
                 refusals.Add(refusal);
-                Board.Card(workstream.Key)?.Run.StartFailure = refusal;
                 StartRefusals.Refused(workstream, refusal);
             }
 

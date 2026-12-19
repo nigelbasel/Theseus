@@ -18,7 +18,7 @@ public sealed partial class ShellViewModel
     private WorktreeStarts? _worktreeStarts;
 
     /// <summary>Makes a start's worktrees; the app sets it to make them off the window's thread.</summary>
-    public WorktreeStarts WorktreeStarts => _worktreeStarts ??= new WorktreeStarts(() => Git, WorktreeRequestFor);
+    public WorktreeStarts WorktreeStarts => _worktreeStarts ??= new WorktreeStarts(() => Git, WorktreeRequestFor, (card, why) => { if (Board.Card(card.Key) is { IsLive: false }) { StartRefusals.Refused(card, why); } });
 
     /// <summary>The git every worktree is made and removed with; settable so a test can watch it.</summary>
     internal IGit Git
@@ -75,7 +75,7 @@ public sealed partial class ShellViewModel
         return ready;
     }
 
-    private StartRefusals StartRefusals => _startRefusals ??= new StartRefusals(rows => Chains?.WaitingForYou.SetStartRefusals(rows),
+    private StartRefusals StartRefusals => _startRefusals ??= new StartRefusals((key, why) => Board.Card(key)?.Run.StartFailure = why, rows => Chains?.WaitingForYou.SetStartRefusals(rows),
         project => Readable(project)?.Folder is { } folder ? Path.Combine(folder, ProjectFile.FileName) : null, OpenFile,
         key => StartMany(Board.Card(key) is { } card ? [card.Workstream] : [], byOwner: true), new CardJump(this).To);
 

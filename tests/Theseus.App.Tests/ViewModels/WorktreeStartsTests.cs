@@ -14,6 +14,7 @@ public class WorktreeStartsTests
 {
     private readonly List<string> _said = [];
     private readonly List<string> _failures = [];
+    private readonly List<(string Key, string Why)> _refused = [];
     private readonly List<IReadOnlyList<Workstream>> _launched = [];
     private TaskCompletionSource _gitDone = null!;
     private WorktreeStarts _starts = null!;
@@ -24,9 +25,10 @@ public class WorktreeStartsTests
         _said.Clear();
         _failures.Clear();
         _launched.Clear();
+        _refused.Clear();
         _gitDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _starts = new WorktreeStarts(() => new RefusingGit(), workstream => new WorktreeRequest(workstream.Key, null, null, null,
-            "Project", null, null, null))
+            "Project", null, null, null), (card, why) => _refused.Add((card.Key, why)))
         {
             OffThread = async prepare =>
             {
@@ -121,6 +123,7 @@ public class WorktreeStartsTests
         Assert.That(() => _launched, Has.Count.EqualTo(1).After(5000, 20));
         Assert.That(_launched[0].Select(card => card.Key), Is.EqualTo(new[] { "b" }));
         Assert.That(_failures, Has.One.Contains("a was not started once its worktrees were made: it was paused or blocked meanwhile"));
+        Assert.That(_refused, Is.EqualTo(new[] { ("a", "it was paused or blocked meanwhile") }));
     }
 
     [Test]
@@ -143,6 +146,7 @@ public class WorktreeStartsTests
         _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
 
         Assert.That(() => _failures, Has.One.Contains("a path git would not take").After(5000, 20));
+        Assert.That(_refused, Is.EqualTo(new[] { ("a", "a path git would not take") }));
     }
 
     private void Launch(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> prepared)

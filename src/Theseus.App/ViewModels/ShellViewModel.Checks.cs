@@ -35,8 +35,8 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     /// <summary>The steps' Review and Tests cards on the board. On the UI thread.</summary>
     public BoardCheckCards CheckCards => _checkCards ??= new BoardCheckCards(Board, _plans, () => [.. Chains?.TakenKeys ?? []], Refresh, Started,
         workstream => { StartRefusals.Forget(workstream.Key); StartMany([workstream], startMode: StartMode.Fresh, explain: false, trigger: "ReviewAndTests"); },
-        workstream => _launcher.Impediment ?? StartRefusals.WhyNot(workstream, _settings.Read(), ProjectTitle), TellStep, LeadOf,
-        (key, text) => { TellKey(key, text); _ = Board.Card(key) is { } card ? Idle.WakeToRead(card) : null; }, PauseStep, SetFlags, () => _clock.UtcNow);
+        workstream => _launcher.Impediment ?? StartRefusals.WhyNot(workstream, _settings.Read(), ProjectTitle)
+            ?? (_heldForInputs.Any(held => held.Key == workstream.Key) ? "it waits for what a link is to hand it" : null), TellStep, LeadOf, (key, text) => { TellKey(key, text); _ = Board.Card(key) is { } card ? Idle.WakeToRead(card) : null; }, PauseStep, SetFlags, () => _clock.UtcNow);
 
     /// <summary>Start again and Clear the pass on a step whose review and tests are stalled. Set by the app.</summary>
     public StalledChecks? StalledChecks { get; set; }
