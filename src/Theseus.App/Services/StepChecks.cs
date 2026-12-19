@@ -21,6 +21,8 @@ public sealed class StepChecks
     // A telling that keeps failing is not tried for ever, since each try may tell the lead again.
     private const int TellTries = 3;
 
+    private const string StillClosing = "the tests of its last pass are still closing";
+
     private readonly StepCheckRecordBook _records;
     private readonly ICheckCards _cards;
     private readonly Func<string, string?> _codeOf;
@@ -122,12 +124,25 @@ public sealed class StepChecks
         string code = _codeOf(builder) ?? string.Empty;
         CheckStepFacts facts = step with { HoldoutFolder = _holdoutFolderOf(builder), Worktree = code, Scratch = code.Length == 0 ? string.Empty : _scratch.FolderOf(builder) };
 
-        // A stopped session may have left its copy at another commit, or changed, so a pass resumed makes it afresh.
-        bool testsAreToStart = newPass || (before.Current is { Tests: null } && !await _window.Run(() => IsTesting(builder)));
+        // A stopped session may have left its copy at another commit, or changed, so a pass resumed makes it afresh. Tests of a
+        // pass under way that are still running go on in theirs, and are not started again in it should they end meanwhile.
+        bool testsAreMissing = before.Current is { Tests: null } && !onlyIfNeverChecked;
 
-        if (code.Length > 0 && testsAreToStart)
+        if (code.Length > 0 && testsAreMissing && await _window.Run(() => IsTesting(builder)))
+        {
+            facts = facts with { NoScratchBecause = StillClosing };
+        }
+        else if (code.Length > 0 && (newPass || testsAreMissing))
         {
             facts = facts with { NoScratchBecause = await MakeScratch(step, code) };
+        }
+
+        if (await _window.Run(() => _holdOf(builder)) is { } heldSince)
+        {
+            _log.Did(builder, $"not started: {heldSince}");
+            await RemoveScratch(builder);
+
+            return;
         }
 
         string codingRules = _codingRules();
@@ -328,13 +343,20 @@ public sealed class StepChecks
         }
     });
 
-    private async Task Shown(string what, Action work)
+    private Task Shown(string what, Action work) => Shown(what, () =>
+    {
+        work();
+
+        return Task.CompletedTask;
+    });
+
+    private async Task Shown(string what, Func<Task> work)
     {
         IDisposable? busy = await _window.Run(() => Busy?.Invoke(what));
 
         try
         {
-            work();
+            await work();
         }
         finally
         {
@@ -349,26 +371,31 @@ public sealed class StepChecks
 
     private async Task<bool> IsTestingStill(string builder)
     {
-        Stopwatch waited = Stopwatch.StartNew();
-
-        while (await _window.Run(() => IsTesting(builder)))
+        if (!await _window.Run(() => IsTesting(builder)))
         {
-            if (waited.Elapsed >= ClosingPatience)
-            {
-                return true;
-            }
-
-            await Task.Delay(TimeSpan.FromSeconds(1));
+            return false;
         }
 
-        return false;
+        bool isTesting = true;
+        await Shown("Waiting for the last pass's tests to close…", async () =>
+        {
+            Stopwatch waited = Stopwatch.StartNew();
+
+            while (isTesting && waited.Elapsed < ClosingPatience)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                isTesting = await _window.Run(() => IsTesting(builder));
+            }
+        });
+
+        return isTesting;
     }
 
     private async Task<string?> MakeScratch(CheckStepFacts step, string code)
     {
         if (await IsTestingStill(step.Builder))
         {
-            return "the tests of its last pass are still closing";
+            return StillClosing;
         }
 
         string? why = null;

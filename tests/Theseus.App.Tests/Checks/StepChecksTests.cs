@@ -180,6 +180,43 @@ public class StepChecksTests
         Assert.That(_scratch.Removed, Is.EqualTo(new[] { "builder" }));
     }
 
+    [Test]
+    public void TestsThatEndWhileTheirPassIsResumed_AreNotStartedInTheirOldCopy()
+    {
+        _book.Of(_records).Begin();
+        WindowOnlyCards cards = new WindowOnlyCards(_window);
+        StepChecks checks = Checks(cards);
+        int looks = 0;
+        checks.IsBeingChecked = (_, role) => role == WorkstreamRole.Tester && looks++ == 0;
+
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+
+        Assert.That(cards.Started, Is.EqualTo(new[] { "review" }));
+        Assert.That(_book.Of(_records).Read().StalledBecause, Does.Contain("still closing"));
+    }
+
+    [Test]
+    public void AReport_MakesNoCopyForAPassThatStalled()
+    {
+        _book.Of(_records).Begin();
+        _book.Of(_records).Stall("its tests card could not be started");
+
+        Checks(new WindowOnlyCards(_window)).Asked("builder", onlyIfNeverChecked: true).Wait();
+
+        Assert.That(_scratch.Made, Is.Empty);
+    }
+
+    [Test]
+    public void AStepHeldWhileItsCopyWasMade_IsNotChecked()
+    {
+        WindowOnlyCards cards = new WindowOnlyCards(_window);
+        Checks(cards, hold: () => _scratch.Made.Count > 0 ? "Login is paused by you." : null).Asked("builder", onlyIfNeverChecked: false).Wait();
+
+        Assert.That(cards.Started, Is.Empty);
+        Assert.That(_book.Of(_records).Read().HasAny, Is.False);
+        Assert.That(_scratch.Removed, Is.EqualTo(new[] { "builder" }));
+    }
+
     [TestCase(false, 1)]
     [TestCase(true, 0)]
     public void APassResumed_HasItsCopyMadeAfresh_SinceItMayBeAtAnotherCommit_UnlessItsTestsStillRun(bool isTesting, int made)
@@ -192,7 +229,6 @@ public class StepChecksTests
         checks.Asked("builder", onlyIfNeverChecked: false).Wait();
 
         Assert.That(_scratch.Made, Has.Count.EqualTo(made));
-        Assert.That(_book.Of(_records).Read().StalledBecause, Is.Null);
     }
 
     [Test]
@@ -411,7 +447,7 @@ public class StepChecksTests
     {
         WindowOnlyCards cards = new WindowOnlyCards(_window);
 
-        Checks(cards, hold: "Bug fixing is stopped: let it run by starting it, then try again.").Asked("builder", onlyIfNeverChecked: false).Wait();
+        Checks(cards, hold: () => "Bug fixing is stopped: let it run by starting it, then try again.").Asked("builder", onlyIfNeverChecked: false).Wait();
 
         Assert.Multiple(() =>
         {
@@ -420,9 +456,9 @@ public class StepChecksTests
         });
     }
 
-    private StepChecks Checks(ICheckCards cards, string? code = @"C:\work\login\app", string? hold = null) =>
+    private StepChecks Checks(ICheckCards cards, string? code = @"C:\work\login\app", Func<string?>? hold = null) =>
         new(key => key == "builder" ? new CheckStepFacts("builder", "Login", "login", _records, "main", string.Empty, DateTimeOffset.UnixEpoch) : null,
-            _ => hold, _ => string.Empty, _book, cards, _ => code, _scratch, _log, _window, _batch, () => "The coding rules.")
+            _ => hold?.Invoke(), _ => string.Empty, _book, cards, _ => code, _scratch, _log, _window, _batch, () => "The coding rules.")
         {
             ClosingPatience = TimeSpan.Zero,
         };

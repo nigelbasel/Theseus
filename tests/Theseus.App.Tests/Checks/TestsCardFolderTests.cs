@@ -107,6 +107,28 @@ public class TestsCardFolderTests
     private string Records => Path.Combine(_projects.Home(Project), "work", "step");
 
     [Test]
+    public void CardsWhoseTabsAreStillOpening_AreStarting_SoThePassGoesOn_AndTheCopyIsKept()
+    {
+        TaskCompletionSource opening = new TaskCompletionSource();
+        _fixture.Shell.CardStarts.OffThread = async open =>
+        {
+            await opening.Task;
+
+            return open();
+        };
+
+        Checks().Asked("step", onlyIfNeverChecked: false).Wait();
+
+        Assert.That(_log.Failures, Is.Empty);
+        Assert.That(_fixture.Shell.CheckRecords.Of(Records).Read().StalledBecause, Is.Null);
+        Assert.That(_scratch.Exists("step"), Is.True);
+
+        opening.SetResult();
+
+        Assert.That(() => _fixture.Runs.Count, Is.EqualTo(2).After(5000, 20));
+    }
+
+    [Test]
     public void StartedByHandBetweenPasses_ItSaysItsCopyIsMadeAsAPassStarts()
     {
         CheckStepFacts step = _fixture.Shell.CheckStepOf(_fixture.Shell.Board.Card("step")!.Workstream)!;

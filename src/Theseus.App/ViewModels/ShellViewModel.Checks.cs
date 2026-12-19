@@ -159,7 +159,7 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
 
     // Whether a card's session is now starting, queued or running.
     internal bool Started(string key) =>
-        Board.Card(key) is { IsLive: true } || _launcher.InFlight.IsInFlight(key) || Headless?.Holds(key) == true;
+        Board.Card(key) is { IsLive: true } || IsStarting(key) || Headless?.Holds(key) == true;
 
     // The headless runs' and paused cards' waits, less a pause the owner chose to leave.
     private List<WaitItem> HeadlessWaitsOf(ProjectFileReading reading, IEnumerable<WorkstreamCardViewModel> cards) =>
