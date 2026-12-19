@@ -258,7 +258,7 @@ public sealed partial class ShellViewModel
     /// <summary>A start that opened no session: said on the board, in the card's History and to the session that asked for it.</summary>
     public void StartLost(string key, string why, bool isCertain = true)
     {
-        new LostStart(Board, StartRefusals, _stores.CardEvents, Warn, _notYetRegistered.ContainsKey).Say(key, why, isCertain, _clock.UtcNow);
+        new LostStart(Board, StartRefusals, _stores.CardEvents, Warn, _notYetRegistered.ContainsKey, CarriedAnswers.Lost).Say(key, why, isCertain, _clock.UtcNow);
 
         if (Board.Card(key) is { Workstream.Role: WorkstreamRole.Verifier })
         {
@@ -1374,21 +1374,12 @@ public sealed partial class ShellViewModel
                 blocks.Add((block, workstream));
             }
 
-            // What it was to be told goes back to wait for its next start, so a start that fails loses no answer (2.4e).
-            if (start.TookTell is { } tell)
-            {
-                Tells.Queue(workstream.Key, workstream.Title, start.PreviousSession, tell, _clock.UtcNow);
-            }
+            CarriedAnswers.Refused(start);
 
             return false;
         }
 
-        // An answer given on the board went with this start: its wait clears (2.4e).
-        if (start.TookTell is not null)
-        {
-            Questions.ClearAnswered(start.PreviousSession);
-        }
-
+        CarriedAnswers.Launched(start, sessionId);
         _stores.StopRequests.StartedAgain(workstream.Key, sessionId, _closed.IsFinished, _clock.UtcNow);
         Board.RememberSession(workstream.Key, sessionId);
         _notYetRegistered[sessionId] = _clock.UtcNow;

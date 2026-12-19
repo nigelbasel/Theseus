@@ -12,6 +12,8 @@ public sealed partial class ShellViewModel
 
     private SessionTells Tells => _sessionTells ??= new SessionTells(_stores.Tells, _stores.OwnerEvents);
 
+    private CarriedAnswers CarriedAnswers => field ??= new CarriedAnswers(Tells, Questions, _notYetRegistered.ContainsKey, () => _clock.UtcNow);
+
     /// <summary>The prompts sessions are stopped at, as the hook recorded them (1.6).</summary>
     public Theseus.Model.Questions.PermissionPromptStore Prompts => _stores.Prompts;
 

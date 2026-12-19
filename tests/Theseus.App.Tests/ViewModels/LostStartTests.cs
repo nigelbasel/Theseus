@@ -6,6 +6,7 @@ using Theseus.Model.Persistence;
 using Theseus.Model.Running;
 using Theseus.Model.Links;
 using Theseus.Model.Messaging;
+using Theseus.Model.Stopping;
 
 namespace Theseus.Tests.ViewModels;
 
@@ -267,6 +268,65 @@ public sealed class LostStartTests
         Assert.That(_fixture.Runs, Has.Count.EqualTo(2));
         Assert.That(Told(Lead), Is.Empty);
     }
+
+    [TestCase(false, TestName = "AnAnswerTakenByATabThatFails_GoesWithTheNextStart")]
+    [TestCase(true, TestName = "AnAnswerTakenByAHeadlessRunThatIsRefused_GoesWithTheNextStart")]
+    public void AnAnswerTakenByALostStart(bool isHeadless)
+    {
+        StartsWithAnAnswer();
+        Assert.That(Waiting(), Is.Null, "the first start took it");
+        _fixture.Clock.UtcNow += TimeSpan.FromHours(isHeadless ? 1 : 0);
+
+        if (isHeadless)
+        {
+            _fixture.Launcher.InFlight.Ended(Launched());
+            new HeadlessStarts((key, why) => Shell.StartLost(key, why), work => work()).Refused(Card, "its budget is spent.");
+        }
+        else
+        {
+            Exits(1, TimeSpan.FromSeconds(13));
+        }
+
+        Assert.That(Waiting(), Is.EqualTo(Answer));
+        string? toldToTheNext = null;
+        _fixture.Launcher.BranchRulesFor = opened =>
+        {
+            toldToTheNext = opened.StartInstruction;
+
+            return null;
+        };
+        Shell.StartCardCommand.Execute(OnBoard);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_fixture.Runs, Has.Count.EqualTo(2));
+            Assert.That(Waiting(), Is.Null, "the next start took it");
+            Assert.That(toldToTheNext, Does.Contain(Answer));
+        });
+    }
+
+    [Test]
+    public void AnAnswerASessionHasRead_DoesNotWaitAgain_WhenItsCardIsLaterSaidNotToStart()
+    {
+        StartsWithAnAnswer();
+        Opens();
+        _fixture.Clock.UtcNow += TimeSpan.FromHours(1);
+
+        Shell.StartLost(Card, "its budget is spent");
+
+        Assert.That(Waiting(), Is.Null);
+    }
+
+    private const string Answer = "The user answered on the board: use the second folder.";
+
+    private void StartsWithAnAnswer()
+    {
+        _fixture.Stores.Tells.Write(new PendingStopRequest(Session, Card, Card, Answer, _fixture.Clock.UtcNow, _fixture.Clock.UtcNow.AddDays(7)));
+        Shell.Board.RememberSession(Card, Session);
+        Shell.StartCardCommand.Execute(OnBoard);
+    }
+
+    private string? Waiting() => _fixture.Stores.Tells.Waiting(OnBoard.Workstream.LastSessionId!)?.Text;
 
     /// <summary>The ticket of the last launch, expected by the sink as the launcher would have it.</summary>
     private string Launched()
