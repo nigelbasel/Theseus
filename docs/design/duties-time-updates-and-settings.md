@@ -898,7 +898,8 @@ The stop reaches every member and holds every start but the owner's. Its own sto
 cut short a session waiting on its user (`StopRouting` with `cutShortAWait`), since the answer it waits for may never
 come; a working session still ends its turn first. The stop records the member sessions it covers (`StillToAsk`), and on
 each refresh `ProjectShutdown.AskDue` hands back any of them that has registered since, such as one still opening when
-the stop was pressed, and the shell asks each once, in the background. Every launch passes `StartsHeldBack`, which
+the stop was pressed, and the shell asks each once, in the background,
+unless a stop was already handed to the run the session is in (one handed to an earlier run of it does not count). Every launch passes `StartsHeldBack`, which
 refuses a card of a closed project, and of a stopped or stopping one unless the owner started it himself, with Start the
 project or one of his own gestures on the card; it is passed again once the card's worktrees are made; a session's start or resume of a live card is refused by the same rule in `BoardWorkstreamControl`, before any
 work is handed in. `ProjectUnstoppedCards` lists each card not yet stopped, with why and Stop now, from what the refresh

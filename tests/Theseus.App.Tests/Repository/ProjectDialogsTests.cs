@@ -44,7 +44,7 @@ public class ProjectDialogsTests
     [Test]
     public void ProjectProperties_ShowsTheTitleToEdit_TheProjectPalette_AndTheProjectFileReadOnly()
     {
-        ProjectPropertiesViewModel properties = new ProjectPropertiesViewModel(TheseusProject, "Theseus bootstrap", "#5E4BB0", @"C:\projects	heseus\project.md");
+        ProjectPropertiesViewModel properties = new ProjectPropertiesViewModel(TheseusProject, "Theseus bootstrap", "#5E4BB0", @"C:\projects\theseus\project.md");
         ProjectPropertiesWindow window = new ProjectPropertiesWindow(properties);
         LaidOut(window);
         ListBox colours = (ListBox)window.FindName("ColourBox");
@@ -52,7 +52,7 @@ public class ProjectDialogsTests
         Assert.That(((TextBox)window.FindName("TitleBox")).IsReadOnly, Is.False, "the title is edited here (1.1e AC 12a)");
         SettingRow file = (Theseus.App.Controls.SettingRow)window.FindName("FileRow");
         Assert.That(file.ToolTip as string, Does.Contain("Read only"));
-        Assert.That((file.Value, file.Explanation), Is.EqualTo((@"C:\projects	heseus\project.md",
+        Assert.That((file.Value, file.Explanation), Is.EqualTo((@"C:\projects\theseus\project.md",
             "Read only: the file is where the project's folder is. Move the folder to move it.")), "shown, never edited here");
         Assert.That(colours.Items.Cast<ColourSwatchViewModel>().Select(swatch => swatch.Colour), Is.EqualTo(ProjectColourPalette.All));
         Assert.That(colours.SelectedValue, Is.EqualTo("#5E4BB0"));

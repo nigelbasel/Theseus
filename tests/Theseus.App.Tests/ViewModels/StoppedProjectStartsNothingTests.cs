@@ -4,6 +4,7 @@ using Theseus.Model.Links;
 using Theseus.Model.Proposals;
 using Theseus.Model.Projects;
 using Theseus.Model.Settings;
+using Theseus.Model.Stopping;
 using Theseus.Tests.Projects;
 using static Theseus.Tests.Projects.ProjectViewFixtures;
 
@@ -179,6 +180,31 @@ public sealed class StoppedProjectStartsNothingTests
         Assert.That(askedWhileOpening, Is.False, "nothing to ask yet");
 
         Assert.That(_fixture.Stores.StopRequests.Waiting(session)?.WorkstreamKey, Is.EqualTo(ACard));
+    }
+
+    [TestCase(-60, true, TestName = "AResumingCard_HandedAStopInItsEarlierRun_IsAskedOnceItRegisters_EvenWhileThatStopCannotBeCleared")]
+    [TestCase(2, false, TestName = "ACardHandedAStopInThisRun_IsNotAskedAgain")]
+    public void AStopAlreadyHanded(int handedMinutesAfterNine, bool isAsked)
+    {
+        Build();
+        _fixture.InstallHook();
+        Shell.StartCardCommand.Execute(Shell.Board.Card(ACard));
+        string session = _fixture.Runs.Single().ClaudeSessionId;
+        Shell.Board.Card(ACard)!.Lifecycle = Theseus.Model.Domain.SessionLifecycle.Launching;
+        Shell.ConfirmProjectClose = (_, _, _) => true;
+        Shell.Board.ProjectCards.Single(card => card.Name == OneProject).StopCommand!.Execute(null);
+        DateTimeOffset handed = Nine.AddMinutes(handedMinutesAfterNine);
+        _fixture.Stores.StopRequests.Write(new PendingStopRequest(session, ACard, ACard, "Stop.", handed, Nine.AddHours(12)));
+        _fixture.Stores.StopRequests.Claim(session, handed);
+
+        // Held open, so the refresh that would clear a request from an earlier run cannot.
+        using FileStream held = new(StopRequestPath.For(_fixture.Folders.StopRequests, session, StopRequestPath.DeliveredFolder)!,
+            FileMode.Open, FileAccess.Read, FileShare.Read);
+        _fixture.Live(session, "busy", Nine.AddMinutes(1));
+        Settle();
+        Settle();
+
+        Assert.That(_fixture.Stores.StopRequests.Waiting(session) is not null, Is.EqualTo(isAsked));
     }
 
     [Test]

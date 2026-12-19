@@ -25,7 +25,7 @@ public sealed class StopAsking(IStopRequestStore requests, Func<DateTimeOffset> 
         }, startedUtc);
     }
 
-    /// <summary>In the background, asks each session that has no request waiting or handed, and wakes an idle one.</summary>
+    /// <summary>In the background, asks each session that has no request waiting or handed to the run it is in, and wakes an idle one.</summary>
     public async Task InBackground(IReadOnlyList<(StopStep Step, DateTimeOffset? StartedUtc)> asking)
     {
         ArgumentNullException.ThrowIfNull(asking);
@@ -40,7 +40,7 @@ public sealed class StopAsking(IStopRequestStore requests, Func<DateTimeOffset> 
             List<StopStep> sent = [];
 
             foreach ((StopStep step, DateTimeOffset? started) in asking.Where(each => requests.Waiting(each.Step.SessionId) is null
-                         && requests.Delivered(each.Step.SessionId) is null))
+                         && !IsHandedToThisRun(each.Step.SessionId, each.StartedUtc)))
             {
                 Write(step, started);
                 sent.Add(step);
@@ -54,4 +54,7 @@ public sealed class StopAsking(IStopRequestStore requests, Func<DateTimeOffset> 
             return () => asked(sent);
         }).ConfigureAwait(true);
     }
+
+    private bool IsHandedToThisRun(string sessionId, DateTimeOffset? startedUtc) => requests.Delivered(sessionId) is { } handed
+        && !(startedUtc is { } started && SessionClosing.HandedBefore(handed, started));
 }
