@@ -27,6 +27,8 @@ public interface IProjectCommands
 
     IReadOnlyList<PieceActionViewModel> CardActions(PieceOfWork piece);
 
+    IReadOnlyList<PieceActionViewModel> CardMenu(PieceOfWork piece, IReadOnlyList<PieceActionViewModel> onItsBox);
+
     IReadOnlyList<ProposalRowViewModel> ProposalsOf(string card);
 
     void Notice(string text);

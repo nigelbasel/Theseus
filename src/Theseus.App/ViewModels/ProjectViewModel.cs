@@ -387,6 +387,8 @@ public sealed class ProjectViewModel : ObservableObject
 
     public void RevealSearch() => _navigation.RevealSearch();
 
+    public void StepSearch(bool forward) => _navigation.StepSearch(forward);
+
     public void HighlightObjective(string? number) => _filter.Highlight(number);
 
     public void ToggleFilter(StageNodeState state, bool add) => _filter.Toggle(state, add);

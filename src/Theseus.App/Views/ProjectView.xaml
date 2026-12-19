@@ -313,7 +313,7 @@
                     <ColumnDefinition Width="*" MaxWidth="{Binding BoxWidth}" />
                 </Grid.ColumnDefinitions>
                 <Border x:Name="Box" CornerRadius="4" BorderThickness="1"
-                        MouseEnter="OnBoxEnter" MouseLeave="OnHoverLeave">
+                        MouseEnter="OnBoxEnter" MouseLeave="OnHoverLeave" ContextMenuOpening="OnBoxMenuOpening">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
@@ -1118,7 +1118,7 @@
                     <TextBlock x:Name="LeadText" Text="{Binding LeadText}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </WrapPanel>
-                <!-- A stopped or stopping project says so, with Let it run; Start the project is on the toolbar. -->
+                <!-- A stopped or stopping project says so, with Let it run; Start project is on the toolbar. -->
                 <WrapPanel x:Name="StandingLine" Margin="0,8,0,0" Visibility="{Binding IsHeld, Converter={StaticResource Visible}}">
                     <TextBox x:Name="StandingText" Text="{Binding StandingText, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"
                                TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"

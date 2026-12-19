@@ -1761,13 +1761,13 @@
                 <MenuItem Header="_Unselect all" InputGestureText="Esc" Command="{Binding ClearSelectionCommand}" Style="{StaticResource BoardOnlyItem}" />
                 <Separator />
                 <!-- The search's keys, listed where a user looks for them (W27, C14, G55). -->
-                <MenuItem Header="_Find cards" InputGestureText="Ctrl+F" Command="{x:Static local:MainWindow.FindCardsCommand}" Style="{StaticResource BoardOnlyItem}" />
+                <MenuItem Header="_Find cards" InputGestureText="Ctrl+F" Command="{x:Static local:MainWindow.FindCardsCommand}" ToolTip="Find cards by any of their details, on the board or in the open project." />
                 <MenuItem Header="Find _next" InputGestureText="F3" Command="{Binding NextMatchCommand}"
-                          Style="{StaticResource BoardOnlyItem}" Tag="Go to the next card the search finds."
-                          controls:OffReason.Text="Only on the board, with something typed in Find cards." />
+                          Style="{StaticResource ExplainsWhenOff}" Tag="Go to the next card the search finds, on the board or in the open project."
+                          controls:OffReason.Text="Type something in Find cards first, on the board or in a project." />
                 <MenuItem Header="Find _previous" InputGestureText="Shift+F3" Command="{Binding PreviousMatchCommand}"
-                          Style="{StaticResource BoardOnlyItem}" Tag="Go to the card the search found before."
-                          controls:OffReason.Text="Only on the board, with something typed in Find cards." />
+                          Style="{StaticResource ExplainsWhenOff}" Tag="Go to the card the search found before, on the board or in the open project."
+                          controls:OffReason.Text="Type something in Find cards first, on the board or in a project." />
                 <MenuItem Header="_Hide the rest" IsCheckable="True" IsChecked="{Binding Board.Search.HideRest, Mode=TwoWay}"
                           ToolTip="Hide what the filter does not match, and any row or column left empty, instead of dimming it." />
                 <MenuItem Header="_Worked on" ItemsSource="{Binding Board.Search.WorkedOnMenu}"
@@ -2261,31 +2261,48 @@
                     </Button>
 
                     <!--
-                        In the project view the toolbar acts on the project shown (project-view-as-tabs AC 7): Start the project,
-                        Stop the project, and its less used commands behind More, the Windows overflow. On All projects each is
+                        In the project view the toolbar acts on the project shown (project-view-as-tabs AC 7): Start project,
+                        Stop project, and its less used commands behind More, the Windows overflow. On All projects each is
                         greyed with "Open a project's tab to act on it" (agreed with 1.5b).
                     -->
                     <Button x:Name="ProjectStartTool" Style="{StaticResource LabelledTool}" Command="{Binding ProjectStartCommand}"
-                            Tag="Start the project: the cards that were running when it was stopped, its duties and its queue"
-                            AutomationProperties.Name="Start the project" controls:OffReason.Text="{Binding ProjectStartCommand.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
+                            Tag="Start project: the cards that were running when it was stopped, its duties and its queue"
+                            AutomationProperties.Name="Start project" controls:OffReason.Text="{Binding ProjectStartCommand.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel Orientation="Horizontal">
                             <controls:GlyphText Text="&#xE768;" VerticalAlignment="Center" />
-                            <TextBlock Text="Start the project" Style="{StaticResource ToolLabel}" />
+                            <TextBlock Text="Start project" Style="{StaticResource ToolLabel}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="ProjectStopTool" Style="{StaticResource LabelledTool}" Command="{Binding ProjectStopCommand}"
-                            Tag="Stop the project: its cards hand over and stop, its duties and queue pause, and their locks are released once they have stopped"
-                            AutomationProperties.Name="Stop the project" controls:OffReason.Text="{Binding ProjectStopCommand.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
+                            Tag="Stop project: its cards hand over and stop, its duties and queue pause, and their locks are released once they have stopped"
+                            AutomationProperties.Name="Stop project" controls:OffReason.Text="{Binding ProjectStopCommand.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel Orientation="Horizontal">
                             <controls:GlyphText Text="&#xE71A;" VerticalAlignment="Center" />
-                            <TextBlock Text="Stop the project…" Style="{StaticResource ToolLabel}" />
+                            <TextBlock Text="Stop project…" Style="{StaticResource ToolLabel}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="ProjectFocusLeadTool" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE8A7;" Command="{Binding ProjectFocusLeadCommand}"
                             Tag="Focus lead session (Ctrl+L): bring the lead's terminal forward" AutomationProperties.Name="Focus lead session"
                             controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}" />
+                    <!-- What each acts on is in its name: the project shown, or the card of the piece selected in it. -->
+                    <Button x:Name="StartCardTool" Style="{StaticResource LabelledTool}" Command="{Binding PieceCards.Start}"
+                            Tag="Start card: the selected piece of work's card"
+                            AutomationProperties.Name="Start card" controls:OffReason.Text="{Binding PieceCards.Start.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:GlyphText Text="&#xE768;" VerticalAlignment="Center" />
+                            <TextBlock Text="Start card" Style="{StaticResource ToolLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="StopCardTool" Style="{StaticResource LabelledTool}" Command="{Binding PieceCards.Stop}"
+                            Tag="Stop card: ask the selected piece of work's card to write its handover and stop"
+                            AutomationProperties.Name="Stop card" controls:OffReason.Text="{Binding PieceCards.Stop.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:GlyphText Text="&#xE71A;" VerticalAlignment="Center" />
+                            <TextBlock Text="Stop card" Style="{StaticResource ToolLabel}" />
+                        </StackPanel>
+                    </Button>
                     <!-- The selected piece of work's actions, from its open box and Properties: one place in the project view. -->
-                    <ItemsControl x:Name="SelectedPieceActions" ItemsSource="{Binding ProjectView.Properties.Actions}" Focusable="False"
+                    <ItemsControl x:Name="SelectedPieceActions" ItemsSource="{Binding ProjectView.Properties.ToolbarActions}" Focusable="False"
                                   AutomationProperties.Name="Selected piece's actions" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
                         <ItemsControl.ItemContainerStyle>
                             <Style TargetType="ContentPresenter">

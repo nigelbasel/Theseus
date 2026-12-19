@@ -228,8 +228,8 @@ listed in [Keyboard shortcuts](shortcuts.md).
 The toolbar has, from the left: **Back**, **Forward**, **Board** and **All projects**, then **New** (a workstream; on
 a project's tab, a workstream in that project) and **New project**. Then, on the board, **Start**, **Stop**, **Pause**
 and **Archive** for the selected cards, and **Fold cards with no session** and **Unfold all**. On a project's tab the
-same places hold **Start the project**, **Stop the project…**, **Focus lead session**, the selected piece of work's
-actions, a **More** menu with the overview report, Close, Archive and Properties, and **Fold all** and **Unfold all**.
+same places hold **Start project**, **Stop project…**, **Focus lead session**, then **Start card**, **Stop card** and the
+selected piece of work's other actions, a **More** menu with the overview report, Close, Archive and Properties, and **Fold all** and **Unfold all**.
 Then the panel buttons (Sessions, Locks, Chains, Waiting for you), **Time**, **Morning standup**, **Arrange windows**
 and **Refresh**. **Refresh**
 (**F5**) reads the board again and checks for a new version. While it runs, the pointer shows it is busy, the status

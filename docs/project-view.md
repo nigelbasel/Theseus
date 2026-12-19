@@ -25,10 +25,11 @@ says how many ("3 waiting for you"). Closed and archived projects have no tab.
 
 When the tabs do not fit, **‹** and **›** at either end scroll them.
 
-On a project's tab, the toolbar and the **Project** menu act on that project: **Start the project**, **Stop the
-project…**, **Focus lead session**, and under **More**, **Make the overview report**, **Ask the lead to write its
+On a project's tab, the **Project** menu and the toolbar act on that project: **Start project**, **Stop project…**,
+**Focus lead session**, and under **More**, **Make the overview report**, **Ask the lead to write its
 prose**, **Close project…**, **Archive project…** and **Properties**. **Fold all** and **Unfold
-all** fold and open every piece of work and every heading. On All projects these commands are greyed, and say to
+all** fold and open every piece of work and every heading. **Start card** and **Stop card**, beside them, act on the
+selected piece of work's card instead, never on the project. On All projects these commands are greyed, and say to
 open a project's tab. See [Cards](cards.md#projects) for what starting, stopping, closing and archiving a project do.
 
 ## All projects
@@ -168,7 +169,9 @@ session waiting on you come from the session itself.
 
 ## Filtering
 
-The filter at the top of the window applies here as it does on the board (see [Finding cards](board.md#finding-cards)).
+The filter at the top of the window applies here as it does on the board (see [Finding cards](board.md#finding-cards)):
+on a project's tab, **Enter** or **F3** selects the next piece of work it finds and scrolls to it, **Shift+F3** the one
+before, and **Ctrl+Enter** opens its card's details.
 What the search, the tags or **Worked on** matches is highlighted, **Hide the rest** hides the other boxes, and **Active
 only** hides every box whose card has no session and nothing waiting on you. A heading left with no box goes too, and
 "4 pieces hidden" says how many are hidden.
@@ -196,7 +199,7 @@ row in project.md begins **Added &lt;date&gt;** shows an **Added** tag with the 
   brings the terminal forward.
 - **Open** (▾), a box shows its stages by name, joined by ▶, then its one main action, as folded.
 - **Selected**, a piece of work's actions are on the main toolbar: **View spec** and **Accept spec…** while a spec
-  waits on you, **Independent check…**, **Focus**, **Start** or **Stop**, and **Open records**. An action that cannot
+  waits on you, **Independent check…**, **Focus** and **Open records**, with **Start card** and **Stop card** before them. An action that cannot
   run now is greyed, saying why on hover, and Properties says why too. Right-click a stage for its own actions.
   Start, Stop, Focus and Independent check act on the workstream's current piece of work only.
 
@@ -209,6 +212,11 @@ is noted on the box, with **Open report**.
 
 A proposal a session raised shows as a dashed box under the piece that raised it, **◆ Proposed: waiting for you**,
 with **Review…**, which opens the proposal to approve or reject. See [Chains and proposals](chains.md#proposals).
+
+Right-click a piece of work, or press **Shift+F10** or the Menu key on it, for its card's commands: **Properties**,
+**Start**, **Resume the last conversation**, **Start fresh from the handoff**, **Stop**, **Pause**, **Exit session** and the
+rest of [the card's menu](cards.md#the-cards-menu), then what the box offers besides, such as **Open records**. One that does
+not apply is greyed, with the reason under it.
 
 Right-click a stage, or press **Shift+F10** or the Menu key on it, for **Properties** and that stage's own actions.
 

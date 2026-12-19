@@ -94,12 +94,16 @@ public class OnePlacePerViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Named(Window.Value, "SelectedPieceActions").Attribute("ItemsSource")?.Value, Is.EqualTo("{Binding ProjectView.Properties.Actions}"));
+            Assert.That(Named(Window.Value, "SelectedPieceActions").Attribute("ItemsSource")?.Value, Is.EqualTo("{Binding ProjectView.Properties.ToolbarActions}"));
             Assert.That(toolbar.Descendants().Contains(Named(Window.Value, "SelectedPieceActions")), Is.True);
             Assert.That(ProjectView.Value.Descendants(Presentation + "ItemsControl").Where(list => (string?)list.Attribute("ItemsSource") == "{Binding Actions}")
                 .Select(list => (string?)list.Attribute(Xaml + "Name")), Is.EqualTo(new[] { "ActionNotes" }));
         });
     }
+
+    [Test]
+    public void APieceOfWorksBox_OpensItsCardsMenu_OnARightClick() =>
+        Assert.That(Named(ProjectView.Value, "Box").Attribute("ContextMenuOpening")?.Value, Is.EqualTo("OnBoxMenuOpening"));
 
     [Test]
     public void AProposal_IsRejectedOnlyInItsOwnWindow()

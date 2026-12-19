@@ -358,7 +358,7 @@ trust. [Starting and stopping](starting-and-stopping.md) has a table of what goe
 
 A project starts and stops as a whole. The project decides what runs, so you do not pick cards from a list.
 
-**To start a project**, press ▷ on its card, or **Start the project** on its tab. Theseus starts the project's lead,
+**To start a project**, press ▷ on its card, or **Start project** on its tab's toolbar. Theseus starts the project's lead,
 and the lead starts the workstreams the work needs. By default the lead is the card in the first row of the project's
 workstreams table; you can choose another in **Project properties**. A project with no workstreams yet gets a lead made
 for it, as in Part 1.

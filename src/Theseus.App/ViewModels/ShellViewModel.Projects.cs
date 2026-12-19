@@ -70,14 +70,14 @@ public sealed partial class ShellViewModel
     public string VerifySelectedToolTip => Chosen() is [var only] && WhyCannotVerify(only) is { } why ? why : ProjectSelection.ToolTip(Board,
         "Create a verifier card for the one ticked card: it runs the holdout scenarios its spec names, and reports only a verdict back. Needs one card ticked and the holdout scenarios folder set in Tools > Options; not offered for a verifier card or an archived one");
 
-    /// <summary>
-    /// Why Independent check… on the Workstream menu cannot run for the one ticked card, or null: the item's dimmer second
-    /// line under its fixed label.
-    /// </summary>
+    /// <summary>Why Independent check… cannot run for the one ticked card, or null: the item's dimmer second line.</summary>
     public string? VerifySelectedOffReason => Chosen() is [WorkstreamCardViewModel only] ? WhyCannotVerify(only) : null;
 
     /// <summary>Shows a project's properties; true when OK was pressed (1.1d AC 40). Unset, nothing changes.</summary>
     public Func<ProjectPropertiesViewModel, bool>? AskProjectProperties { get; set; }
+
+    /// <summary>What a project view offers for a piece of work's card.</summary>
+    public PieceCardActions PieceCards => field ??= new PieceCardActions(this, Chosen, _commands, () => _launcher.Impediment);
 
     /// <summary>
     /// Starts and stops whole projects with the board's own Start and Stop (1.1e AC 8, 9). What a project's Start skipped
@@ -1628,7 +1628,7 @@ public sealed partial class ShellViewModel
             {
                 ShowRecords = ShowRecordsWindow is { } show ? (piece, stage) => show(new RecordsViewModel(piece, stage, OpenFile)) : null,
                 OpenLinks = key => ShowCardLinksCommand.Execute(Board.Card(key)),
-                CardActions = CardActionsOf,
+                CardActions = CardActionsOf, CardMenu = PieceCards.Menu,
                 Jumped = Jumped,
                 GoBack = GoBackCommand,
                 GoForward = GoForwardCommand,

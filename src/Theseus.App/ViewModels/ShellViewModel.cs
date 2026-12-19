@@ -165,9 +165,9 @@ public sealed partial class ShellViewModel : ObservableObject
             }
         }, _ => _viewHost.CanClearSelection(ProjectView), this));
         InvertSelectionCommand = _commands.Track(new Command(_ => Invert(), _ => Board.ShownItems.Any(), this));
-        NextMatchCommand = _commands.Track(new Command(_ => StepMatch(forward: true), _ => Board.Search.IsOn && IsBoardShown, this));
-        PreviousMatchCommand = _commands.Track(new Command(_ => StepMatch(forward: false), _ => Board.Search.IsOn && IsBoardShown, this));
-        OpenMatchCommand = _commands.Track(new Command(_ => OpenMatch(), _ => Board.CurrentMatch is not null && IsBoardShown, this));
+        NextMatchCommand = _commands.Track(new Command(_ => (ProjectView is { } view ? (Action<bool>)view.StepSearch : StepMatch)(true), _ => Board.Search.IsOn && (IsBoardShown || ProjectView is not null), this));
+        PreviousMatchCommand = _commands.Track(new Command(_ => (ProjectView is { } view ? (Action<bool>)view.StepSearch : StepMatch)(false), _ => Board.Search.IsOn && (IsBoardShown || ProjectView is not null), this));
+        OpenMatchCommand = _commands.Track(new Command(_ => (ProjectView is null ? (Action)OpenMatch : () => ShowCard(Chosen()[0]))(), _ => IsBoardShown ? Board.CurrentMatch is not null : Board.Search.IsOn && ProjectView is not null && Chosen().Count == 1, this));
         IncludeArchivedCommand = _commands.Track(new Command(_ => Board.IncludeArchived(), _ => Board.Search.ShowsIncludeArchived, this));
         Board.Search.PropertyChanged += (_, e) =>
         {

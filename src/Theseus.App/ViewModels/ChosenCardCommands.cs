@@ -39,9 +39,9 @@ public sealed class ChosenCardCommands : INotifyPropertyChanged
         _follow.CanExecuteChanged += (_, _) => Card = One();
 
         Focus = Run(card => focus.Execute(card), card => focus.CanExecute(card) ? null : $"{card.Title} has no session open");
-        Resume = For(card => card.ResumeCommand, card => card.IsLive ? $"{card.Title} is running" : card.ResumeTooltip);
-        StartFresh = For(card => card.StartFreshCommand, card => card.IsLive ? $"{card.Title} is running" : $"{card.Title} cannot start just now");
-        ExitSession = For(card => card.CloseNowCommand, card => $"{card.Title} has no session waiting to exit");
+        Resume = For(card => card.ResumeCommand, card => new CardReasons(card).Resume);
+        StartFresh = For(card => card.StartFreshCommand, card => new CardReasons(card).StartFresh);
+        ExitSession = For(card => card.CloseNowCommand, card => new CardReasons(card).ExitSession);
         ReopenTomorrow = For(card => card.ToggleReopenTomorrowCommand, card => $"{card.Title} cannot be changed just now");
         RunInTab = For(card => card.RunInTabCommand, card => $"{card.Title} cannot be changed just now");
         RunHeadless = For(card => card.RunHeadlessCommand, card => $"{card.Title} cannot be changed just now");
@@ -50,8 +50,8 @@ public sealed class ChosenCardCommands : INotifyPropertyChanged
         OpenInTab = For(card => card.OpenInTabCommand, card => $"{card.Title} has no headless run");
         ResetBreaker = For(card => card.ResetBreakerCommand, card => $"{card.Title} was not paused after failing runs");
         OneChosen = Run(_ => { }, _ => null);
-        SpawnFollowOn = For(card => card.SpawnFollowOnCommand, card => $"{card.Title} cannot hand over to a new card just now");
-        RenameHandoff = For(card => card.RenameHandoffCommand, card => $"{card.Title}'s handover already matches its title");
+        SpawnFollowOn = For(card => card.SpawnFollowOnCommand, card => new CardReasons(card).SpawnFollowOn);
+        RenameHandoff = For(card => card.RenameHandoffCommand, card => new CardReasons(card).RenameHandoff);
         AddToProject = For(card => card.AddToProjectCommand, NotForAProject);
         RemoveFromProject = For(card => card.RemoveFromProjectCommand,
             card => card.Workstream.Project is null ? $"{card.Title} is in no project" : $"{card.Title} is its project's own card");

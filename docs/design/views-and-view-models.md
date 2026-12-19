@@ -456,6 +456,7 @@ classDiagram
         +GoTo(lens, selection)
         +GoToCard(key)
         +BoxOf(key)
+        +StepSearch(forward)
     }
     class CardJump {
         +To(key)
@@ -470,7 +471,14 @@ classDiagram
         +OpenSpec(spec)
         +AnswerQuestion(card, answer)
         +WhyNot(command)
+        +CardMenu(piece, onItsBox)
     }
+    class PieceCardActions {
+        +Start
+        +Stop
+        +Menu(piece, onItsBox)
+    }
+    class CardReasons
     class ProjectCommands {
         <<record>>
     }
@@ -501,6 +509,9 @@ classDiagram
     IProjectCommands <|.. ProjectCommands
     ProjectViewCommands ..> ProjectCommands : builds over the shell's commands
     ProjectViewFileEdits ..> ProjectViewEdits : builds over the shell's file edit
+    ProjectCommands ..> PieceCardActions : a box's right-click menu
+    PieceCardActions ..> CardReasons : why an item is greyed
+    ChosenCardCommands ..> CardReasons : why an item is greyed
 ```
 
 On each refresh the shell hands the view a `ProjectViewSource`, the `IProjectCommands` it may use and the
@@ -509,6 +520,12 @@ fold, selection and focus, and `ProjectViewRedraw` tells the window only of the 
 is in the view is held by `ProjectViewPosition`, which outlives every refresh. The view's buttons never call the shell:
 they call `IProjectCommands`, whose `ProjectCommands` record `ProjectViewCommands.For` builds over the shell's own card
 commands, so a box's Start runs exactly what a board card's Start runs.
+
+A box's right-click menu is its card's menu. `PieceNodeViewModel.MenuEntries` asks `PieceCardActions.Menu` each time the
+menu opens, and the All projects card shows the same list through its `Box`. The same class holds the toolbar's Start card
+and Stop card, which act on the selected piece's card. `CardReasons` words why a card's command is off, for this menu, the
+toolbar and the Workstream menu alike. A stage inside a box keeps its own menu: `PieceMenu` leaves a right-click on a part
+with a menu of its own to that part.
 
 ## The All projects kanban
 

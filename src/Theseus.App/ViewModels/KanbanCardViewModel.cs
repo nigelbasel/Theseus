@@ -124,8 +124,8 @@ public sealed class KanbanCardViewModel : ObservableObject
     /// <summary>Its button: the folded box's primary action (AC 19).</summary>
     public PieceActionViewModel? PrimaryAction => Box.PrimaryAction;
 
-    /// <summary>Its right-click menu: every action of the open box, in the same order (AC 19).</summary>
-    public IReadOnlyList<MenuEntryViewModel> MenuEntries => MenuAccessKeys.For(Box.Actions);
+    /// <summary>Its right-click menu, the same as its box's.</summary>
+    public IReadOnlyList<MenuEntryViewModel> MenuEntries => Box.MenuEntries;
 
     /// <summary>The card whose session is doing its current stage, its checks' card in Verify and Review; null when none is.</summary>
     public PieceCard? SessionCard => Box.Piece.StageSession(Column is KanbanColumn.Verify or KanbanColumn.Review);

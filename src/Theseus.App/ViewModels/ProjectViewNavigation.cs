@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Theseus.Model.Board;
 using Theseus.Model.Projects;
 using Theseus.Model.Questions;
 
@@ -147,6 +148,18 @@ internal sealed class ProjectViewNavigation
         foreach (PieceNodeViewModel node in _position.SearchHits)
         {
             _folds.Reveal(node);
+        }
+    }
+
+    /// <summary>Selects and scrolls to the next or previous box the search finds, wrapping at either end.</summary>
+    public void StepSearch(bool forward)
+    {
+        List<PieceNodeViewModel> hits = [.. _view.AllNodes.Where(_position.SearchHits.Contains)];
+        PieceNodeViewModel? selected = _position.Selection as PieceNodeViewModel ?? (_position.Selection as StageNodeViewModel)?.Piece;
+
+        if (MatchCursor.Step(hits.Count, selected is null ? -1 : hits.IndexOf(selected), forward) is var next and >= 0)
+        {
+            Show(hits[next]);
         }
     }
 

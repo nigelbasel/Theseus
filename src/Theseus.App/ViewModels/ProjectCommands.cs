@@ -65,6 +65,9 @@ public sealed record ProjectCommands(
     /// </summary>
     public Func<PieceOfWork, IReadOnlyList<PieceActionViewModel>>? CardActions { get; init; }
 
+    /// <summary>A box's right-click menu, given the piece and what its box offers; null leaves the menu as the box's own actions.</summary>
+    public Func<PieceOfWork, IReadOnlyList<PieceActionViewModel>, IReadOnlyList<PieceActionViewModel>>? CardMenu { get; init; }
+
     /// <summary>Told each jump within the view (a link followed), with what is now selected, for Back and Forward (1.1f I46).</summary>
     public Action<string?>? Jumped { get; init; }
 
@@ -153,6 +156,9 @@ public sealed record ProjectCommands(
     bool IProjectCommands.ReportOpened(string link, DateTimeOffset at) => ReportOpened?.Invoke(link, at) == true;
 
     IReadOnlyList<PieceActionViewModel> IProjectCommands.CardActions(PieceOfWork piece) => CardActions?.Invoke(piece) ?? [];
+
+    IReadOnlyList<PieceActionViewModel> IProjectCommands.CardMenu(PieceOfWork piece, IReadOnlyList<PieceActionViewModel> onItsBox) =>
+        CardMenu?.Invoke(piece, onItsBox) ?? onItsBox;
 
     IReadOnlyList<ProposalRowViewModel> IProjectCommands.ProposalsOf(string card) => ProposalsOf?.Invoke(card) ?? [];
 

@@ -74,6 +74,10 @@ public sealed class PropertiesViewModel
     /// <summary>The selected piece's actions, which the main toolbar shows; Properties shows only why one cannot run.</summary>
     public IReadOnlyList<PieceActionViewModel> Actions { get; private init; } = [];
 
+    /// <summary>Those of them a project's toolbar lists: not Start and Stop, which it names Start card and Stop card.</summary>
+    public IReadOnlyList<PieceActionViewModel> ToolbarActions =>
+        [.. Actions.Where(action => action.SpokenLabel is not ("Start" or WhoStarts.StartAnywayLabel or "Stop"))];
+
     public bool HasActions => Actions.Count > 0;
 
     /// <summary>"Objective 1.1: Checks shown on cards", "Criteria" for an objective heading, or empty with no objective.</summary>

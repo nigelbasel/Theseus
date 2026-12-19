@@ -46,6 +46,15 @@ public partial class ProjectView : UserControl
         }
     }
 
+    private void OnBoxMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: PieceNodeViewModel node } box
+            && new PieceMenu(box) is var menu && !menu.IsOfAPart(e.OriginalSource as DependencyObject))
+        {
+            menu.Open(node.MenuEntries, (Style)FindResource("StageMenuItem"), e);
+        }
+    }
+
     // Hovering a box highlights its objective's chip, and a chip its boxes (1.1f I45).
     private void OnBoxEnter(object sender, MouseEventArgs e)
     {

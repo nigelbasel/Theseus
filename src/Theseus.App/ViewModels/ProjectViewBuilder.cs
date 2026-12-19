@@ -167,6 +167,7 @@ internal sealed class ProjectViewBuilder
 
         return new PieceNodeViewModel(node, children, stages, boxActions, PieceFolds.IsOpen(_position.Folds, piece.Name), _view.Toggle, _view.Select)
         {
+            Menu = _actions.CardMenu,
             LinkLines = new PieceLinkLines(source.Links, tree, parents).For(node),
             Evidence = new ProjectRecordsAtHand(source.Reading).EvidenceOf(piece.Name),
             Objective = piece.ObjectiveNumber is { } number ? source.File.Objectives.FirstOrDefault(objective => objective.Number == number) : null,

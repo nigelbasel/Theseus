@@ -74,4 +74,17 @@ public class ToolbarPerViewTests
             Assert.That(shown, Has.None.AnyOf("{Binding StartSelectedCommand}", "{Binding ChosenCard.Pause}", "{Binding ArchiveSelectedCommand}"));
         });
     }
+
+    [TestCase("{Binding PieceCards.Start}", "Start card")]
+    [TestCase("{Binding PieceCards.Stop}", "Stop card")]
+    [TestCase("{Binding ProjectStartCommand}", "Start project")]
+    [TestCase("{Binding ProjectStopCommand}", "Stop project")]
+    public void InAProject_StartAndStop_SayWhetherTheyActOnTheCardOrTheProject(string command, string name)
+    {
+        XElement button = Toolbar.Value.Elements(Presentation + "Button").Single(each => (string?)each.Attribute("Command") == command);
+
+        Assert.That((string?)button.Attribute("AutomationProperties.Name"), Is.EqualTo(name));
+        Assert.That(button.Descendants(Presentation + "TextBlock").Select(text => ((string?)text.Attribute("Text"))?.TrimEnd('…')), Is.EqualTo(new[] { name }));
+        Assert.That((string?)button.Attribute("Visibility"), Does.Contain("IsProjectViewShown"));
+    }
 }

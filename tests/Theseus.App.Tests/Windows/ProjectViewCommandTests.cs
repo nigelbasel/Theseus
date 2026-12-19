@@ -73,7 +73,7 @@ public class ProjectViewCommandTests
         MainWindowFixture.Run((window, _) =>
         {
             Assert.That(Shown(window), Is.SupersetOf(new[] { "Start selected", "Stop selected", "Archive selected", "Fold cards with no session" }));
-            Assert.That(Shown(window), Has.None.EqualTo("Start the project").And.None.EqualTo("Stop the project").And.None.EqualTo("More project commands"));
+            Assert.That(Shown(window), Has.None.EqualTo("Start project").And.None.EqualTo("Stop project").And.None.EqualTo("Start card").And.None.EqualTo("Stop card").And.None.EqualTo("More project commands"));
         });
 
     [Test]
@@ -83,7 +83,7 @@ public class ProjectViewCommandTests
             shell.ShowProjectView();
             window.UpdateLayout();
 
-            Assert.That(Shown(window), Is.SupersetOf(new[] { "Start the project", "Stop the project", "More project commands", "Fold all", "Unfold all" }));
+            Assert.That(Shown(window), Is.SupersetOf(new[] { "Start project", "Stop project", "Start card", "Stop card", "More project commands", "Fold all", "Unfold all" }));
             Assert.That(Shown(window), Has.None.EqualTo("Start selected").And.None.EqualTo("Stop selected").And.None.EqualTo("Archive selected"));
         });
 

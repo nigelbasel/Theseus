@@ -110,6 +110,11 @@ public sealed class PieceNodeViewModel : ObservableObject, IFoldable
     /// <summary>The open box's actions, in the order AC 27 lists them, each only when it applies.</summary>
     public IReadOnlyList<PieceActionViewModel> Actions { get; private set; }
 
+    /// <summary>Its right-click menu, read as it opens: its card's menu as on the main board, then what the box offers besides.</summary>
+    public IReadOnlyList<MenuEntryViewModel> MenuEntries => MenuAccessKeys.For(Menu?.Invoke(Piece, Actions) ?? Actions);
+
+    internal Func<PieceOfWork, IReadOnlyList<PieceActionViewModel>, IReadOnlyList<PieceActionViewModel>>? Menu { get; init; }
+
     /// <summary>The pieces it hands work to, in file order.</summary>
     public IReadOnlyList<PieceNodeViewModel> Children { get; private set; }
 

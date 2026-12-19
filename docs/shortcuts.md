@@ -45,8 +45,8 @@ opening the menu.
 | Del | Archive the selected cards |
 | Ctrl+K | Show active only, on or off: hides every card, box and project tab with no session and nothing waiting on you |
 | Ctrl+F, or / outside a text box | Find cards; in the Chains panel, find in chains |
-| Enter, F3 | Next card the search finds |
-| Shift+F3 | Previous card the search finds |
+| Enter, F3 | Next card the search finds, on the board or in the open project |
+| Shift+F3 | Previous card the search finds, on the board or in the open project |
 | Ctrl+Enter | In Find cards: open the card it found |
 | Esc | In Find cards: clear the search, the tags and Worked on. In the Tags list or the recent notices: close it |
 | Alt+R, Alt+C | Beside Find cards: Hide the rest, Clear |
@@ -263,7 +263,8 @@ the underlined letter.
 | ⋯ **More** in a card's Properties | Archive A, Restore R, Delete… D |
 | **Filter ▾** in the Chains panel | Active only, Waiting on me, Hide completed, Clear filters |
 | Selectable text | Copy C (Ctrl+C), Select all A (Ctrl+A) |
-| A stage, a heading or an All projects card | Properties and the actions that apply, each with its own underlined letter |
+| A piece of work in a project, or its All projects card | Properties, Start, Resume the last conversation, Start fresh from the handoff, Stop, Pause or Unpause, Exit session, Block or Unblock, Duties…, Spawn follow-on…, Rename handover to match title, then what its box offers besides, each with its own underlined letter |
+| A stage or a heading | Properties and the actions that apply, each with its own underlined letter |
 
 ## In other windows
 
