@@ -26,7 +26,7 @@ public static class ProjectViewFileEdits
     /// <param name="choose">Asks to choose one of a list, for the plan's shape menu; none is offered when null.</param>
     /// <param name="fileOf">The project's plan as last read, for the plan's shape menu.</param>
     /// <param name="today">The day a change to the plan's shape is dated.</param>
-    /// <param name="decided">Told the decision a change to the plan's shape recorded, once it is written.</param>
+    /// <param name="decided">Told each decision an edit recorded in the plan, once it is written.</param>
     public static ProjectViewEdits For(string project, Action<string, Action<Project>, string, Action?, Action> editProject,
         Func<NewObjective?> askObjective, Func<string, string, string, string?> askText, Action redraw, ObjectiveRunModes? runModes = null,
         Func<string, string, IReadOnlyList<string>, int?>? choose = null, Func<ProjectFile?>? fileOf = null, Func<DateOnly>? today = null,
@@ -37,12 +37,15 @@ public static class ProjectViewFileEdits
         ArgumentNullException.ThrowIfNull(askText);
         ArgumentNullException.ThrowIfNull(redraw);
 
-        void Write(Action<Project> edit, string done) => editProject(project, edit, done, null, redraw);
-
-        void Reshape(IPlanReshaping change, DateOnly on, string done)
+        void Write(Action<Project> edit, string done)
         {
-            string decision = string.Empty;
-            editProject(project, plan => decision = plan.Reshape(change, on).OrRefuse().Decision, done, () => decided?.Invoke(decision), redraw);
+            List<string> recorded = [];
+            editProject(project, plan =>
+            {
+                int before = plan.Decisions.Count;
+                edit(plan);
+                recorded = [.. plan.Decisions.Skip(before).Select(decision => decision.Text)];
+            }, done, () => recorded.ForEach(decision => decided?.Invoke(decision)), redraw);
         }
 
         return new ProjectViewEdits(
@@ -67,7 +70,7 @@ public static class ProjectViewFileEdits
             AskText = askText,
             ShapeItems = choose is null || fileOf is null || today is null ? null : objective => fileOf() is { } file
                 ? new PlanShapeMenu(objective, file, new PlanShapeAsks(choose, askText),
-                    (change, done) => Reshape(change, today(), done)).Items
+                    (change, done) => Write(plan => plan.Reshape(change, today()).OrRefuse(), done)).Items
                 : [],
             RunsHeadless = runModes is null ? null : objective => runModes.RunsHeadless(project, objective),
             ToggleHeadless = runModes is null ? null : objective =>

@@ -191,6 +191,24 @@ public sealed class PlanShapeMenuTests
             Is.EqualTo(("1.1 Sell, 2.1 Lessons, 2.2 Spare", Theseus.Model.Projects.Project.Owner)));
     }
 
+    [Test]
+    public void AnAnswerRecordedInThePlan_IsToldAsADecisionToo()
+    {
+        Project written = ThreeObjectives();
+        written.RecordDecision(new DateOnly(2026, 12, 14), "An earlier one", Project.Owner);
+        List<string> decisions = [];
+        ProjectViewEdits edits = ProjectViewFileEdits.For("p", (_, edit, _, then, _) =>
+            {
+                edit(written);
+                then!();
+            }, () => null, (_, _, _) => null, () => { }, decided: decisions.Add);
+
+        edits.EditFile!(plan => plan.RecordDecision(new DateOnly(2026, 12, 15), "Which shop? → Both", Project.Owner), "Recorded.");
+        edits.EditFile!(plan => plan.SetTitle("P", "Shops"), "Renamed.");
+
+        Assert.That(decisions, Is.EqualTo(new[] { "Which shop? → Both" }));
+    }
+
     [TestCase(true, TestName = "AChangeWritten_TellsTheDecisionItRecorded")]
     [TestCase(false, TestName = "AChangeRefused_TellsNoDecision")]
     public void TheDecision_IsToldOnceWritten(bool isWritten)

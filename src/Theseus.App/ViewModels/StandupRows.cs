@@ -33,7 +33,7 @@ public static class StandupRows
 
         if (summary.Count > 0)
         {
-            rows.Add(new StandupRow(StandupRowKind.Section, "Summary", "each project's file now, and the journal's ticks"));
+            rows.Add(new StandupRow(StandupRowKind.Section, "Summary", "each project's file now, and the journal's ticks and decisions"));
             rows.AddRange(summary.Select(line => new StandupRow(StandupRowKind.Summary, line.Text, line.Source)));
         }
 

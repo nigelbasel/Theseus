@@ -566,7 +566,8 @@ a dated decision row naming the places by title. The six tools (`PlanShapeTools`
 objective's menu in the project view (`PlanShapeMenu`) both make these records, so a change and its decision row are
 the same whoever makes it. Both also write the decision to `piece-events.jsonl` once the change is written. A session's
 is told under its card in the standup. The owner's (`PieceEvents.OwnerDecided`) is on no card, so `StandupBuilder` tells
-it under its project.
+it in the summary, naming its project. Any other edit in the project view that records a decision, such as an answer to a
+criterion's ask, goes the same way.
 
 ```mermaid
 flowchart LR
