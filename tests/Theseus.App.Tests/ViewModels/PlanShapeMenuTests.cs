@@ -25,6 +25,15 @@ public sealed class PlanShapeMenuTests
         new ProjectPhase(2, "Grow", string.Empty, [Objective("2.1", "Lessons", 1)], 1),
     ]);
 
+    private static Project ThreeObjectives() => new(new ProjectState(new Theseus.Model.Primitives.ProjectId("p"), "p", "P")
+    {
+        Sections =
+        [
+            new Phase("p1", 1, "Build") { Objectives = [new Theseus.Model.Projects.Objective("o1", "1.1", "Sell"), new Theseus.Model.Projects.Objective("o2", "1.2", "Spare")] },
+            new Phase("p2", 2, "Grow") { Objectives = [new Theseus.Model.Projects.Objective("o3", "2.1", "Lessons")] },
+        ],
+    });
+
     [SetUp]
     public void SetUp()
     {
@@ -172,20 +181,31 @@ public sealed class PlanShapeMenuTests
     [Test]
     public void TheBoardsChange_IsWrittenThroughTheProjectsReshape_WithItsDecisionRow()
     {
-        Project written = new(new ProjectState(new Theseus.Model.Primitives.ProjectId("p"), "p", "P")
-        {
-            Sections =
-            [
-                new Phase("p1", 1, "Build") { Objectives = [new Theseus.Model.Projects.Objective("o1", "1.1", "Sell"), new Theseus.Model.Projects.Objective("o2", "1.2", "Spare")] },
-                new Phase("p2", 2, "Grow") { Objectives = [new Theseus.Model.Projects.Objective("o3", "2.1", "Lessons")] },
-            ],
-        });
-        ProjectViewEdits edits = ProjectViewFileEdits.For("p", (_, edit, _, _) => edit(written), () => null, (_, _, _) => "a reason", () => { }, choose: (_, _, _) => 3, fileOf: () => File,
+        Project written = ThreeObjectives();
+        ProjectViewEdits edits = ProjectViewFileEdits.For("p", (_, edit, _, _, _) => edit(written), () => null, (_, _, _) => "a reason", () => { }, choose: (_, _, _) => 3, fileOf: () => File,
             today: () => new DateOnly(2026, 12, 15));
 
         edits.ShapeItems!(File.Objectives[1]).Single(item => item.Label == "Move objective…").Command.Execute(null);
 
         Assert.That((string.Join(", ", written.Objectives.Select(each => $"{each.Number} {each.Title}")), written.Decisions.Single().By),
             Is.EqualTo(("1.1 Sell, 2.1 Lessons, 2.2 Spare", Theseus.Model.Projects.Project.Owner)));
+    }
+
+    [TestCase(true, TestName = "AChangeWritten_TellsTheDecisionItRecorded")]
+    [TestCase(false, TestName = "AChangeRefused_TellsNoDecision")]
+    public void TheDecision_IsToldOnceWritten(bool isWritten)
+    {
+        Project written = ThreeObjectives();
+        List<string> decisions = [];
+        ProjectViewEdits edits = ProjectViewFileEdits.For("p", (_, edit, _, then, refused) =>
+            {
+                edit(written);
+                (isWritten ? then! : refused)();
+            }, () => null, (_, _, _) => "a reason", () => { }, choose: (_, _, _) => 3, fileOf: () => File,
+            today: () => new DateOnly(2026, 12, 15), decided: decisions.Add);
+
+        edits.ShapeItems!(File.Objectives[1]).Single(item => item.Label == "Move objective…").Command.Execute(null);
+
+        Assert.That(decisions, Is.EqualTo(isWritten ? new[] { written.Decisions.Single().Text } : []));
     }
 }

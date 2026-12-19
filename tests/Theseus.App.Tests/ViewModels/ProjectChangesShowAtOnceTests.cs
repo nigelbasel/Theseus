@@ -103,6 +103,31 @@ public class ProjectChangesShowAtOnceTests
     }
 
     [Test]
+    public void APlanChangeFromAnObjectivesMenu_IsRecordedAsTheOwnersDecision()
+    {
+        Shell.PieceEvents = new PieceEvents(new JsonLinesLog<PieceEvent>(Path.Combine(_fixture.Folders.Data, "piece-events.jsonl")),
+            new PieceIdBook(Path.Combine(_fixture.Folders.Data, "piece-ids.json"), () => "piece-1"), _ => null, _ => null, () => Nine, TimeZoneInfo.Utc);
+        Shell.PlanAsks = new PlanAsks(() => null, (_, _, _) => 0);
+        Shell.AskText = (_, _, _) => "it is done elsewhere";
+        Shell.ReadOffThread = null;
+        Shell.OpenProject(OneProject);
+        Shell.ProjectView!.IsGroupedByObjectives = true;
+
+        ObjectiveHeadingViewModel heading = Shell.ProjectView.AllObjectives.First(each => each.Objective?.Criteria.Count > 0);
+        heading.MenuItems.Single(item => item.Label == "Remove a criterion…").Command.Execute(null);
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return Shell.PieceEvents.Read().Count > 0;
+        }, TimeSpan.FromSeconds(10)), Is.True, Shell.Notice);
+
+        PieceEvent decided = Shell.PieceEvents.Read().Single();
+        Assert.That((decided.Kind, decided.Project, decided.By), Is.EqualTo((PieceEventKind.Decision, OneProject, PieceEvent.Owner)));
+        Assert.That(decided.Text, Does.Contain("it is done elsewhere"));
+    }
+
+    [Test]
     public void LeavingACardPausedTwice_IsToldToItsSessionOnce()
     {
         Shell.LeavePaused(ACard, Nine);

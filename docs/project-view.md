@@ -284,6 +284,8 @@ records the change as a dated row of the Decisions table naming the places by ti
   its tick, is folded into another that says the same, or is removed, with the reason you give.
 - A criterion's wording is still edited in project.md.
 
+The morning standup tells each of these under its project as your decision, with its time.
+
 Right-click a heading, or press **Shift+F10** or the Menu key on it, for the same.
 
 ## Measures

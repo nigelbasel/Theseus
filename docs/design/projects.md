@@ -564,7 +564,9 @@ objective's number maps to the one it went into. Decisions rows are history and 
 `Project.Reshape` is the one way in: it applies the plan the use case built, records the change in the history, and adds
 a dated decision row naming the places by title. The six tools (`PlanShapeTools`, read by `ProjectTools`) and the
 objective's menu in the project view (`PlanShapeMenu`) both make these records, so a change and its decision row are
-the same whoever makes it.
+the same whoever makes it. Both also write the decision to `piece-events.jsonl` once the change is written. A session's
+is told under its card in the standup. The owner's (`PieceEvents.OwnerDecided`) is on no card, so `StandupBuilder` tells
+it under its project.
 
 ```mermaid
 flowchart LR
@@ -574,6 +576,8 @@ flowchart LR
     U --> P["Project.Reshape"]
     P --> R["IProjectReadings:<br/>the store, then project.md"]
     P --> D["Decision row naming<br/>both places by title"]
+    P -->|once written| E["PieceEvents:<br/>a Decision event"]
+    E --> St["StandupBuilder"]
 ```
 
 ```mermaid

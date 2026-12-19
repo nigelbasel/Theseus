@@ -316,7 +316,7 @@ public class ProjectViewGroupingTests
     {
         MemorySettingsStore settings = new MemorySettingsStore();
         ObjectiveRunModes modes = new ObjectiveRunModes(settings, _ => null, _ => null);
-        ProjectViewEdits edits = ProjectViewFileEdits.For(TheseusProject, (_, _, _, _) => { }, () => null, (_, _, current) => current,
+        ProjectViewEdits edits = ProjectViewFileEdits.For(TheseusProject, (_, _, _, _, _) => { }, () => null, (_, _, current) => current,
             () => Redraws++, modes);
         ObjectiveHeadingViewModel heading = Objective(Objectives(TheseusWithFileEdits(edits)), "0.3");
 
@@ -372,7 +372,7 @@ public class ProjectViewGroupingTests
     {
         modes = new ObjectiveRunModes(new MemorySettingsStore(), _ => null, _ => null);
 
-        return ProjectViewFileEdits.For(TheseusProject, (_, _, _, _) => { }, () => null, (_, _, current) => current, () => Redraws++, modes);
+        return ProjectViewFileEdits.For(TheseusProject, (_, _, _, _, _) => { }, () => null, (_, _, current) => current, () => Redraws++, modes);
     }
 
     [Test]
@@ -444,7 +444,7 @@ public class ProjectViewGroupingTests
     // back. Redraws counts how often a refusal asked for the view to be drawn again.
     private ProjectViewEdits FileEdits(List<string> notices, Func<NewObjective?>? ask = null, string? title = null) =>
         ProjectViewFileEdits.For(TheseusProject,
-            (project, edit, done, refused) =>
+            (project, edit, done, _, refused) =>
             {
                 try
                 {

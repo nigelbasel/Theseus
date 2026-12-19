@@ -1151,9 +1151,9 @@ public sealed partial class ShellViewModel
     /// written by <see cref="EditProject"/>.
     /// </summary>
     private ProjectViewEdits EditsOf(string project) =>
-        ProjectViewFileEdits.For(project, (name, edit, done, refused) => EditProject(name, edit, done, refused: refused), () => PlanAsks?.Objective(), (title, prompt, current) => AskText?.Invoke(title, prompt, current),
+        ProjectViewFileEdits.For(project, (name, edit, done, then, refused) => EditProject(name, edit, done, then, refused), () => PlanAsks?.Objective(), (title, prompt, current) => AskText?.Invoke(title, prompt, current),
             () => WireProjectChoices(), _launcher.RunModes, PlanAsks?.Choose, () => Readable(project)?.File,
-            () => DateOnly.FromDateTime(_clock.UtcNow.ToLocalTime().DateTime));
+            () => DateOnly.FromDateTime(_clock.UtcNow.ToLocalTime().DateTime), decision => PieceEvents?.OwnerDecided(project, decision));
 
     /// <summary>
     /// Reads the projects in the projects folder; the cards they name are put in them when the read lands. With no folder

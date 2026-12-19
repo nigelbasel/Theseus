@@ -88,6 +88,14 @@ public class PieceEventsTests
     }
 
     [Test]
+    public void APlanChangeTheOwnerMadeOnTheBoard_IsRecordedAsTheirDecision()
+    {
+        _events.OwnerDecided(Project, "Moved Sell to phase 2");
+
+        Assert.That(_events.Read().Single() is { Kind: PieceEventKind.Decision, By: PieceEvent.Owner, Text: "Moved Sell to phase 2", Slug: null }, Is.True);
+    }
+
+    [Test]
     public void SpecAccepted_IsRecordedAgainstThePiece()
     {
         _events.SpecAccepted(Project, "build-it");

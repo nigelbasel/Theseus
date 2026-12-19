@@ -111,6 +111,12 @@ public sealed class PieceEvents
         Write(Event(kind, project, _pieceOf(card), _memberOf(card)?.Slug, card)
             with { Text = text, Objective = objective, Criterion = criterion, Detail = detail });
 
+    /// <summary>The owner changed a project's plan on the board, which records a decision as a session's change does.</summary>
+    /// <param name="project">The project written.</param>
+    /// <param name="decision">The decision recorded.</param>
+    public void OwnerDecided(string project, string decision) =>
+        Write(Event(PieceEventKind.Decision, project, null, null, PieceEvent.Owner) with { Text = decision, Detail = PieceEvent.Owner });
+
     /// <summary>
     /// A session reported back on a link: kept for every report, since the link keeps only its latest. A card in no project is
     /// recorded with no project.
