@@ -26,12 +26,6 @@ public class McpHttpServerTests
     {
         _directory = Path.Combine(Path.GetTempPath(), $"theseus-mcp-http-{Guid.NewGuid():N}");
 
-        McpHandler handler = new McpHandler(
-            new WorkLog(Path.Combine(_directory, "work.jsonl")),
-            () => [],
-            sessionId => new McpSession(sessionId, "ledger-mcp", "LEDGER MCP"),
-            () => DateTimeOffset.UtcNow);
-
         int port = FreePort();
 
         LockHttpApi locks = new LockHttpApi(
@@ -42,7 +36,7 @@ public class McpHttpServerTests
                 new SystemClock()),
             () => DateTimeOffset.UtcNow);
 
-        _server = new McpHttpServer(handler, port, new LocalRequestGate(), locks);
+        _server = new McpHttpServer(Handler(), port, new LocalRequestGate(), locks);
         Assert.That(_server.Start(), Is.True, "the server could not listen on localhost");
 
         _client = new HttpClient();
@@ -58,6 +52,14 @@ public class McpHttpServerTests
         Assert.That(workers, Is.GreaterThanOrEqualTo(McpHttpServer.ReadyThreads));
     }
 
+    private McpHandler Handler() => new(
+        new WorkLog(Path.Combine(_directory, "work.jsonl")),
+        () => [],
+        sessionId => new McpSession(sessionId, "ledger-mcp", "LEDGER MCP"),
+        () => DateTimeOffset.UtcNow);
+
+    private McpHttpServer New() => new(Handler(), FreePort(), new LocalRequestGate());
+
     [TearDown]
     public async Task TearDown()
     {
@@ -68,6 +70,38 @@ public class McpHttpServerTests
         {
             Directory.Delete(_directory, recursive: true);
         }
+    }
+
+    [Test]
+    public async Task ClosedJustBeforeItWaitsForTheNextCall_ItClosesQuietly()
+    {
+        await _server.DisposeAsync();
+        _server = New();
+        _server.Accept = async listener =>
+        {
+            while (listener.IsListening)
+            {
+                await Task.Delay(1);
+            }
+
+            throw new ArgumentException("The handle is invalid.");
+        };
+        Assert.That(_server.Start(), Is.True);
+
+        Assert.That(async () => await _server.DisposeAsync(), Throws.Nothing);
+    }
+
+    [Test]
+    public async Task AnInvalidArgumentWhileItListens_IsNotTakenForClosing()
+    {
+        await _server.DisposeAsync();
+        _server = New();
+        _server.Accept = _ => throw new ArgumentException("a real fault");
+        Assert.That(_server.Start(), Is.True);
+
+        Assert.That(async () => await _server.Listening!, Throws.ArgumentException);
+        Assert.That(async () => await _server.DisposeAsync(), Throws.ArgumentException);
+        _server = New();
     }
 
     [Test]
