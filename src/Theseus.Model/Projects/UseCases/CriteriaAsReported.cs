@@ -24,7 +24,7 @@ public sealed class CriteriaAsReported(IReadOnlyList<ReportedCriterion>? reporte
             return now is null ? null : new ChangedCriterion(named, null, null);
         }
 
-        return now is not null && SameWording(was, now) && SameObjective(was, now) ? null : new ChangedCriterion(named, was.Text, PlaceOf(was));
+        return now is not null && SameWording(was, now) && SameObjective(was, now) ? null : Moved(named, was);
     }
 
     private static ReportedCriterion? At(IReadOnlyList<ReportedCriterion> criteria, DeliveredCriterion named) =>
@@ -37,11 +37,13 @@ public sealed class CriteriaAsReported(IReadOnlyList<ReportedCriterion>? reporte
     // An objective whose old title is nowhere in the plan was renamed, not moved.
     private bool SameObjective(ReportedCriterion was, ReportedCriterion now) => SameTitle(was, now) || !plan.Any(each => SameTitle(was, each));
 
-    private DeliveredCriterion? PlaceOf(ReportedCriterion was)
+    private ChangedCriterion Moved(DeliveredCriterion named, ReportedCriterion was)
     {
         List<ReportedCriterion> alike = [.. plan.Where(each => SameWording(was, each))];
         List<ReportedCriterion> inItsObjective = [.. alike.Where(each => SameTitle(was, each))];
 
-        return (inItsObjective.Count > 0 ? inItsObjective : alike) is [{ } only] ? new DeliveredCriterion(only.Objective, only.Place) : null;
+        DeliveredCriterion? now = (inItsObjective.Count > 0 ? inItsObjective : alike) is [{ } only] ? new DeliveredCriterion(only.Objective, only.Place) : null;
+
+        return new ChangedCriterion(named, was.Text, now) { IsInItsObjective = now is not null && inItsObjective.Count > 0 };
     }
 }

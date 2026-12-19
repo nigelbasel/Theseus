@@ -264,7 +264,7 @@ public class ReportDeskTests
 
     [TestCase(true, "Accepting this report does not tick, since they are not as they were when it was filed: 1.1.1", TestName = "BeforeAccept_TheWindowNamesWhatWillNotBeTicked")]
     [TestCase(false, "ticks them by number alone", TestName = "BeforeAccept_TheWindowSaysTheReportGoesByNumber")]
-    public async Task TheWindowWarns(bool isKept, string warning)
+    public void TheWindowWarns(bool isKept, string warning)
     {
         Link link = (isKept ? Naming("Delivers: 1.1.1", "What it used to say.") : AcceptedWith("Delivers: 1.1.1")) with { SatisfiedUtc = null, SatisfiedBy = null };
         _links = [link, Report("second") with { SatisfiedUtc = Nine }];
@@ -273,9 +273,9 @@ public class ReportDeskTests
         desk.Show = shown => window = shown;
 
         desk.Open(link.Id);
-        await window!.LoadAsync(File.ReadAllText);
+        Assert.That(() => window!.IsLoaded, Is.True.After(10000, 10));
 
-        Assert.That(window.Report.IsDecidedHere, Is.True, window.Report.Gate);
+        Assert.That(window!.Report.IsDecidedHere, Is.True, window.Report.Gate);
         Assert.That(window.HasCriteriaWarning, Is.True);
         Assert.That(window.CriteriaWarning, Does.Contain(warning));
     }

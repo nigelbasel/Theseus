@@ -65,7 +65,7 @@ public sealed class TickDeliveredCriteria
 
                 if (asReported.ChangeOf(criterion) is { } change)
                 {
-                    if (change.Now is { } moved && At(moved)?.IsMet == true)
+                    if (change is { IsInItsObjective: true, Now: { } moved } && At(moved)?.IsMet == true)
                     {
                         already.Add(criterion);
                     }

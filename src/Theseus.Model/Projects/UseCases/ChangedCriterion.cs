@@ -6,6 +6,9 @@ namespace Theseus.Model.Projects.UseCases;
 /// <param name="Now">The number it has in the plan now, or null when that cannot be told.</param>
 public sealed record ChangedCriterion(DeliveredCriterion Named, string? Was, DeliveredCriterion? Now)
 {
+    /// <summary>Whether <see cref="Now"/> is in the objective it was in, so it is the same criterion and not one worded alike.</summary>
+    public bool IsInItsObjective { get; init; }
+
     /// <inheritdoc />
     public override string ToString() => (Was, Now) switch
     {

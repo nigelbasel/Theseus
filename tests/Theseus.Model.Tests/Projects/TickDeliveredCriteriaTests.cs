@@ -160,6 +160,19 @@ public class TickDeliveredCriteriaTests
     }
 
     [Test]
+    public void ARemovedCriterion_WhoseWordsAreTickedInAnotherObjective_IsNotCalledTickedAlready()
+    {
+        _text = TestProjectsFolder.ProjectText("P", body: "## Phase 1: Easy\n\n### Objective 1.1: Sell\n- [ ] Merged to main.\n- [ ] Sold.\n\n" + Table
+            + "\n### Objective 1.2: Post\n- [x] Merged to main.\n      Evidence: earlier\n\n" + Table);
+        IReadOnlyList<ReportedCriterion> filed = Filed("Delivers: 1.1.1");
+        Write("p", plan => plan.Reshape(new RemoveCriterion("1.1", 0, "Merged to main."), new DateOnly(2026, 12, 5)).OrRefuse());
+
+        DeliveredTicks ticks = new TickDeliveredCriteria(Write).Accepted("p", "REPORT.md", "Delivers: 1.1.1", new DateOnly(2026, 12, 6), filed);
+
+        Assert.That((ticks.Changed.Count, ticks.AlreadyTicked.Count), Is.EqualTo((1, 0)));
+    }
+
+    [Test]
     public void ACardInNoProject_OrAnUnreadableReport_KeepsNoWording()
     {
         ProjectFile plan = ProjectFileReader.Read("p", _text).File!;
