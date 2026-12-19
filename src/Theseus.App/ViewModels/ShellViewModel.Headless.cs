@@ -272,6 +272,7 @@ public sealed partial class ShellViewModel
 
         _notYetRegistered[sessionId] = _clock.UtcNow;
         RunCommands.Started(workstream.Key);
+        StartRefusals.Forget(workstream.Key);
         SyncHeadless();
 
         RunMode mode = _launcher.RunModeOf(workstream);

@@ -224,7 +224,8 @@ public class TestsCardFolderTests
         Assert.That(_fixture.Shell.CheckCards.Start(key, "Review it."), Does.Contain("Access is denied"));
 
         TaskCompletionSource git = new TaskCompletionSource();
-        _fixture.Shell.WorktreeStarts.WhyNotNow = _ => "it was paused or blocked meanwhile";
+        StartRecheck recheck = new StartRecheck(() => _fixture.Settings.Settings);
+        _fixture.Shell.WorktreeStarts.WhyNotNow = asked => recheck.WhyNotNow(_fixture.Shell.Board.Card(asked.Key)!.Workstream, live: false);
         _fixture.Shell.WorktreeStarts.OffThread = async prepare =>
         {
             await git.Task;
@@ -235,11 +236,20 @@ public class TestsCardFolderTests
         Assert.That(_fixture.Shell.CheckCards.Start(key, "Review it."), Is.Null, "it is starting");
         WorkstreamCardViewModel card = _fixture.Shell.Board.Card(key)!;
         Assert.That(card.Run.StartFailure, Is.Null, "the earlier refusal is over");
+        card.Workstream = card.Workstream.Pause();
+        _fixture.Shell.Board.Persist(card);
         git.SetResult();
 
         Assert.That(() => _fixture.Shell.PieceCardOf(card).StartFailure, Is.EqualTo("it was paused or blocked meanwhile").After(5000, 20));
         Assert.That(card.Run.Line, Is.EqualTo("Failed to start: it was paused or blocked meanwhile"));
         Assert.That(_fixture.Shell.Chains!.WaitingForYou.StartRefusals, Is.Empty, "his own pause waits for nothing from him");
+
+        _fixture.Shell.Refresh();
+        Assert.That(card.Run.StartFailure, Is.Not.Null, "it is still paused");
+        card.Workstream = FlaggedStart.Cleared(card.Workstream);
+        _fixture.Shell.Board.Persist(card);
+        _fixture.Shell.Refresh();
+        Assert.That(card.Run.StartFailure, Is.Null, "nothing holds it now");
     }
 
     [Test]

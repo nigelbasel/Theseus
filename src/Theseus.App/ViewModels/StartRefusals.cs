@@ -23,6 +23,7 @@ public sealed class StartRefusals(
     Action<string> startAgain,
     Action<string> showCard)
 {
+    private readonly HashSet<string> _heldBack = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Title, string Reason, string? Project)> _refused = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Records that <paramref name="workstream"/> did not start, and why.</summary>
@@ -31,6 +32,7 @@ public sealed class StartRefusals(
         ArgumentNullException.ThrowIfNull(workstream);
 
         _refused[workstream.Key] = (workstream.Title, reason, workstream.Project);
+        _heldBack.Remove(workstream.Key);
         mark(workstream.Key, reason);
         Show();
     }
@@ -42,12 +44,23 @@ public sealed class StartRefusals(
     public void HeldBack(string key, string reason)
     {
         Dismiss(key);
+        _heldBack.Add(key);
         mark(key, reason);
+    }
+
+    /// <summary>Forgets what held a card's start back once the owner has lifted it. Told of each card at every refresh.</summary>
+    public void Recheck(string key, bool isStillHeld)
+    {
+        if (!isStillHeld && _heldBack.Contains(key))
+        {
+            Forget(key);
+        }
     }
 
     /// <summary>Forgets why a card was refused, once it starts or is about to be asked again.</summary>
     public void Forget(string key)
     {
+        _heldBack.Remove(key);
         mark(key, null);
         Dismiss(key);
     }

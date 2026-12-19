@@ -335,7 +335,12 @@ public class ProjectCardActionsTests
 
         Assert.That(_fixture.Runs.Select(run => run.WorkstreamKey), Is.EqualTo(new[] { "step" }));
         Assert.That(_fixture.Settings.Settings.ProjectRunStates, Does.ContainKey(Project), "the project stays stopped");
-        Assert.That(_fixture.Settings.Settings.ProjectRunStates[Project], Is.EqualTo(new[] { "lead", "step" }), "and still starts both again");
+
+        _fixture.Live(_fixture.Runs.Single().ClaudeSessionId, "busy", _fixture.Clock.UtcNow.AddMinutes(1));
+        Shell.Refresh();
+        _fixture.Dispatcher.RunAll();
+
+        Assert.That(Card("step").Run.State.CanStop, Is.True, "it runs, and is not shown as stopping with its project");
     }
 
     [Test]

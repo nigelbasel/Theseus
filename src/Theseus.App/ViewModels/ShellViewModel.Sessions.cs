@@ -734,10 +734,9 @@ public sealed partial class ShellViewModel
             }
             card.MotionAllowed = _motionAllowed;
             (card.Run.Now, card.Lifecycle, card.Run.IsLaunchInFlight) = (_clock.UtcNow, state.Lifecycle, IsStarting(card.Key));
-            card.LifecycleSinceUtc = state.Since;
-            card.LastExitedUtc = state.LastExitedUtc;
-            card.LastStartedUtc = state.LastStartedUtc;
+            (card.LifecycleSinceUtc, card.LastExitedUtc, card.LastStartedUtc) = (state.Since, state.LastExitedUtc, state.LastStartedUtc);
             card.WaitsHeld = new HeldCard(reasons).HoldsWaitsOf(card.Workstream);
+            StartRefusals.Recheck(card.Key, card.WaitsHeld || ProjectClosures.Holds(reasons, card.Workstream));
             card.IsInLastStage = lastStage is not null && string.Equals(card.Column, lastStage, StringComparison.OrdinalIgnoreCase);
             card.StopReason = CardStopReasons.For(card, reasons.ProjectRunStates, ProjectTitle, reasons.CardsStoppedByOwner,
                 Chains?.AllLinks ?? [], key => Board.Card(key)?.Title ?? key);

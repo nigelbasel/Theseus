@@ -173,10 +173,7 @@ public sealed class CardRunCommands
     public bool Allowed(IReadOnlyList<WorkstreamCardViewModel> cards, string verb) =>
         ProjectCardGuard.Question(cards, _projects(), verb) is not { } question || _confirm?.Invoke(question, verb) == true;
 
-    /// <summary>
-    /// After a card has launched: off the stopped-by-you list, and out of any run state (AC 9, 12). A card started alone in a
-    /// stopped project stays in its run state, so starting the project brings back every card it stopped with.
-    /// </summary>
+    /// <summary>After a card has launched: off the stopped-by-you list, and out of any run state (AC 9, 12).</summary>
     public void Started(string key)
     {
         TheseusSettings settings = _settings.Read();
@@ -190,11 +187,7 @@ public sealed class CardRunCommands
             });
         }
 
-        if (!_projects().Any(project => project.RunState?.Contains(key, StringComparer.OrdinalIgnoreCase) == true
-                                        && ProjectStops.IsStopped(settings, project.Name)))
-        {
-            _runner.Started([key]);
-        }
+        _runner.Started([key]);
     }
 
     private void MarkStoppedByOwner(IReadOnlyList<WorkstreamCardViewModel> cards)
