@@ -975,7 +975,8 @@ commits (`CommitsSinceCheck`) as the pass ends and at each look.
 `StuckChecks` runs the owner's four answers, and each ends the pause. Run review and tests again asks for another pass at
 once. Accept as it stands closes the checks with his reason and tells the builder to finish. Send back with a note gives
 the builder his note. Those two put the pause back when no session got the instruction, so the question is never lost.
-All three are off, with the reason, while something else holds the card (`CheckHolds.OnceLifted`). Stop the card replaces
+They wait for a session that is still closing to end, since it would never read them. All three are off, with the reason,
+while something else holds the card (`CheckHolds.OnceLifted`). Stop the card replaces
 the pause with the owner's own, which a session can lift only by asking him; no session can replace the checks' pause
 with its own. Run again and Send back also record in `checks-pass.json` how many
 passes the step was let past (`PassInProgress.LetRunOnAfter`), so `CheckHistory.HasGivenUp` stays false until a later pass

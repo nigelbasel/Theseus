@@ -16,7 +16,8 @@ public sealed class StuckChecks
     private readonly Func<string, string?> _holdOnceLifted;
     private readonly Action<WorkstreamCardViewModel, Workstream> _save;
     private readonly Action<string> _ask;
-    private readonly Func<WorkstreamCardViewModel, string, string?> _deliver;
+    private readonly Func<string, string, string> _tell;
+    private readonly Func<WorkstreamCardViewModel, string, string?> _startWith;
     private readonly Action<WorkstreamCardViewModel> _stop;
     private readonly ICheckLog _log;
     private readonly Action<string> _notice;
@@ -28,13 +29,15 @@ public sealed class StuckChecks
     /// <param name="holdOnceLifted">What would still hold a building card once the pause its checks put on it ends, or null.</param>
     /// <param name="save">Saves a card and reads the board again.</param>
     /// <param name="ask">Asks for a building card's next pass.</param>
-    /// <param name="deliver">Gives a card its next instruction now, starting it when it is not running; why it could not, or null.</param>
+    /// <param name="tell">Gives a running card its next instruction, by key, and wakes it to read it.</param>
+    /// <param name="startWith">Starts a card with an instruction; why it could not, or null.</param>
     /// <param name="stop">Stops a card's running session.</param>
     /// <param name="log">Where what the owner chose is said.</param>
     /// <param name="notice">Says a line to the owner.</param>
     public StuckChecks(Func<string, WorkstreamCardViewModel?> cardOf, Func<Workstream, CheckStepFacts?> stepOf, StepCheckRecordBook records,
         Func<string, string?> holdOnceLifted, Action<WorkstreamCardViewModel, Workstream> save, Action<string> ask,
-        Func<WorkstreamCardViewModel, string, string?> deliver, Action<WorkstreamCardViewModel> stop, ICheckLog log, Action<string> notice)
+        Func<string, string, string> tell, Func<WorkstreamCardViewModel, string, string?> startWith, Action<WorkstreamCardViewModel> stop, ICheckLog log,
+        Action<string> notice)
     {
         _cardOf = cardOf;
         _stepOf = stepOf;
@@ -42,17 +45,22 @@ public sealed class StuckChecks
         _holdOnceLifted = holdOnceLifted;
         _save = save;
         _ask = ask;
-        _deliver = deliver;
+        _tell = tell;
+        _startWith = startWith;
         _stop = stop;
         _log = log;
         _notice = notice;
     }
 
-    /// <summary>What keeps a step from going on whatever is chosen but Stop, in words naming the card or its project, or null.</summary>
+    /// <summary>What keeps a step's review and tests from running again, in words naming the card or its project, or null.</summary>
     public string? HoldOf(string builder) => _holdOnceLifted(builder);
 
+    /// <summary>What keeps a step from being given the owner's words, or null: a closing session would end without reading them.</summary>
+    public string? HoldOfWords(string builder) => HoldOf(builder)
+        ?? (_cardOf(builder) is { IsLive: true, Run.IsStopping: true } card ? $"{card.Title} is still handing over and closing: try again once it has stopped." : null);
+
     /// <summary>Another pass starts now, on the work as it is committed.</summary>
-    public void RunAgain(string builder) => OnStep(builder, (card, records) =>
+    public void RunAgain(string builder) => OnStep(builder, HoldOf, (card, records) =>
     {
         records.LetRunOn();
         _save(card, card.Workstream.Resume());
@@ -62,7 +70,7 @@ public sealed class StuckChecks
     });
 
     /// <summary>Its checks close for the owner's reason, and it is told to finish.</summary>
-    public void Accept(string builder, string reason) => OnStep(builder, (card, records) =>
+    public void Accept(string builder, string reason) => OnStep(builder, HoldOfWords, (card, records) =>
     {
         bool wasGiven = Give(card, $"The owner accepted your step as it stands, with its review and tests not settled: {reason.Trim()}{Environment.NewLine}"
                                    + "Finish it as your brief says: merge, then write your report and call report_back. Ask for review again only if you change it.");
@@ -75,7 +83,7 @@ public sealed class StuckChecks
     });
 
     /// <summary>It goes back to work on the owner's note.</summary>
-    public void SendBack(string builder, string note) => OnStep(builder, (card, records) =>
+    public void SendBack(string builder, string note) => OnStep(builder, HoldOfWords, (card, records) =>
     {
         bool wasGiven = Give(card, $"The owner sent your step back, since its review and tests did not settle: {note.Trim()}{Environment.NewLine}"
                                    + "Commit what you change, then call now_at(\"review\", ...) for another pass.");
@@ -113,7 +121,14 @@ public sealed class StuckChecks
         CardHold? hold = card.Workstream.Hold;
         _save(card, card.Workstream.Resume());
 
-        if (_deliver(card, text) is not { } why)
+        if (card.IsLive)
+        {
+            _tell(card.Key, text);
+
+            return true;
+        }
+
+        if (_startWith(card, text) is not { } why)
         {
             return true;
         }
@@ -130,13 +145,13 @@ public sealed class StuckChecks
         _notice(said);
     }
 
-    private void OnStep(string builder, Action<WorkstreamCardViewModel, StepCheckRecords> act)
+    private void OnStep(string builder, Func<string, string?> holdOf, Action<WorkstreamCardViewModel, StepCheckRecords> act)
     {
         if (_cardOf(builder) is not { } card || _stepOf(card.Workstream) is not { } step)
         {
             _notice($"{builder} is in no project that can be read just now, so nothing was changed.");
         }
-        else if (_holdOnceLifted(builder) is { } hold)
+        else if (holdOf(builder) is { } hold)
         {
             _notice($"Nothing was changed: {hold}");
         }

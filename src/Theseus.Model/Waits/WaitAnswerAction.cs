@@ -70,6 +70,6 @@ public enum WaitAnswerAction
     /// <summary>Ends the pause of a step whose review and tests did not settle, and gives it the owner's note to work on.</summary>
     SendBack,
 
-    /// <summary>Stops a step whose review and tests did not settle, until the owner starts it.</summary>
+    /// <summary>Stops a step whose review and tests did not settle, leaving it paused by the owner.</summary>
     StopCard,
 }

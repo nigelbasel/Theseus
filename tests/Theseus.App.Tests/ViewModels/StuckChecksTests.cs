@@ -159,24 +159,35 @@ public class StuckChecksTests
     }
 
     [Test]
-    public void SendBack_WhileItsSessionIsStillClosing_KeepsThatSessionOpen_AndTellsItTheNote()
+    public void WhileItsSessionIsStillClosing_WordsWait_SinceItWouldNeverReadThem()
     {
-        Step.Workstream = Step.Workstream.Resume();
-        Shell.Board.Persist(Step);
-        _fixture.Live(Session, "idle", Nine);
-        Shell.Refresh();
+        RunItsSession();
         PauseByItsChecks();
-        Assert.That(_fixture.Stores.StopRequests.Waiting(Session), Is.Not.Null, "its checks asked it to stop");
+        Shell.Refresh();
+        string[] waiting = ["Accept as it stands…", "Send back with a note…"];
+
+        Assert.That(Line!.Answers.Where(answer => !answer.Command.CanExecute(null)).Select(answer => answer.Label), Is.EqualTo(waiting));
+        Assert.That(Line.Answers.Where(answer => waiting.Contains(answer.Label)).Select(answer => answer.Then), Has.All.Contain("still handing over and closing"));
+
+        _fixture.Gone(Session);
+        Shell.Refresh();
+
+        Assert.That(Line!.Answers.All(answer => answer.Command.CanExecute(null)), Is.True);
+    }
+
+    [Test]
+    public void SendBack_ToASessionThatIsNotClosing_TellsItTheNote()
+    {
+        RunItsSession();
+        Step.Workstream = Step.Workstream.Pause(BoardCheckCards.Pauser, "It did not settle.");
+        Shell.Board.Persist(Step);
+        Shell.Refresh();
         _answers.Enqueue("Use the name from the spec.");
 
         Press("Send back with a note…");
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(_fixture.Stores.StopRequests.Waiting(Session), Is.Null);
-            Assert.That(_fixture.Stores.Tells.Waiting(Session)?.Text, Does.Contain("Use the name from the spec."));
-            Assert.That(_fixture.Runs, Is.Empty);
-        });
+        Assert.That(_fixture.Stores.Tells.Waiting(Session)?.Text, Does.Contain("Use the name from the spec."));
+        Assert.That(_fixture.Runs, Is.Empty);
     }
 
     [TestCase("Accept as it stands…")]
@@ -189,7 +200,7 @@ public class StuckChecksTests
             {
                 card.Workstream = workstream;
                 Shell.Board.Persist(card);
-            }, _asked.Add, (_, _) => "the terminal would not open", _ => { }, Shell, Shell.Say);
+            }, _asked.Add, Shell.Deliver, (_, _) => "the terminal would not open", _ => { }, Shell, Shell.Say);
 
         if (answer.StartsWith("Accept", StringComparison.Ordinal))
         {
@@ -247,7 +258,7 @@ public class StuckChecksTests
 
         Assert.That(Checks.HasGivenUp, Is.True, "the records still say five passes did not settle");
         Assert.That(Line, Is.Null);
-        Assert.That(Shell.ProjectView!.AllNodes.Single(node => node.Piece.CardKey == "step").Piece.Status.WhoActs, Does.Contain("once you start it"));
+        Assert.That(Shell.ProjectView!.AllNodes.Single(node => node.Piece.CardKey == "step").Piece.Status.WhoActs, Does.Contain("when it next runs: start it"));
     }
 
     [Test]
@@ -262,6 +273,14 @@ public class StuckChecksTests
     private void Press(string answer) => Line!.Answers.Single(each => each.Label == answer).Command.Execute(null);
 
     private void PauseByItsChecks() => Shell.CheckCards.Pause("step", "Review and tests did not settle after 5 passes: Rename it 5.");
+
+    private void RunItsSession()
+    {
+        Step.Workstream = Step.Workstream.Resume();
+        Shell.Board.Persist(Step);
+        _fixture.Live(Session, "idle", Nine);
+        Shell.Refresh();
+    }
 
     private void StopTheProject() =>
         _fixture.Settings.Settings = _fixture.Settings.Settings with

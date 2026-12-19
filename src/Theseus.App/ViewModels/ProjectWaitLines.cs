@@ -130,8 +130,9 @@ public sealed class ProjectWaitLines
                 Run(ProjectCommand.OpenReport, () => _actions.OpenReport(link.Id, report.AtUtc, report.Document)),
             (WaitAnswerAction.ReadAndDecide, WaitKind.ConfirmReport or WaitKind.Proposal) when card is not null =>
                 Run(ProjectCommand.OpenLinks, () => _actions.OpenLinks(card)),
-            (WaitAnswerAction.RunChecksAgain or WaitAnswerAction.AcceptAsItStands or WaitAnswerAction.SendBack, _)
-                when card is not null && _actions.ChecksHoldOnceLifted(card) is { } hold => new UnavailableCommand(hold),
+            (WaitAnswerAction.RunChecksAgain, _) when card is not null && _actions.ChecksHoldOnceLifted(card) is { } hold => new UnavailableCommand(hold),
+            (WaitAnswerAction.AcceptAsItStands or WaitAnswerAction.SendBack, _) when card is not null && _actions.WordsHold(card) is { } hold =>
+                new UnavailableCommand(hold),
             (WaitAnswerAction.RunChecksAgain, _) when card is not null => Run(ProjectCommand.SettleChecks, () => _actions.RunChecksAgain(card)),
             (WaitAnswerAction.AcceptAsItStands, _) when card is not null => Run(ProjectCommand.SettleChecks, () =>
                 WithWords("Why accept it as it stands?", question.Question, reason => _actions.AcceptAsItStands(card, reason))),

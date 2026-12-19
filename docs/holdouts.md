@@ -114,7 +114,7 @@ what was last found and whether anything has been committed since. Choose one:
 - **Send back with a note…** gives the step your note and starts it again.
 - **Stop the card** leaves it paused by you until you let it go on. A session that wants it started asks you.
 
-If something else holds the step, because you marked it blocked for example, the first three are off and say why. Resuming
+If something else holds the step, because you marked it blocked for example, the first three are off and say why; so are accepting and sending back while its session is still handing over and closing. Resuming
 the card any other way also answers the question: when it next runs, it fixes what was last found and asks for another
 pass.
 

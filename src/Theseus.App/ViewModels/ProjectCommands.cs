@@ -209,6 +209,8 @@ public sealed record ProjectCommands(
 
     string? IProjectCommands.ChecksHoldOnceLifted(string card) => StuckChecks?.HoldOf(card);
 
+    string? IProjectCommands.WordsHold(string card) => StuckChecks?.HoldOfWords(card);
+
     string? IProjectCommands.ChecksHold(string card) => StalledChecks?.HoldOf(card);
 
     void IProjectCommands.ClearChecks(string card) => StalledChecks?.Clear(card);

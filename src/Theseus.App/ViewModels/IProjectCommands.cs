@@ -81,6 +81,8 @@ public interface IProjectCommands
 
     string? ChecksHoldOnceLifted(string card);
 
+    string? WordsHold(string card);
+
     string? ChecksHold(string card);
 
     void ClearChecks(string card);
