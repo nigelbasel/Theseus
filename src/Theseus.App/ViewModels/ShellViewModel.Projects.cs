@@ -79,10 +79,9 @@ public sealed partial class ShellViewModel
     /// <summary>What a project view offers for a piece of work's card.</summary>
     public PieceCardActions PieceCards => field ??= new PieceCardActions(this, Chosen, _commands, () => _launcher.Impediment);
 
-    /// <summary>
-    /// Starts and stops whole projects with the board's own Start and Stop (1.1e AC 8, 9). What a project's Start skipped
-    /// is added to what the start itself said, or said alone (review of PR 2, finding 7).
-    /// </summary>
+    private SearchSteps Search => field ??= new SearchSteps(Board, () => ProjectView, () => IsBoardShown, StepMatch, OpenMatch, () => ShowCard(Chosen().FirstOrDefault()));
+
+    /// <summary>Starts and stops whole projects. What a Start skipped is added to what the start itself said, or said alone.</summary>
     private ProjectRun Runner => _runner ??= new ProjectRun(Board.OnBoard, _settings,
         workstreams =>
         {
@@ -788,6 +787,7 @@ public sealed partial class ShellViewModel
         foreach (WorkstreamCardViewModel verifier in verifiers)
         {
             _verifierStartFailures.Remove(verifier.Key);
+            StartRefusals.Forget(verifier.Key);
         }
 
         StartMany([.. verifiers.Select(verifier => verifier.Workstream)], explain: !quietly);
@@ -799,10 +799,9 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        string why = _launcher.Impediment ?? _launcher.LastRefusal ?? "it could not be started";
-
         foreach (WorkstreamCardViewModel? verifier in unstarted)
         {
+            string why = _launcher.Impediment ?? StartRefusals.WhyNot(verifier.Workstream, _settings.Read(), ProjectTitle) ?? "it could not be started";
             _verifierStartFailures[verifier.Key] = why;
             TheseusLog.Warning("Made {Verifier} but could not start it: {Why}", verifier.Key, why);
         }
@@ -1628,7 +1627,7 @@ public sealed partial class ShellViewModel
             {
                 ShowRecords = ShowRecordsWindow is { } show ? (piece, stage) => show(new RecordsViewModel(piece, stage, OpenFile)) : null,
                 OpenLinks = key => ShowCardLinksCommand.Execute(Board.Card(key)),
-                CardActions = CardActionsOf, CardMenu = PieceCards.Menu,
+                CardActions = CardActionsOf, CardMenu = PieceCards.Menu, SelectionMoved = SelectionMoved,
                 Jumped = Jumped,
                 GoBack = GoBackCommand,
                 GoForward = GoForwardCommand,
@@ -1701,7 +1700,7 @@ public sealed partial class ShellViewModel
             BranchRulesSince = BranchRulesSince(card.Workstream),
             IsArchived = card.Workstream.IsArchived,
             HasRun = HasRun(card),
-            StartFailure = _verifierStartFailures.GetValueOrDefault(card.Key) ?? card.Run.State.FailureReason,
+            StartFailure = StartRefusals.WhyNot(card.Key) ?? _verifierStartFailures.GetValueOrDefault(card.Key) ?? card.Run.State.FailureReason,
             ChecksFor = card.Workstream.ChecksFor,
             ChecksHeld = CheckHolds.OwnerOf(card.Key), IsWorkOver = IsWorkOver(card.Key),
             IsPausedByChecks = card.Workstream.PausedBy == BoardCheckCards.Pauser, CommitsSinceChecked = CommitsSinceChecked(card.Key),

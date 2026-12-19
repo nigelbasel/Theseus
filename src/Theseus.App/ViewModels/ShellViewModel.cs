@@ -165,9 +165,9 @@ public sealed partial class ShellViewModel : ObservableObject
             }
         }, _ => _viewHost.CanClearSelection(ProjectView), this));
         InvertSelectionCommand = _commands.Track(new Command(_ => Invert(), _ => Board.ShownItems.Any(), this));
-        NextMatchCommand = _commands.Track(new Command(_ => (ProjectView is { } view ? (Action<bool>)view.StepSearch : StepMatch)(true), _ => Board.Search.IsOn && (IsBoardShown || ProjectView is not null), this));
-        PreviousMatchCommand = _commands.Track(new Command(_ => (ProjectView is { } view ? (Action<bool>)view.StepSearch : StepMatch)(false), _ => Board.Search.IsOn && (IsBoardShown || ProjectView is not null), this));
-        OpenMatchCommand = _commands.Track(new Command(_ => (ProjectView is null ? (Action)OpenMatch : () => ShowCard(Chosen()[0]))(), _ => IsBoardShown ? Board.CurrentMatch is not null : Board.Search.IsOn && ProjectView is not null && Chosen().Count == 1, this));
+        NextMatchCommand = _commands.Track(new Command(_ => Search.Step(forward: true), _ => Search.CanStep, this));
+        PreviousMatchCommand = _commands.Track(new Command(_ => Search.Step(forward: false), _ => Search.CanStep, this));
+        OpenMatchCommand = _commands.Track(new Command(_ => Search.Open(), _ => Search.CanOpen, this));
         IncludeArchivedCommand = _commands.Track(new Command(_ => Board.IncludeArchived(), _ => Board.Search.ShowsIncludeArchived, this));
         Board.Search.PropertyChanged += (_, e) =>
         {
@@ -197,9 +197,9 @@ public sealed partial class ShellViewModel : ObservableObject
             _ => Board.Rows.Any(row => row.IsCollapsed) || Board.StageHeaders.Any(header => header.IsCollapsed), this));
         PropertiesCommand = _commands.Track(new Command(_ =>
         {
-            ShowCard(ProjectSelection.OneCard(Board));
+            ShowCard(Chosen()[0]);
             SaySkipped();
-        }, _ => ProjectSelection.OneCard(Board) is not null, this));
+        }, _ => Chosen().Count == 1, this));
         OpenLogsFolderCommand = new Command(_ => OpenFolder(Path.Combine(_folders.Data, "logs")));
         OpenDataFolderCommand = new Command(_ => OpenFolder(_folders.Data));
 

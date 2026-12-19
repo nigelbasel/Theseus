@@ -965,7 +965,9 @@ A check card's plan is written once and whole: its brief as the prompt and, as i
 worktree for a tester, falling back to the building card's folder only when the step has none. The plan store ignores a plan with no prompt,
 so a card planned first and briefed later disappears from the board at the next refresh. A plan left unreadable under a
 check card's own key is planned again under that key. When a card cannot be made or started, `StepCheckStart` marks the
-pass stalled in `checks-pass.json` with the reason and throws, and `StepChecks` logs every failure. A pass under way is
+pass stalled in `checks-pass.json` with the reason and throws, and `StepChecks` logs every failure. The reason is that start's
+own: `StartRefusals` forgets the card's earlier refusal as the start is asked, and is read after it. A tab refused after the pass
+has gone on gives the same reason through `PieceCard.StartFailure`. A pass under way is
 also stalled when a half that has not reported has no card, or a card neither running nor starting
 (`PieceOfWork.ChecksStalledBecause`). A stalled pass is a "checks stalled" wait with Start again, which asks for the pass
 again and keeps its number, and Clear the pass, which drops it; `StalledChecks` runs both, and gives the step's box

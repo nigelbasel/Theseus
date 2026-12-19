@@ -387,6 +387,11 @@ public sealed class ProjectViewModel : ObservableObject
 
     public void RevealSearch() => _navigation.RevealSearch();
 
+    /// <summary>The piece of work selected, or the piece of the stage selected; null for neither.</summary>
+    public PieceOfWork? SelectedPiece => _navigation.SelectedBox?.Piece;
+
+    public bool IsOnASearchHit => _navigation.IsOnASearchHit;
+
     public void StepSearch(bool forward) => _navigation.StepSearch(forward);
 
     public void HighlightObjective(string? number) => _filter.Highlight(number);

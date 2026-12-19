@@ -151,13 +151,18 @@ internal sealed class ProjectViewNavigation
         }
     }
 
-    /// <summary>Selects and scrolls to the next or previous box the search finds, wrapping at either end.</summary>
+    /// <summary>The box selected, or the box of the stage selected; null for neither.</summary>
+    public PieceNodeViewModel? SelectedBox => _position.Selection as PieceNodeViewModel ?? (_position.Selection as StageNodeViewModel)?.Piece;
+
+    /// <summary>Whether the box selected is one the search finds.</summary>
+    public bool IsOnASearchHit => SelectedBox is { } selected && _position.SearchHits.Contains(selected);
+
+    /// <summary>Selects and scrolls to the next or previous box the search finds and the board's filter shows, wrapping at either end.</summary>
     public void StepSearch(bool forward)
     {
-        List<PieceNodeViewModel> hits = [.. _view.AllNodes.Where(_position.SearchHits.Contains)];
-        PieceNodeViewModel? selected = _position.Selection as PieceNodeViewModel ?? (_position.Selection as StageNodeViewModel)?.Piece;
+        List<PieceNodeViewModel> hits = [.. _view.AllNodes.Where(node => _position.SearchHits.Contains(node) && !_filter.IsHiddenByBoard(node))];
 
-        if (MatchCursor.Step(hits.Count, selected is null ? -1 : hits.IndexOf(selected), forward) is var next and >= 0)
+        if (MatchCursor.Step(hits.Count, SelectedBox is { } selected ? hits.IndexOf(selected) : -1, forward) is var next and >= 0)
         {
             Show(hits[next]);
         }
@@ -180,7 +185,8 @@ internal sealed class ProjectViewNavigation
     /// </summary>
     public void Select(object? item, bool reveal)
     {
-        SetSelected(_position.Selection, false);
+        object? before = _position.Selection;
+        SetSelected(before, false);
         _position.Selection = Find(item);
 
         if (reveal && _position.Selection is not null)
@@ -189,7 +195,7 @@ internal sealed class ProjectViewNavigation
         }
 
         // A box he selects is never hidden under a folded heading of its state.
-        if (reveal && (_position.Selection as PieceNodeViewModel ?? (_position.Selection as StageNodeViewModel)?.Piece) is { } box
+        if (reveal && SelectedBox is { } box
             && _view.WorkGroups.FirstOrDefault(group => !group.IsOpen && group.Boxes.Contains(box)) is { } folded)
         {
             _folds.Toggle(folded);
@@ -197,6 +203,11 @@ internal sealed class ProjectViewNavigation
 
         SetSelected(_position.Selection, true);
         _view.Selected(_position.Selection);
+
+        if (!ReferenceEquals(before, _position.Selection))
+        {
+            _view.Actions.SelectionMoved();
+        }
     }
 
     /// <summary>Esc: closes the overlay, else clears the filter when nothing is selected, else the selection.</summary>

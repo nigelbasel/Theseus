@@ -524,7 +524,9 @@ commands, so a box's Start runs exactly what a board card's Start runs.
 A box's right-click menu is its card's menu. `PieceNodeViewModel.MenuEntries` asks `PieceCardActions.Menu` each time the
 menu opens, and the All projects card shows the same list through its `Box`. The same class holds the toolbar's Start card
 and Stop card, which act on the selected piece's card. `CardReasons` words why a card's command is off, for this menu, the
-toolbar and the Workstream menu alike. A stage inside a box keeps its own menu: `PieceMenu` leaves a right-click on a part
+toolbar and the Workstream menu alike. A new selection reaches the shell through `IProjectCommands.SelectionMoved`, which has
+every command that acts on the selected card asked again. `SearchSteps` sends Find next, Find previous and opening the match to
+the board or to the open project, whichever is shown. A stage inside a box keeps its own menu: `PieceMenu` leaves a right-click on a part
 with a menu of its own to that part.
 
 ## The All projects kanban

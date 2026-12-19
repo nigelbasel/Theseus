@@ -123,6 +123,7 @@ public sealed record PieceOfWork(
     private string? IdleHalf(WorkstreamRole role, string name) =>
         CheckCards.FirstOrDefault(card => card.Role == role && !card.IsArchived) is not { } card ? $"its {name} card was never made"
         : card.HasSession || card.IsStarting || card.IsHeadless || card.Lifecycle == SessionLifecycle.NeedsAttention ? null
+        : card.StartFailure is { } refused ? $"its {name.ToLowerInvariant()} card could not be started: {refused}"
         : $"{card.Title} is not running";
 
     /// <summary>Whether that report was confirmed by the owner on the board.</summary>

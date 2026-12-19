@@ -46,12 +46,39 @@ public partial class ProjectView : UserControl
         }
     }
 
+    // As on the board, a right-click selects, so the toolbar's Start card and Stop card name the card the menu is of.
     private void OnBoxMenuOpening(object sender, ContextMenuEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: PieceNodeViewModel node } box
+        if (sender is FrameworkElement { DataContext: PieceNodeViewModel node } box && DataContext is ProjectViewModel view
             && new PieceMenu(box) is var menu && !menu.IsOfAPart(e.OriginalSource as DependencyObject))
         {
+            if (!ReferenceEquals(view.SelectedPiece, node.Piece))
+            {
+                view.Select(node);
+            }
+
             menu.Open(node.MenuEntries, (Style)FindResource("StageMenuItem"), e);
+        }
+    }
+
+    // A click on a box leaves the focus on the view itself, so the Menu key and Shift+F10 arrive here for the box selected.
+    private void OnViewMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, this) && e.CursorLeft < 0 && DataContext is ProjectViewModel { Selection: PieceNodeViewModel node }
+            && DrawnFor(Flow, node) is { } box)
+        {
+            new PieceMenu(box).Open(node.MenuEntries, (Style)FindResource("StageMenuItem"), e);
+        }
+    }
+
+    // A double-click does what the menu shows in bold: the card's properties, as on the board.
+    private void OnBoxMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2 && sender is FrameworkElement { DataContext: PieceNodeViewModel node }
+            && node.MenuEntries.FirstOrDefault(entry => entry.IsDefault) is { } properties)
+        {
+            properties.Command.Execute(null);
+            e.Handled = true;
         }
     }
 

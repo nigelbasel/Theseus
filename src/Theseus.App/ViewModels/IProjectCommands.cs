@@ -27,6 +27,9 @@ public interface IProjectCommands
 
     IReadOnlyList<PieceActionViewModel> CardActions(PieceOfWork piece);
 
+    /// <summary>Told when another box, stage or heading is selected, or none.</summary>
+    void SelectionMoved();
+
     IReadOnlyList<PieceActionViewModel> CardMenu(PieceOfWork piece, IReadOnlyList<PieceActionViewModel> onItsBox);
 
     IReadOnlyList<ProposalRowViewModel> ProposalsOf(string card);

@@ -23,7 +23,7 @@ opening the menu.
 | Alt+Left, or the mouse's back button | Back to the place you were before |
 | Alt+Right, or the mouse's forward button | Forward again, after going back |
 | Ctrl+L | Focus the lead session of the open project |
-| Alt+Enter | Properties of the selected card |
+| Alt+Enter | Properties of the selected card, or of the selected piece of work's card in a project |
 | F6, Shift+F6 | Move to the next or previous pane |
 | F7 | Live sessions panel, on or off |
 | F8 | Locks panel, on or off |
@@ -80,7 +80,7 @@ while Delete asks, and **Esc** keeps the card.
 | Enter or Space on a chevron | Fold or open it |
 | Ctrl+click on a state chip | Add that state to the filter |
 | Left and Right arrows | Between Rounds and work, Objectives only and Measures; across the phase strip |
-| Shift+F10, or the Menu key | The menu of a stage or a heading |
+| Shift+F10, or the Menu key | The menu of the selected piece of work, or of the stage or heading that has the focus |
 
 ## On All projects
 

@@ -8,7 +8,9 @@ namespace Theseus.App.ViewModels;
 public sealed class PieceCardActions
 {
     // What the menu's own items already say, under the box's labels for them.
-    private static readonly string[] SaidByTheMenu = ["Start", WhoStarts.StartAnywayLabel, "Stop", "Properties"];
+    private static readonly string[] SaidByTheMenu = ["Start", ActionGlyph.Name(WhoStarts.StartAnywayLabel), "Stop", "Properties"];
+
+    private static readonly string[] OffTheBoard = ["Properties", "Start", "Resume the last conversation", "Stop", "Pause", "Exit session"];
 
     private readonly ShellViewModel _shell;
     private readonly Func<IReadOnlyList<WorkstreamCardViewModel>> _chosen;
@@ -47,20 +49,22 @@ public sealed class PieceCardActions
         ArgumentNullException.ThrowIfNull(piece);
         ArgumentNullException.ThrowIfNull(onItsBox);
 
-        return _shell.Board.Card(piece.CardKey) is { } card
-            ? [.. OfTheCard(card), .. onItsBox.Where(action => !SaidByTheMenu.Contains(action.SpokenLabel)).Select(WithItsReason)]
+        IEnumerable<PieceActionViewModel> besides = onItsBox.Where(action => !SaidByTheMenu.Contains(action.SpokenLabel)).Select(WithItsReason);
+
+        return _shell.Board.Card(piece.CardKey) is { } card ? [.. OfTheCard(card), .. besides]
+            : WhyOffTheBoard(piece) is { } why ? [.. OffTheBoard.Select(label => Off(label, why)), .. besides]
             : [.. onItsBox.Select(WithItsReason)];
     }
 
     private IEnumerable<PieceActionViewModel> OfTheCard(WorkstreamCardViewModel card)
     {
-        CardReasons why = new CardReasons(card);
+        CardReasons why = new CardReasons(card, _cannotLaunch());
 
         yield return new PieceActionViewModel("Properties", () => card.PropertiesCommand?.Execute(null),
             toolTip: $"Open {card.Title}'s details here, at Overview", isDefault: true);
-        yield return Item("Start", _shell.StartCardCommand, card, $"Start {card.Title}", WhyNoStart(card));
+        yield return Item("Start", _shell.StartCardCommand, card, $"Start {card.Title}", why.Start);
         yield return Item("Resume the last conversation", card.ResumeCommand, card, card.ResumeTooltip, why.Resume);
-        yield return Item("Start fresh from the handoff", card.StartFreshCommand, card, StartModeChoice.FreshTooltip, why.StartFresh);
+        yield return Item("Start fresh from the handoff", card.StartFreshCommand, card, StartModeChoice.FreshTooltip, why.Start);
         yield return Item("Stop", _shell.StopCardCommand, card, $"Ask {card.Title} to write its handover and stop", why.Stop);
         yield return Item(card.IsPaused ? "Unpause" : "Pause", card.MenuPauseCommand, card, card.PauseTooltip, why.Other);
         yield return Item("Exit session", card.CloseNowCommand, card,
@@ -75,7 +79,7 @@ public sealed class PieceCardActions
         yield return Item("Rename handover to match title", card.RenameHandoffCommand, card, card.HandoffRenameToolTip, why.RenameHandoff);
     }
 
-    private string WhyNoStart(WorkstreamCardViewModel card) => new CardReasons(card).Start(_cannotLaunch());
+    private string WhyNoStart(WorkstreamCardViewModel card) => new CardReasons(card, _cannotLaunch()).Start;
 
     private string WhyNoStop(WorkstreamCardViewModel card) => new CardReasons(card).Stop;
 
@@ -87,7 +91,18 @@ public sealed class PieceCardActions
                 command.Execute(card);
             }
         },
-        _ => _chosen() is not [var card] ? "Select a piece of work that has a workstream" : command.CanExecute(card) ? null : why(card), _shell);
+        _ => _chosen() is not [var card] ? WhyNoneIsChosen() : command.CanExecute(card) ? null : why(card), _shell);
+
+    private string WhyNoneIsChosen() =>
+        _shell.ProjectView is not { } view ? "Open a project's tab to act on a card in it"
+        : (view.SelectedPiece is { } piece ? WhyOffTheBoard(piece) : null) ?? "Select a piece of work that has a workstream";
+
+    // The board holds its archived cards or the others, as View > Show archived cards says, and a project's boxes are of both.
+    private string? WhyOffTheBoard(PieceOfWork piece) => _shell.Board.Stored(piece.CardKey) is not { } stored ? null
+        : stored.IsArchived ? $"{stored.Title} is archived: restore it first"
+        : $"The board is showing archived cards: turn off View > Show archived cards to act on {stored.Title}";
+
+    private static PieceActionViewModel Off(string label, string why) => new(label, () => { }, isEnabled: false, why) { Note = why };
 
     private static PieceActionViewModel Item(string label, ICommand? command, WorkstreamCardViewModel card, string toolTip, string why)
     {
@@ -99,5 +114,5 @@ public sealed class PieceCardActions
     // A disabled action's tooltip is its reason; a menu shows that in plain view.
     private static PieceActionViewModel WithItsReason(PieceActionViewModel action) => action.IsEnabled || action.Note is not null
         ? action
-        : new PieceActionViewModel(action.Label, () => { }, isEnabled: false, action.ToolTip) { Note = action.ToolTip };
+        : Off(action.Label, action.ToolTip ?? string.Empty);
 }

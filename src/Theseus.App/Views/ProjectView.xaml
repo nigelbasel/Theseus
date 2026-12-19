@@ -1,5 +1,5 @@
 <UserControl x:Class="Theseus.App.Views.ProjectView"
-             Focusable="True" FocusVisualStyle="{x:Null}" PreviewMouseDown="OnPreviewMouseDown" SizeChanged="OnViewSizeChanged"
+             Focusable="True" FocusVisualStyle="{x:Null}" PreviewMouseDown="OnPreviewMouseDown" SizeChanged="OnViewSizeChanged" ContextMenuOpening="OnViewMenuOpening"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Theseus.App.ViewModels"
@@ -313,7 +313,7 @@
                     <ColumnDefinition Width="*" MaxWidth="{Binding BoxWidth}" />
                 </Grid.ColumnDefinitions>
                 <Border x:Name="Box" CornerRadius="4" BorderThickness="1"
-                        MouseEnter="OnBoxEnter" MouseLeave="OnHoverLeave" ContextMenuOpening="OnBoxMenuOpening">
+                        MouseEnter="OnBoxEnter" MouseLeave="OnHoverLeave" ContextMenuOpening="OnBoxMenuOpening" MouseLeftButtonDown="OnBoxMouseDown">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />

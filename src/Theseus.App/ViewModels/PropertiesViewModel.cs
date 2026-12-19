@@ -76,7 +76,7 @@ public sealed class PropertiesViewModel
 
     /// <summary>Those of them a project's toolbar lists: not Start and Stop, which it names Start card and Stop card.</summary>
     public IReadOnlyList<PieceActionViewModel> ToolbarActions =>
-        [.. Actions.Where(action => action.SpokenLabel is not ("Start" or WhoStarts.StartAnywayLabel or "Stop"))];
+        [.. Actions.Where(action => action.SpokenLabel is not ("Start" or "Stop") && action.Label != WhoStarts.StartAnywayLabel)];
 
     public bool HasActions => Actions.Count > 0;
 

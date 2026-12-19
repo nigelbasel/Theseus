@@ -102,8 +102,12 @@ public class OnePlacePerViewTests
     }
 
     [Test]
-    public void APieceOfWorksBox_OpensItsCardsMenu_OnARightClick() =>
-        Assert.That(Named(ProjectView.Value, "Box").Attribute("ContextMenuOpening")?.Value, Is.EqualTo("OnBoxMenuOpening"));
+    public void APieceOfWorksBox_OpensItsCardsMenu_OnARightClick_AndItsProperties_OnADoubleClick()
+    {
+        XElement box = Named(ProjectView.Value, "Box");
+
+        Assert.That((box.Attribute("ContextMenuOpening")?.Value, box.Attribute("MouseLeftButtonDown")?.Value), Is.EqualTo(("OnBoxMenuOpening", "OnBoxMouseDown")));
+    }
 
     [Test]
     public void AProposal_IsRejectedOnlyInItsOwnWindow()

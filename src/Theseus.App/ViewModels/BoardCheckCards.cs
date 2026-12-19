@@ -21,7 +21,7 @@ public sealed class BoardCheckCards : ICheckCards
     private readonly Action _refresh;
     private readonly Func<string, bool> _isRunning;
     private readonly Action<Workstream> _start;
-    private readonly Func<string?> _whyNotStarted;
+    private readonly Func<Workstream, string?> _whyNotStarted;
     private readonly Action<WorkstreamCardViewModel, string, bool> _tell;
     private readonly Func<string, string?> _leadOf;
     private readonly Action<string, string> _tellByKey;
@@ -36,7 +36,7 @@ public sealed class BoardCheckCards : ICheckCards
     /// <param name="refresh">Reads the plans into the board again.</param>
     /// <param name="isRunning">Whether a card's session is running, starting or queued.</param>
     /// <param name="start">Starts a card afresh, quietly.</param>
-    /// <param name="whyNotStarted">Why the last start was refused, when the launcher says.</param>
+    /// <param name="whyNotStarted">Why the start just asked of a card was refused, or null when that is not known.</param>
     /// <param name="tell">Tells a card something, and whether to start it with it when it is stopped.</param>
     /// <param name="leadOf">The lead card of a building card's project, by the building card's key, or null.</param>
     /// <param name="tellByKey">Tells a card something by its key, on the board or not, waking it when it is idle and never starting it.</param>
@@ -44,7 +44,7 @@ public sealed class BoardCheckCards : ICheckCards
     /// <param name="save">Saves a card's workstream as given.</param>
     /// <param name="clock">The time now.</param>
     public BoardCheckCards(BoardViewModel board, ISessionPlanFiles plans, Func<IReadOnlyList<string>> takenKeys, Action refresh,
-        Func<string, bool> isRunning, Action<Workstream> start, Func<string?> whyNotStarted,
+        Func<string, bool> isRunning, Action<Workstream> start, Func<Workstream, string?> whyNotStarted,
         Action<WorkstreamCardViewModel, string, bool> tell, Func<string, string?> leadOf, Action<string, string> tellByKey,
         Action<WorkstreamCardViewModel, string> pause, Action<WorkstreamCardViewModel, Workstream> save, Func<DateTimeOffset> clock)
     {
@@ -141,7 +141,7 @@ public sealed class BoardCheckCards : ICheckCards
 
         _start(briefed);
 
-        return _isRunning(key) ? null : _whyNotStarted() ?? "it could not be started";
+        return _isRunning(key) ? null : _whyNotStarted(briefed) ?? "nothing said why; the log has the details";
     }
 
     /// <inheritdoc />

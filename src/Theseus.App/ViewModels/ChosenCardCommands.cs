@@ -40,7 +40,7 @@ public sealed class ChosenCardCommands : INotifyPropertyChanged
 
         Focus = Run(card => focus.Execute(card), card => focus.CanExecute(card) ? null : $"{card.Title} has no session open");
         Resume = For(card => card.ResumeCommand, card => new CardReasons(card).Resume);
-        StartFresh = For(card => card.StartFreshCommand, card => new CardReasons(card).StartFresh);
+        StartFresh = For(card => card.StartFreshCommand, card => new CardReasons(card).Start);
         ExitSession = For(card => card.CloseNowCommand, card => new CardReasons(card).ExitSession);
         ReopenTomorrow = For(card => card.ToggleReopenTomorrowCommand, card => $"{card.Title} cannot be changed just now");
         RunInTab = For(card => card.RunInTabCommand, card => $"{card.Title} cannot be changed just now");

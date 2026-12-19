@@ -26,6 +26,8 @@ internal sealed class ProjectViewFilter
 
     public int HiddenByBoard => _hiddenByBoard;
 
+    public bool IsHiddenByBoard(PieceNodeViewModel node) => _hides?.Invoke(node) == true;
+
     public void Hide(Func<PieceNodeViewModel, bool>? hides)
     {
         bool unchanged = hides is null && _hides is null;
@@ -81,7 +83,7 @@ internal sealed class ProjectViewFilter
 
         foreach (PieceNodeViewModel node in _view.AllNodes)
         {
-            bool hidden = _hides?.Invoke(node) == true;
+            bool hidden = IsHiddenByBoard(node);
             _hiddenByBoard += hidden ? 1 : 0;
             node.IsShown = (filter.Count == 0 || InFilter(node)) && !hidden;
         }

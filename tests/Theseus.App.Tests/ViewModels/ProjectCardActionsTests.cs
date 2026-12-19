@@ -162,7 +162,7 @@ public class ProjectCardActionsTests
         {
             Assert.That(Why(Shell.PieceCards.Stop), Is.Null);
             Assert.That(Why(Shell.PieceCards.Start), Is.EqualTo($"{Card("step").Title} is running"));
-            Assert.That(View.Properties!.ToolbarActions.Select(action => action.SpokenLabel), Has.None.AnyOf("Start", "Stop", "Start anyway"),
+            Assert.That(View.Properties!.ToolbarActions.Select(action => action.SpokenLabel), Has.None.Matches<string>(label => label.StartsWith("Start", StringComparison.Ordinal) || label == "Stop"),
                 "the toolbar names them Start card and Stop card");
         });
     }
@@ -218,16 +218,107 @@ public class ProjectCardActionsTests
     }
 
     [Test]
+    public void ASelectedCardTheSearchDoesNotFind_IsNotOpenedAsItsMatch()
+    {
+        View.Select(Box("lead"));
+        Shell.Board.Search.Text = "step";
+
+        Assert.That(Shell.OpenMatchCommand.CanExecute(null), Is.False);
+    }
+
+    [Test]
+    public void FindNext_PassesOverABoxActiveOnlyHides()
+    {
+        StepRuns();
+        Shell.Board.ShowsActiveOnly = true;
+        Shell.Board.Search.Text = "e";
+
+        Assert.That(View.SearchHits, Does.Contain(Box("lead")), "found, though hidden");
+
+        for (int press = 0; press < 2; press++)
+        {
+            Shell.NextMatchCommand.Execute(null);
+
+            Assert.That(View.Selection, Is.SameAs(Box("step")), "the lead does nothing, so it is hidden");
+        }
+    }
+
+    [Test]
+    public void SelectingABox_TellsTheToolbarAtOnce()
+    {
+        StepRuns();
+        View.Select(Box("lead"));
+        int asked = 0;
+        Shell.PieceCards.Stop.CanExecuteChanged += (_, _) => asked++;
+
+        View.Select(Box("step"));
+
+        Assert.That(asked, Is.GreaterThan(0));
+    }
+
+    [Test]
+    public void AltEnter_OpensTheSelectedPiecesCard()
+    {
+        Assert.That(Shell.PropertiesCommand.CanExecute(null), Is.False);
+
+        View.Select(Box("step"));
+        Shell.PropertiesCommand.Execute(null);
+
+        Assert.That(Shell.Drawer.Card?.Key, Is.EqualTo("step"));
+    }
+
+    [Test]
+    public void ResumeAndRename_SayWhatKeepsThemOff()
+    {
+        Card("lead").Workstream = Card("lead").Workstream with { Title = "Another title" };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Item("lead", "Resume the last conversation").Note, Is.EqualTo("Another title has no conversation to resume"));
+            Assert.That(Item("lead", "Rename handover to match title").Note, Does.Contain("is not there to rename"));
+        });
+    }
+
+    [Test]
+    public void WithTheArchivedCardsShown_ABoxsCardCommandsSayHowToReachItsCard()
+    {
+        Shell.Board.ShowArchived = true;
+        Shell.Refresh();
+        View.Select(Box("step"));
+
+        string why = "The board is showing archived cards: turn off View > Show archived cards to act on Card step";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Why(Shell.PieceCards.Stop), Is.EqualTo(why));
+            Assert.That(Item("step", "Stop").Note, Is.EqualTo(why));
+        });
+    }
+
+    [Test]
+    public void StartCard_AsksToStartTheSelectedPiecesCard_AndNoOther()
+    {
+        List<string> asked = [];
+        Shell.ConfirmProjectCard = (question, _) =>
+        {
+            asked.Add(question);
+
+            return false;
+        };
+        View.Select(Box("step"));
+
+        Shell.PieceCards.Start.Execute(null);
+
+        Assert.That(asked.Count + _fixture.Runs.Count(run => run.WorkstreamKey == "step"), Is.EqualTo(1));
+        Assert.That(_fixture.Runs.Where(run => run.WorkstreamKey != "step"), Is.Empty);
+    }
+
+    [Test]
     public void FindNext_AndPrevious_GoToEachMatchInTheProject_AndWrap()
     {
         Assert.That(Shell.NextMatchCommand.CanExecute(null), Is.False, "nothing is searched for");
 
-        Shell.Board.Search.Text = "project:a-project";
-
-        if (View.SearchHits.Count < 2)
-        {
-            Shell.Board.Search.Text = "e";
-        }
+        Shell.Board.Search.Text = "e";
 
         PieceNodeViewModel[] hits = [.. View.AllNodes.Where(View.SearchHits.Contains)];
         Assert.That(hits, Has.Length.EqualTo(2));

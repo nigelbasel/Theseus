@@ -225,12 +225,13 @@ public partial class KanbanView : UserControl
     // hundred cards each carrying a built menu was most of the kanban's layout time.
     private void OnCardMenuOpening(object sender, ContextMenuEventArgs e)
     {
-        if (sender is not Border { DataContext: KanbanCardViewModel card } frame)
+        if (sender is not Border { DataContext: KanbanCardViewModel card } frame
+            || new PieceMenu(frame) is var menu && menu.IsOfAPart(e.OriginalSource as DependencyObject))
         {
             return;
         }
 
-        new PieceMenu(frame).Open(card.MenuEntries, (Style)FindResource("KanbanMenuItem"), e);
+        menu.Open(card.MenuEntries, (Style)FindResource("KanbanMenuItem"), e);
     }
 
     // Left and Right go to the neighbouring cell's first card in the row, Up and Down within the cell (AC 23).

@@ -6,6 +6,7 @@ using Theseus.Model.Domain;
 using Theseus.Model.Launching;
 using Theseus.Model.Links;
 using Theseus.Model.Projects;
+using Theseus.Model.Settings;
 using Theseus.Tests.Projects;
 using Theseus.Tests.ViewModels;
 using Theseus.Tests.Worktrees;
@@ -148,6 +149,78 @@ public class TestsCardFolderTests
 
         Assert.That(_fixture.Shell.Board.Card(key)!.Run.StartFailure, Does.Contain("works in a copy of its step's code"));
         Assert.That(_fixture.Runs, Is.Empty);
+    }
+
+    [Test]
+    public void ARefusedStart_StallsThePassForItsOwnReason_NeverAnEarlierRefusals()
+    {
+        MakeItsCardInAnEarlierPass();
+        string key = Card(WorkstreamRole.Tester).Key;
+        BoardCheckCards cards = _fixture.Shell.CheckCards;
+        _fixture.Plans.Update(key, plan => plan with { Cwd = _scratch.FolderOf("step") });
+        _fixture.Shell.Refresh();
+
+        Assert.That(cards.Start(key, "Test it."), Does.Contain("works in a copy of its step's code"));
+
+        _fixture.Processes.Takes = () => throw new InvalidOperationException("Access is denied");
+        Checks().Asked("step", onlyIfNeverChecked: false).Wait();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_fixture.Shell.CheckRecords.Of(Records).Read().StalledBecause,
+                Does.Contain(_fixture.Shell.Board.Card(key)!.Run.StartFailure).And.Contain("Access is denied")
+                    .And.Not.Contain("works in a copy").And.Not.Contain("it could not be started"));
+        });
+    }
+
+    [Test]
+    public void AStartHeldBackByItsProject_SaysSo_NotItsLastRefusal()
+    {
+        MakeItsCardInAnEarlierPass();
+        string key = Card(WorkstreamRole.Tester).Key;
+        _fixture.Plans.Update(key, plan => plan with { Cwd = _scratch.FolderOf("step") });
+        _fixture.Shell.Refresh();
+        _fixture.Shell.CheckCards.Start(key, "Test it.");
+        _fixture.Settings.Settings = _fixture.Settings.Settings with { ClosedProjects = new Dictionary<string, ProjectClosure> { [Project] = new ProjectClosure(ProjectClosureKind.Closed, Nine) } };
+
+        Assert.That(_fixture.Shell.CheckCards.Start(key, "Test it."), Does.Contain("Its project is closed").And.Not.Contain("works in a copy"));
+    }
+
+    [Test]
+    public void AStartItsOwnPauseHoldsBack_SaysSo_NotItsLastRefusal()
+    {
+        MakeItsCardInAnEarlierPass();
+        string key = Card(WorkstreamRole.Tester).Key;
+        _fixture.Plans.Update(key, plan => plan with { Cwd = _scratch.FolderOf("step") });
+        _fixture.Shell.Refresh();
+        _fixture.Shell.CheckCards.Start(key, "Test it.");
+        WorkstreamCardViewModel card = _fixture.Shell.Board.Card(key)!;
+        card.Workstream = card.Workstream.Pause();
+
+        Assert.That(_fixture.Shell.CheckCards.Start(key, "Test it."), Is.EqualTo($"{card.Title} is marked paused or blocked"));
+    }
+
+    [Test]
+    public void ATabRefusedAfterThePassWentOn_IsTheReasonItsBoxGives_ThoughItsCardRanInAnEarlierPass()
+    {
+        MakeItsCardInAnEarlierPass();
+        string key = Card(WorkstreamRole.Tester).Key;
+        _fixture.Shell.RunInTabCommand.Execute(_fixture.Shell.Board.Card(key));
+        _fixture.Processes.Takes = () => throw new InvalidOperationException("Access is denied");
+        TaskCompletionSource opening = new TaskCompletionSource();
+        _fixture.Shell.CardStarts.OffThread = async open =>
+        {
+            await opening.Task;
+
+            return open();
+        };
+
+        Assert.That(_fixture.Shell.CheckCards.Start(key, "Test it."), Is.Null, "it is starting");
+        opening.SetResult();
+        Assert.That(() => _fixture.Shell.CardStarts.IsStarting(key), Is.False.After(5000, 20));
+        _fixture.Shell.Board.Card(key)!.Lifecycle = SessionLifecycle.Ended;
+
+        Assert.That(() => _fixture.Shell.PieceCardOf(_fixture.Shell.Board.Card(key)!).StartFailure, Does.Contain("Access is denied").After(5000, 20));
     }
 
     private StepChecks Checks() => new(

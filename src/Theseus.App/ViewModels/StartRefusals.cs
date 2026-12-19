@@ -1,4 +1,7 @@
 using Theseus.Model.Domain;
+using Theseus.Model.Launching;
+using Theseus.Model.Projects;
+using Theseus.Model.Settings;
 using Theseus.ViewModels.Primitives;
 
 namespace Theseus.App.ViewModels;
@@ -36,6 +39,18 @@ public sealed class StartRefusals(
         {
             Show();
         }
+    }
+
+    /// <summary>Why a card's last start was refused, or null once it starts or the owner dismisses it.</summary>
+    public string? WhyNot(string key) => _refused.TryGetValue(key, out (string Title, string Reason, string? Project) entry) ? entry.Reason : null;
+
+    /// <summary>Why a start just asked of a card opened nothing: its project or its marks held it back, or it was refused. Null when not known.</summary>
+    public string? WhyNot(Workstream workstream, TheseusSettings settings, Func<string, string> projectTitle)
+    {
+        ArgumentNullException.ThrowIfNull(workstream);
+
+        return new StartsHeldBack(settings, [workstream], byOwner: false, projectTitle).Said ?? WhyNot(workstream.Key)
+            ?? (FlaggedStart.Among([workstream]).Count > 0 ? $"{workstream.Title} is marked paused or blocked" : null);
     }
 
     private void Show() => show([.. _refused.Select(entry => Row(entry.Key, entry.Value.Title, entry.Value.Reason, entry.Value.Project))]);

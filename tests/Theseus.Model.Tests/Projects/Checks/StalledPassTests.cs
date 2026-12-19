@@ -68,6 +68,15 @@ public class StalledPassTests
     }
 
     [Test]
+    public void ACheckCardWhoseStartWasRefused_StallsThePass_ForThatReason()
+    {
+        PieceOfWork piece = Checked(new CheckHistory([], new PassInProgress(1)),
+            [Card(WorkstreamRole.Reviewer, SessionLifecycle.Running), Card(WorkstreamRole.Tester, SessionLifecycle.NotStarted) with { StartFailure = "Access is denied" }]);
+
+        Assert.That(piece.ChecksStalledBecause, Is.EqualTo("its tests card could not be started: Access is denied"));
+    }
+
+    [Test]
     public void APassWhoseCardsRunOrAreStarting_IsNotStalled()
     {
         PieceOfWork piece = Checked(new CheckHistory([], new PassInProgress(1)),

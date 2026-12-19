@@ -25,7 +25,7 @@ says how many ("3 waiting for you"). Closed and archived projects have no tab.
 
 When the tabs do not fit, **‹** and **›** at either end scroll them.
 
-On a project's tab, the **Project** menu and the toolbar act on that project: **Start project**, **Stop project…**,
+On a project's tab, the **Project** menu and the toolbar act on that project: **Start project** and **Stop project…** on the toolbar,
 **Focus lead session**, and under **More**, **Make the overview report**, **Ask the lead to write its
 prose**, **Close project…**, **Archive project…** and **Properties**. **Fold all** and **Unfold
 all** fold and open every piece of work and every heading. **Start card** and **Stop card**, beside them, act on the
@@ -78,7 +78,7 @@ A project's tab starts with its mark in its colour, its title and the word Proje
   objective and phase shows its own. See [Time](time.md#time-on-the-cards-and-in-projects).
 - **The lead line**: "Lead: <card> · <state>". **Focus lead session**, on the toolbar and the **Project** menu, and
   **Ctrl+L**, bring the lead session's terminal forward. Each is greyed, saying why, while the lead has no session.
-- **A stopped project** says so, with **Let it run**. **Start the project** for a project that is not stopped is on
+- **A stopped project** says so, with **Let it run**. **Start project** for a project that is not stopped is on
   the toolbar. Until each of its cards has stopped, each is listed with why, such as still working on its turn or
   waiting for an answer, and **Stop now**, which asks it again and cuts its turn or its wait short. While the project
   is stopped, none of its cards starts unless you start it, with **Let it run** or the card's own **Start**: a session,
@@ -201,7 +201,8 @@ row in project.md begins **Added &lt;date&gt;** shows an **Added** tag with the 
 - **Selected**, a piece of work's actions are on the main toolbar: **View spec** and **Accept spec…** while a spec
   waits on you, **Independent check…**, **Focus** and **Open records**, with **Start card** and **Stop card** before them. An action that cannot
   run now is greyed, saying why on hover, and Properties says why too. Right-click a stage for its own actions.
-  Start, Stop, Focus and Independent check act on the workstream's current piece of work only.
+  Focus and Independent check act on the workstream's current piece of work only. Start card and Stop card act on the card
+  itself, whichever of its pieces is selected.
 
 When another card of the project gives a card work, by starting or resuming it with an instruction, its box says so:
 **← <that card>: <the instruction's first line>, <time>**. While the session that start opened is open, the box reopens
@@ -214,9 +215,12 @@ A proposal a session raised shows as a dashed box under the piece that raised it
 with **Review…**, which opens the proposal to approve or reject. See [Chains and proposals](chains.md#proposals).
 
 Right-click a piece of work, or press **Shift+F10** or the Menu key on it, for its card's commands: **Properties**,
-**Start**, **Resume the last conversation**, **Start fresh from the handoff**, **Stop**, **Pause**, **Exit session** and the
-rest of [the card's menu](cards.md#the-cards-menu), then what the box offers besides, such as **Open records**. One that does
-not apply is greyed, with the reason under it.
+**Start**, **Resume the last conversation**, **Start fresh from the handoff**, **Stop**, **Pause**, **Exit session**, **Block**,
+**Duties…**, **Spawn follow-on…** and **Rename handover**, then what the box offers besides, such as **Archive** and **Open
+records**. Each is described under [the card's menu](cards.md#the-cards-menu). One that does not apply is greyed, with the reason
+under it. **Reopen tomorrow**, **Headless**, **Tags** and **Delete** for the selected card are in the **Workstream** menu.
+
+Double-click a piece of work, or select it and press **Alt+Enter**, to open its card's details.
 
 Right-click a stage, or press **Shift+F10** or the Menu key on it, for **Properties** and that stage's own actions.
 
