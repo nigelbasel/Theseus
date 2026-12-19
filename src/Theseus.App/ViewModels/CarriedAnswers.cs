@@ -1,3 +1,4 @@
+using Theseus.Model.Domain;
 using Theseus.Model.Projects;
 using Theseus.Model.Questions;
 using Theseus.Model.Running;
@@ -29,8 +30,7 @@ public sealed class CarriedAnswers(SessionTells tells, IOwnerQuestionBook questi
     public void Launched(CardStart start, string session)
     {
         ArgumentNullException.ThrowIfNull(start);
-        Forget(start.Workstream.Key);
-        tells.Follow(start.PreviousSession, session, clock());
+        StartedOtherwise(start.Workstream with { LastSessionId = start.PreviousSession }, session);
 
         if (start.TookTell is not null)
         {
@@ -39,17 +39,19 @@ public sealed class CarriedAnswers(SessionTells tells, IOwnerQuestionBook questi
         }
     }
 
-    /// <summary>A card started by another way than a <see cref="CardStart"/>: its last start is over, and what that took was read.</summary>
-    public void Forget(string key) => _carried.Remove(key);
+    /// <summary>A card, as it was before, was started in this session by another way than a <see cref="CardStart"/>: what its last start took was read.</summary>
+    public void StartedOtherwise(Workstream before, string session)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        _carried.Remove(before.Key);
+        tells.Follow(before.LastSessionId, session, clock());
+    }
 
     /// <summary>A session that died as it resumed was opened again under another id, which takes what waits for it.</summary>
     public void Replaced(string previous, string next)
     {
-        if (unregistered.Remove(previous, out DateTimeOffset launched))
-        {
-            unregistered[next] = launched;
-        }
-
+        unregistered.Remove(previous);
+        unregistered[next] = clock();
         tells.Follow(previous, next, clock());
     }
 

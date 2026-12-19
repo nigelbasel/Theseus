@@ -6,6 +6,7 @@ using Theseus.Model.Persistence;
 using Theseus.Model.Running;
 using Theseus.Model.Links;
 using Theseus.Model.Messaging;
+using Theseus.Model.Sessions;
 using Theseus.Model.Stopping;
 
 namespace Theseus.Tests.ViewModels;
@@ -34,7 +35,8 @@ public sealed class LostStartTests
         Shell.Refresh();
         LinkBook links = new(new LinkStateStore(Path.Combine(_fixture.Folders.Data, "links.json")), _fixture.Clock);
         Shell.Chains = new ChainsViewModel(links, () => [.. Shell.Board.Cards], () => "briefs", Shell.Refresh, _ => { });
-        _sink = new BoardLaunchEventSink(Shell.Board, Dispatcher.CurrentDispatcher, new RunLog(Path.Combine(_fixture.Folders.Data, "ended.jsonl")))
+        _sink = new BoardLaunchEventSink(Shell.Board, Dispatcher.CurrentDispatcher, new RunLog(Path.Combine(_fixture.Folders.Data, "ended.jsonl")),
+            new ResumePoint(_fixture.Plans))
         {
             StartLost = Shell.StartLost,
             SessionReplaced = Shell.SessionReplaced,
@@ -346,6 +348,59 @@ public sealed class LostStartTests
     }
 
     [Test]
+    public void ASessionOpenedAgainUnderAnotherId_IsStillItsCards_AfterARefresh()
+    {
+        StartsWithAnAnswer();
+
+        _sink.Reminted(Launched(), new RemintedPayload(OnBoard.Workstream.LastSessionId!, Minted, "Resume exited 1."));
+        Pump();
+        Shell.Refresh();
+
+        Assert.That(OnBoard.Workstream.LastSessionId, Is.EqualTo(Minted));
+    }
+
+    [Test]
+    public void AnAnswerTakenByALostStart_WaitsForTheNext_WhenTheBoardShowsTheArchive()
+    {
+        StartsWithAnAnswer();
+        string opened = OnBoard.Workstream.LastSessionId!;
+        Assert.That(opened, Is.Not.EqualTo(Session));
+        Shell.Board.ShowArchived = true;
+
+        Exits(1, TimeSpan.FromSeconds(13));
+
+        Assert.That(_fixture.Stores.Tells.Waiting(opened)?.Text, Is.EqualTo(Answer));
+    }
+
+    [Test]
+    public void AnAnswerTakenByASessionOpenedAgain_WaitsForTheNext_WhenTheBoardShowsTheArchive()
+    {
+        StartsWithAnAnswer();
+        string ticket = Launched();
+        string opened = OnBoard.Workstream.LastSessionId!;
+        Shell.Board.ShowArchived = true;
+
+        _sink.Reminted(ticket, new RemintedPayload(opened, Minted, "Resume exited 1."));
+        _sink.Exited(ticket, new ExitedPayload(Minted, 1, 9000));
+        Pump();
+        Shell.Board.ShowArchived = false;
+
+        Assert.That((OnBoard.Workstream.LastSessionId, Waiting()), Is.EqualTo((Minted, Answer)));
+    }
+
+    [Test]
+    public void WhatWaited_GoesToTheSessionARequestedRunOpens()
+    {
+        Shell.Board.RememberSession(Card, Session);
+        LeaveAnAnswer();
+
+        Shell.Request(new RunRequest(Card, RunReason.Owner, "the test"));
+
+        Assert.That(OnBoard.Workstream.LastSessionId, Is.Not.EqualTo(Session));
+        Assert.That(Waiting(), Is.EqualTo(Answer));
+    }
+
+    [Test]
     public void WhatCameWhileASessionWasDying_WaitsForTheOneOpenedInItsPlace()
     {
         Shell.Board.RememberSession(Card, Session);
@@ -365,6 +420,7 @@ public sealed class LostStartTests
         StartsWithAnAnswer();
         string ticket = Launched();
         _sink.ShimConnected(ticket, 1);
+        Opens();
         _sink.Reminted(ticket, new RemintedPayload(OnBoard.Workstream.LastSessionId!, Minted, "Resume exited 1."));
         Pump();
         _fixture.Clock.UtcNow += TimeSpan.FromMinutes(isFailure ? 0 : 30);

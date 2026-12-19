@@ -50,9 +50,9 @@ public sealed class SessionTells
             return;
         }
 
-        if (TakeForStart(from, now) is { } text)
+        if (waiting.ExpiresUtc <= now || new NextTurnTells(_waiting).Queue(waiting.WorkstreamKey, waiting.WorkstreamTitle, to, waiting.Text, now, waiting.ExpiresUtc))
         {
-            new NextTurnTells(_waiting).Queue(waiting.WorkstreamKey, waiting.WorkstreamTitle, to, text, now, waiting.ExpiresUtc);
+            TakeForStart(from, now);
         }
     }
 

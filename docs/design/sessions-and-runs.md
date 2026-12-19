@@ -269,7 +269,8 @@ classDiagram
         +Launched(start, session)
         +Refused(start)
         +Lost(card, isCertain)
-        +Forget(card)
+        +StartedOtherwise(card, session)
+        +Replaced(previous, next)
     }
     class StartRefusals {
         +AskedBy(workstream, session's card)
@@ -1234,6 +1235,7 @@ sequenceDiagram
     L->>L: new session id, FirstRun, PromptIfReminted
     L->>Pipe: Reminted(old, new, why)
     Pipe->>Sink: Reminted
+    Sink->>Sink: ResumePoint.Remember(card, new id), in its plan file
     Sink->>Board: RememberSession(card, new id)
     L->>CC: claude with the full opening
     L->>Pipe: Started(new session, pid)
@@ -1241,7 +1243,8 @@ sequenceDiagram
 
 A resume carries one short line, because the conversation already holds the rest; it also carries the full opening,
 for this case. When a resume dies within five seconds (its conversation could not be loaded), the launcher starts a
-fresh session with the full opening, and the card follows the new id.
+fresh session with the full opening, and the card follows the new id, in its plan file too, which wins when the board is
+read again.
 
 ### A session ends in its tab
 

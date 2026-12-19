@@ -94,7 +94,7 @@ public sealed partial class ShellViewModel
             {
                 StartMany([card.Workstream], trigger: "AnswerOnTheBoard");
 
-                return Tells.Waiting.Waiting(sessionId) is null ? null : CardStarts.IsStarting(card.Key) ? "it is already starting" : _launcher.LastRefusal ?? "it did not start";
+                return Tells.Waiting.Waiting(sessionId) is null ? null : _launcher.LastRefusal ?? "it did not start";
             });
 
         TheseusLog.Information("Answered {Workstream}'s question on the board: {Route}", card.Key, outcome.Route);
@@ -106,10 +106,10 @@ public sealed partial class ShellViewModel
         _ = Reconcile.RunInBackground(afterAChange: true);
     }
 
-    // A headless run going or queued first: it has no tab, though the registry may list its session.
+    // A headless run going or queued first: it has no tab, though the registry may list its session. One still opening cannot be typed into.
     private AnswerReach ReachOf(WorkstreamCardViewModel card)
     {
-        if (Headless?.Holds(card.Key) == true)
+        if (Headless?.Holds(card.Key) == true || CardStarts.IsStarting(card.Key))
         {
             return AnswerReach.Headless;
         }
@@ -131,7 +131,7 @@ public sealed partial class ShellViewModel
     private static string ReachesWhen(AnswerReach reach) => reach switch
     {
         AnswerReach.Tab => "Your answer is typed into its tab as its next turn.",
-        AnswerReach.Headless => "It runs headless: your answer is given to it when its turn ends.",
+        AnswerReach.Headless => "Your answer is given to it when its turn ends.",
         AnswerReach.Ended => "Its session has ended: it is resumed with your answer.",
         _ => "It is stopped: your answer is kept and given to it when it next runs.",
     };

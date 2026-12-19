@@ -65,7 +65,8 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
             + "the commit that fixed it (git log), and not in failing_on_base or failures.",
             $"- If the commit you tested is already in origin/{BaseBranch} (git merge-base --is-ancestor), the step has landed: do the same with every failing test, and with "
             + "every hidden scenario that fails. A scenario that passes there has passed; say so in its reason, with that commit, and leave it out of fixed_since.",
-            $"- If origin/{BaseBranch} cannot be built or run, say why in primary_not_run and give no primary_commit.",
+            $"- If origin/{BaseBranch} cannot be built or run, or any of what failed cannot be run there, say why in primary_not_run, and give "
+            + "no primary_commit and nothing in fixed_since.",
         ];
 
     private IEnumerable<string> ScenarioLines() => ResultsFile.Length == 0

@@ -134,6 +134,8 @@ public sealed class PlanStore : ISessionPlanFiles
                     _kept[key] = _kept.TryGetValue(key, out Func<SessionPlan, SessionPlan>? earlier) ? plan => change(earlier(plan)) : change;
                 }
 
+                TheseusLog.Warning(exception, "Plan {Key} could not be written; the change is kept and tried again", key);
+
                 return exception;
             }
         }

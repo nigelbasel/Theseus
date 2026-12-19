@@ -4,6 +4,7 @@ using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
 using Theseus.Model.Messaging;
 using Theseus.Model.Running;
+using Theseus.Model.Sessions;
 
 namespace Theseus.App.Services;
 
@@ -16,14 +17,16 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
     private readonly BoardViewModel _board;
     private readonly Dispatcher _dispatcher;
     private readonly IRunLog _runs;
+    private readonly ResumePoint _resumes;
     private readonly Dictionary<string, Launched> _ticketsToWorkstreams = new(StringComparer.Ordinal);
 
-    /// <summary>Creates the sink over the board it updates and the log it records endings in.</summary>
-    public BoardLaunchEventSink(BoardViewModel board, Dispatcher dispatcher, IRunLog runs)
+    /// <summary>Creates the sink over the board and plans it updates and the log it records endings in.</summary>
+    public BoardLaunchEventSink(BoardViewModel board, Dispatcher dispatcher, IRunLog runs, ResumePoint resumes)
     {
         _board = board;
         _dispatcher = dispatcher;
         _runs = runs;
+        _resumes = resumes;
     }
 
     /// <summary>Remembers which workstream and run a ticket belongs to, before the shim redeems it.</summary>
@@ -83,12 +86,18 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
     }
 
     /// <inheritdoc />
-    public void Reminted(string ticket, RemintedPayload payload) =>
-        Post(ticket, card =>
+    public void Reminted(string ticket, RemintedPayload payload)
+    {
+        if (Find(ticket) is { } launched)
         {
-            _board.RememberSession(card.Key, payload.NewSessionId);
-            SessionReplaced?.Invoke(payload.PreviousSessionId, payload.NewSessionId);
-        });
+            _ = _resumes.Remember(launched.WorkstreamKey, payload.NewSessionId);
+            _dispatcher.BeginInvoke(() =>
+            {
+                _board.RememberSession(launched.WorkstreamKey, payload.NewSessionId);
+                SessionReplaced?.Invoke(payload.PreviousSessionId, payload.NewSessionId);
+            });
+        }
+    }
 
     /// <inheritdoc />
     public void Exited(string ticket, ExitedPayload payload)

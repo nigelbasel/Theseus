@@ -1377,14 +1377,15 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>Records which session a workstream now follows, so Focus and resume can find it.</summary>
     public void RememberSession(string key, string sessionId)
     {
-        WorkstreamCardViewModel? card = Card(key);
-        if (card is null)
+        if (Card(key) is { } card)
         {
-            return;
+            card.Workstream = card.Workstream with { LastSessionId = sessionId };
+            Persist(card);
         }
-
-        card.Workstream = card.Workstream with { LastSessionId = sessionId };
-        Persist(card);
+        else if (Stored(key) is { } hidden)
+        {
+            Save(hidden with { LastSessionId = sessionId });
+        }
     }
 
     /// <summary>Which cards the board shows: all, only project cards, or only workstreams. Remembered.</summary>
