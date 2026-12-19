@@ -268,6 +268,7 @@ public sealed class StoppedProjectStartsNothingTests
             Assert.That(_fixture.Processes.Started, Is.Empty);
             Assert.That(_fixture.Settings.Settings.ProjectRunStates[OneProject], Does.Contain("follow-on"), "Let it run starts it");
             Assert.That(Shell.Notice, Does.EndWith("is stopped, so it starts when the project does."));
+            Assert.That(_fixture.Stores.OwnerEvents.All().Select(told => told.Text), Has.Some.Contains("did not start after all").And.Some.Contains("so it starts when the project does"));
         });
     }
 

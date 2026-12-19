@@ -335,6 +335,8 @@ public sealed partial class ShellViewModel : ObservableObject
                 if (created.StartNow && card.Workstream.Project is { } stopped && Runner.Join(stopped, card.Key))
                 {
                     Notice = $"{joined ?? $"Created {card.Title}."} {ProjectTitle(stopped)} is stopped, so it starts when the project does.";
+                    StartRefusals.AskedBy(card.Workstream, approved?.RequesterKey);
+                    StartRefusals.TellWhoAsked(card.Key, $"{ProjectTitle(stopped)} is stopped, so it starts when the project does");
 
                     return;
                 }

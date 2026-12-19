@@ -16,6 +16,7 @@ namespace Theseus.App.ViewModels;
 /// <param name="startAgain">Starts a card again by its key.</param>
 /// <param name="showCard">Goes to a card, by its key, on the board or in its project.</param>
 /// <param name="tell">Tells a card's session something, by the card's key.</param>
+/// <param name="clock">The time now.</param>
 public sealed class StartRefusals(
     Action<string, string?> mark,
     Action<IReadOnlyList<WaitingStartRefusalRow>> show,
@@ -23,18 +24,22 @@ public sealed class StartRefusals(
     Action<string> openFile,
     Action<string> startAgain,
     Action<string> showCard,
-    Action<string, string> tell)
+    Action<string, string> tell,
+    Func<DateTimeOffset> clock)
 {
+    // A refresh applied this soon after a start failed may still show the card live from what was read before it.
+    private static readonly TimeSpan ReadBefore = TimeSpan.FromSeconds(30);
+
     private readonly HashSet<string> _heldBack = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Title, string By)> _askedBy = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (string Title, string Reason, string? Project)> _refused = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Title, string Reason, string? Project, DateTimeOffset At)> _refused = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Records that <paramref name="workstream"/> did not start, and why.</summary>
     public void Refused(Workstream workstream, string reason)
     {
         ArgumentNullException.ThrowIfNull(workstream);
 
-        _refused[workstream.Key] = (workstream.Title, reason, workstream.Project);
+        _refused[workstream.Key] = (workstream.Title, reason, workstream.Project, clock());
         _heldBack.Remove(workstream.Key);
         mark(workstream.Key, reason);
         Show();
@@ -57,12 +62,30 @@ public sealed class StartRefusals(
         }
     }
 
+    /// <summary>Remembers which card's session asked for these starts, as for one.</summary>
+    public void AskedBy(IEnumerable<Workstream> workstreams, string? askedBy)
+    {
+        foreach (Workstream workstream in workstreams)
+        {
+            AskedBy(workstream, askedBy);
+        }
+    }
+
     /// <summary>Tells the session that asked for a card's start, if one did, that it did not start after all; once per start.</summary>
     public void TellWhoAsked(string key, string reason)
     {
         if (_askedBy.Remove(key, out (string Title, string By) asked))
         {
             tell(asked.By, $"{asked.Title}, which you asked to start, did not start after all: {reason.TrimEnd('.')}.");
+        }
+    }
+
+    /// <summary>Tells the sessions that asked for these cards' starts, if any did, why they were not started.</summary>
+    public void TellWhoAsked(IEnumerable<Workstream> workstreams, string reason)
+    {
+        foreach (Workstream workstream in workstreams)
+        {
+            TellWhoAsked(workstream.Key, reason);
         }
     }
 
@@ -80,13 +103,18 @@ public sealed class StartRefusals(
 
     /// <summary>
     /// Told of each card at every refresh: forgets what held a card's start back once the owner has lifted it, and says a
-    /// refusal on the card's face again, which a refresh read before the start failed may have cleared.
+    /// refusal on the card's face again, which a refresh read before the start failed may have cleared, until a session is
+    /// seen running on it.
     /// </summary>
     public void Recheck(string key, bool isStillHeld, bool isLive)
     {
         if (!isLive && WhyNot(key) is { } why)
         {
             mark(key, why);
+        }
+        else if (isLive && _refused.TryGetValue(key, out (string Title, string Reason, string? Project, DateTimeOffset At) entry) && clock() - entry.At > ReadBefore)
+        {
+            Dismiss(key);
         }
 
         if (!isStillHeld && _heldBack.Contains(key))
@@ -119,7 +147,7 @@ public sealed class StartRefusals(
     }
 
     /// <summary>Why a card's last start was refused, or null once it starts, is asked to again, or the owner dismisses it.</summary>
-    public string? WhyNot(string key) => _refused.TryGetValue(key, out (string Title, string Reason, string? Project) entry) ? entry.Reason : null;
+    public string? WhyNot(string key) => _refused.TryGetValue(key, out (string Title, string Reason, string? Project, DateTimeOffset At) entry) ? entry.Reason : null;
 
     /// <summary>Why a start just asked of a card opened nothing: its project or its marks held it back, or it was refused. Null when not known.</summary>
     public string? WhyNot(Workstream workstream, TheseusSettings settings, Func<string, string> projectTitle)

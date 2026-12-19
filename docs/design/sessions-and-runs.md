@@ -1196,7 +1196,8 @@ sequenceDiagram
 
 A start asked for by a session is answered as soon as its tab is launched or its headless run is queued, before anyone
 can know whether a session will open. `StartRefusals` therefore remembers who asked until the card's next start, and
-tells them when the start comes to nothing, however late. A proposal started as it is made is remembered before its
+tells them when the start comes to nothing, however late. A start refused because an earlier one is still under way
+changes neither who is remembered nor the card, and a session seen running later ends the failure. A proposal started as it is made is remembered before its
 launch, since its worktrees are made after the call is answered. A tab closed after Claude Code ran may have held a
 session or only a question asked before one, such as folder trust, so it counts only when no session was seen to open.
 

@@ -1176,7 +1176,9 @@ public sealed partial class ShellViewModel
         [System.Runtime.CompilerServices.CallerMemberName] string trigger = "", bool worktreesInPlace = false,
         bool byOwner = false, string? askedBy = null)
     {
-        workstreams.ToList().ForEach(workstream => StartRefusals.AskedBy(workstream, askedBy));
+        // A card already being started keeps the session that asked for that start.
+        StartRefusals.AskedBy(workstreams.Where(each => !IsStarting(each.Key) && _launcher.Headless?.Holds(each.Key) != true), askedBy);
+
         // Which gesture asked: one press that launches twice is one caller run twice, or two callers.
         TheseusLog.Information("{Trigger} asked to start {Count} workstream(s) ({StartMode}): {Keys}",
             trigger, workstreams.Count, startMode?.ToString() ?? "board default", string.Join(", ", workstreams.Select(workstream => workstream.Key)));
@@ -1184,7 +1186,7 @@ public sealed partial class ShellViewModel
         if (_launcher.Impediment is { } impediment)
         {
             Warn(impediment);
-            workstreams.ToList().ForEach(workstream => StartRefusals.TellWhoAsked(workstream.Key, impediment));
+            StartRefusals.TellWhoAsked(workstreams, impediment);
 
             return;
         }
@@ -1195,12 +1197,8 @@ public sealed partial class ShellViewModel
         {
             TheseusLog.Information("{Trigger}: not started, their project is closed or stopped: {Keys}", trigger, string.Join(", ", held.Held.Select(workstream => workstream.Key)));
             Warn(said);
+            StartRefusals.TellWhoAsked(held.Held, said);
             workstreams = held.Free;
-
-            if (workstreams.Count == 0)
-            {
-                return;
-            }
         }
 
         if (FlaggedStart.Among(workstreams) is { Count: > 0 } flagged)
@@ -1235,11 +1233,6 @@ public sealed partial class ShellViewModel
             else
             {
                 workstreams = [.. workstreams.Except(flagged)];
-
-                if (workstreams.Count == 0)
-                {
-                    return;
-                }
             }
         }
 
@@ -1250,15 +1243,16 @@ public sealed partial class ShellViewModel
             (_heldForInputsChosenOnTheCard, _heldForInputsByOwner) = (chosenOnTheCard, byOwner);
             InputsChanged();
 
+            StartRefusals.TellWhoAsked(waiting, "it waits for what its links have not given it yet");
             workstreams = [.. workstreams.Except(waiting)];
-
-            if (workstreams.Count == 0)
-            {
-                return;
-            }
         }
 
-        WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say, Warn,
+        if (workstreams.Count == 0)
+        {
+            return;
+        }
+
+        WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say, why => { Warn(why); StartRefusals.TellWhoAsked(workstreams, why); },
             (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain, worktreesInPlace, byOwner));
     }
 
@@ -1367,7 +1361,11 @@ public sealed partial class ShellViewModel
             if (outcome.Refusal is { } refusal)
             {
                 refusals.Add(refusal);
-                StartRefusals.Refused(workstream, refusal);
+
+                if (!outcome.IsAlreadyUnderWay)
+                {
+                    StartRefusals.Refused(workstream, refusal);
+                }
             }
 
             if (outcome.Block is { } block)

@@ -61,9 +61,9 @@ public sealed record RunRecord(
     /// <summary>Its process's exit code.</summary>
     public int ExitCode { get; init; }
 
-    /// <summary>Why it opened no session to work in, or null when it did.</summary>
+    /// <summary>Why its start came to nothing, or null when it did not.</summary>
     public string? WhyNotStarted =>
         !IsHandoffRun && (Outcome == RunOutcome.FailedStart || (Outcome == RunOutcome.Crashed && EndedUtc - StartedUtc < StartLimit))
-            ? $"its headless run ended before it could work: {Error ?? $"Claude Code ended with error {ExitCode}"}"
+            ? $"its headless run failed as it began: {Error ?? $"Claude Code ended with error {ExitCode}"}"
             : null;
 }

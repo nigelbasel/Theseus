@@ -92,10 +92,13 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
 
         Set(ticket, payload.ExitCode == 0 ? SessionLifecycle.Ended : SessionLifecycle.Ghost);
 
-        if (payload.ExitCode != 0 && Find(ticket) is { } launched)
+        if (Find(ticket) is { } launched)
         {
-            Lose(launched.WorkstreamKey, $"Claude Code ended with error {payload.ExitCode} after {Math.Max(1, payload.DurationMs / 1000)} s; its tab shows why",
-                isCertain: payload.DurationMs < RunRecord.StartLimit.TotalMilliseconds);
+            bool isFailure = payload.ExitCode != 0;
+            Lose(launched.WorkstreamKey, isFailure
+                    ? $"Claude Code ended with error {payload.ExitCode} after {Math.Max(1, payload.DurationMs / 1000)} s; its tab shows why"
+                    : "Claude Code was closed before a session opened in it",
+                isCertain: isFailure && payload.DurationMs < RunRecord.StartLimit.TotalMilliseconds);
         }
     }
 

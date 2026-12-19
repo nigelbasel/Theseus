@@ -202,7 +202,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
             TheseusLog.Information("Refused a second start of {Workstream}: its launch is still in flight", workstream.Key);
 
             return new LaunchOutcome(null,
-                $"{workstream.Title} is already starting: its tab is open, perhaps asking whether to trust its folder. Answer it there.", null);
+                $"{workstream.Title} is already starting: its tab is open, perhaps asking whether to trust its folder. Answer it there.", null) { IsAlreadyUnderWay = true };
         }
 
         if (workstream.Role == WorkstreamRole.Tester && !Directory.Exists(workstream.WorkingDirectory))
@@ -228,7 +228,10 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         {
             TheseusLog.Information("Refused a headless start of {Workstream}: {Refusal}", workstream.Key, refusal);
 
-            return new LaunchOutcome(null, refusal, Headless.Holds(workstream.Key) ? null : Headless.Block(workstream));
+            return new LaunchOutcome(null, refusal, Headless.Holds(workstream.Key) ? null : Headless.Block(workstream))
+            {
+                IsAlreadyUnderWay = Headless.Holds(workstream.Key),
+            };
         }
         StartMode requested = startMode ?? settings.DefaultStartMode;
 

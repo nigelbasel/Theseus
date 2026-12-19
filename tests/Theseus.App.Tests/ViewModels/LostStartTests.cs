@@ -135,6 +135,53 @@ public sealed class LostStartTests
     }
 
     [Test]
+    public void ASecondStartWhileTheFirstIsUnderWay_LeavesTheFirstOnesSessionToBeTold_AndIsNoFailureOfTheCard()
+    {
+        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        string ticket = Launched();
+
+        Shell.Board.Card(Card)!.Run.IsLaunchInFlight = false;
+        Assert.That(Shell.WorkstreamControl.Start(Card, "Again.", Lead), Does.Contain("is already starting"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shell.Chains!.WaitingForYou.StartRefusals, Is.Empty);
+            Assert.That(Told(Lead), Is.Empty);
+        });
+
+        _sink.TicketLapsed(ticket, Card);
+        Pump();
+
+        Assert.That(Told(Lead), Has.Length.EqualTo(1));
+    }
+
+    [Test]
+    public void ASessionSeenRunningAfterALostStart_EndsTheFailure()
+    {
+        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Exits(1, TimeSpan.FromSeconds(13));
+
+        _fixture.Clock.UtcNow += TimeSpan.FromMinutes(5);
+        Opens();
+        Shell.Refresh();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(OnBoard.Run.State.Line, Does.Not.Contain("Failed to start"));
+            Assert.That(Shell.Chains!.WaitingForYou.StartRefusals, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void ClaudeCodeClosedCleanlyBeforeItsSessionOpened_IsALostStart()
+    {
+        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+
+        Exits(0, TimeSpan.FromSeconds(20));
+
+        Assert.That(Told(Lead).Single(), Does.Contain("Claude Code was closed before a session opened in it"));
+    }
+
+    [Test]
     public void AHeadlessRunThatCouldNotStart_IsSaidOnTheCardAndToTheSessionThatAskedForIt()
     {
         Shell.WorkstreamControl.Start(Card, "More work.", Lead);
@@ -162,7 +209,7 @@ public sealed class LostStartTests
         new HeadlessStarts((key, why) => lost.Add($"{key}: {why}"), work => work()).Ended(new RunRecord(Guid.NewGuid(), Card, null, Session,
             RunReason.Owner, start, start.AddSeconds(seconds), outcome, null, default!) { Error = "no session began", IsHandoffRun = isHandoffRun });
 
-        Assert.That(lost, Is.EqualTo(isLost ? new[] { $"{Card}: its headless run ended before it could work: no session began" } : []));
+        Assert.That(lost, Is.EqualTo(isLost ? new[] { $"{Card}: its headless run failed as it began: no session began" } : []));
     }
 
     [Test]
@@ -196,6 +243,7 @@ public sealed class LostStartTests
     public void TheOwnersOwnLaterStart_OpeningNoSession_IsNotToldToTheSessionThatStartedItBefore()
     {
         Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Opens();
         Exits(0, TimeSpan.FromMinutes(5));
         Shell.StartCardCommand.Execute(OnBoard);
 
