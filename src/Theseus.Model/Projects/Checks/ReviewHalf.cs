@@ -18,6 +18,9 @@ public sealed record ReviewHalf(
     /// <summary>The primary's commit what was found was checked again on; empty when it was not.</summary>
     public string PrimaryCommit { get; init; } = string.Empty;
 
+    /// <summary>Whether the work had landed and everything found in it was checked again there, so what is left still holds.</summary>
+    public bool IsRechecked { get; init; }
+
     /// <summary>What was found that is fixed there.</summary>
     public IReadOnlyList<FixedSince> FixedSince { get; init; } = [];
 }

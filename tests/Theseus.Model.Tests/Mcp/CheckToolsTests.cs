@@ -168,6 +168,50 @@ public class CheckToolsTests
         Assert.That(Call(CheckTools.RecordTests, "tests", run).Text, Does.Contain(why));
     }
 
+    [TestCase("login", 1, "", "recorded as passed", TestName = "AScenarioFixedSince_IsRecordedAsPassed_NotInFixedSince")]
+    [TestCase("a scenario left out", 1, "B fails.", "failures names a test that counts", TestName = "AFailureThatCounts_IsNotHiddenByWhatIsFixedSince")]
+    public void WhatIsFixedSince_NeverHidesAFailure(string fixedSince, int failed, string failures, string why)
+    {
+        JsonObject run = AFailingRun();
+        run["failed"] = failed;
+        run["failures"] = failures;
+        run["scenarios"] = new JsonArray(new JsonObject { ["name"] = "login", ["passed"] = true, ["reason"] = "signs in" });
+        run["fixed_since"] = Fixed(fixedSince);
+
+        Assert.That(Call(CheckTools.RecordTests, "tests", run).Text, Does.Contain(why));
+        Assert.That(new StepCheckRecords(_folder).Read().HasAny, Is.False);
+    }
+
+    [Test]
+    public void APrimaryThatCannotBeRun_IsSaid_AndNothingCountsAsChecked()
+    {
+        _hasLanded = true;
+        Call(CheckTools.RecordReview, "review", new JsonObject { ["commit"] = "abc1234" });
+        JsonObject run = AFailingRun("DocsDiagramsTests");
+        run["failed"] = 2;
+        run["failures"] = "LoginTests.SignsIn fails.";
+        run.Remove("primary_commit");
+        run["primary_not_run"] = "it does not build";
+
+        Call(CheckTools.RecordTests, "tests", run);
+
+        TestsHalf tests = new StepCheckRecords(_folder).Read().Passes.Single().Tests;
+        Assert.That((tests.Failed, tests.IsRechecked), Is.EqualTo((1, false)));
+        Assert.That(tests.Failures, Does.Contain("Not run on the primary as it now stands: it does not build"));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void OnlyWhatWasRecordedOnceLanded_CountsAsChecked(bool hasLanded)
+    {
+        _hasLanded = hasLanded;
+        Call(CheckTools.RecordReview, "review", new JsonObject { ["commit"] = "abc1234" });
+
+        Call(CheckTools.RecordTests, "tests", AFailingRun());
+
+        Assert.That(new StepCheckRecords(_folder).Read().Passes.Single().Tests.IsRechecked, Is.EqualTo(hasLanded));
+    }
+
     private static JsonArray Fixed(string what) => new(new JsonObject { ["what"] = what, ["commit"] = "a9d3c6eb" });
 
     [Test]

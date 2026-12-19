@@ -122,11 +122,13 @@ public class StepCheckEndTests
         records.Review(Review([Finding("1.1", FindingKind.Correctness, "A resuming card is not asked.")]) with
         {
             PrimaryCommit = "4f327093",
+            IsRechecked = true,
             FixedSince = [new FixedSince("NextTurnTells shortens an expiry.", "a9d3c6eb")],
         });
         records.Tests(TestRun() with
         {
             PrimaryCommit = "4f327093",
+            IsRechecked = true,
             FixedSince = [new FixedSince("CorruptThenSaveTests.TheLockResourceTable_IsNotSavedOver", "a9d3c6eb")],
         });
 
@@ -136,15 +138,16 @@ public class StepCheckEndTests
         Assert.Multiple(() =>
         {
             Assert.That(told, Does.Contain("A resuming card is not asked."));
-            Assert.That(told, Does.Not.Contain("NextTurnTells").And.Not.Contain("CorruptThenSaveTests").And.Not.Contain("not checked again since"));
+            Assert.That(told, Does.Not.Contain("NextTurnTells").And.Not.Contain("CorruptThenSaveTests").And.Not.Contain("not checked again on the primary"));
         });
     }
 
-    [TestCase(true, false)]
-    [TestCase(false, true)]
-    public void ACleanPass_DoesNotStartACardThatHasReported(bool hasReported, bool isStarted)
+    [TestCase(true, true, false)]
+    [TestCase(true, false, true)]
+    [TestCase(false, true, true)]
+    public void ACleanPass_StartsTheCard_UnlessItHasLandedAndReported(bool hasLanded, bool hasReported, bool isStarted)
     {
-        FinishedStep landed = new("its work has landed in nigel/theseus", true) { ReportedUtc = hasReported ? DateTimeOffset.UnixEpoch : null };
+        FinishedStep landed = new("its work is over", hasLanded) { ReportedUtc = hasReported ? DateTimeOffset.UnixEpoch : null };
 
         Finish([], TestRun(), landed);
 
@@ -156,7 +159,7 @@ public class StepCheckEndTests
     {
         Finish([Finding("1.1")], TestRun(), new FinishedStep("its work has landed in nigel/theseus", true));
 
-        Assert.That(_cards.ToldLead.Single().Text, Does.Contain("not checked again since"));
+        Assert.That(_cards.ToldLead.Single().Text, Does.Contain("not checked again on the primary"));
     }
 
     [Test]

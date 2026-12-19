@@ -804,6 +804,7 @@ public sealed partial class McpHandler
                             ["required"] = new JsonArray("what", "commit"),
                         },
                     },
+                    ["primary_not_run"] = Property("Why what failed could not be run again on the primary as it now stands; only when your brief asks for that and it could not."),
                     ["base_not_run"] = Property("Why the failing tests could not be run on the base commit; only when they could not."),
                     ["scenarios"] = new JsonObject
                     {

@@ -43,7 +43,8 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
         ];
 
     private IEnumerable<string> BaseLines() => CopyOf.Length == 0
-        ? ["Check no other commit out in this folder, which is not yours alone. For failing tests, say in base_not_run that the step has no worktree to copy."]
+        ? ["Check no other commit out in this folder, which is not yours alone. For failing tests, say in base_not_run, and for failing tests and "
+            + "hidden scenarios in primary_not_run, that the step has no worktree to copy."]
         :
     [
         "A failing test counts against the step only if it passes without the step's change. So run each failing test by itself on the step's base commit:",
@@ -63,7 +64,8 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
             + $"check origin/{BaseBranch} out in this folder the same way and build it. Give its commit in primary_commit. A test that passes there goes in fixed_since, with "
             + "the commit that fixed it (git log), and not in failing_on_base.",
             $"- If the commit you tested is already in origin/{BaseBranch} (git merge-base --is-ancestor), the step has landed: do the same with every failing test, and with "
-            + "every hidden scenario that fails. A scenario that passes there has passed; say so in its reason, with that commit.",
+            + "every hidden scenario that fails. A scenario that passes there has passed; say so in its reason, with that commit, and leave it out of fixed_since.",
+            $"- If origin/{BaseBranch} cannot be built or run, say why in primary_not_run.",
         ];
 
     private IEnumerable<string> ScenarioLines() => ResultsFile.Length == 0

@@ -70,7 +70,7 @@ public sealed class CheckTools
             return ProjectToolOutcome.Refused("Give the commit you checked (git rev-parse HEAD).");
         }
 
-        if (((name == RecordTests ? WhyBaseIsMissing(commit, arguments) : null) ?? WhyPrimaryIsMissing(step, arguments)) is { } missing)
+        if (((name == RecordTests ? WhyBaseIsMissing(commit, arguments) : null) ?? WhyPrimaryIsMissing(name, step, arguments)) is { } missing)
         {
             return ProjectToolOutcome.Refused(missing);
         }
@@ -84,8 +84,8 @@ public sealed class CheckTools
 
         int pass = records.Read().Current?.Pass ?? records.Read().NextPass;
         CheckPass? finished = name == RecordReview
-            ? records.Review(Review(card.Key, commit, pass, arguments))
-            : records.Tests(Tests(card.Key, commit, arguments));
+            ? records.Review(Review(card.Key, commit, pass, arguments) with { IsRechecked = IsRechecked(step, arguments) })
+            : records.Tests(Tests(card.Key, commit, arguments) with { IsRechecked = IsRechecked(step, arguments) });
 
         if (finished is null)
         {
@@ -152,11 +152,14 @@ public sealed class CheckTools
 
     private static string Failures(JsonObject arguments)
     {
-        string failures = Text(arguments, "failures") ?? string.Empty;
+        string?[] lines =
+        [
+            Text(arguments, "failures"),
+            Text(arguments, "base_not_run") is { Length: > 0 } onBase ? $"Not run on the base commit: {onBase}" : null,
+            Text(arguments, "primary_not_run") is { Length: > 0 } onPrimary ? $"Not run on the primary as it now stands: {onPrimary}" : null,
+        ];
 
-        return Text(arguments, "base_not_run") is { Length: > 0 } why
-            ? $"{failures}{Environment.NewLine}Not run on the base commit: {why}".TrimStart()
-            : failures;
+        return string.Join(Environment.NewLine, lines.Where(line => !string.IsNullOrEmpty(line)));
     }
 
     private static string? WhyBaseIsMissing(string commit, JsonObject arguments)
@@ -183,6 +186,12 @@ public sealed class CheckTools
             return "More tests fail on the base commit, or are fixed since, than failed: failed counts every failing test, those among them.";
         }
 
+        if (failed > 0 && onBase.Count + fixedSince.Count == failed && Text(arguments, "failures") is { Length: > 0 })
+        {
+            return "failures names a test that counts, but failed leaves none once failing_on_base and fixed_since are taken from it. Count every failing test in "
+                   + "failed, and put only failing tests in fixed_since: a hidden scenario that passes on the primary is recorded as passed, with that commit in its reason.";
+        }
+
         if (failed == 0 || (onBase.Count == 0 && Text(arguments, "base_not_run") is { Length: > 0 }))
         {
             return null;
@@ -199,7 +208,7 @@ public sealed class CheckTools
             : null;
     }
 
-    private string? WhyPrimaryIsMissing(CheckStepFacts step, JsonObject arguments)
+    private string? WhyPrimaryIsMissing(string tool, CheckStepFacts step, JsonObject arguments)
     {
         List<FixedSince> fixedSince = FixedSince(arguments);
 
@@ -208,18 +217,38 @@ public sealed class CheckTools
             return "Give each of fixed_since once, with what was found and the commit that fixed it.";
         }
 
-        if (step.BaseBranch.Length == 0 || Text(arguments, "primary_commit") is { Length: > 0 } || Text(arguments, "base_not_run") is { Length: > 0 })
+        if (Scenarios(arguments).Any(scenario => fixedSince.Any(each => each.What.Equals(scenario.Name, StringComparison.OrdinalIgnoreCase))))
+        {
+            return "Put only failing tests in fixed_since: a hidden scenario that passes on the primary is recorded as passed, with that commit in its reason.";
+        }
+
+        if (Text(arguments, "primary_commit") is { Length: > 0 })
         {
             return null;
         }
 
-        bool isThePrimarys = fixedSince.Count > 0 || FailingOnBase(arguments).Count > 0;
+        if (fixedSince.Count > 0)
+        {
+            return "Give the commit of the primary you found these fixed on in primary_commit.";
+        }
 
-        return isThePrimarys || (FoundSomething(arguments) && HasLanded?.Invoke(step) == true)
-            ? $"Check each thing found again on origin/{step.BaseBranch} as it now stands first, as your brief says. Give the commit you checked there in "
-              + "primary_commit, and put what is fixed there in fixed_since, with the commit that fixed it, and nowhere else."
-            : null;
+        bool isExcused = step.BaseBranch.Length == 0 || (tool == RecordTests && Text(arguments, "primary_not_run") is { Length: > 0 });
+
+        if (isExcused || (FailingOnBase(arguments).Count == 0 && !(FoundSomething(arguments) && HasLanded?.Invoke(step) == true)))
+        {
+            return null;
+        }
+
+        return tool == RecordTests
+            ? $"Run each failing test and hidden scenario again on origin/{step.BaseBranch} as it now stands first, and give its commit in primary_commit. A test "
+              + "that passes there goes in fixed_since, with the commit that fixed it, and nowhere else; a scenario that passes there is recorded as passed, with "
+              + "that commit in its reason. If it cannot be built or run there, say why in primary_not_run."
+            : $"Check each finding again on origin/{step.BaseBranch} as it now stands first, and give its commit in primary_commit. A finding that no longer holds "
+              + "there goes in fixed_since, with the commit that fixed it, and nowhere else.";
     }
+
+    private bool IsRechecked(CheckStepFacts step, JsonObject arguments) =>
+        Text(arguments, "primary_commit") is { Length: > 0 } && HasLanded?.Invoke(step) == true;
 
     private static bool FoundSomething(JsonObject arguments) => (arguments["findings"] as JsonArray)?.Count > 0 || Number(arguments, "failed") > 0
         || Scenarios(arguments).Any(scenario => !scenario.Passed);
