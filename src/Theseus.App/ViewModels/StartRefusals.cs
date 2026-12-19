@@ -24,6 +24,7 @@ public sealed class StartRefusals(
     Action<string> showCard)
 {
     private readonly HashSet<string> _heldBack = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _askedBy = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Title, string Reason, string? Project)> _refused = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Records that <paramref name="workstream"/> did not start, and why.</summary>
@@ -36,6 +37,12 @@ public sealed class StartRefusals(
         mark(workstream.Key, reason);
         Show();
     }
+
+    /// <summary>Remembers which card's session asked for a start that launched, until the card's next start.</summary>
+    public void Launched(string key, string askedBy) => _askedBy[key] = askedBy;
+
+    /// <summary>The card whose session asked for this card's last start, once; null when none did.</summary>
+    public string? TakeAskedBy(string key) => _askedBy.Remove(key, out string? askedBy) ? askedBy : null;
 
     /// <summary>
     /// Records on the card's own face why it did not start when the owner's own pause, stop, close or archive held it back:
@@ -61,6 +68,7 @@ public sealed class StartRefusals(
     public void Forget(string key)
     {
         _heldBack.Remove(key);
+        _askedBy.Remove(key);
         mark(key, null);
         Dismiss(key);
     }

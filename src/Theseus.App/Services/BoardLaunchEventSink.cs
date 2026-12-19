@@ -12,6 +12,9 @@ namespace Theseus.App.Services;
 /// </summary>
 public sealed class BoardLaunchEventSink : ILaunchEventSink
 {
+    /// <summary>How soon after its start Claude Code ending with an error means the start failed, not that a session's work ended.</summary>
+    public static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(2);
+
     private readonly BoardViewModel _board;
     private readonly Dispatcher _dispatcher;
     private readonly IRunLog _runs;
@@ -44,9 +47,20 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
     public void TicketRefused(string ticket, string reason) => Set(ticket, SessionLifecycle.Ghost);
 
     /// <inheritdoc />
-    public void Started(string ticket, StartedPayload payload) => Set(ticket, SessionLifecycle.Running);
+    public void Started(string ticket, StartedPayload payload)
+    {
+        lock (_ticketsToWorkstreams)
+        {
+            if (_ticketsToWorkstreams.TryGetValue(ticket, out Launched? found))
+            {
+                _ticketsToWorkstreams[ticket] = found with { Ran = true };
+            }
+        }
 
-    /// <summary>Told, by card and in words, when a start never reached its tab, so the owner knows to start it again.</summary>
+        Set(ticket, SessionLifecycle.Running);
+    }
+
+    /// <summary>Told, by card and why, when a start that was reported done opened no session.</summary>
     public Action<string, string>? StartLost { get; set; }
 
     /// <inheritdoc />
@@ -61,13 +75,7 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
             _ticketsToWorkstreams.Remove(ticket);
         }
 
-        _dispatcher.BeginInvoke(() =>
-        {
-            string title = _board.Card(workstreamKey)?.Title ?? workstreamKey;
-
-            StartLost?.Invoke(workstreamKey, $"{title} did not start: Windows Terminal opened the tab but never ran the session in it."
-                              + " Close that tab and press Start again.");
-        });
+        Lose(workstreamKey, "Windows Terminal opened the tab but never ran the session in it; close that tab and start it again");
     }
 
     /// <inheritdoc />
@@ -82,6 +90,11 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
             payload.ExitCode == 0 ? SessionExitReason.ClosedCleanly : SessionExitReason.CrashedOrKilled);
 
         Set(ticket, payload.ExitCode == 0 ? SessionLifecycle.Ended : SessionLifecycle.Ghost);
+
+        if (payload.ExitCode != 0 && payload.DurationMs < StartLimit.TotalMilliseconds && Find(ticket) is { } launched)
+        {
+            Lose(launched.WorkstreamKey, $"Claude Code ended with error {payload.ExitCode} after {Math.Max(1, payload.DurationMs / 1000)} s; its tab shows why");
+        }
     }
 
     /// <summary>
@@ -91,6 +104,13 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
     public void Disconnected(string ticket)
     {
         InFlight?.Ended(ticket);
+
+        if (Find(ticket) is { Ran: false, Ended: false } launched)
+        {
+            Set(ticket, SessionLifecycle.Ghost);
+            Lose(launched.WorkstreamKey, "its tab closed before Claude Code ran in it");
+        }
+
         End(ticket, null, SessionExitReason.CrashedOrKilled);
 
         lock (_ticketsToWorkstreams)
@@ -128,16 +148,19 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
             card.LifecycleSinceUtc = DateTimeOffset.UtcNow;
         });
 
-    private void Post(string ticket, Action<WorkstreamCardViewModel> action)
-    {
-        Launched? launched;
+    private void Lose(string key, string why) => _dispatcher.BeginInvoke(() => StartLost?.Invoke(key, why));
 
+    private Launched? Find(string ticket)
+    {
         lock (_ticketsToWorkstreams)
         {
-            launched = _ticketsToWorkstreams.TryGetValue(ticket, out Launched? found) ? found : null;
+            return _ticketsToWorkstreams.GetValueOrDefault(ticket);
         }
+    }
 
-        if (launched is not { WorkstreamKey: var key })
+    private void Post(string ticket, Action<WorkstreamCardViewModel> action)
+    {
+        if (Find(ticket) is not { WorkstreamKey: var key })
         {
             return;
         }

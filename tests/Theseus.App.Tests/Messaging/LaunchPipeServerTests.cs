@@ -90,6 +90,7 @@ public class LaunchPipeServerTests
         Assert.That(client.Redeem("t-1", 1), Is.Null);
         Assert.That(WaitFor(() => _sink.Refused.Count == 1), Is.True);
         Assert.That(_sink.Refused.Single().Reason, Does.Contain("expired"));
+        Assert.That(_sink.Lapsed.Select(lapsed => lapsed.Ticket), Is.EqualTo(new[] { "t-1" }), "its start is reported lost, since no sweep will see it");
     }
 
     [Test]

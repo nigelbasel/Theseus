@@ -104,6 +104,7 @@ public sealed partial class ShellViewModel
         () => _clock.UtcNow,
         Refresh)
     {
+        Launched = StartRefusals.Launched,
         IsProjectClosed = IsProjectClosed,
         IsProjectStopped = project => new HeldCard(_settings.Read()).HoldsProject(project),
     };
@@ -254,15 +255,13 @@ public sealed partial class ShellViewModel
     private IReadOnlyList<StopStep> ChosenSteps() =>
         StepsFor([.. Board.CardsOf(Runner.StopSelected([.. Chosen().Select(card => card.Key)], [.. Board.ChosenProjects.Select(project => project.OnBoard)])).Where(card => card.Run.State.CanStop)]);
 
-    /// <summary>A start that never reached its tab: said on the board, and remembered for a verifier, which waits for nobody else.</summary>
-    public void StartLost(string key, string text)
+    /// <summary>A start that opened no session: said on the board, in the card's History and to the session that asked for it.</summary>
+    public void StartLost(string key, string why)
     {
-        Warn(text);
-        Board.Card(key)?.Run.StartFailure = text;
+        new LostStart(Board, StartRefusals, _stores.CardEvents, Warn, TellKey).Say(key, why, _clock.UtcNow);
 
         if (Board.Card(key) is { Workstream.Role: WorkstreamRole.Verifier })
         {
-            _verifierStartFailures[key] = "Windows Terminal opened the tab but never ran the session in it; close that tab";
             RefreshStandingVerifiers();
             WireProjectChoices();
         }
@@ -332,6 +331,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
+        StartRefusals.Launched(card.Key, request.RequesterKey);
         StartRequests.Decide(request.Id, StartRequestStatus.Allowed, null);
         _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, card.Key, $"Started by {by}, allowed by you")
         {

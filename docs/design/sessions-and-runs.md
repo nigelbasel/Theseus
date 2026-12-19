@@ -1134,13 +1134,15 @@ sequenceDiagram
         Pipe->>Pipe: SweepLapsed() every 15 s
         Pipe->>Sink: TicketLapsed(ticket, card)
         Sink->>Sink: card shows Ghost
-        Sink->>Shell: StartLost(card, the start never reached its tab)
+        Sink->>Shell: StartLost(card, why)
     else the launcher presents a ticket the server does not hold
         L->>Pipe: Hello(ticket)
         Pipe-->>L: Error, unknown or already used
         L->>L: Hold, tab kept open to read
-    else the ticket has expired
+    else the ticket has expired and no sweep has seen it
         L->>Pipe: Hello(ticket)
+        Pipe->>Sink: TicketLapsed(ticket, card)
+        Sink->>Shell: StartLost(card, why)
         Pipe-->>L: Error, expired
         L->>L: Hold, tab kept open to read
     end
@@ -1149,6 +1151,37 @@ sequenceDiagram
 A ticket nobody redeems within two minutes lapses, and the card says the start never reached its tab. A launcher that
 is refused keeps its tab open, for a limited time, so the user can read why; the log says whether the ticket was
 redeemed by another launcher or belongs to a Theseus that has since restarted.
+
+### A launched start opens no session
+
+```mermaid
+sequenceDiagram
+    participant Ctl as BoardWorkstreamControl
+    participant Ref as StartRefusals
+    participant Pipe as LaunchPipeServer
+    participant Sink as BoardLaunchEventSink
+    participant Shell as ShellViewModel
+    participant Lost as LostStart
+    Ctl->>Ref: Launched(card, the session that asked)
+    Ctl-->>Ctl: the call answers "started"
+    alt Claude Code ends with an error within two minutes
+        Pipe->>Sink: Exited(ticket, code, duration)
+    else the tab closes before Claude Code runs
+        Pipe->>Sink: Disconnected(ticket)
+    else the ticket lapses
+        Pipe->>Sink: TicketLapsed(ticket, card)
+    end
+    Sink->>Shell: StartLost(card, why)
+    Shell->>Lost: Say(card, why)
+    Lost->>Lost: status bar, card History (DidNotStart)
+    Lost->>Ref: Refused(card, why): its face and Waiting for you
+    Lost->>Ref: TakeAskedBy(card)
+    Lost->>Shell: tell the session that asked
+```
+
+A start asked for by a session is answered as soon as its tab is launched, before anyone can know whether Claude Code
+will run in it. `StartRefusals` therefore remembers who asked until the card's next start, and `LostStart` tells them
+when the launch comes to nothing. An error after two minutes of running is a session's ending, not a failed start.
 
 ### A resume dies at once
 

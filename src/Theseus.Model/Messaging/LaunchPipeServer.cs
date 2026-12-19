@@ -249,6 +249,7 @@ public sealed class LaunchPipeServer : IAsyncDisposable
 
         if (ticket.ExpiresUtc <= _clock.UtcNow)
         {
+            _sink.TicketLapsed(hello.Ticket, ticket.WorkstreamKey);
             await RefuseAsync(writer, hello.Ticket, "That launch ticket has expired.");
             return hello.Ticket;
         }
