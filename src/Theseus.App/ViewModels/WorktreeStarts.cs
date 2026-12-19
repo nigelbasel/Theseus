@@ -11,8 +11,9 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 /// <param name="git">The git they are made with.</param>
 /// <param name="requestFor">What a card needs, or null when it needs none.</param>
-/// <param name="refused">Hears of each card not launched once its worktrees were asked for, and why.</param>
-public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequest?> requestFor, Action<Workstream, string> refused)
+/// <param name="heldBack">Hears of each card that could no longer start once its worktrees were made, and why.</param>
+/// <param name="refused">Hears of each card whose worktrees could not be made, and why.</param>
+public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequest?> requestFor, Action<Workstream, string> heldBack, Action<Workstream, string> refused)
 {
     private readonly HashSet<string> _making = new(StringComparer.OrdinalIgnoreCase);
 
@@ -84,9 +85,12 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
 
         using IDisposable? busy = Busy?.Invoke($"Making the worktrees for {Titles(workstreams)}…");
 
+        bool isLaunching = false;
+
         try
         {
             IReadOnlyList<WorktreePreparation?> prepared = await making;
+            isLaunching = true;
             Made(workstreams);
             List<(Workstream Card, WorktreePreparation? Prepared)> still = [];
 
@@ -94,7 +98,7 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
             {
                 if (WhyNotNow?.Invoke(card) is { } why)
                 {
-                    refused(card, why);
+                    heldBack(card, why);
                     failed($"{card.Title} was not started once its worktrees were made: {why}.");
                 }
                 else
@@ -112,7 +116,8 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         {
             Made(workstreams);
 
-            foreach (Workstream workstream in workstreams)
+            // Once the launch has begun some of them may be running, so none is called refused.
+            foreach (Workstream workstream in isLaunching ? [] : workstreams)
             {
                 refused(workstream, failure.Message);
             }

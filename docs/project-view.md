@@ -30,7 +30,7 @@ On a project's tab, the **Project** menu and the toolbar act on that project: **
 prose**, **Close project…**, **Archive project…** and **Properties**. **Fold all** and **Unfold
 all** fold and open every piece of work and every heading. **Start card** and **Stop card**, beside them, act on the
 selected piece of work's card instead, never on the project: in a stopped project, **Start card** starts that card and
-leaves the rest stopped. On All projects these commands are greyed, and say to
+leaves the rest stopped, and **Start project** still brings back every card it stopped with. On All projects these commands are greyed, and say to
 open a project's tab. See [Cards](cards.md#projects) for what starting, stopping, closing and archiving a project do.
 
 ## All projects

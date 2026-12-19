@@ -35,7 +35,17 @@ public sealed class StartRefusals(
         Show();
     }
 
-    /// <summary>Forgets why a card was refused, as it is asked to start again or once it has.</summary>
+    /// <summary>
+    /// Records on the card's own face why it did not start when the owner's own pause, stop, close or archive held it back:
+    /// nothing waits for the owner there.
+    /// </summary>
+    public void HeldBack(string key, string reason)
+    {
+        Dismiss(key);
+        mark(key, reason);
+    }
+
+    /// <summary>Forgets why a card was refused, once it starts or is about to be asked again.</summary>
     public void Forget(string key)
     {
         mark(key, null);

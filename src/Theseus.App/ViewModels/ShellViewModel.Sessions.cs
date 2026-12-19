@@ -1275,7 +1275,7 @@ public sealed partial class ShellViewModel
         if (new StartsHeldBack(_settings.Read(), workstreams, byOwner, ProjectTitle) is { Said: { } stoppedMeanwhile } recheck)
         {
             Warn(stoppedMeanwhile);
-            recheck.Held.ToList().ForEach(kept => StartRefusals.Refused(kept, stoppedMeanwhile));
+            recheck.Held.ToList().ForEach(kept => StartRefusals.HeldBack(kept.Key, "its project was stopped or closed meanwhile"));
             preparations = [.. workstreams.Zip(preparations).Where(pair => recheck.Free.Contains(pair.First)).Select(pair => pair.Second)];
             workstreams = recheck.Free;
         }

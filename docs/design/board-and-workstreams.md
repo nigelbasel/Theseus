@@ -899,8 +899,9 @@ the window's thread, so the board answers while it runs, and the cards are hande
 A card whose worktrees are still being made is not started again meanwhile: such a card is said and left out of the
 start, and a start that asks only for such cards launches nothing. Once git is done each card is asked again whether it can still start (`WhyNotNow`, which
 `StartRecheck` in `Model/Launching` answers with the start's own checks): a card taken off the board, already running,
-archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched. The shell records
-each such card, and each of a start whose git failed, with `StartRefusals`.
+archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched. Such a card says
+why on its own face and nowhere else, since the owner held it back (`StartRefusals.HeldBack`); a card whose git failed is also listed
+under "Waiting for you" (`Refused`).
 `WorktreePreparation.Ready` turns each remaining card and its preparation into the card that opens in its worktrees. A
 start a session asks for is counted as soon as it returns, so it makes them in place.
 

@@ -34,7 +34,7 @@ public sealed class CardRunState
         Kind = lifecycle == SessionLifecycle.Launching || (launchInFlight && !live) ? CardRunStateKind.Starting
             : live && stopAskedUtc is not null ? CardRunStateKind.Stopping
             : live ? CardRunStateKind.Running
-            : startFailure is not null && lifecycle is SessionLifecycle.Ghost or SessionLifecycle.NotStarted ? CardRunStateKind.FailedToStart
+            : startFailure is not null ? CardRunStateKind.FailedToStart
             : CardRunStateKind.Stopped;
         FailureReason = Kind == CardRunStateKind.FailedToStart ? startFailure : null;
         _stopDetail = string.IsNullOrWhiteSpace(stopDetail) ? null : stopDetail.Trim();

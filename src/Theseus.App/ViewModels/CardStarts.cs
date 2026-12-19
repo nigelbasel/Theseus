@@ -42,7 +42,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
         {
             foreach (CardStart start in starts)
             {
-                started(start, start.Open());
+                started(start, Opened(start));
             }
 
             finished();
@@ -76,7 +76,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
             }
             catch (Exception failure) when (failure is not OutOfMemoryException)
             {
-                outcome = new LaunchOutcome(null, StartNotice.Refusal(start.Workstream.Title, failure.Message), null);
+                outcome = Refused(start, failure);
             }
 
             _starting.Remove(start.Workstream.Key);
@@ -86,6 +86,21 @@ public sealed class CardStarts(BusyLineViewModel busy)
 
         finished();
     }
+
+    private static LaunchOutcome Opened(CardStart start)
+    {
+        try
+        {
+            return start.Open();
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            return Refused(start, failure);
+        }
+    }
+
+    private static LaunchOutcome Refused(CardStart start, Exception failure) =>
+        new(null, StartNotice.Refusal(start.Workstream.Title, failure.Message), null);
 
     private static string Saying(IReadOnlyList<CardStart> starts, int index) => starts.Count == 1
         ? $"Starting {starts[0].Workstream.Title}…"

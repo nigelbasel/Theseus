@@ -18,7 +18,7 @@ public sealed partial class ShellViewModel
     private WorktreeStarts? _worktreeStarts;
 
     /// <summary>Makes a start's worktrees; the app sets it to make them off the window's thread.</summary>
-    public WorktreeStarts WorktreeStarts => _worktreeStarts ??= new WorktreeStarts(() => Git, WorktreeRequestFor, (card, why) => { if (Board.Card(card.Key) is { IsLive: false }) { StartRefusals.Refused(card, why); } });
+    public WorktreeStarts WorktreeStarts => _worktreeStarts ??= new WorktreeStarts(() => Git, WorktreeRequestFor, (card, why) => { if (Board.Card(card.Key) is { IsLive: false }) { StartRefusals.HeldBack(card.Key, why); } }, StartRefusals.Refused);
 
     /// <summary>The git every worktree is made and removed with; settable so a test can watch it.</summary>
     internal IGit Git

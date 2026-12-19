@@ -238,7 +238,8 @@ public class TestsCardFolderTests
         git.SetResult();
 
         Assert.That(() => _fixture.Shell.PieceCardOf(card).StartFailure, Is.EqualTo("it was paused or blocked meanwhile").After(5000, 20));
-        Assert.That(card.Run.StartFailure, Is.EqualTo("it was paused or blocked meanwhile"));
+        Assert.That(card.Run.Line, Is.EqualTo("Failed to start: it was paused or blocked meanwhile"));
+        Assert.That(_fixture.Shell.Chains!.WaitingForYou.StartRefusals, Is.Empty, "his own pause waits for nothing from him");
     }
 
     [Test]
