@@ -2,6 +2,7 @@ using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Projects;
+using Theseus.Model.Sessions;
 using Theseus.Model.Stopping;
 
 namespace Theseus.App.ViewModels;
@@ -12,7 +13,8 @@ public sealed partial class ShellViewModel
 
     private SessionTells Tells => _sessionTells ??= new SessionTells(_stores.Tells, _stores.OwnerEvents);
 
-    private CarriedAnswers CarriedAnswers => field ??= new CarriedAnswers(Tells, Questions, key => (Board.Card(key)?.Workstream ?? Board.Stored(key))?.LastSessionId, _notYetRegistered, () => _clock.UtcNow);
+    private CarriedAnswers CarriedAnswers => field ??= new CarriedAnswers(Tells, _stores.CarriedAnswers, Questions, _notYetRegistered,
+        _stores.LastWrote, Board.RememberSession, new ResumePoint(_plans), () => _clock.UtcNow);
 
     /// <summary>The prompts sessions are stopped at, as the hook recorded them (1.6).</summary>
     public Theseus.Model.Questions.PermissionPromptStore Prompts => _stores.Prompts;

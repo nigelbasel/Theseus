@@ -268,7 +268,7 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>A session that died as it resumed was opened again under another id.</summary>
-    public void SessionReplaced(string previous, string next) => CarriedAnswers.Replaced(previous, next);
+    public void SessionReplaced(string key, string previous, string next) => CarriedAnswers.Replaced(key, previous, next);
 
     /// <summary>
     /// Asks the owner whether to allow a start request, given its title and question: true allows, false refuses, null
@@ -740,6 +740,7 @@ public sealed partial class ShellViewModel
             (card.LifecycleSinceUtc, card.LastExitedUtc, card.LastStartedUtc) = (state.Since, state.LastExitedUtc, state.LastStartedUtc);
             card.WaitsHeld = new HeldCard(reasons).HoldsWaitsOf(card.Workstream);
             StartRefusals.Recheck(card.Key, card.WaitsHeld || ProjectClosures.Holds(reasons, card.Workstream), live);
+            CarriedAnswers.Recheck(card.Workstream, live);
             card.IsInLastStage = lastStage is not null && string.Equals(card.Column, lastStage, StringComparison.OrdinalIgnoreCase);
             card.StopReason = CardStopReasons.For(card, reasons.ProjectRunStates, ProjectTitle, reasons.CardsStoppedByOwner,
                 Chains?.AllLinks ?? [], key => Board.Card(key)?.Title ?? key);
@@ -1295,7 +1296,7 @@ public sealed partial class ShellViewModel
 
             // What its last session was still to be told is given with this start instead: neither lost nor told twice.
             string? previousSession = workstream.LastSessionId;
-            string? tookTell = CardStarts.IsStarting(workstream.Key) ? null : Tells.TakeForStart(workstream.LastSessionId, _clock.UtcNow);
+            string? tookTell = CardStarts.IsStarting(workstream.Key) ? null : CarriedAnswers.Take(workstream);
 
             if (tookTell is { } waitingTell)
             {
@@ -1317,7 +1318,7 @@ public sealed partial class ShellViewModel
                     : null;
 
                 LaunchOutcome opened = _launcher.Open(workstream, inputs, planPath, startMode, RunReason.Owner, chosenOnTheCard);
-                string? unsaved = opened.SessionId is { } session ? new ResumePoint(_plans).Remember(workstream.Key, session) : null;
+                string? unsaved = opened.SessionId is { } session && session != previousSession ? new ResumePoint(_plans).Remember(workstream.Key, session) : null;
 
                 return opened with { Note = trusted is null ? unsaved : $"{trusted} {unsaved}".TrimEnd() };
             }, inputs.RunMode == RunMode.Headless));
@@ -1384,8 +1385,6 @@ public sealed partial class ShellViewModel
 
         CarriedAnswers.Launched(start, sessionId);
         _stores.StopRequests.StartedAgain(workstream.Key, sessionId, _closed.IsFinished, _clock.UtcNow);
-        Board.RememberSession(workstream.Key, sessionId);
-        _notYetRegistered[sessionId] = _clock.UtcNow;
         _verifierStartFailures.Remove(workstream.Key);
         RunCommands.Started(workstream.Key);
         StartRefusals.Forget(workstream.Key);

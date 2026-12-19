@@ -190,6 +190,18 @@ public class CorruptThenSaveTests
     }
 
     [Test]
+    public void TheAnswersOnTheirWay_AreNotSavedOver()
+    {
+        string path = Corrupt("carried-answers.json");
+        CarriedAnswerStore store = new(path, _health);
+
+        store.Keep("card", new CarriedAnswer("Card", "Yes.", "session", Nine));
+
+        AssertKept(path);
+        Assert.That(store.Of("card")?.Text, Is.EqualTo("Yes."), "it is still kept while Theseus runs");
+    }
+
+    [Test]
     public void TheReportsOpened_AreNotSavedOver()
     {
         string path = Corrupt("reports-opened.json");

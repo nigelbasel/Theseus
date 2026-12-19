@@ -270,7 +270,6 @@ public sealed partial class ShellViewModel
             Warn($"{workstream.Title}: {unsaved}");
         }
 
-        _notYetRegistered[sessionId] = _clock.UtcNow;
         RunCommands.Started(workstream.Key);
         StartRefusals.StartedAfresh(workstream);
         CarriedAnswers.StartedOtherwise(workstream, sessionId);

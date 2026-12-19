@@ -1,5 +1,6 @@
 using Theseus.Model.Domain;
 using System.IO;
+using Theseus.App.Services;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Links;
 using Theseus.Model.Method;
@@ -48,6 +49,7 @@ public sealed class ShellStores
         Reported = new ReportedAcceptanceStore(files.Claim("reported-acceptances.json"), health);
         PieceIds = new PieceIdBook(files.Claim("piece-ids.json"), health: health);
         LeftPaused = new LeftPaused(files.Claim("left-paused.json"), health);
+        CarriedAnswers = new CarriedAnswerStore(files.Claim("carried-answers.json"), health);
         WorkflowActivity = new WorkflowActivityReader(folders.ClaudeProjects);
         WorkflowRuns = new WorkflowRunReader(folders.ClaudeProjects);
 
@@ -108,11 +110,18 @@ public sealed class ShellStores
     /// <summary>Cards left paused, so a later look can tell.</summary>
     public LeftPaused LeftPaused { get; }
 
+    /// <summary>What each card's last start carried to its session.</summary>
+    public CarriedAnswerStore CarriedAnswers { get; }
+
     /// <summary>The workflow activity of each session.</summary>
     public WorkflowActivityReader WorkflowActivity { get; }
 
     /// <summary>Each session's workflow runs.</summary>
     public WorkflowRunReader WorkflowRuns { get; }
+
+    /// <summary>When a session last wrote to its transcript, or null when it has none.</summary>
+    public DateTimeOffset? LastWrote(string sessionId) =>
+        TranscriptLocator.Find(sessionId, _folders.ClaudeProjects) is { } transcript ? File.GetLastWriteTimeUtc(transcript) : null;
 
     internal void HoldoutListWasDamaged() => _health.Report(new StoreProblem(_holdoutList, StoreProblemKind.EntriesLost,
         "The list of holdout folders was damaged, so Theseus made it again. A folder added by hand may be missing, and then the guard no longer protects it. "

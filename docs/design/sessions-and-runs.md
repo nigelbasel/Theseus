@@ -269,8 +269,15 @@ classDiagram
         +Launched(start, session)
         +Refused(start)
         +Lost(card, isCertain)
+        +Take(card)
         +StartedOtherwise(card, session)
-        +Replaced(previous, next)
+        +Replaced(card, previous, next)
+        +Recheck(card, isLive)
+    }
+    class CarriedAnswerStore {
+        +Keep(card, CarriedAnswer)
+        +Forget(card)
+        +IsInherited(card) bool
     }
     class StartRefusals {
         +AskedBy(workstream, session's card)
@@ -310,6 +317,7 @@ classDiagram
     HeadlessStarts ..> LostStart : through the shell's StartLost
     LostStart --> StartRefusals
     LostStart ..> CarriedAnswers : what the start took waits again
+    CarriedAnswers --> CarriedAnswerStore
     LaunchPipeServer ..> ShimProtocol
     LauncherPipeClient ..> ShimProtocol
     ShimProtocol --> ShimMessageKind
@@ -1217,8 +1225,16 @@ never. When the launcher opens a session that died as it resumed again under a n
 (`SessionReplaced`). What comes for a card that is still opening is not taken by a second start of it, and follows it to
 the session it opens.
 
-Who asked, and what the start carried, are kept in memory: when Theseus closes between a start and its failure, nobody is
-told, the answer does not wait again, and the card shows an ordinary ended run.
+What a start carries is kept on disk (`CarriedAnswerStore`, `carried-answers.json`) from before it is taken until its session
+has run for two minutes, so a restart of Theseus loses none of it. After a restart nothing says how such a start ended, so
+once two minutes have passed it waits again, unless the session is running or wrote to its transcript later than that. A start
+made sooner takes it at once.
+
+When the session opened in place of one that died comes to nothing too, and wrote no transcript, the card goes back to the
+one before it, so the next start resumes that conversation.
+
+Who asked is kept in memory: when Theseus closes between a start and its failure, nobody is told, and the card shows an
+ordinary ended run.
 
 ### A resume dies at once
 

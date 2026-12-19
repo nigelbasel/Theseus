@@ -385,7 +385,7 @@ public sealed class LostStartTests
         Pump();
         Shell.Board.ShowArchived = false;
 
-        Assert.That((OnBoard.Workstream.LastSessionId, Waiting()), Is.EqualTo((Minted, Answer)));
+        Assert.That((OnBoard.Workstream.LastSessionId, Waiting()), Is.EqualTo((opened, Answer)));
     }
 
     [Test]
@@ -419,9 +419,10 @@ public sealed class LostStartTests
     {
         StartsWithAnAnswer();
         string ticket = Launched();
+        string died = OnBoard.Workstream.LastSessionId!;
         _sink.ShimConnected(ticket, 1);
         Opens();
-        _sink.Reminted(ticket, new RemintedPayload(OnBoard.Workstream.LastSessionId!, Minted, "Resume exited 1."));
+        _sink.Reminted(ticket, new RemintedPayload(died, Minted, "Resume exited 1."));
         Pump();
         _fixture.Clock.UtcNow += TimeSpan.FromMinutes(isFailure ? 0 : 30);
 
@@ -435,8 +436,43 @@ public sealed class LostStartTests
             Closes(ticket);
         }
 
-        Assert.That((OnBoard.Workstream.LastSessionId, Waiting()), Is.EqualTo((Minted, Answer)));
         Assert.That(OnBoard.Run.StartFailure, Is.Not.Null);
+        Shell.Refresh();
+        Assert.That((OnBoard.Workstream.LastSessionId, Waiting()), Is.EqualTo((died, Answer)), "its next start resumes the conversation");
+    }
+
+    [Test]
+    public void ASessionReplacedBeforeItsStartIsHeardOf_StaysReplaced()
+    {
+        TaskCompletionSource<Func<LaunchOutcome>> opening = new();
+        Shell.CardStarts.OffThread = async open => (await opening.Task)();
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        StartsWithAnAnswer();
+        Shell.Board.RememberSession(Card, Minted);
+        Shell.SessionReplaced(Card, Session, Minted);
+        WritesATranscript(Minted);
+
+        opening.SetResult(() => new LaunchOutcome(Session, null, null));
+        Pump();
+
+        Assert.That(OnBoard.Workstream.LastSessionId, Is.EqualTo(Minted));
+        Shell.StartLost(Card, "Claude Code ended with error 1");
+        Assert.That(Waiting(), Is.EqualTo(Answer));
+    }
+
+    [Test]
+    public void ASessionOpenedAgain_ThatWroteATranscript_StaysItsCards_WhenItEnds()
+    {
+        StartsWithAnAnswer();
+        string ticket = Launched();
+        _sink.Reminted(ticket, new RemintedPayload(OnBoard.Workstream.LastSessionId!, Minted, "Resume exited 1."));
+        WritesATranscript(Minted);
+
+        _sink.Exited(ticket, new ExitedPayload(Minted, 1, 9000));
+        Pump();
+        Shell.Refresh();
+
+        Assert.That((OnBoard.Workstream.LastSessionId, Waiting()), Is.EqualTo((Minted, Answer)));
     }
 
     [Test]
@@ -464,6 +500,12 @@ public sealed class LostStartTests
         LeaveAnAnswer();
         Shell.Board.RememberSession(Card, Session);
         Shell.StartCardCommand.Execute(OnBoard);
+    }
+
+    private void WritesATranscript(string session)
+    {
+        string project = Directory.CreateDirectory(Path.Combine(_fixture.Folders.ClaudeProjects, "p")).FullName;
+        File.WriteAllText(Path.Combine(project, $"{session}.jsonl"), "{}");
     }
 
     private void LeaveAnAnswer() =>
