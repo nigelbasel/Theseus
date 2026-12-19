@@ -93,7 +93,7 @@ public class TickDeliveredCriteriaTests
         Assert.That(ticks.AlreadyTicked, Is.Empty);
         Assert.That(ticks.Changed.Select(each => each.ToString()), Is.EqualTo(new[]
         {
-            "1.1.1 (\"One.\") was reworded or removed",
+            "1.1.1 (\"One.\") is not there any more as it was worded",
             "1.1.2 (\"Two.\") is now 1.1.1",
         }));
         Assert.That(ProjectFileReader.Read("p", _text).File!.Objectives[0].Criteria.Select(each => each.IsTicked), Is.EqualTo(new[] { false, true }));
@@ -119,7 +119,44 @@ public class TickDeliveredCriteriaTests
             Filed("Delivers: 1.1.1"));
 
         Assert.That(ticks.Ticked, Is.EqualTo(new[] { new DeliveredCriterion("1.1", 1) }));
-        Assert.That(ticks.Changed.Single().ToString(), Is.EqualTo("1.1.2 was not named when the report was filed"));
+        Assert.That(ticks.Changed.Single().ToString(), Is.EqualTo("1.1.2 was not among the criteria the report was filed with"));
+    }
+
+    [Test]
+    public void AnotherObjectiveTakingTheNumber_WithTheSameWordsAtTheSamePlace_IsNotTicked()
+    {
+        const string merged = "- [ ] Merged to main.\n\n";
+        _text = TestProjectsFolder.ProjectText("P", body: "## Phase 1: Easy\n\n### Objective 1.1: Sell\n" + merged + Table
+            + "\n### Objective 1.2: Post\n" + merged + Table);
+        IReadOnlyList<ReportedCriterion> filed = Filed("Delivers: 1.1.1");
+        Write("p", plan => plan.Reshape(new MoveObjective("1.2", "Post", 1, MoveObjective.First), new DateOnly(2026, 12, 5)).OrRefuse());
+
+        DeliveredTicks ticks = new TickDeliveredCriteria(Write).Accepted("p", "REPORT.md", "Delivers: 1.1.1", new DateOnly(2026, 12, 6), filed);
+
+        Assert.That(ticks.Ticked, Is.Empty, _text);
+        Assert.That(ticks.Changed.Single().ToString(), Is.EqualTo("1.1.1 (\"Merged to main.\") is now 1.2.1"));
+    }
+
+    [Test]
+    public void ARenamedObjective_IsTheSameObjective()
+    {
+        IReadOnlyList<ReportedCriterion> filed = Filed("Delivers: 1.1.1");
+        _text = _text.Replace("Objective 1.1: Plan", "Objective 1.1: Planning", StringComparison.Ordinal);
+
+        DeliveredTicks ticks = new TickDeliveredCriteria(Write).Accepted("p", "REPORT.md", "Delivers: 1.1.1", new DateOnly(2026, 12, 6), filed);
+
+        Assert.That(ticks.Ticked, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void ACriterionThatMoved_AndIsTickedWhereItIsNow_IsCalledTickedAlready()
+    {
+        IReadOnlyList<ReportedCriterion> filed = Filed("Delivers: 1.1.3");
+        Write("p", plan => plan.Reshape(new RemoveCriterion("1.1", 0, "One."), new DateOnly(2026, 12, 5)).OrRefuse());
+
+        DeliveredTicks ticks = new TickDeliveredCriteria(Write).Accepted("p", "REPORT.md", "Delivers: 1.1.3", new DateOnly(2026, 12, 6), filed);
+
+        Assert.That((ticks.Changed.Count, ticks.AlreadyTicked.Count), Is.EqualTo((0, 1)));
     }
 
     [Test]

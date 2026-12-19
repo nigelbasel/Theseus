@@ -60,15 +60,24 @@ public sealed class TickDeliveredCriteria
 
             foreach (DeliveredCriterion criterion in named)
             {
+                Criterion? At(DeliveredCriterion place) => current.Objectives.FirstOrDefault(objective => objective.Number == place.Objective)?
+                    .Criteria.ElementAtOrDefault(place.Place - 1);
+
                 if (asReported.ChangeOf(criterion) is { } change)
                 {
-                    changed.Add(change);
+                    if (change.Now is { } moved && At(moved)?.IsMet == true)
+                    {
+                        already.Add(criterion);
+                    }
+                    else
+                    {
+                        changed.Add(change);
+                    }
 
                     continue;
                 }
 
-                Criterion? found = current.Objectives.FirstOrDefault(objective => objective.Number == criterion.Objective)?
-                    .Criteria.ElementAtOrDefault(criterion.Place - 1);
+                Criterion? found = At(criterion);
 
                 if (found is null)
                 {

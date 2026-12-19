@@ -57,7 +57,9 @@ In a project you are asked only at two gates: a step's spec, and an objective's 
 to report. A report between an objective's steps is accepted by Theseus once that step's review and tests agree, and its
 window says so instead of offering Accept. Accepting a report ticks the criteria its **Delivers** line names,
 such as `Delivers: 4.15.1, 4.15.2`, and marks the objective Done once every one of its criteria is ticked. When the
-line names no criterion, the window says so before you accept, and the board says so after.
+line names no criterion, the window says so before you accept, and the board says so after. Both also name any criterion
+that is not as it was when the report was filed, because the plan changed meanwhile: it is not ticked, so tick it by hand
+where it is now if the report did meet it.
 
 ## What a session can do
 

@@ -746,7 +746,8 @@ without the owner**, every choice it made on its own with the option it passed o
 
 A report is a claim until it is accepted. When it is, Theseus ticks exactly the criteria its Delivers line names, each
 with the report as its evidence, and marks the objective Done once every one of its criteria is ticked. A number the
-file does not have is reported, never guessed at.
+file does not have is reported, never guessed at. If the plan changed after the report was filed, a criterion that moved
+or was reworded is shown to you, before you accept and after, instead of being ticked.
 
 ```mermaid
 flowchart TB

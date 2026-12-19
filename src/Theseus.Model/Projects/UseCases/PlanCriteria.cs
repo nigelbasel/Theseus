@@ -10,7 +10,7 @@ public sealed class PlanCriteria
     {
         ArgumentNullException.ThrowIfNull(project);
 
-        All = [.. project.Objectives.SelectMany(each => each.Criteria.Select((criterion, at) => new ReportedCriterion(each.Number, at + 1, criterion.Text)))];
+        All = [.. project.Objectives.SelectMany(each => each.Criteria.Select((criterion, at) => new ReportedCriterion(each.Number, at + 1, criterion.Text, each.Title)))];
     }
 
     /// <summary>Those of a project as it was read.</summary>
@@ -18,7 +18,7 @@ public sealed class PlanCriteria
     {
         ArgumentNullException.ThrowIfNull(plan);
 
-        All = [.. plan.Objectives.SelectMany(each => each.Criteria.Select((criterion, at) => new ReportedCriterion(each.Number, at + 1, criterion.Text)))];
+        All = [.. plan.Objectives.SelectMany(each => each.Criteria.Select((criterion, at) => new ReportedCriterion(each.Number, at + 1, criterion.Text, each.Title)))];
     }
 
     /// <summary>In the plan's order.</summary>

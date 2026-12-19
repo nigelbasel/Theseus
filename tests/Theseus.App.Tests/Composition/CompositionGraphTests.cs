@@ -135,6 +135,16 @@ public sealed class CompositionGraphTests
     }
 
     [Test]
+    public async Task AReportFiled_CanTellHowItsCriteriaRead()
+    {
+        StartupState startup = StartupOver(_root);
+        await using ServiceProvider provider = new TheseusComposition(startup).Services().BuildServiceProvider();
+        new ServerModule(startup, new TimeModule(startup, new ProjectsModule(startup))).WireHandler(provider);
+
+        Assert.That(provider.GetRequiredService<Theseus.Model.Mcp.McpHandler>().CriteriaNamedIn, Is.Not.Null);
+    }
+
+    [Test]
     public async Task TheTimeWindowsRecords_AreReadOffTheWindowsThread()
     {
         StartupState startup = StartupOver(_root);

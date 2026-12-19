@@ -1872,8 +1872,8 @@ number the plan does not have is reported, never guessed, and a line that cannot
 
 A number can come to mean another criterion when the plan is reshaped. `report_back` therefore keeps how each named
 criterion read when the report was filed (`CriteriaNamed`, `LinkReport.Delivered`) and reads them back to the session. On
-acceptance `CriteriaAsReported` compares that wording with the plan: a criterion that moved, was reworded, or was added to
-the document after filing is not ticked. The Report window says so before Accept, and the notice says so after, with the
+acceptance `CriteriaAsReported` compares that wording with the plan: its objective's title tells it from a criterion worded the
+same elsewhere. A criterion that moved, was reworded, or was added to the document after filing is not ticked. The Report window says so before Accept, and the notice says so after, with the
 number the wording has now. A report filed without its wording goes by number, and the notice says that too. The
 objective is Done once every criterion is ticked.
 

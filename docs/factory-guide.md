@@ -798,8 +798,8 @@ tests agree. An objective's finished report is the owner's to accept, on the boa
 criteria its `Delivers:` line names, each with the report as its evidence, and marks the objective Done once every one
 of its criteria is ticked. A criterion already ticked keeps its own evidence, and a number the file does not have is
 reported, never guessed at. Theseus keeps each criterion's wording as the report is filed: if the plan is reshaped before
-the report is accepted, a criterion that moved or was reworded is shown to the owner instead of ticked. Without Theseus, the owner reads the report and ticks the criteria by hand, with the report
-as their evidence.
+the report is accepted, a criterion that moved or was reworded is shown to the owner instead of ticked. Without Theseus, the owner
+reads the report and ticks the criteria by hand, with the report as their evidence.
 
 ```mermaid
 flowchart TB

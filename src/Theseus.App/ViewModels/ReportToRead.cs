@@ -14,8 +14,8 @@ public sealed record ReportToRead(string LinkId, string CardTitle, string Docume
     /// <summary>Whether accepting it ticks the criteria its <c>Delivers:</c> line names: an objective's finished report.</summary>
     public bool TicksCriteria { get; init; }
 
-    /// <summary>The criteria it names that the plan has moved or changed since it was filed, each as the user reads it.</summary>
-    public IReadOnlyList<string> ChangedCriteria { get; init; } = [];
+    /// <summary>What to tell the user before Accept of the criteria the report's text names, or null for nothing; runs on any thread.</summary>
+    public Func<string, string?>? CriteriaWarning { get; init; }
 
     /// <summary>Whether Accept and Send back are offered.</summary>
     public bool IsDecidedHere => Gate is null;

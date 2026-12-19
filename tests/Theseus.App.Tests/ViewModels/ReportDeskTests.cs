@@ -257,24 +257,27 @@ public class ReportDeskTests
 
         Desk().Confirmed(link);
 
+        Assert.That(_delivered.Single().Text, Does.Contain("these were left for the user to tick, and are not yours to do again: 1.1.1"));
         Assert.That(_plan, Does.Contain("- [ ] One."));
-        Assert.That(_notices.Single(), Does.Contain("Not ticked, since the plan changed after the report was filed: 1.1.1 (\"What it used to say.\") was reworded or removed."));
+        Assert.That(_notices.Single(), Does.Contain("Not ticked, since they are not as they were when the report was filed: 1.1.1 (\"What it used to say.\") is not there any more as it was worded."));
     }
 
-    [Test]
-    public void AReportWhoseCriterionNowReadsOtherwise_SaysSoInItsWindow_BeforeAccept()
+    [TestCase(true, "Accepting this report does not tick, since they are not as they were when it was filed: 1.1.1", TestName = "BeforeAccept_TheWindowNamesWhatWillNotBeTicked")]
+    [TestCase(false, "ticks them by number alone", TestName = "BeforeAccept_TheWindowSaysTheReportGoesByNumber")]
+    public async Task TheWindowWarns(bool isKept, string warning)
     {
-        Link link = Naming("Delivers: 1.1.1", "What it used to say.") with { SatisfiedUtc = null, SatisfiedBy = null };
+        Link link = (isKept ? Naming("Delivers: 1.1.1", "What it used to say.") : AcceptedWith("Delivers: 1.1.1")) with { SatisfiedUtc = null, SatisfiedBy = null };
         _links = [link, Report("second") with { SatisfiedUtc = Nine }];
         ReportDesk desk = Desk();
         ReportWindowViewModel? window = null;
         desk.Show = shown => window = shown;
 
         desk.Open(link.Id);
+        await window!.LoadAsync(File.ReadAllText);
 
-        Assert.That(window!.Report.IsDecidedHere, Is.True, window.Report.Gate);
-        Assert.That(window.HasChangedCriteria, Is.True);
-        Assert.That(window.ChangedCriteria, Does.Contain("accepting it does not tick: 1.1.1"));
+        Assert.That(window.Report.IsDecidedHere, Is.True, window.Report.Gate);
+        Assert.That(window.HasCriteriaWarning, Is.True);
+        Assert.That(window.CriteriaWarning, Does.Contain(warning));
     }
 
     [TestCase(true, false, TestName = "AReportFiledWithItsWording_IsTickedWithoutAWarning")]
@@ -293,7 +296,7 @@ public class ReportDeskTests
     {
         Link link = AcceptedWith(report);
 
-        return link with { LatestReport = link.LatestReport! with { Delivered = [new ReportedCriterion("1.1", 1, text)] } };
+        return link with { LatestReport = link.LatestReport! with { Delivered = [new ReportedCriterion("1.1", 1, text, "Plan")] } };
     }
 
     [Test]

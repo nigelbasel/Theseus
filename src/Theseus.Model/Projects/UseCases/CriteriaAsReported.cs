@@ -7,28 +7,41 @@ namespace Theseus.Model.Projects.UseCases;
 /// <param name="plan">Every criterion of the plan as it is.</param>
 public sealed class CriteriaAsReported(IReadOnlyList<ReportedCriterion>? reported, IReadOnlyList<ReportedCriterion> plan)
 {
-    /// <summary>Every criterion filed whose number now means another, or none.</summary>
-    public IReadOnlyList<ChangedCriterion> Changed =>
-        [.. (reported ?? []).Select(each => ChangeOf(new DeliveredCriterion(each.Objective, each.Place))).OfType<ChangedCriterion>()];
-
-    /// <summary>How a criterion the report names has changed, or null when it reads as it did or cannot be compared.</summary>
+    /// <summary>How a criterion the report names has changed, or null when it is the one it was or cannot be compared.</summary>
     public ChangedCriterion? ChangeOf(DeliveredCriterion named)
     {
         ArgumentNullException.ThrowIfNull(named);
 
-        string? was = TextAt(reported ?? [], named);
-        string? now = TextAt(plan, named);
-
-        if (reported is null || string.Equals(was, now, StringComparison.Ordinal))
+        if (reported is null)
         {
             return null;
         }
 
-        return new ChangedCriterion(named, was, plan.FirstOrDefault(each => was is not null && string.Equals(each.Text, was, StringComparison.Ordinal)) is { } moved
-            ? new DeliveredCriterion(moved.Objective, moved.Place)
-            : null);
+        ReportedCriterion? now = At(plan, named);
+
+        if (At(reported, named) is not { } was)
+        {
+            return now is null ? null : new ChangedCriterion(named, null, null);
+        }
+
+        return now is not null && SameWording(was, now) && SameObjective(was, now) ? null : new ChangedCriterion(named, was.Text, PlaceOf(was));
     }
 
-    private string? TextAt(IReadOnlyList<ReportedCriterion> criteria, DeliveredCriterion named) =>
-        criteria.FirstOrDefault(each => each.Objective == named.Objective && each.Place == named.Place)?.Text;
+    private static ReportedCriterion? At(IReadOnlyList<ReportedCriterion> criteria, DeliveredCriterion named) =>
+        criteria.FirstOrDefault(each => each.Objective == named.Objective && each.Place == named.Place);
+
+    private static bool SameWording(ReportedCriterion one, ReportedCriterion other) => string.Equals(one.Text, other.Text, StringComparison.Ordinal);
+
+    private static bool SameTitle(ReportedCriterion one, ReportedCriterion other) => string.Equals(one.Title, other.Title, StringComparison.Ordinal);
+
+    // An objective whose old title is nowhere in the plan was renamed, not moved.
+    private bool SameObjective(ReportedCriterion was, ReportedCriterion now) => SameTitle(was, now) || !plan.Any(each => SameTitle(was, each));
+
+    private DeliveredCriterion? PlaceOf(ReportedCriterion was)
+    {
+        List<ReportedCriterion> alike = [.. plan.Where(each => SameWording(was, each))];
+        List<ReportedCriterion> inItsObjective = [.. alike.Where(each => SameTitle(was, each))];
+
+        return (inItsObjective.Count > 0 ? inItsObjective : alike) is [{ } only] ? new DeliveredCriterion(only.Objective, only.Place) : null;
+    }
 }
