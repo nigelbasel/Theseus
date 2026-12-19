@@ -894,16 +894,18 @@ sequenceDiagram
 `ProjectClosing` does the same for Close and Archive, and Reopen resumes exactly the duties the close paused. Because
 the pause is by `theseus`, a session's `set_duty` cannot lift it.
 
-The stop reaches every member and holds every start but the owner's. Its own stop, and the project's run-state stop,
-cut short a session waiting on its user (`StopRouting` with `cutShortAWait`), since the answer it waits for may never
-come; a working session still ends its turn first. The stop records the member sessions it covers (`StillToAsk`), and on
-each refresh `ProjectShutdown.AskDue` hands back any of them that has registered since, such as one still opening when
-the stop was pressed, and the shell asks each once, in the background, unless a stop was already handed to the run the
-session is in (one handed to an earlier run of it does not count). Every launch passes `StartsHeldBack`, which refuses a card of a closed project, and of a stopped or stopping one unless the owner started it himself, with Start the
-project or one of his own gestures on the card; it is passed again once the card's worktrees are made; a session's start or resume of a live card is refused by the same rule in `BoardWorkstreamControl`, before any
-work is handed in. `ProjectUnstoppedCards` lists each card not yet stopped, with why and Stop now, from what the refresh
-already knows. A card a session makes to start at once in a stopped project is not started, and joins the run state
-(`ProjectRun.Join`), so Start the project starts it.
+The stop reaches every member and holds every start but the owner's. Its own stop, and the project's run-state stop, cut
+short a session waiting on its user (`StopRouting` with `cutShortAWait`), since the answer it waits for may never come;
+a working session still ends its turn first. The stop records the member sessions it covers (`StillToAsk`), and on each
+refresh `ProjectShutdown.AskDue` hands back any of them that has registered since, such as one still opening when the
+stop was pressed, and the shell asks each once, in the background, unless a stop was already handed to the run the
+session is in (one handed to an earlier run of it does not count). Every launch passes `StartsHeldBack`, which refuses a
+card of a closed project, and of a stopped or stopping one unless the owner started it himself, with Start the project
+or one of his own gestures on the card; it is passed again once the card's worktrees are made; a session's start or
+resume of a live card is refused by the same rule in `BoardWorkstreamControl`, before any work is handed in.
+`ProjectUnstoppedCards` lists each card not yet stopped, with why and Stop now, from what the refresh already knows. A
+card a session makes to start at once in a stopped project is not started, and joins the run state (`ProjectRun.Join`),
+so Start the project starts it.
 
 ### S11. Theseus restarts with duties due
 

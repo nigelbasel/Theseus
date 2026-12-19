@@ -945,11 +945,12 @@ there, in its scratch worktree, and `CheckTools` refuses a failing run that name
 tested, nor why it could not be run. What fails there too is a `BaseFailure` of the `TestsHalf`, left out of `Failed`, so the
 pass can settle; `StepCheckEnd` tells the project's lead of each such test the first time a pass of the step finds it.
 
-What a pass finds in work that has landed, and each test that fails on the base commit, reaches the lead only if it still
-holds on the primary as it now stands, since the commit checked may be days behind it. The briefs have the reviewer and
-the tester check each there before recording it, and `CheckTools` refuses one recorded without that commit
-(`PrimaryCommit`), or, for tests, why it could not be run there. What is fixed there is a `FixedSince` of its half, with the commit that fixed it: it counts for nothing
-and nobody is told of it. What was not checked there, such as a half recorded before the work landed, is told to the lead as not checked again.
+What a pass finds in work that has landed, and each test that fails on the base commit, reaches the lead only if it
+still holds on the primary as it now stands, since the commit checked may be days behind it. The briefs have the
+reviewer and the tester check each there before recording it, and `CheckTools` refuses one recorded without that commit
+(`PrimaryCommit`), or, for tests, why it could not be run there. What is fixed there is a `FixedSince` of its half, with
+the commit that fixed it: it counts for nothing and nobody is told of it. What was not checked there, such as a half
+recorded before the work landed, is told to the lead as not checked again.
 
 A step whose work is over never pauses its builder nor asks the owner about its checks. `FinishedSteps` says it is over when
 its branch has landed in the primary, or its latest report said done and no session was started and no work handed to it

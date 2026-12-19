@@ -169,7 +169,7 @@ public class CheckToolsTests
     }
 
     [TestCase("login", 1, "", "recorded as passed", TestName = "AScenarioFixedSince_IsRecordedAsPassed_NotInFixedSince")]
-    [TestCase("a scenario left out", 1, "B fails.", "failures names a test that counts", TestName = "AFailureThatCounts_IsNotHiddenByWhatIsFixedSince")]
+    [TestCase("a scenario left out", 1, "B fails.", "Leave the tests in those two out of failures", TestName = "AFailureThatCounts_IsNotHiddenByWhatIsFixedSince")]
     public void WhatIsFixedSince_NeverHidesAFailure(string fixedSince, int failed, string failures, string why)
     {
         JsonObject run = AFailingRun();
@@ -198,6 +198,15 @@ public class CheckToolsTests
         TestsHalf tests = new StepCheckRecords(_folder).Read().Passes.Single().Tests;
         Assert.That((tests.Failed, tests.IsRechecked), Is.EqualTo((1, false)));
         Assert.That(tests.Failures, Does.Contain("Not run on the primary as it now stands: it does not build"));
+    }
+
+    [Test]
+    public void APrimaryRunAndNotRun_IsRefused()
+    {
+        JsonObject run = AFailingRun("DocsDiagramsTests");
+        run["primary_not_run"] = "it does not build";
+
+        Assert.That(Call(CheckTools.RecordTests, "tests", run).Text, Does.Contain("not both"));
     }
 
     [TestCase(true)]

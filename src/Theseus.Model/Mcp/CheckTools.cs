@@ -188,8 +188,8 @@ public sealed class CheckTools
 
         if (failed > 0 && onBase.Count + fixedSince.Count == failed && Text(arguments, "failures") is { Length: > 0 })
         {
-            return "failures names a test that counts, but failed leaves none once failing_on_base and fixed_since are taken from it. Count every failing test in "
-                   + "failed, and put only failing tests in fixed_since: a hidden scenario that passes on the primary is recorded as passed, with that commit in its reason.";
+            return "failures is only for tests that count against the step, and none is left once failing_on_base and fixed_since are taken from failed. Leave the tests "
+                   + "in those two out of failures, and leave it empty when no other failed. If another did fail, count it in failed. Put only failing tests in fixed_since: a hidden scenario that passes on the primary is recorded as passed, with that commit in its reason.";
         }
 
         if (failed == 0 || (onBase.Count == 0 && Text(arguments, "base_not_run") is { Length: > 0 }))
@@ -224,7 +224,9 @@ public sealed class CheckTools
 
         if (Text(arguments, "primary_commit") is { Length: > 0 })
         {
-            return null;
+            return Text(arguments, "primary_not_run") is { Length: > 0 }
+                ? "Give primary_commit when what failed was run again on the primary, or primary_not_run when it could not be, not both."
+                : null;
         }
 
         if (fixedSince.Count > 0)

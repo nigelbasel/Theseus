@@ -29,8 +29,8 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
         .. ScenarioLines(),
         string.Empty,
         "When done, call record_tests once, with: the commit you tested (git rev-parse HEAD, before any base commit is checked out); tests run; every test "
-        + "that failed, counted in failed; those that pass on the base commit, in failures, by full name with their message; those that "
-        + "fail there too, in failing_on_base, by full name with their error; the base commit, when any failed; and for each hidden scenario only its name, pass or fail, and one line of "
+        + "that failed, counted in failed; those that count against the step, in failures, by full name with their message; those that "
+        + "fail on the base commit too, in failing_on_base, by full name with their error, and not in failures; the base commit, when any failed; and for each hidden scenario only its name, pass or fail, and one line of "
         + "reason. Then stop.",
     ]);
 
@@ -62,10 +62,10 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
         [
             $"- A test that fails on the base commit may have been put right since. Run each on the primary as it now stands: git fetch origin {BaseBranch}, then "
             + $"check origin/{BaseBranch} out in this folder the same way and build it. Give its commit in primary_commit. A test that passes there goes in fixed_since, with "
-            + "the commit that fixed it (git log), and not in failing_on_base.",
+            + "the commit that fixed it (git log), and not in failing_on_base or failures.",
             $"- If the commit you tested is already in origin/{BaseBranch} (git merge-base --is-ancestor), the step has landed: do the same with every failing test, and with "
             + "every hidden scenario that fails. A scenario that passes there has passed; say so in its reason, with that commit, and leave it out of fixed_since.",
-            $"- If origin/{BaseBranch} cannot be built or run, say why in primary_not_run.",
+            $"- If origin/{BaseBranch} cannot be built or run, say why in primary_not_run and give no primary_commit.",
         ];
 
     private IEnumerable<string> ScenarioLines() => ResultsFile.Length == 0
