@@ -137,7 +137,8 @@ public sealed class StepChecks
             facts = facts with { NoScratchBecause = await MakeScratch(step, code) };
         }
 
-        if (await _window.Run(() => _holdOf(builder)) is { } heldSince)
+        // With the archive shown its card is out of sight, not held, and dropping the pass here would leave nothing to ask for it again.
+        if (await _window.Run(() => CannotSeeCards() ? null : _holdOf(builder)) is { } heldSince)
         {
             _log.Did(builder, $"not started: {heldSince}");
             await RemoveScratch(builder);

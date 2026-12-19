@@ -1690,7 +1690,7 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>What the project view knows of a board card (1.1d AC 1): its session, marks, role and whether Start would start it.</summary>
-    private PieceCard PieceCardOf(WorkstreamCardViewModel card) =>
+    internal PieceCard PieceCardOf(WorkstreamCardViewModel card) =>
         new(card.Key, card.Title, card.ColorHex, card.Lifecycle, card.IsBlocked, card.Workstream.Role,
             StartSelection.IsEligible(card.Workstream, Sessions.Snapshot) && card.Run.State.CanStart)
         {
@@ -1705,7 +1705,7 @@ public sealed partial class ShellViewModel
             ChecksFor = card.Workstream.ChecksFor,
             ChecksHeld = CheckHolds.OwnerOf(card.Key), IsWorkOver = IsWorkOver(card.Key),
             IsPausedByChecks = card.Workstream.PausedBy == BoardCheckCards.Pauser, CommitsSinceChecked = CommitsSinceChecked(card.Key),
-            IsStarting = _launcher.InFlight.IsInFlight(card.Key),
+            IsStarting = IsStarting(card.Key),
             IsHeadless = Headless?.Holds(card.Key) == true,
             IsObsolete = IsObsolete(card),
             HandIn = HandInOf(card),

@@ -109,6 +109,14 @@ public class TestsCardFolderTests
     [Test]
     public void CardsWhoseTabsAreStillOpening_AreStarting_SoThePassGoesOn_AndTheCopyIsKept()
     {
+        CheckStepFacts step = _fixture.Shell.CheckStepOf(_fixture.Shell.Board.Card("step")!.Workstream)!;
+
+        foreach (WorkstreamRole role in new[] { WorkstreamRole.Reviewer, WorkstreamRole.Tester })
+        {
+            string key = _fixture.Shell.CheckCards.CardFor(step with { Worktree = _worktree, Scratch = _scratch.FolderOf("step") }, role, [], "Last pass.");
+            _fixture.Shell.RunInTabCommand.Execute(_fixture.Shell.Board.Card(key));
+        }
+
         TaskCompletionSource opening = new TaskCompletionSource();
         _fixture.Shell.CardStarts.OffThread = async open =>
         {
@@ -119,9 +127,11 @@ public class TestsCardFolderTests
 
         Checks().Asked("step", onlyIfNeverChecked: false).Wait();
 
+        Assert.That(_fixture.Runs, Is.Empty, "no tab has opened yet");
         Assert.That(_log.Failures, Is.Empty);
         Assert.That(_fixture.Shell.CheckRecords.Of(Records).Read().StalledBecause, Is.Null);
         Assert.That(_scratch.Exists("step"), Is.True);
+        Assert.That(_fixture.Shell.PieceCardOf(_fixture.Shell.Board.Card(Card(WorkstreamRole.Tester).Key)!).IsStarting, Is.True, "nor does its box say it is not running");
 
         opening.SetResult();
 

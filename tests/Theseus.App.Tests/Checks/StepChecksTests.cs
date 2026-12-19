@@ -217,6 +217,18 @@ public class StepChecksTests
         Assert.That(_scratch.Removed, Is.EqualTo(new[] { "builder" }));
     }
 
+    [Test]
+    public void TheArchiveOpenedWhileItsCopyIsMade_LosesNoPass_ThoughItsCardIsOutOfSight()
+    {
+        WindowOnlyCards cards = new WindowOnlyCards(_window);
+        StepChecks checks = Checks(cards, hold: () => _scratch.Made.Count > 0 ? "builder is not on the board." : null);
+        checks.IsArchiveShown = () => _scratch.Made.Count > 0;
+
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+
+        Assert.That(cards.Started, Is.EqualTo(new[] { "review", "tests" }));
+    }
+
     [TestCase(false, 1)]
     [TestCase(true, 0)]
     public void APassResumed_HasItsCopyMadeAfresh_SinceItMayBeAtAnotherCommit_UnlessItsTestsStillRun(bool isTesting, int made)
