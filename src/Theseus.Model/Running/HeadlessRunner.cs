@@ -33,7 +33,7 @@ public sealed class HeadlessRunner
 
     // Cards between leaving the queue (or ending a run that is resumed for its handoff) and their process starting: a
     // stop or an Open in a tab in that window cancels the start instead of being lost.
-    private readonly HashSet<string> _starting = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, bool> _startingIsHandoff = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _cancelled = new(StringComparer.OrdinalIgnoreCase);
     private readonly HeadlessQueue _queue;
 
@@ -90,6 +90,9 @@ public sealed class HeadlessRunner
 
     /// <summary>Told a queued card's key and why it could not start when its turn came.</summary>
     public Action<string, string>? Refused { get; set; }
+
+    /// <summary>Told the key of a card whose run was stopped or opened in a tab before its process began, on the thread that did it, before that returns.</summary>
+    public Action<string>? NeverBegan { get; set; }
 
     /// <summary>Reads a card's repositories' HEAD commits, before and after a run, to see whether it committed.</summary>
     public Func<IEnumerable<string>, IReadOnlyDictionary<string, string>> Heads { get; set; } = RunProgress.Heads;
@@ -157,7 +160,7 @@ public sealed class HeadlessRunner
             }
             else
             {
-                _starting.Add(key);
+                _startingIsHandoff[key] = false;
             }
         }
 
@@ -221,31 +224,28 @@ public sealed class HeadlessRunner
     {
         lock (_gate)
         {
-            if (_waiting.Remove(workstream))
+            if (!HasYetToBegin(workstream))
             {
-                _queue.Leave(workstream);
-                Raise();
+                if (!_active.TryGetValue(workstream, out Active? active))
+                {
+                    return false;
+                }
 
+                lock (active)
+                {
+                    return active.Run.AskToStop();
+                }
+            }
+
+            if (!Cancel(workstream))
+            {
                 return true;
-            }
-
-            if (_starting.Contains(workstream))
-            {
-                _cancelled.Add(workstream);
-
-                return true;
-            }
-
-            if (!_active.TryGetValue(workstream, out Active? active))
-            {
-                return false;
-            }
-
-            lock (active)
-            {
-                return active.Run.AskToStop();
             }
         }
+
+        NeverBegan?.Invoke(workstream);
+
+        return true;
     }
 
     /// <summary>Ends a card's run at once for Open in a tab, and completes when its process has exited.</summary>
@@ -253,34 +253,47 @@ public sealed class HeadlessRunner
     {
         lock (_gate)
         {
-            if (_waiting.Remove(workstream))
+            if (!HasYetToBegin(workstream))
             {
-                _queue.Leave(workstream);
-                Raise();
+                if (!_active.TryGetValue(workstream, out Active? active))
+                {
+                    return Task.CompletedTask;
+                }
 
+                lock (active)
+                {
+                    active.Run.Interrupt(RunOutcome.Interrupted, _clock.UtcNow);
+                    active.OwnerTookOver = true;
+                }
+
+                return active.Exited.Task;
+            }
+
+            if (!Cancel(workstream))
+            {
                 return Task.CompletedTask;
             }
-
-            if (_starting.Contains(workstream))
-            {
-                _cancelled.Add(workstream);
-
-                return Task.CompletedTask;
-            }
-
-            if (!_active.TryGetValue(workstream, out Active? active))
-            {
-                return Task.CompletedTask;
-            }
-
-            lock (active)
-            {
-                active.Run.Interrupt(RunOutcome.Interrupted, _clock.UtcNow);
-                active.OwnerTookOver = true;
-            }
-
-            return active.Exited.Task;
         }
+
+        NeverBegan?.Invoke(workstream);
+
+        return Task.CompletedTask;
+    }
+
+    private bool HasYetToBegin(string workstream) => _waiting.ContainsKey(workstream) || _startingIsHandoff.ContainsKey(workstream);
+
+    // Whether the card's work never began: a run resumed only to write its handoff has already done some.
+    private bool Cancel(string workstream)
+    {
+        if (_waiting.Remove(workstream))
+        {
+            _queue.Leave(workstream);
+            Raise();
+
+            return true;
+        }
+
+        return _cancelled.Add(workstream) && !_startingIsHandoff[workstream];
     }
 
     /// <summary>Told every Theseus tool call, so a run that writes a record counts as making progress.</summary>
@@ -382,7 +395,7 @@ public sealed class HeadlessRunner
 
         lock (_gate)
         {
-            _starting.Add(key);
+            _startingIsHandoff[key] = isHandoffRun;
         }
 
         Active? active;
@@ -410,7 +423,7 @@ public sealed class HeadlessRunner
 
         lock (_gate)
         {
-            _starting.Remove(key);
+            _startingIsHandoff.Remove(key);
             cancelled = _cancelled.Remove(key);
 
             if (active is not null && !cancelled)
@@ -575,7 +588,7 @@ public sealed class HeadlessRunner
 
                 if (handoff)
                 {
-                    _starting.Add(key);
+                    _startingIsHandoff[key] = true;
                 }
             }
 
@@ -593,7 +606,7 @@ public sealed class HeadlessRunner
             lock (_gate)
             {
                 _active.Remove(key);
-                _starting.Remove(key);
+                _startingIsHandoff.Remove(key);
             }
 
             handoff = false;
@@ -652,7 +665,7 @@ public sealed class HeadlessRunner
             {
                 if (_waiting.Remove(next, out submission))
                 {
-                    _starting.Add(next);
+                    _startingIsHandoff[next] = false;
                 }
             }
 

@@ -7,8 +7,9 @@ namespace Theseus.App.Services;
 /// was answered, so each report is passed on to the window's.
 /// </summary>
 /// <param name="lost">Says that a card's start opened no session, and why.</param>
+/// <param name="ended">Told a run whose start did not fail, once it ended.</param>
 /// <param name="post">Runs work on the window's thread.</param>
-public sealed class HeadlessStarts(Action<string, string> lost, Action<Action> post)
+public sealed class HeadlessStarts(Action<string, string> lost, Action<RunRecord> ended, Action<Action> post)
 {
     /// <summary>The runner would not run a card it had taken.</summary>
     public void Refused(string key, string why) => post(() => lost(key, why));
@@ -19,6 +20,10 @@ public sealed class HeadlessStarts(Action<string, string> lost, Action<Action> p
         if (run.WhyNotStarted is { } why)
         {
             post(() => lost(run.Workstream, why));
+        }
+        else
+        {
+            post(() => ended(run));
         }
     }
 }

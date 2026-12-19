@@ -270,8 +270,25 @@ public class HeadlessRunnerTests
     {
         _runner.Submit(Submission("a"));
         _runner.Submit(Submission("b"));
+        List<string> neverBegan = [];
+        _runner.NeverBegan = neverBegan.Add;
 
         Assert.That(_runner.AskToStop("b"), Is.True);
+        Assert.That(_runner.Queued, Is.EqualTo(0));
+        Assert.That(neverBegan, Is.EqualTo(new[] { "b" }));
+    }
+
+    [Test]
+    public void OpeningAQueuedCardInATab_SaysItNeverBegan_BeforeTheTabOpens()
+    {
+        _runner.Submit(Submission("a"));
+        _runner.Submit(Submission("b"));
+        List<string> neverBegan = [];
+        _runner.NeverBegan = neverBegan.Add;
+
+        Assert.That(_runner.InterruptAsync("b").IsCompleted, Is.True);
+
+        Assert.That(neverBegan, Is.EqualTo(new[] { "b" }));
         Assert.That(_runner.Queued, Is.EqualTo(0));
     }
 
@@ -361,6 +378,8 @@ public class HeadlessRunnerTests
         _runner.Submit(Submission("a"));
         _runner.Submit(Submission("b"));
         bool stopped = false;
+        List<string> neverBegan = [];
+        _runner.NeverBegan = neverBegan.Add;
         _runner.Heads = folders =>
         {
             // Prepare reads the repositories' HEADs before the process starts: the stop lands then.
@@ -377,6 +396,7 @@ public class HeadlessRunnerTests
         Assert.That(stopped, Is.True);
         Assert.That(_processes, Has.Count.EqualTo(1));
         Assert.That((_runner.Running, _runner.Queued), Is.EqualTo((0, 0)));
+        Assert.That(neverBegan, Is.EqualTo(new[] { "b" }));
     }
 
     [Test]
@@ -398,6 +418,29 @@ public class HeadlessRunnerTests
         Assert.That(opened!.IsCompleted, Is.True);
         Assert.That(_processes, Has.Count.EqualTo(1));
         Assert.That(_runner.Holds("card"), Is.False);
+    }
+
+    [Test]
+    public void AStopWhileOnlyTheHandoffIsStarting_DoesNotSayTheRunNeverBegan()
+    {
+        _runner.Submit(Submission());
+        _processes[0].Writes(StreamLines.Init);
+        _processes[0].Writes(StreamLines.BudgetResult);
+        List<string> neverBegan = [];
+        _runner.NeverBegan = neverBegan.Add;
+        bool stopped = false;
+        _runner.Ended = _ => _runner.Heads = folders =>
+        {
+            stopped = _runner.AskToStop("card");
+
+            return new Dictionary<string, string>();
+        };
+
+        _processes[0].Exits(1);
+
+        Assert.That(stopped, Is.True);
+        Assert.That(_processes, Has.Count.EqualTo(1), "its handoff was cancelled");
+        Assert.That(neverBegan, Is.Empty, "its work was done");
     }
 
     [Test]

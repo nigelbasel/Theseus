@@ -272,7 +272,9 @@ classDiagram
         +Take(card)
         +StartedOtherwise(card, session)
         +Replaced(card, previous, next)
-        +Recheck(card, isLive)
+        +NeverBegan(card)
+        +Ended(run)
+        +Recheck(card, liveSince)
     }
     class CarriedAnswerStore {
         +Keep(card, CarriedAnswer)
@@ -1219,10 +1221,11 @@ launch, since its worktrees are made after the call is answered. A tab closed af
 session or only a question asked before one, such as folder trust, so it counts only when no session was seen to open.
 
 What the start took from the board to tell its session, such as the user's answer to a question, waits again for the
-card's next start (`CarriedAnswers`) when the start is known to have failed, when its session was never seen to open, or
-when the session ended within two minutes of its launch. One that ends as it opens may be told twice, which is better than
+card's next start (`CarriedAnswers`) when the start is known to have failed, when its session was never seen to open, when
+the session ended within two minutes of opening, or when a headless run was stopped or opened in a tab before its process
+began. A headless run that answered, finished or ran for longer has read it. One that ends as it opens may be told twice, which is better than
 never. When the launcher opens a session that died as it resumed again under a new id, what waits for it follows
-(`SessionReplaced`). What comes for a card that is still opening is not taken by a second start of it, and follows it to
+(`Replaced`). What comes for a card that is still opening is not taken by a second start of it, and follows it to
 the session it opens.
 
 What a start carries is kept on disk (`CarriedAnswerStore`, `carried-answers.json`) from before it is taken until its session

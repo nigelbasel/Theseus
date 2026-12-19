@@ -113,7 +113,7 @@ public sealed class AnswerAcrossARestartTests
         CarriedAnswers after = new(tells, new CarriedAnswerStore(path), _before.Stores.Questions, [], _ => Started.AddMinutes(minutes), (_, _) => { },
             new ResumePoint(_before.Plans), () => Started.AddHours(2));
 
-        after.Recheck(_before.Shell.Board.Card(Card)!.Workstream with { LastSessionId = Session }, isLive: false);
+        after.Recheck(_before.Shell.Board.Card(Card)!.Workstream with { LastSessionId = Session }, liveSince: null);
 
         Assert.That(_before.Stores.Tells.Waiting(Session)?.Text, Is.EqualTo(waiting));
         Assert.That(new CarriedAnswerStore(path).Of(Card), Is.Null);

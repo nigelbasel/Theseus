@@ -5,6 +5,9 @@ namespace Theseus.Model.Sessions;
 /// <summary>The session a card's plan file resumes.</summary>
 public sealed class ResumePoint(ISessionPlanFiles plans)
 {
+    /// <summary>The session the card resumes, or null.</summary>
+    public string? Session(string key) => plans.TryRead(key)?.ResumeSessionId;
+
     /// <summary>
     /// Records <paramref name="sessionId"/> in the card's plan; why its file could not be written, or null. The card resumes
     /// that session either way: it is already running.

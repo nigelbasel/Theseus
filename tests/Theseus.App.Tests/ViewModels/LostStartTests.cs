@@ -39,7 +39,7 @@ public sealed class LostStartTests
             new ResumePoint(_fixture.Plans))
         {
             StartLost = Shell.StartLost,
-            SessionReplaced = Shell.SessionReplaced,
+            SessionReplaced = Shell.CarriedAnswers.Replaced,
             InFlight = _fixture.Launcher.InFlight,
         };
     }
@@ -206,7 +206,7 @@ public sealed class LostStartTests
         Shell.WorkstreamControl.Start(Card, "More work.", Lead);
         _fixture.Launcher.InFlight.Ended(Launched());
 
-        new HeadlessStarts((key, why) => Shell.StartLost(key, why), work => work()).Refused(Card, "its budget is spent.");
+        new HeadlessStarts((key, why) => Shell.StartLost(key, why), Shell.CarriedAnswers.Ended, work => work()).Refused(Card, "its budget is spent.");
 
         Assert.Multiple(() =>
         {
@@ -225,7 +225,7 @@ public sealed class LostStartTests
         List<string> lost = [];
         DateTimeOffset start = _fixture.Clock.UtcNow;
 
-        new HeadlessStarts((key, why) => lost.Add($"{key}: {why}"), work => work()).Ended(new RunRecord(Guid.NewGuid(), Card, null, Session,
+        new HeadlessStarts((key, why) => lost.Add($"{key}: {why}"), _ => { }, work => work()).Ended(new RunRecord(Guid.NewGuid(), Card, null, Session,
             RunReason.Owner, start, start.AddSeconds(seconds), outcome, null, default!) { Error = "no session began", IsHandoffRun = isHandoffRun });
 
         Assert.That(lost, Is.EqualTo(isLost ? new[] { $"{Card}: its headless run failed as it began: no session began" } : []));
@@ -283,7 +283,7 @@ public sealed class LostStartTests
         if (isHeadless)
         {
             _fixture.Launcher.InFlight.Ended(Launched());
-            new HeadlessStarts((key, why) => Shell.StartLost(key, why), work => work()).Refused(Card, "its budget is spent.");
+            new HeadlessStarts((key, why) => Shell.StartLost(key, why), Shell.CarriedAnswers.Ended, work => work()).Refused(Card, "its budget is spent.");
         }
         else
         {
@@ -449,7 +449,7 @@ public sealed class LostStartTests
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         StartsWithAnAnswer();
         Shell.Board.RememberSession(Card, Minted);
-        Shell.SessionReplaced(Card, Session, Minted);
+        Shell.CarriedAnswers.Replaced(Card, Session, Minted);
         WritesATranscript(Minted);
 
         opening.SetResult(() => new LaunchOutcome(Session, null, null));
@@ -494,6 +494,89 @@ public sealed class LostStartTests
 
     private const string Minted = "a1b2c3d4-0000-4000-8000-0000000000bb";
     private const string Answer = "The user answered on the board: use the second folder.";
+
+    [Test]
+    public void AnAnswerTakenByAHeadlessRunThatNeverBegan_WaitsAgain_AsItIsStopped()
+    {
+        StartsWithAnAnswer();
+
+        Shell.CarriedAnswers.NeverBegan(Card);
+
+        Assert.That(Waiting(), Is.EqualTo(Answer));
+    }
+
+    [TestCase(RunOutcome.Completed, 0, null, TestName = "AnAnswerAShortRunFinishedWith_WasRead")]
+    [TestCase(RunOutcome.Interrupted, 500, null, TestName = "AnAnswerARunAnsweredBeforeItWasInterrupted_WasRead")]
+    [TestCase(RunOutcome.Interrupted, 0, Answer, TestName = "AnAnswerARunHadNoTimeToRead_WaitsAgain")]
+    public void AnAnswerTakenByARunThatEnded(RunOutcome outcome, int tokens, string? waiting)
+    {
+        StartsWithAnAnswer();
+
+        Ends(outcome, tokens, _fixture.Clock.UtcNow);
+
+        Assert.That(Waiting(), Is.EqualTo(waiting));
+        Assert.That(_fixture.Stores.CarriedAnswers.Of(Card), Is.Null, "nothing is left to give it again after a restart");
+    }
+
+    [Test]
+    public void ARunFromBeforeARestart_HeardOfAfterTheNextStart_DoesNotSettleWhatThatCarries()
+    {
+        StartsWithAnAnswer();
+
+        Ends(RunOutcome.CutShort, 500, _fixture.Clock.UtcNow - TimeSpan.FromHours(1));
+
+        Assert.That(_fixture.Stores.CarriedAnswers.Of(Card), Is.Not.Null);
+    }
+
+    [Test]
+    public void AnAnswerTakenByASessionThatOpenedLongAfterItsLaunch_WaitsAgain_WhenItIsKilledSecondsLater()
+    {
+        StartsWithAnAnswer();
+        string ticket = Launched();
+        _fixture.Clock.UtcNow += TimeSpan.FromMinutes(10);
+        _fixture.Live(OnBoard.Workstream.LastSessionId!, "busy", _fixture.Clock.UtcNow);
+        Shell.Refresh();
+        _fixture.Clock.UtcNow += TimeSpan.FromSeconds(30);
+        Shell.Refresh();
+
+        Closes(ticket);
+
+        Assert.That(Waiting(), Is.EqualTo(Answer));
+    }
+
+    [Test]
+    public void WhatCameForACardUnderWay_IsNotTakenInPlaceOfWhatItsStartCarries()
+    {
+        StartsWithAnAnswer();
+        string ticket = Launched();
+        _fixture.Stores.Tells.Write(new PendingStopRequest(OnBoard.Workstream.LastSessionId!, Card, Card, "Another.", _fixture.Clock.UtcNow, _fixture.Clock.UtcNow.AddDays(7)));
+        Shell.StartCardCommand.Execute(OnBoard);
+
+        Closes(ticket);
+
+        Assert.That(Waiting(), Does.Contain(Answer).And.Contain("Another."));
+    }
+
+    [Test]
+    public void ACardGivenAnotherSession_KeepsIt_WhenTheReplacementOfItsLastOneEnds()
+    {
+        const string adopted = "c1b2c3d4-0000-4000-8000-0000000000cc";
+        StartsWithAnAnswer();
+        string ticket = Launched();
+        _sink.Reminted(ticket, new RemintedPayload(OnBoard.Workstream.LastSessionId!, Minted, "Resume exited 1."));
+        Pump();
+        new ResumePoint(_fixture.Plans).Remember(Card, adopted);
+        Shell.Refresh();
+
+        Closes(ticket);
+        Shell.Refresh();
+
+        Assert.That(OnBoard.Workstream.LastSessionId, Is.EqualTo(adopted));
+    }
+
+    private void Ends(RunOutcome outcome, int tokens, DateTimeOffset started) =>
+        new HeadlessStarts((key, why) => Shell.StartLost(key, why), Shell.CarriedAnswers.Ended, work => work()).Ended(new RunRecord(Guid.NewGuid(), Card, null,
+            Session, RunReason.Owner, started, started.AddSeconds(90), outcome, null, new RunTokens(Output: tokens)));
 
     private void StartsWithAnAnswer()
     {

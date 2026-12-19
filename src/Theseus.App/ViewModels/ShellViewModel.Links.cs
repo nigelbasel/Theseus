@@ -13,7 +13,8 @@ public sealed partial class ShellViewModel
 
     private SessionTells Tells => _sessionTells ??= new SessionTells(_stores.Tells, _stores.OwnerEvents);
 
-    private CarriedAnswers CarriedAnswers => field ??= new CarriedAnswers(Tells, _stores.CarriedAnswers, Questions, _notYetRegistered,
+    /// <summary>What the owner said that a start took with it.</summary>
+    public CarriedAnswers CarriedAnswers => field ??= new CarriedAnswers(Tells, _stores.CarriedAnswers, Questions, _notYetRegistered,
         _stores.LastWrote, Board.RememberSession, new ResumePoint(_plans), () => _clock.UtcNow);
 
     /// <summary>The prompts sessions are stopped at, as the hook recorded them (1.6).</summary>

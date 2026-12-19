@@ -405,6 +405,9 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         return sessionId;
     }
 
+    /// <summary>Whether a card has a tab open or a headless run going or queued.</summary>
+    public bool HasRunUnderWay(string card) => InFlight.IsInFlight(card) || Headless?.Holds(card) == true;
+
     private string? RelatedSinceLastRun(string key, Func<DateTimeOffset, string?>? relatedSince)
     {
         if (relatedSince is null)

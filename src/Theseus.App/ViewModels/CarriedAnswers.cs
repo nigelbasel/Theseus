@@ -52,6 +52,30 @@ public sealed class CarriedAnswers(SessionTells tells, CarriedAnswerStore store,
         }
     }
 
+    /// <summary>A card's headless run was taken out of the queue, or cancelled, before its process began.</summary>
+    public void NeverBegan(string key) => WaitAgain(key);
+
+    /// <summary>A card's headless run ended, having started.</summary>
+    public void Ended(RunRecord run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+
+        // A run left from before Theseus restarted can be heard of after the card's next start.
+        if (store.Of(run.Workstream) is not { } carried || carried.AtUtc > run.EndedUtc)
+        {
+            return;
+        }
+
+        if (run.HasReadItsPrompt)
+        {
+            store.Forget(run.Workstream);
+        }
+        else
+        {
+            WaitAgain(run.Workstream);
+        }
+    }
+
     /// <summary>A start launched, in this session; what came for the last one meanwhile waits for it.</summary>
     public void Launched(CardStart start, string session)
     {
@@ -102,7 +126,7 @@ public sealed class CarriedAnswers(SessionTells tells, CarriedAnswerStore store,
     /// <param name="isCertain">Whether its start is known to have failed.</param>
     public void Lost(string key, bool isCertain)
     {
-        if (_replaced.Remove(key, out (string Previous, string Next) replaced) && lastWrote(replaced.Next) is null)
+        if (_replaced.Remove(key, out (string Previous, string Next) replaced) && plans.Session(key) == replaced.Next && lastWrote(replaced.Next) is null)
         {
             Move(key, replaced.Next, replaced.Previous);
             remember(key, replaced.Previous);
@@ -129,16 +153,24 @@ public sealed class CarriedAnswers(SessionTells tells, CarriedAnswerStore store,
     /// Told of each card at every refresh. What a start carried is read once its session has run longer than a start that
     /// fails, and what one carried before Theseus restarted is settled once its session is not there.
     /// </summary>
-    public void Recheck(Workstream workstream, bool isLive)
+    /// <param name="workstream">The card.</param>
+    /// <param name="liveSince">When its session that is running began, or null when none is.</param>
+    public void Recheck(Workstream workstream, DateTimeOffset? liveSince)
     {
         ArgumentNullException.ThrowIfNull(workstream);
+
+        // A run can wait in the queue, and a tab at a question, for longer than a start that fails.
+        if (liveSince is { } began)
+        {
+            store.Opened(workstream.Key, began);
+        }
 
         if (store.Of(workstream.Key) is not { } carried || IsRecent(carried))
         {
             return;
         }
 
-        if (isLive)
+        if (liveSince is not null)
         {
             store.Forget(workstream.Key);
         }

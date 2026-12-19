@@ -61,6 +61,9 @@ public sealed record RunRecord(
     /// <summary>Its process's exit code.</summary>
     public int ExitCode { get; init; }
 
+    /// <summary>Whether its session can be taken to have read what it was started with: it answered, finished, or ran on.</summary>
+    public bool HasReadItsPrompt => Outcome == RunOutcome.Completed || Tokens.Counted > 0 || EndedUtc - StartedUtc > StartLimit;
+
     /// <summary>Why its start came to nothing, or null when it did not.</summary>
     public string? WhyNotStarted =>
         !IsHandoffRun && (Outcome == RunOutcome.FailedStart || (Outcome == RunOutcome.Crashed && EndedUtc - StartedUtc < StartLimit))

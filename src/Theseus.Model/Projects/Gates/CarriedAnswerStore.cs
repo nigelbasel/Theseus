@@ -31,6 +31,16 @@ public sealed class CarriedAnswerStore
         _store.Save(_carried);
     }
 
+    /// <summary>Notes when the session a card's start opened began.</summary>
+    public void Opened(string cardKey, DateTimeOffset atUtc)
+    {
+        if (Of(cardKey) is { } carried && carried.AtUtc < atUtc)
+        {
+            _carried[cardKey] = carried with { AtUtc = atUtc };
+            _store.Save(_carried);
+        }
+    }
+
     /// <summary>Forgets what a card's start carried: it was read, or waits again.</summary>
     public void Forget(string cardKey)
     {
