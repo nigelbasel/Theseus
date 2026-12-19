@@ -62,6 +62,20 @@ public class CardStartsTests
     }
 
     [Test]
+    public void ALaunchThatThrowsInPlace_IsItsOwnCardsRefusal_AndTheRestStillOpen()
+    {
+        CardStarts starts = new(new BusyLineViewModel());
+        CardStart broken = new(Card("first"), null, null, () => throw new IOException("the disk is gone"), OnTheWindowsThread: true);
+        List<string?> refusals = [];
+
+        starts.Run([broken, Start("second")], inPlace: true, _ => { }, (_, outcome) => refusals.Add(outcome.Refusal), () => { });
+
+        Assert.That(refusals, Has.Count.EqualTo(2));
+        Assert.That(refusals[0], Does.Contain("the disk is gone"));
+        Assert.That(refusals[1], Is.Null);
+    }
+
+    [Test]
     public void AStartCountedAtOnce_OpensEveryCardInPlace_BeforeRunReturns()
     {
         int offThread = 0;

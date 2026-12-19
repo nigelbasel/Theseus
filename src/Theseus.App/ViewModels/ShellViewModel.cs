@@ -75,6 +75,9 @@ public sealed partial class ShellViewModel : ObservableObject
         _dispatcher = dispatcher;
         Board = board;
         _viewHost = new ProjectViewHost(board);
+        Board.Filtering.Now = () => _clock.UtcNow;
+        TabFilter = new ProjectTabFilterViewModel(board);
+        TabFilter.PropertyChanged += (_, _) => { Raise(nameof(ProjectTabs)); Raise(nameof(OpenProjectTab)); };
         _runs = runs;
         _todos = todos;
         _endings = endings;
@@ -89,15 +92,14 @@ public sealed partial class ShellViewModel : ObservableObject
         _projectReads = new BackgroundProjectReads(
             _stores.Projects,
             _dispatcher.Post,
-            _stores.RememberedProjects, PieceIds);
+            _stores.RememberedProjects, PieceIds) { Busy = BusyLine.Begin };
         _stores.ProjectFolder.Changed += (_, change) => _dispatcher.Post(() =>
         {
             _projectReads.MarkStale(change);
             WireProjects();
         });
         CloseProjectCommand = _commands.Track(new Command(_ => CloseProject(), _ => IsProjectViewShown, this));
-        // With no projects folder, New project opens the setup's folder step rather than sitting greyed out (first-run-setup),
-        // and goes on to New project once the setup closes with a folder chosen.
+        // With no projects folder, New project opens the setup's folder step first.
         NewProjectCommand = new Command(_ =>
         {
             if (!FirstRun!.OpenForNewProject() || !string.IsNullOrWhiteSpace(_settings.Read().ProjectsFolder))
@@ -108,9 +110,7 @@ public sealed partial class ShellViewModel : ObservableObject
         BringProjectWindowForwardCommand = _commands.Track(new Command(_ => BringProjectWindowForward(),
             _ => IsProjectOpen && _projectWindow.SessionId is not null && Sessions.Find(_projectWindow.SessionId) is not null, this));
         launcher.ReadableProjects = () => _projectReads.ReadableNames;
-        // Asked at each start, from the settings as they are then; the card's own branch is named after its records folder
-        // (review of PR 2c, finding 1). A card with a role of its own, or whose row's branch is none, gets none: Theseus
-        // wrote it no branch to make (review of 1.1e PR 6, finding 7).
+        // A card with a role of its own, or whose row's branch is none, gets none: it has no branch to make.
         launcher.BranchRulesFor = workstream =>
             workstream.Role == WorkstreamRole.None
             && !string.Equals(RowBranchOf(workstream), ProposalRow.NoBranch, StringComparison.OrdinalIgnoreCase)
@@ -128,6 +128,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Board.RefreshRest = Refresh;
         Board.WaitsOnOwner = key => Chains?.NeedsYou.Any(row => string.Equals(row.Link.From, key, StringComparison.OrdinalIgnoreCase)) == true;
         _transcripts.Changed += (_, _) => ApplyTranscripts();
+        _transcripts.Busy = BusyLine.Begin;
 
         Refreshing = new RefreshRun(() =>
             {
@@ -164,9 +165,9 @@ public sealed partial class ShellViewModel : ObservableObject
             }
         }, _ => _viewHost.CanClearSelection(ProjectView), this));
         InvertSelectionCommand = _commands.Track(new Command(_ => Invert(), _ => Board.ShownItems.Any(), this));
-        NextMatchCommand = _commands.Track(new Command(_ => StepMatch(forward: true), _ => Board.Search.IsOn && IsBoardShown, this));
-        PreviousMatchCommand = _commands.Track(new Command(_ => StepMatch(forward: false), _ => Board.Search.IsOn && IsBoardShown, this));
-        OpenMatchCommand = _commands.Track(new Command(_ => OpenMatch(), _ => Board.CurrentMatch is not null && IsBoardShown, this));
+        NextMatchCommand = _commands.Track(new Command(_ => Search.Step(forward: true), _ => Search.CanStep, this));
+        PreviousMatchCommand = _commands.Track(new Command(_ => Search.Step(forward: false), _ => Search.CanStep, this));
+        OpenMatchCommand = _commands.Track(new Command(_ => Search.Open(), _ => Search.CanOpen, this));
         IncludeArchivedCommand = _commands.Track(new Command(_ => Board.IncludeArchived(), _ => Board.Search.ShowsIncludeArchived, this));
         Board.Search.PropertyChanged += (_, e) =>
         {
@@ -196,9 +197,9 @@ public sealed partial class ShellViewModel : ObservableObject
             _ => Board.Rows.Any(row => row.IsCollapsed) || Board.StageHeaders.Any(header => header.IsCollapsed), this));
         PropertiesCommand = _commands.Track(new Command(_ =>
         {
-            ShowCard(ProjectSelection.OneCard(Board));
+            ShowCard(Chosen()[0]);
             SaySkipped();
-        }, _ => ProjectSelection.OneCard(Board) is not null, this));
+        }, _ => Chosen().Count == 1, this));
         OpenLogsFolderCommand = new Command(_ => OpenFolder(Path.Combine(_folders.Data, "logs")));
         OpenDataFolderCommand = new Command(_ => OpenFolder(_folders.Data));
 
@@ -261,9 +262,9 @@ public sealed partial class ShellViewModel : ObservableObject
                 Path.Combine(_folders.Install, "Theseus.Hook.exe")),
             guards,
             () => new Theseus.Model.Setup.ToolsCheck(
-                program => Theseus.Model.Setup.ToolVersions.Of(program, settings.Read().ClaudeExecutablePath),
-                () => Theseus.Model.Instructions.InstalledPlugins.Read(_folders.ClaudeConfig)
-                    .Any(plugin => plugin.Name == "agentic-factory")).Run(),
+                program => new Theseus.Model.Setup.ToolVersion(_stores.Tools).Of(program),
+                () => Theseus.Model.Instructions.InstalledPlugins.Read(_folders.ClaudeConfig),
+                new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin).Run(),
             Refresh);
         FirstRun.FolderTrust = Settings.FolderTrust;
         Settings.OpenProjectHoldouts = OpenProjectHoldouts;
@@ -331,9 +332,18 @@ public sealed partial class ShellViewModel : ObservableObject
                     Tell(Board.Card(approved.RequesterKey), OwnerEvents.Approved(approved.Request.Title, card.Title, card.Key));
                 }
 
+                if (created.StartNow && card.Workstream.Project is { } stopped && Runner.Join(stopped, card.Key))
+                {
+                    Notice = $"{joined ?? $"Created {card.Title}."} {ProjectTitle(stopped)} is stopped, so it starts when the project does.";
+                    StartRefusals.AskedBy(card.Workstream, approved?.RequesterKey);
+                    StartRefusals.TellWhoAsked(card.Key, $"{ProjectTitle(stopped)} is stopped, so it starts when the project does");
+
+                    return;
+                }
+
                 if (created.StartNow)
                 {
-                    StartMany([card.Workstream], explain: !created.BySession);
+                    StartMany([card.Workstream], explain: !created.BySession, askedBy: approved?.RequesterKey);
 
                     if (joined is not null)
                     {
@@ -359,10 +369,10 @@ public sealed partial class ShellViewModel : ObservableObject
             sessionId => Sessions.Snapshot.WithSessionId(sessionId).Count > 0);
         MakeStandup();
 
-        Time = new TimeViewModel(range => TimeSource?.Invoke(range) ?? Theseus.Model.Reporting.Time.TimeData.Empty,
+        Time = new TimeViewModel(_ => Theseus.Model.Reporting.Time.TimeData.Empty,
             () => DateOnly.FromDateTime(_clock.UtcNow.LocalDateTime))
         {
-            ShowCard = key => Board.Select(Board.Cards.FirstOrDefault(card => string.Equals(card.Key, key, StringComparison.OrdinalIgnoreCase))),
+            ShowCard = new CardJump(this).To,
         };
 
         // Anything already delivered when the board opens is a stop nobody finished. Held back until
@@ -379,11 +389,11 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             IReadOnlyList<Workstream> held = _heldForInputs;
             StartMode? mode = _heldForInputsMode;
-            bool chosenOnTheCard = _heldForInputsChosenOnTheCard;
+            (bool chosenOnTheCard, bool byOwner) = (_heldForInputsChosenOnTheCard, _heldForInputsByOwner);
 
             _heldForInputs = [];
             InputsChanged();
-            StartMany(held, evenIfWaiting: true, startMode: mode, chosenOnTheCard: chosenOnTheCard, trigger: "StartWithoutInputs");
+            StartMany(held, evenIfWaiting: true, startMode: mode, chosenOnTheCard: chosenOnTheCard, trigger: "StartWithoutInputs", byOwner: byOwner);
         });
 
         SkipWaitingCommand = new Command(_ =>
@@ -461,7 +471,6 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// <summary>Back and Forward through the places the owner jumped to (1.1f I46).</summary>
     public ViewHistory History { get; } = new();
-    private bool _goingTo;
 
     // The cards shown, as they are, then every other card on disk (archived, or hidden by the archive view) as not
     // running, so the tools can answer about any card (review of 1.1e PR 3, finding 10).

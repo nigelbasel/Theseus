@@ -49,6 +49,11 @@ public sealed partial class ShellViewModel
             return;
         }
 
+        if (!force && !_isAllProjectsOpen && _allProjectsView is { Rows.Count: 0 })
+        {
+            return;
+        }
+
         Stopwatch watch = Stopwatch.StartNew();
         List<KanbanProjectSource> sources = _isAllProjectsOpen ? KanbanSources() : [];
         KanbanViewModel kanban = KanbanViewModel.Build(sources, _settings,

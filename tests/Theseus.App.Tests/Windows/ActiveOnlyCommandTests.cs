@@ -30,6 +30,24 @@ public class ActiveOnlyCommandTests
         });
 
     [Test]
+    public void InAProject_CtrlKAndTheMenuItem_StillTurnShowActiveOnly() =>
+        MainWindowFixture.Run((window, shell) =>
+        {
+            shell.ShowProjectView();
+            MenuItem item = (MenuItem)window.FindName("ActiveOnlyMenu");
+            KeyBinding ctrlK = window.InputBindings.OfType<KeyBinding>()
+                .Single(binding => binding.Gesture is KeyGesture { Key: Key.K, Modifiers: ModifierKeys.Control });
+
+            ctrlK.Command.Execute(ctrlK.CommandParameter);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(shell.Board.ShowsActiveOnly, Is.True);
+                Assert.That((item.Visibility, item.IsEnabled), Is.EqualTo((System.Windows.Visibility.Visible, true)));
+            });
+        });
+
+    [Test]
     public void TheMenuItem_AndTheCommandBarToggle_ShowTheKey_AndFollowTheChoice() =>
         MainWindowFixture.Run((window, shell) =>
         {

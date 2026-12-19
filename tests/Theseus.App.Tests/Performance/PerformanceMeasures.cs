@@ -17,6 +17,7 @@ using Theseus.Infrastructure.Persistence.Method;
 using Theseus.Infrastructure.Persistence.Projects;
 using Theseus.Model.Markdown;
 using Theseus.Model.Method;
+using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.Performance;
 
@@ -33,6 +34,10 @@ internal sealed class PerformanceMeasures : IDisposable
     /// <summary>A lock check takes microseconds, too short to time alone, so a run is this many.</summary>
     public const int LockChecksPerRun = 200;
 
+    private const int MethodScreenOpeningsPerRun = 10;
+
+    private static readonly string MethodFolder = new Theseus.Tests.Architecture.SourceTree().Root;
+
     private readonly DataFolderPaths _paths;
     private readonly SettingsStore _settings;
     private readonly BoardStore _boardStore;
@@ -41,6 +46,7 @@ internal sealed class PerformanceMeasures : IDisposable
     private ProjectsStepMeasure? _projectsStep;
     private DiagramReportMeasure? _diagramReport;
     private OverviewReportMeasure? _overviewReport;
+    private HeldMethodFiles? _method;
 
     public PerformanceMeasures(DataFolderPaths paths)
     {
@@ -81,7 +87,7 @@ internal sealed class PerformanceMeasures : IDisposable
     [
         new("board refresh", _board.Refresh),
         new("card change", _board.Refresh) { Before = ChangeOneCard },
-        new("project catalog", () => new ProjectFileRepository().ReadAll(_paths.Projects)),
+        new("project catalog", () => new ProjectFilesOnDisk().ReadAll(_paths.Projects)),
         new("project views", BuildProjectViews),
         new("runs read", () => new RunLog(_paths.Runs).Read()),
         new("ledger read", () => new RunLedger(_paths.Ledger).Read()),
@@ -126,13 +132,18 @@ internal sealed class PerformanceMeasures : IDisposable
         ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = new JsonObject() },
     }.ToJsonString();
 
-    // What opening the Method window does off the window's thread: this repository's method read whole and made into
-    // pages, and the overview, the page it opens on, parsed for drawing.
-    private static void OpenTheMethodScreen()
+    // What opening the Method window does off the window's thread: this repository's method made into pages, and the
+    // overview, the page it opens on, parsed for drawing. Opening the files costs twice as much again and swings with
+    // the virus scanner, so it is not timed.
+    private void OpenTheMethodScreen()
     {
-        IReadOnlyList<MethodPage> pages = new MethodPages().Of(
-            new MethodReading(new MethodFolderFiles()).Read(new Theseus.Tests.Architecture.SourceTree().Root));
-        _ = MarkdownParser.Blocks(pages[0].Markdown);
+        _method ??= new HeldMethodFiles(new MethodFolderFiles().Read(MethodFolder));
+
+        for (int opening = 0; opening < MethodScreenOpeningsPerRun; opening++)
+        {
+            IReadOnlyList<MethodPage> pages = new MethodPages().Of(new MethodReading(_method).Read(MethodFolder));
+            _ = MarkdownParser.Blocks(pages[0].Markdown);
+        }
     }
 
     private void ChangeOneCard()
@@ -177,7 +188,7 @@ internal sealed class PerformanceMeasures : IDisposable
     {
         MemorySettingsStore settings = new();
         ProjectCommands actions = new(_ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { });
-        List<KanbanProjectSource> sources = [.. new ProjectFileRepository().ReadAll(_paths.Projects).Where(reading => reading.IsReadable)
+        List<KanbanProjectSource> sources = [.. new ProjectFilesOnDisk().ReadAll(_paths.Projects).Where(reading => reading.IsReadable)
             .Select(reading => new KanbanProjectSource(reading.Name, reading.File!.Title,
                 ProjectViewModel.Build(reading, PiecesOfWork.Build(reading, _ => null, [], []), new LinkStatus([], []), [], settings,
                     actions)))];

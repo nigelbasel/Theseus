@@ -29,6 +29,7 @@ public class ReportDeskTests
     private readonly List<string> _notices = [];
     private Func<string, Task<IReadOnlyList<DiagramFault>>>? _diagramFaults;
     private string _folder = string.Empty;
+    private string _plan = Plan();
 
     [SetUp]
     public void SetUp()
@@ -43,6 +44,7 @@ public class ReportDeskTests
         _running.Clear();
         _role = WorkstreamRole.None;
         _reading = Reading();
+        _plan = Plan();
         _notices.Clear();
         _diagramFaults = null;
     }
@@ -50,9 +52,11 @@ public class ReportDeskTests
     [TearDown]
     public void TearDown() => Directory.Delete(_folder, recursive: true);
 
-    private static ProjectFileReading Reading(string criterion = "- [ ] One.") => ProjectFileReader.Read("p", TestProjectsFolder.ProjectText("P", body:
+    private static ProjectFileReading Reading(string criterion = "- [ ] One.") => ProjectFileReader.Read("p", Plan(criterion));
+
+    private static string Plan(string criterion = "- [ ] One.") => TestProjectsFolder.ProjectText("P", body:
         $"## Phase 1: Easy (Under way)\n\n### Objective 1.1: Plan (Under way)\n{criterion}\n\n**Pipeline:** freeform\n" + Table
-        + "| first | first | nigel/first | Theseus |\n| second | second | nigel/second | Theseus |\n"));
+        + "| first | first | nigel/first | Theseus |\n| second | second | nigel/second | Theseus |\n");
 
     private static Link Report(string from) =>
         new($"lk-{from}", LinkKind.ReportsBack, from, "lead", Nine, "board",
@@ -73,7 +77,13 @@ public class ReportDeskTests
         },
         Confirm = _ => null,
         Reject = (_, _) => null,
-        WriteProjectFile = (_, edit) => edit(string.Empty),
+        ChangeProject = (project, change) => _plan = new PlanText(project, _plan).After(change),
+        InBackground = (_, work) =>
+        {
+            work()();
+
+            return Task.CompletedTask;
+        },
         PieceEvents = () => null,
         Now = () => Nine,
         CardOfPiece = (_, slug) => slug,
@@ -91,7 +101,7 @@ public class ReportDeskTests
         ReadingOf = _ => _reading,
         IsRunning = _running.Contains,
         RoleOf = _ => _role,
-    }, new SentBackBook(Path.Combine(_folder, "sent-back.json")));
+    }, new SentBackBook(Path.Combine(_folder, "sent-back.json"), Path.Combine(_folder, "sent-back.history.jsonl")));
 
     [Test]
     public void AReportBetweenSteps_IsAcceptedByTheseus_WhenItsCardReports_AndIsNotTheUsers()
@@ -185,6 +195,7 @@ public class ReportDeskTests
     public void AnAcceptedReport_StartsNothing_WhenItsObjectiveHasNothingLeft()
     {
         _reading = Reading("- [x] One.\n  - Evidence: seen");
+        _plan = Plan("- [x] One.\n  - Evidence: seen");
 
         Desk().Confirmed(AcceptedByTheUser());
 
@@ -207,6 +218,113 @@ public class ReportDeskTests
         Desk().Confirmed(AcceptedByTheUser());
 
         Assert.That(_delivered, Is.Empty, "its job ends with its report");
+    }
+
+    [TestCase("Delivers: all of the brief")]
+    [TestCase("# Report")]
+    public void AnAcceptedReport_WhoseDeliversLineCannotBeRead_SaysSo(string report)
+    {
+        Link link = AcceptedWith(report);
+
+        Desk().Confirmed(link);
+
+        Assert.That(_notices.Single(), Does.Contain("First step's report was accepted, but its Delivers line cannot be read"));
+        Assert.That(_notices.Single(), Does.Not.Contain("criteria ticked from the report"), "said once");
+    }
+
+    [Test]
+    public void AnAcceptedReport_WhoseDocumentIsMissing_SaysSo()
+    {
+        Desk().Confirmed(AcceptedByTheUser());
+
+        Assert.That(_notices.Single(), Does.Contain("its Delivers line cannot be read, so nothing was ticked"));
+    }
+
+    [Test]
+    public void AnAcceptedReport_NamingACriterionThePlanDoesNotHave_SaysSo()
+    {
+        Link link = AcceptedWith("Delivers: 1.1.9");
+
+        Desk().Confirmed(link);
+
+        Assert.That(_notices.Single(), Does.Contain("project.md has no criterion 1.1.9"));
+    }
+
+    [Test]
+    public void AnAcceptedReport_WhoseCriterionNowReadsOtherwise_SaysSo_AndTicksNothing()
+    {
+        Link link = Naming("Delivers: 1.1.1", "What it used to say.");
+
+        Desk().Confirmed(link);
+
+        Assert.That(_delivered.Single().Text, Does.Contain("these were left for the user to tick, and are not yours to do again: 1.1.1"));
+        Assert.That(_plan, Does.Contain("- [ ] One."));
+        Assert.That(_notices.Single(), Does.Contain("Not ticked, since they are not as they were when the report was filed: 1.1.1 (\"What it used to say.\") is not there any more as it was worded."));
+    }
+
+    [TestCase(true, "Accepting this report does not tick, since they are not as they were when it was filed: 1.1.1", TestName = "BeforeAccept_TheWindowNamesWhatWillNotBeTicked")]
+    [TestCase(false, "ticks them by number alone", TestName = "BeforeAccept_TheWindowSaysTheReportGoesByNumber")]
+    public void TheWindowWarns(bool isKept, string warning)
+    {
+        Link link = (isKept ? Naming("Delivers: 1.1.1", "What it used to say.") : AcceptedWith("Delivers: 1.1.1")) with { SatisfiedUtc = null, SatisfiedBy = null };
+        _links = [link, Report("second") with { SatisfiedUtc = Nine }];
+        ReportDesk desk = Desk();
+        ReportWindowViewModel? window = null;
+        desk.Show = shown => window = shown;
+
+        desk.Open(link.Id);
+        Assert.That(() => window!.IsLoaded, Is.True.After(10000, 10));
+
+        Assert.That(window!.Report.IsDecidedHere, Is.True, window.Report.Gate);
+        Assert.That(window.HasCriteriaWarning, Is.True);
+        Assert.That(window.CriteriaWarning, Does.Contain(warning));
+    }
+
+    [TestCase(true, false, TestName = "AReportFiledWithItsWording_IsTickedWithoutAWarning")]
+    [TestCase(false, true, TestName = "AReportFiledWithoutItsWording_SaysItWasTickedByNumber")]
+    public void ByNumberAlone(bool isKept, bool isSaid)
+    {
+        Link link = isKept ? Naming("Delivers: 1.1.1", "One.") : AcceptedWith("Delivers: 1.1.1");
+
+        Desk().Confirmed(link);
+
+        Assert.That(_plan, Does.Contain("- [x] One."));
+        Assert.That(_notices.Single().Contains("ticked by number alone", StringComparison.Ordinal), Is.EqualTo(isSaid));
+    }
+
+    private Link Naming(string report, string text)
+    {
+        Link link = AcceptedWith(report);
+
+        return link with { LatestReport = link.LatestReport! with { Delivered = [new ReportedCriterion("1.1", 1, text, "Plan")] } };
+    }
+
+    [Test]
+    public void AReportTheUserAccepts_TicksWhatItNames_ThoughAnotherStepHasNotReported()
+    {
+        Link link = AcceptedWith("# Report\n\n**Delivers:** 1.1.1");
+
+        Desk().Confirmed(link);
+
+        Assert.That(_plan, Does.Contain("- [x] One."));
+    }
+
+    [Test]
+    public void AReportTheseusAcceptedBetweenSteps_TicksNothing()
+    {
+        Link link = AcceptedWith("Delivers: 1.1.1") with { SatisfiedBy = LinkBook.AcceptedBetweenSteps };
+
+        Desk().Confirmed(link);
+
+        Assert.That(_plan, Does.Contain("- [ ] One."), "only the user's acceptance ticks");
+    }
+
+    private Link AcceptedWith(string report)
+    {
+        string document = Path.Combine(_folder, "first-REPORT.md");
+        File.WriteAllText(document, report);
+
+        return AcceptedByTheUser() with { LatestReport = AcceptedByTheUser().LatestReport! with { Document = document } };
     }
 
     private static Link AcceptedByTheUser() => Report("first") with { SatisfiedUtc = Nine, SatisfiedBy = "board" };
@@ -260,5 +378,27 @@ public class ReportDeskTests
         desk.Reported("second");
 
         Assert.That(desk.SentBackLine("second"), Is.Null);
+    }
+
+    [Test]
+    public void WhatIsSentBack_KeepsItsProjectAndStep_AfterTheCardAnswers()
+    {
+        _links = [Report("second")];
+        ReportDesk desk = Desk();
+        ReportWindowViewModel? window = null;
+        desk.Show = shown => window = shown;
+        desk.SendBackSpec(new SpecAtGate("p", "first", "abcdef1234", "spec text", new WorkstreamSource(null)), "split criterion 2");
+        desk.Open("lk-second");
+        window!.AskSendBackCommand.Execute(null);
+        window.Reason = "redo the scenarios";
+        window.SendBackCommand.Execute(null);
+
+        desk.SpecAccepted("first");
+        desk.Reported("second");
+
+        Assert.That(desk.SentBackHistory().Select(sent => (sent.Project, sent.Step, sent.What, sent.Reason)), Is.EquivalentTo(new[]
+        {
+            ("p", "first", "spec", "split criterion 2"), ("p", "second", "report", "redo the scenarios"),
+        }));
     }
 }

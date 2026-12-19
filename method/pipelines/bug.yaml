@@ -2,7 +2,7 @@
 # Paths are relative to the project's home folder. <slug> is the workstream's slug in the project file (method/project.md).
 # <repos> are every repo the workstream changes, on one branch name, one worktree each.
 name: bug
-version: 1  # method-v0.2: plan and review are evidence gates inside a project
+version: 2  # method-v0.4: every gate says where a rejection goes; method-v0.2: plan and review are evidence gates inside a project
 mode: project
 artefacts: work/<slug>/
 
@@ -20,6 +20,7 @@ stages:
       releases from.
     gate:
       kind: evidence
+      rejected_to: reproduce
       passes_when: the new test fails, for the reported reason, on the unfixed code
       blocks: true
     skip: never
@@ -36,6 +37,7 @@ stages:
       written down.)
     gate:
       kind: human
+      rejected_to: reproduce
       who: owner
       passes_when: the owner approves the rule
     skip: when the expected behaviour is already stated; write no rule, and the view shows it done with no record
@@ -62,6 +64,7 @@ stages:
       Live-check steps are given to the owner exactly as the verifier wrote and checked them (close-step P20).
     gate:
       kind: evidence
+      rejected_to: fix
       passes_when: >
         every repo has a result, every result passes, the reproduction test is unchanged since it failed, and every
         holdout scenario covering the behaviour has been run by an independent verifier and passed. A scenario
@@ -84,6 +87,7 @@ stages:
     # spec and stays the owner's gate; review passes on its artefact.
     gate:
       kind: evidence
+      rejected_to: fix
       passes_when: review.md has no open finding (each is fixed in code or accepted by the owner), and the compound stage has been reached
       blocks: true
 

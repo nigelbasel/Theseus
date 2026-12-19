@@ -39,7 +39,6 @@ public class ProjectPageStandingTests
             Assert.That(view.IsHeld, Is.True);
             Assert.That(view.StandingText, Does.StartWith("⏸ ").And.Contains("6 Dec"));
             Assert.That(view.StartProjectLabel, Is.EqualTo(ProjectStanding.LetItRun));
-            Assert.That(view.OffersStart, Is.True);
         });
     }
 

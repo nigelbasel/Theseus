@@ -68,6 +68,15 @@ public class StalledPassTests
     }
 
     [Test]
+    public void ACheckCardWhoseStartWasRefused_StallsThePass_ForThatReason()
+    {
+        PieceOfWork piece = Checked(new CheckHistory([], new PassInProgress(1)),
+            [Card(WorkstreamRole.Reviewer, SessionLifecycle.Running), Card(WorkstreamRole.Tester, SessionLifecycle.NotStarted) with { StartFailure = "Access is denied" }]);
+
+        Assert.That(piece.ChecksStalledBecause, Is.EqualTo("its tests card could not be started: Access is denied"));
+    }
+
+    [Test]
     public void APassWhoseCardsRunOrAreStarting_IsNotStalled()
     {
         PieceOfWork piece = Checked(new CheckHistory([], new PassInProgress(1)),
@@ -167,10 +176,10 @@ public class StalledPassTests
 
     [Test]
     public void APassOfACardTheOwnerPaused_IsHeld_NotStalled() =>
-        Assert.That(Held(Checked(new CheckHistory([], new PassInProgress(1)), []), "Login is paused: resume it, then Start again.")
+        Assert.That(Held(Checked(new CheckHistory([], new PassInProgress(1)), []), "Login is paused: resume it, then try again.")
             .ChecksStalledBecause, Is.Null);
 
-    private const string StoppedProject = "Bug fixing is stopped: let the project run, then Start again.";
+    private const string StoppedProject = "Bug fixing is stopped: let the project run, then try again.";
 
     private (ProjectFileReading Reading, List<PieceOfWork> Pieces) WithPassUnderWay(string? held)
     {

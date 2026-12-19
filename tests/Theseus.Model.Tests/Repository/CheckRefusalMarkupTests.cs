@@ -28,8 +28,8 @@ public class CheckRefusalMarkupTests
         XElement item = MenuItemFor(Load("MainWindow.xaml"), command);
 
         Assert.That(item.Attribute("Header"), Is.Null, "no label bound to the state");
-        Assert.That(item.Descendants(Presentation + "AccessText").Select(text => (string?)text.Attribute("Text")),
-            Is.EqualTo(new[] { "Independent c_heck…" }));
+        Assert.That(item.Descendants(Presentation + "AccessText").Select(text => ((string?)text.Attribute("Text"))?.Replace("_", string.Empty, StringComparison.Ordinal)),
+            Is.EqualTo(new[] { "Independent check…" }), "the same words; each menu its own access key");
         Assert.That(item.Descendants(Presentation + "TextBlock").Select(text => (string?)text.Attribute("Text")),
             Does.Contain(reason));
     }

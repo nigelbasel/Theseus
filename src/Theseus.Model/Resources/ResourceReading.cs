@@ -50,12 +50,8 @@ public sealed class ResourceReading
         }
 
         List<ProcessCounters> tree = Tree(root);
-        List<ProcessShare> busiest = tree
-            .GroupBy(process => process.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new ProcessShare(
-                group.Count() == 1 ? group.Key : $"{group.Key} ×{group.Count()}",
-                group.Sum(process => Rate(process).Cpu),
-                group.Sum(process => process.PrivateBytes)))
+        List<ProcessShare> busiest = new ProcessesByName(tree).Groups
+            .Select(group => new ProcessShare(group.Label, group.Processes.Sum(process => Rate(process).Cpu), group.PrivateBytes))
             .OrderByDescending(share => share.CpuPercent)
             .ThenByDescending(share => share.PrivateBytes)
             .Take(BusiestShown)

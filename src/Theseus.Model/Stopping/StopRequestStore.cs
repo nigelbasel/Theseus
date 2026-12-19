@@ -28,7 +28,7 @@ public sealed class StopRequestStore : IStopRequestStore
     public string Root => _root;
 
     /// <inheritdoc />
-    public void Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null)
+    public bool Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -36,7 +36,7 @@ public sealed class StopRequestStore : IStopRequestStore
         {
             TheseusLog.Warning("A stop request was not written: {SessionId} is not a session id", request.SessionId);
 
-            return;
+            return false;
         }
 
         // Asking again while the request still waits is the same stop: it keeps the moment it was first asked, so
@@ -59,10 +59,14 @@ public sealed class StopRequestStore : IStopRequestStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, JsonSerializer.Serialize(request, TheseusJson.Compact));
+
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             TheseusLog.Warning(exception, "A stop request could not be written to {Path}", path);
+
+            return false;
         }
     }
 
@@ -196,11 +200,7 @@ public sealed class StopRequestStore : IStopRequestStore
             ? Parse(path)
             : null;
 
-    /// <summary>
-    /// Withdraws the requests to stop a workstream that is being started again under <paramref name="sessionId"/>: one still
-    /// waiting, and one already handed over. A resumed session keeps its identifier, so either would otherwise reach the new
-    /// session and stop it before it had done anything.
-    /// </summary>
+    /// <inheritdoc />
     public void StartedAgain(string workstreamKey, string sessionId, Func<PendingStopRequest, bool> closed, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(closed);
@@ -260,6 +260,9 @@ public sealed class StopRequestStore : IStopRequestStore
     }
 
     /// <inheritdoc />
+    public bool HasExpired(DateTimeOffset now) => Pending().Concat(Handed()).Any(request => request.ExpiresUtc <= now);
+
+    /// <inheritdoc />
     public int Sweep(DateTimeOffset now, Func<PendingStopRequest, bool>? finished = null)
     {
         int gone = 0;
@@ -296,6 +299,12 @@ public sealed class StopRequestStore : IStopRequestStore
 
     private static PendingStopRequest? Parse(string path)
     {
+        // Nearly every look finds nothing, and an exception for each is dear on the window's thread.
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
         try
         {
             return JsonSerializer.Deserialize<PendingStopRequest>(File.ReadAllText(path), TheseusJson.Compact);

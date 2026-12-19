@@ -4,6 +4,7 @@ using Theseus.Model.Links;
 using Theseus.Model.Projects;
 using Theseus.Tests.ViewModels;
 using Theseus.Infrastructure.Persistence.Projects;
+using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.Repository;
 
@@ -29,7 +30,7 @@ public class KanbanMeasureTests
 
         MemorySettingsStore settings = new MemorySettingsStore();
         ProjectCommands actions = new ProjectCommands(_ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { });
-        List<ProjectFileReading> readings = new ProjectFileRepository().ReadAll(folder).Where(reading => reading.IsReadable).ToList();
+        List<ProjectFileReading> readings = new ProjectFilesOnDisk().ReadAll(folder).Where(reading => reading.IsReadable).ToList();
         Stopwatch watch = Stopwatch.StartNew();
         List<KanbanProjectSource> sources = readings.Select(reading => new KanbanProjectSource(reading.Name, reading.File!.Title,
             ProjectViewModel.Build(reading, PiecesOfWork.Build(reading, _ => null, [], []), new LinkStatus([], []), [], settings, actions))).ToList();

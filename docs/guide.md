@@ -61,10 +61,11 @@ settings without showing you the change first and asking.
   worktrees for you when its card starts. The next section suggests where to put them.
 - **The stop hook.** This lets Theseus ask a session to write its handover notes before it stops. Without it, Stop
   cannot reach a session.
-- **The guards.** Three of them: the **trunk guard**, which stops a session pushing to main or merging a pull request;
-  the **holdout guard**, which keeps a builder away from the hidden tests that judge its work; and the **tests-lock
-  guard**, which makes heavy test runs and builds wait their turn. Until all three are in place, the status bar names
-  the ones missing.
+- **The guards.** Four of them: the **trunk guard**, which stops a session pushing to main or merging a pull request;
+  the **holdout guard**, which keeps a builder away from the hidden tests that judge its work; the **tests-lock
+  guard**, which makes heavy test runs and builds wait their turn; and the **secrets guard**, which holds a session's
+  push that carries a key, token or connection string, names the file and line, and lets you answer to push anyway.
+  Your own pushes are not checked. Until all four are in place, the status bar names the ones missing.
 - **Folder trust.** Claude Code asks you to trust each new folder a session starts in. Theseus keeps a few **base
   folders** trusted, so you are not asked about every new worktree. **Use the defaults** is usually right.
 - **The tools.** It checks for Claude Code, Node, git and the `agentic-factory` plugin, and says what it found. It
@@ -234,8 +235,9 @@ The left column, **Needs you**, is everything waiting on you. Rows by **Area** k
 the view for the working day. Columns by **Stage** (Today, In flight, Parked, Done, or names of your own) is the view
 for planning, and the one where you drag cards to move them.
 
-**To show fewer cards**, use **Show** beside the toolbar: **Projects**, **Workstreams**, or **Active only**
-(**Ctrl+K**), which hides every card with no session and nothing waiting on you.
+**To show fewer cards**, use **Show** beside the toolbar: **Projects** or **Workstreams**. **Active
+only** (**Ctrl+K**), beside the search box, hides every card, box and project tab with no session and nothing waiting
+on you, and **Worked on** finds what had a session open in the last day, 3 days, week or month.
 
 **To find a card**, press **Ctrl+F** and type part of its title, project, tag, branch or repository. Cards that do not
 match are dimmed. Type `#` and a tag to match only that tag.
@@ -304,7 +306,7 @@ objective, with **n of m criteria met**.
 words, who acts next and why, its records (spec, plan, evidence and so on, each opening in a window), its links, and its
 review and test passes in full.
 
-**To get a document someone new can read**, press **Overview report** (**Alt+O**). Theseus writes one document from
+**To get a document someone new can read**, use **Make the overview report**, on the **Project** menu or under the toolbar's **More** (**Alt+P, K**). Theseus writes one document from
 the project's records: what it is for, the plan as diagrams, every objective with its criteria and reports, the design
 decisions, what blocks it and what is next. **Save as PDF** prints it. [The project view](project-view.md) describes
 every part of the page.
@@ -343,7 +345,7 @@ it has filed its report, a scenario writer once it has written its scenarios, an
 every report and handover it owes. A project's lead never ends by itself. Accepting a project card's report starts it
 again when its objective still has unticked criteria and no other card of that objective is running.
 
-**To run a card without a tab**, set its menu's **Headless > Run mode** to **Headless**. To run all of an objective's
+**To run a card without a tab**, choose **Headless > Headless** on its menu, or on the **Workstream** menu. To run all of an objective's
 cards without a tab, right-click its heading in the project view and choose **Run its cards headless**, or tick that box
 in its Properties. It runs inside its budget, its latest output shows on the card, and **Open in a tab** carries on the
 same conversation in a terminal whenever you want to watch.
@@ -356,7 +358,7 @@ trust. [Starting and stopping](starting-and-stopping.md) has a table of what goe
 
 A project starts and stops as a whole. The project decides what runs, so you do not pick cards from a list.
 
-**To start a project**, press ▷ on its card, or **Start the project** on its tab. Theseus starts the project's lead,
+**To start a project**, press ▷ on its card, or **Start project** on its tab's toolbar. Theseus starts the project's lead,
 and the lead starts the workstreams the work needs. By default the lead is the card in the first row of the project's
 workstreams table; you can choose another in **Project properties**. A project with no workstreams yet gets a lead made
 for it, as in Part 1.
@@ -370,7 +372,7 @@ runs. A card you stop this way says **Stopped by you**, and nothing in the proje
 
 **To put a project away**, use **Close project**, which asks every running card to hand over, pauses its duties and
 takes it off the board. **Archive project** does the same and archives its cards too. Both keep `project.md` and every
-record. **View > Archive** lists closed and archived projects, with **Reopen**.
+record. **View > Show archived cards** lists closed and archived projects, with **Reopen**.
 
 ## Accept or send back a spec
 
@@ -430,6 +432,7 @@ The waits you meet most often are:
 | A session's question | Press the answer you want |
 | … is paused by you, and a session asks to start it | **Let it start** or **Keep it paused** |
 | … was paused after several runs in a row with no progress | **Let it run again** or **Leave it paused** |
+| Review and tests of … did not settle | **Run review and tests again**, **Accept as it stands…**, **Send back with a note…** or **Stop the card** |
 | … stopped at its spending limit | **Change the limit…** |
 
 ## Answer a session's question
@@ -454,7 +457,7 @@ A session that thinks part of its work belongs in a separate workstream writes a
 - **In a project**, the card is made at once under the objective it names, because inside a project the cards are the
   sessions' to manage. You review the objectives and the specs, not the cards.
 - **On the ordinary board**, nothing exists until you approve. The proposal shows in **Proposed** with **Review…**,
-  **Open brief** and **Reject…**.
+  which opens it to approve or reject, and **Open brief**.
 
 Approving a proposal never gives permission for a tracker item, a branch, a push or a pull request beyond what the
 project's own branch rules already grant. [Chains and proposals](chains.md) explains links, hand-overs and proposals.
@@ -600,12 +603,11 @@ Why objectives rather than tasks? Because agents make many small decisions on th
 but not why, so an agent that meets something unexpected has nothing to decide against. An objective with criteria
 says what success looks like, and lets an agent, a reviewer and you check the result against the same words.
 
-All of this lives in `project.md`, a file people and agents both read. It has a fixed shape, so Theseus can read it
-too: a title, a `Kit:` line naming the method version, a `Primary branch:` line, the objective, the criteria, a table
+Theseus keeps all of this, and writes it to `project.md`, a file people and agents both read. It has a fixed shape: a title, a `Kit:` line naming the method version, a `Primary branch:` line, the objective, the criteria, a table
 of repositories, then each phase with its objectives, and a Decisions table at the end. Each objective has a `Pipeline:`
 line and a table of the workstreams serving it. Under a criterion, a `Waiting: owner: …` line says it waits on you, and
-an `Evidence: …` line says what met it. A file that does not follow the shape is shown as unreadable, with the line
-and the reason, never guessed at.
+an `Evidence: …` line says what met it. Theseus reads the file once, when the project is new to it; one that does
+not follow the shape is shown as unreadable, with the line and the reason, never guessed at.
 
 When you change the requirements and work goes back to research, a new **round** begins. The round is recorded with the
 reason in your words, so an objective that is reopened is never mistaken for one that was never finished.
@@ -698,7 +700,7 @@ two cards beneath it:
   throwaway copy of the code. It may deliberately break the change in that copy to show the tests catch it.
 
 If either finds something, the builder is told what to fix, and Theseus runs another pass. It repeats until a pass finds
-nothing and every test passes. After five passes that do not settle, the step is paused and you are asked.
+nothing and no test fails because of the change. After five passes that do not settle, the step is paused and you are asked.
 
 ```mermaid
 sequenceDiagram
@@ -714,7 +716,7 @@ sequenceDiagram
   alt Something to fix
     T->>B: what to fix
     B->>T: fixed, ready again
-  else Nothing to fix, every test passes
+  else Nothing to fix, no test fails because of it
     T->>B: checks passed: merge and report
   end
 ```
@@ -744,7 +746,8 @@ without the owner**, every choice it made on its own with the option it passed o
 
 A report is a claim until it is accepted. When it is, Theseus ticks exactly the criteria its Delivers line names, each
 with the report as its evidence, and marks the objective Done once every one of its criteria is ticked. A number the
-file does not have is reported, never guessed at.
+file does not have is reported, never guessed at. If the plan changed after the report was filed, a criterion that moved
+or was reworded is shown to you, before you accept and after, instead of being ticked.
 
 ```mermaid
 flowchart TB
@@ -826,8 +829,8 @@ The split between Theseus and the sessions is deliberate, and it explains most o
 
 **Theseus never writes code and never decides anything that is yours.** It launches, resumes and stops sessions. It
 measures time. It holds the machine's locks. It works out each piece of work's stage from its records. It records your
-acceptances and confirmations. It writes the structured lines of `project.md` through its own tools, refusing any edit
-that would leave the file unreadable. It makes the Review and Tests cards. It shows each question with a button per
+acceptances and confirmations. It keeps each project's plan, changes it through its own tools, and writes it out as
+`project.md`. It makes the Review and Tests cards. It shows each question with a button per
 answer, and delivers your answer.
 
 **The sessions do the work.** They research, write specs and plans, build, test, review and verify. They write the

@@ -99,12 +99,12 @@ public sealed record PieceStatus(StageNodeState State, string Text)
 
         if (stages.FirstOrDefault(stage => stage.State == StageNodeState.Stuck) is { } stuck)
         {
-            if (piece.Checks.HasGivenUp)
+            if (piece.AsksAboutStuckChecks)
             {
                 return new PieceStatus(StageNodeState.Stuck,
-                    $"Stuck: review and tests did not converge after {piece.Checks.Passes.Count} passes. {piece.Checks.Summary}.")
+                    $"Stuck: review and tests did not settle after {piece.Checks.Passes.Count} passes. {piece.Checks.Summary}.")
                 {
-                    WhoActs = $"You: it cannot get past {piece.Checks.Sticking}. Resume it to try again, or change its brief.",
+                    WhoActs = new UnsettledChecks(piece.Checks, piece.Card?.CommitsSinceChecked).Text,
                     WaitsForYou = true,
                 };
             }
@@ -309,7 +309,10 @@ public sealed record PieceStatus(StageNodeState State, string Text)
             WhoActs = piece.Checks.IsUnderway ? "Its Review and Tests cards are checking it; no action needed."
                 : !piece.Checks.HasAny ? "Review and tests start once it is ready; no action needed."
                 : isWorking ? $"{piece.Workstream} is fixing what was found; Theseus starts the next pass when it is ready."
-                : "Theseus starts the next pass itself; no action needed.",
+                : piece.IsCurrentPiece && piece.Card?.ChecksHeld is not null ? "Nobody, until you let it go on."
+                : piece is { IsCurrentPiece: true, Card: { HasSession: false, IsStarting: false, IsHeadless: false, CanStart: true }, Checks: { IsUnderway: false, IsUntold: false } }
+                    ? $"{piece.Workstream}, when it next runs: start it to fix what was found, unless its next pass is about to start."
+                : "Theseus starts the next pass itself, once what was found is fixed; no action needed.",
         };
     }
 

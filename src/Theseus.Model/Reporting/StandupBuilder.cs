@@ -96,7 +96,7 @@ public sealed class StandupBuilder
         foreach (StandupProjectFacts facts in records.Projects)
         {
             StandupProject project = Project(items, facts.Name, facts.Title) ?? new StandupProject(facts.Name, facts.Title, [], [], []);
-            projects.Add(project with { Summary = [Summary(records, facts, labels)] });
+            projects.Add(project with { Summary = [Summary(records, facts, labels), .. OwnerDecisions(records, words, facts)] });
         }
 
         if (Project(items, null, StandupProject.NoProjectTitle) is { } noProject)
@@ -203,6 +203,14 @@ public sealed class StandupBuilder
 
         return new StandupLine(text, $"project.md of {facts.Name} now; piece-events.jsonl ticks; reports in the span");
     }
+
+    // A decision the owner made on the board is on no card, so it is told under its project.
+    private static IEnumerable<StandupLine> OwnerDecisions(StandupRecords records, StandupWords words, StandupProjectFacts project) =>
+        records.PieceEvents
+            .Where(each => each is { Kind: PieceEventKind.Decision, By: PieceEvent.Owner, Slug: null } && Same(each.Project, project.Name) && In(records, each.At))
+            .OrderBy(each => each.At)
+            .Select(each => new StandupLine($"{project.Title}: you decided on the board {words.At(each.At)}: {StandupWords.Sentence(each.Text ?? string.Empty)}",
+                $"piece-events.jsonl: {each.Kind} {words.At(each.At)}"));
 
     private static IEnumerable<StandupCard> DoneInSpan(StandupRecords records, string project) =>
         records.Cards.Where(card => Same(card.Project, project)

@@ -360,7 +360,9 @@ public partial class MainWindow : Window
     {
         BoardRowViewModel? row = Board?.Rows.FirstOrDefault(candidate =>
             candidate.Cells.Any(cell => cell.Cards.Contains(item) || cell.Projects.Contains(item)));
-        BoardReveal.Show(BoardSurface, item, row);
+
+        // A row just unfolded, or a board just shown in place of a project, draws its cards at the next layout.
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => BoardReveal.Show(BoardSurface, item, row));
     }
 
     /// <summary>
@@ -1077,7 +1079,7 @@ public partial class MainWindow : Window
 
     private static void Resize(ShellViewModel shell, StageHeaderViewModel header, Controls.StageColumnsPanel panel, double pixels)
     {
-        double openWidth = panel.ActualWidth - (shell.Board.StageHeaders.Count(other => other.IsCollapsed) * Controls.StageColumnsPanel.FoldedWidth);
+        double openWidth = panel.ActualWidth - (shell.Board.StageHeaders.Count(other => other.IsShown && other.IsCollapsed) * Controls.StageColumnsPanel.FoldedWidth);
 
         if (openWidth > 0)
         {

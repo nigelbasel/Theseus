@@ -13,6 +13,8 @@ public interface IProjectCommands
 
     ICommand? GoForward { get; }
 
+    Theseus.Model.Reporting.Time.TimeTotals Times { get; }
+
     /// <summary>Why a command cannot run here, or null when it can.</summary>
     string? WhyNot(ProjectCommand command);
 
@@ -24,6 +26,11 @@ public interface IProjectCommands
     bool ReportOpened(string link, DateTimeOffset at);
 
     IReadOnlyList<PieceActionViewModel> CardActions(PieceOfWork piece);
+
+    /// <summary>Told when another box, stage or heading is selected, or none.</summary>
+    void SelectionMoved();
+
+    IReadOnlyList<PieceActionViewModel> CardMenu(PieceOfWork piece, IReadOnlyList<PieceActionViewModel> onItsBox);
 
     IReadOnlyList<ProposalRowViewModel> ProposalsOf(string card);
 
@@ -61,8 +68,6 @@ public interface IProjectCommands
 
     void LeavePaused(string card, DateTimeOffset since);
 
-    void UnpauseAndStart(string card);
-
     void ClearVerifiers(string project);
 
     void ResetBreaker(string card);
@@ -70,6 +75,18 @@ public interface IProjectCommands
     void ResetBreakerAndStart(string card);
 
     void StartChecksAgain(string card);
+
+    void RunChecksAgain(string card);
+
+    void AcceptAsItStands(string card, string reason);
+
+    void SendBack(string card, string note);
+
+    void StopStuckCard(string card);
+
+    string? ChecksHoldOnceLifted(string card);
+
+    string? WordsHold(string card);
 
     string? ChecksHold(string card);
 
@@ -96,4 +113,7 @@ public interface IProjectCommands
     void MakeOverview(OverviewRequest request);
 
     void AskOverviewProse(OverviewRequest request, string lead);
+
+    /// <summary>Everything the user sent back, oldest first. Reads a file, so it is called in the background.</summary>
+    IReadOnlyList<SentBack> SentBack();
 }

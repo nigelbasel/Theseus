@@ -21,8 +21,10 @@ public sealed partial class ShellViewModel
     /// <summary>A card's next instruction from the user: told when it runs, started with it when it may be; what was done.</summary>
     public string Deliver(string cardKey, string text) => Board.Card(cardKey) is not { } card ? $"{cardKey} is not on the board, so no session is told."
         : GiveNext(card, text) ? Idle.WakeToRead(card)
-        : !card.IsLive && !IsHeld(card) && _projectReads.Members.Of(card.Key) is not null && StartForSession([card.Workstream with { StartInstruction = text }], "SentBack") is null ? $"{card.Title} is started with it."
+        : !card.IsLive && !IsHeld(card) && _projectReads.Members.Of(card.Key) is not null && StartWith(card, text) is null ? $"{card.Title} is started with it."
         : $"{card.Title} is not running; it reads it in events() when it next starts.";
+
+    private string? StartWith(WorkstreamCardViewModel card, string text) => StartForSession([card.Workstream with { StartInstruction = text }], "SentBack");
 
     // Work given to a session Theseus is closing keeps it open, and starts its finish again.
     private bool GiveNext(WorkstreamCardViewModel card, string text)

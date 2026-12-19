@@ -432,11 +432,34 @@ classDiagram
         +Biggest(count)
     }
     class WindowsMachineMemory
+    class LockMemory {
+        +Reading MemoryReading
+        +Budget(tickets) MemoryBudget
+        +HoldFor(ticket, tickets) MemoryHold
+        +Granted(ticket) LockTicket
+        +RecordLowestFree(tickets) bool
+    }
+    class ToldGrants {
+        +Add(ticket, now)
+        +Withdraw(token)
+        +TakeAll()
+    }
+    class MemoryRule {
+        <<record>>
+        +FloorBytes
+        +SizeOf(purpose)
+    }
     class MemoryRuleStore {
         +Load() MemoryRule
     }
-    LockBook --> IMachineMemory : free memory, biggest programs
-    LockBook --> MemoryRuleStore : lock-memory.json
+    class LocksModule
+    LockBook *-- LockMemory : the memory side
+    LockBook *-- ToldGrants : grants to tell
+    LockMemory --> IMachineMemory : free memory, biggest programs
+    LockMemory --> MemoryRule : floor and suite sizes
+    LocksModule --> MemoryRuleStore : lock-memory.json
+    LocksModule ..> LockBook : passes MemoryRuleStore.Load as its rule
+    MemoryRuleStore ..> MemoryRule
     WindowsMachineMemory ..|> IMachineMemory
     LockBook --> ILockLiveness : is the holder alive
     LockBook --> IProcessTree : test hosts under a holder
@@ -461,13 +484,18 @@ holder. A session hold is alive while Claude Code's session registry lists the s
 an append-only log of `LockEvent`s, which the time pages read to measure what waiting costs.
 
 Memory is read through a fifth port, `IMachineMemory`, whose adapter `WindowsMachineMemory` is in
-`Infrastructure/Platform/Windows`. The book reads free memory at the start of every change and sweep. Without a reading,
-nothing is held back for memory. The floor and the suite sizes come from `lock-memory.json`, which the owner edits; it
-is read once, at start.
+`Infrastructure/Platform/Windows`. The book keeps its memory side in `LockMemory`: it reads free memory at the start of
+every change and sweep, knows which requests are held back for it, and measures how far free memory falls under each run
+granted by memory. Without a reading, nothing is held back for memory. The floor and the suite sizes are a `MemoryRule`,
+which the book takes as a function; `LocksModule` passes it `MemoryRuleStore.Load`, which reads `lock-memory.json`, the
+file the owner edits. The last reading is shown on the Locks panel and by `status`, whether or not anything is held back.
 
-A queued request's grant is raised as `ToldGranted`, outside the book's lock. `LockGrantTells`, in `App/Services`, leaves
-the notice in the tells folder for the session's next turn, through `NextTurnTells`, and wakes an idle session by
-typing the hand-in marker into its console.
+A queued request's grant is collected in `ToldGrants` and raised as `ToldGranted`, outside the book's lock.
+`LockGrantTells`, in `App/Services`, runs off the thread that made the change. It leaves the notice in the tells folder
+for the session's next turn, through `NextTurnTells`, and wakes an idle session by typing the hand-in marker into its
+console. It returns what happened, which the book records in the lock history with `Told`. A grant whose notice could
+not be left, because the stop hook is not installed or the tells folder refused it, is given up at once, so the next in
+line does not wait ten minutes behind a session that will never hear of it.
 
 ### What talks to the book
 
@@ -625,9 +653,10 @@ The planner lets a small request pass a large one, so one long test run does not
 stop a large request waiting for ever, a waiter passed twice has what it needs held back as if already granted. A
 reservation that would itself close a cycle is not made. The planner runs on every change and every sweep.
 
-`MemoryBudget` governs process holds that need SQL containers, a build slot or a docker build. It starts from free memory,
-less the floor, less what each run already granted is still expected to take: its expected size, less how far free memory
-has fallen since it was granted. Each admitted run takes its size from what is left. Once one run does not fit, no later
+`MemoryBudget` governs process holds that need SQL containers, a build slot, a docker build or the `memory` resource,
+which clashes with nothing: Theseus's own suites claim only that, so they wait for memory and for nothing else. The
+budget starts from free memory, less the floor, less what each run already granted is still expected to take: its
+expected size, less how far free memory has fallen since it was granted, each fall counted towards one run only. Each admitted run takes its size from what is left. Once one run does not fit, no later
 run is admitted in that pass, so memory goes in queue order. A run granted by memory records free memory at its grant
 and the lowest seen at each sweep; the difference is its peak, written to the history and the recent runs.
 
@@ -768,19 +797,26 @@ sequenceDiagram
         B->>B: grant when its turn comes and memory allows
     end
     B-->>T: ToldGranted (token, window of 10 minutes)
-    T->>T: leave the text in the tells folder, until the window ends
-    alt session idle
-        T->>S: type the hand-in marker into its console
+    alt stop hook installed and the notice left
+        T->>T: leave the text in the tells folder, joined to any waiting, until the latest of them ends
+        opt session idle
+            T->>S: type the hand-in marker into its console
+        end
+        T->>B: Told(left, what happened)
+        H-->>S: the grant, with its next turn
+    else notice not left
+        T->>B: Told(not left, why)
+        B->>B: give the grant up, grant the next in line
     end
-    H-->>S: the grant, with its next turn
     S->>A: run --token: check, attach, run, finish
 ```
 
 A queued ticket is never dropped for silence, only when its session ends. Its grant waits ten minutes, not two, because
-a busy session is told only when its turn ends. A request granted at once is answered, not told.
+a busy session is told only when its turn ends. A request granted at once is answered, not told. A request queued again
+under the same names is answered without its token, since anyone can ask with those names; if that asking is what
+granted it, the session that first queued it is told instead.
 
 ### S4. A grant nobody takes up, and a waiter that stops asking
-
 
 ```mermaid
 sequenceDiagram
@@ -1270,6 +1306,7 @@ flowchart LR
     end
     subgraph Projects
         P1["now_at, record_round, tick_criterion,<br/>add_objective, set_criteria,<br/>record_decision, set_waiting"] --> PT["ProjectTools"]
+        P5["move_objective, move_criterion,<br/>merge_criterion, remove_criterion,<br/>merge_objectives, remove_objective"] --> PS["ProjectTools,<br/>reading with PlanShapeTools"]
         P2["gates, accept_spec"] --> SG["ISpecGates"]
         P3["record_review, record_tests"] --> CT["CheckTools"]
         P4["standup_note"] --> PE["PieceEvents"]
@@ -1287,7 +1324,7 @@ This component view maps each tool to the model piece behind it. Tools that only
 through `--allowedTools`. These are asked about in the session's tab first, because they change the board or put a
 session's words in front of the user: `report_back`, `propose_workstream`, `withdraw_proposal`, `link_workstream`,
 `unlink_workstream`, `approve_proposal`, `reject_proposal`, the four workstream controls, `accept_spec`,
-`add_objective`, `set_criteria`, `record_round`, `rule_resource`, `set_duty`, `pause_duty`, `end_duty` and
+`add_objective`, `set_criteria`, `record_round`, the six tools that change the plan's shape, `rule_resource`, `set_duty`, `pause_duty`, `end_duty` and
 `standup_note`. Reports, proposals and questions are drawn on [Links, questions and waits](links-questions-and-waits.md);
 the project tools on [Projects](projects.md); duties and time on
 [Duties, time, updates and settings](duties-time-updates-and-settings.md).
@@ -1576,7 +1613,7 @@ classDiagram
     GuardViewModel --> GuardInstallation
 ```
 
-Theseus ships three guards. Each is a Node script embedded in the Model from `tools/`, with any files it needs beside
+Theseus ships four guards: holdout, trunk, tests-lock and secrets. Each is a Node script embedded in the Model from `tools/`, with any files it needs beside
 it: the tests-lock guard brings the lock script and the command classes. `GuardInstallation` writes a guard into
 Claude Code's `bin` folder, keeping the old copy for Undo, and proves it by running it on one command it must refuse and
 one it must let through. A guard's version is read from its text, so an installed copy older than the one this Theseus
@@ -1668,6 +1705,7 @@ runs it. Each of the other states is one `GuardProblem` the set-up check reports
 flowchart TD
     Call(["A session is about to run a tool"]) --> Which{"Which PreToolUse hooks match?"}
     Which -->|"Bash or PowerShell"| Tests["tests-lock guard"]
+    Which -->|"Bash or PowerShell"| Secrets["secrets guard"]
     Which -->|"every tool"| Trunk["trunk guard"]
     Which -->|"every tool"| Holdout["holdout guard"]
     Which -->|"mcp__theseus__*, launched sessions"| Status["Theseus.Hook: StatusHook"]
@@ -1675,14 +1713,15 @@ flowchart TD
     Tests --> T1["Deny: container-backed test runs, compose builds<br/>and solution builds not run through the lock script"]
     Trunk --> T2["Deny: pushing to main, master or trunk,<br/>merging, approving or abandoning a pull request"]
     Trunk --> T3["Ask: deleting a branch, force-pushing"]
+    Secrets --> T7["Ask: a push whose new commits carry a key, token<br/>or connection string, naming each file and line"]
     Holdout --> T4["Deny: reading or writing a project's holdout folder,<br/>except as the card's role allows"]
     Status --> T5["Deny with the reason<br/>when Theseus is not running"]
     Parked --> T6["Deny the question tool:<br/>ask with ask_owner and carry on"]
 ```
 
 This activity shows every refusal that happens before a tool runs. The shipped guards are registered in the user's own
-Claude Code settings, so they reach every session on the machine, launched by Theseus or not. The tests-lock guard
-matches the shell tools; the trunk and holdout guards are registered on every tool. `Theseus.Hook.exe` is registered
+Claude Code settings, so they reach every session on the machine, launched by Theseus or not. The tests-lock and secrets guards
+match the shell tools; the trunk and holdout guards are registered on every tool. `Theseus.Hook.exe` is registered
 only in the settings Theseus gives a session it launches. The holdout guard's rules are drawn on
 [Links, questions and waits](links-questions-and-waits.md).
 
@@ -1705,12 +1744,14 @@ sequenceDiagram
         G->>H: GET /locks/
         H-->>G: the listing
         G-->>C: allow, saying who holds the lock if another session does
+    else a Theseus suite outside the script
+        G-->>C: deny, saying it waits for free memory and takes no lock
     else a unit test run or an exempt command
         G-->>C: allow
     end
 ```
 
-The guard sees only the command line. It refuses any segment that matches a command class and does not itself run the
+The guard sees only the command line and the folder it runs in. It refuses any segment that matches a command class and does not itself run the
 lock script, so mentioning the script in a commit message neither refuses a harmless command nor excuses an unlocked
 one. In PowerShell it also refuses a bare `bash`, which is WSL's and would see a different process table.
 

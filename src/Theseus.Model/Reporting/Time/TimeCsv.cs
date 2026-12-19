@@ -1,4 +1,5 @@
 using System.Text;
+using Theseus.Model.Primitives;
 
 namespace Theseus.Model.Reporting.Time;
 
@@ -17,12 +18,12 @@ public static class TimeCsv
     {
         ArgumentNullException.ThrowIfNull(table);
 
-        StringBuilder text = new StringBuilder();
-        Line(text, TimeColumns.SummaryHeadings(table));
+        CsvText text = new();
+        text.Line(TimeColumns.SummaryHeadings(table));
 
         foreach (TimeRow row in TimeColumns.SummaryRows(table))
         {
-            Line(text, TimeColumns.SummaryCells(table, row));
+            text.Line(TimeColumns.SummaryCells(table, row));
         }
 
         return text.ToString();
@@ -33,22 +34,14 @@ public static class TimeCsv
     {
         ArgumentNullException.ThrowIfNull(facts);
 
-        StringBuilder text = new StringBuilder();
-        Line(text, TimeColumns.DetailHeadings);
+        CsvText text = new();
+        text.Line(TimeColumns.DetailHeadings);
 
         foreach (TimeFact fact in facts)
         {
-            Line(text, TimeColumns.DetailCells(fact));
+            text.Line(TimeColumns.DetailCells(fact));
         }
 
         return text.ToString();
     }
-
-    private static void Line(StringBuilder text, IEnumerable<string> cells)
-    {
-        text.AppendJoin(',', cells.Select(Quote)).Append("\r\n");
-    }
-
-    private static string Quote(string cell) =>
-        cell.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? "\"" + cell.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : cell;
 }

@@ -163,7 +163,7 @@ public sealed class ProjectOverview
             }
 
             WaitKind kind = piece.ChecksStalledBecause is not null && status.State == StageNodeState.Stuck ? WaitKind.ChecksStalled
-                : piece.Checks.HasGivenUp && status.State == StageNodeState.Stuck ? WaitKind.ChecksStuck : status.Action switch
+                : piece.AsksAboutStuckChecks && status.State == StageNodeState.Stuck ? WaitKind.ChecksStuck : status.Action switch
             {
                 PieceAction.Accept => WaitKind.AcceptSpec,
                 PieceAction.Answer => WaitKind.Answer,
@@ -223,7 +223,7 @@ public sealed class ProjectOverview
             }
 
             waits.Add(new WaitItem(WaitKind.ConfirmReport,
-                $"{from?.Title ?? link.From} reported back: read it, then accept it or send it back, which lets its objective's criteria be ticked.",
+                $"{from?.Title ?? link.From} reported back: read it, then accept it or send it back, which lets its objective's criteria be ticked.{(from?.Checks.Unsettled is { } unsettled ? $" {unsettled}" : string.Empty)}",
                 from is null ? [] : [from.Name]) { CardKey = link.From, Subject = from?.Title ?? link.From, ReportLink = link });
         }
 
@@ -264,7 +264,8 @@ public sealed class ProjectOverview
     // held there; Phase is null for the phases under way and done.
     private static ReportGateKind GateOf(Link link, PieceOfWork? from, ProjectFile file, List<Link> links) =>
         new ReportGate().Of(link, from is null ? null : file.ObjectiveOf(from.Name), links,
-            from?.Pipeline is PipelineKind.Feature or PipelineKind.Bug, from?.Checks.IsConverged == true);
+            from?.Pipeline is PipelineKind.Feature or PipelineKind.Bug, from?.Checks.IsConverged == true,
+            from?.Checks.ClosedBecause is not null);
 
     private static List<(WaitItem Item, int? Phase)> CriterionAsks(ProjectFile file, IReadOnlyCollection<string> names)
     {

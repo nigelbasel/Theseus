@@ -17,7 +17,7 @@ into its tab always works.
 One press of **Start** opens the tab. If a tab of the same name is already open with nothing running in it, the new
 tab opens anyway and the status bar says the older one is there, so you can close it.
 
-A card set to run **headless** (its menu's **Headless > Run mode**) starts with no tab. Its session runs inside its
+A card set to run **headless** (its menu's **Headless > Headless**) starts with no tab. Its session runs inside its
 budget, its latest output shows on the card, and **Headless > Output…** shows all it has written. **Open in a tab**
 ends the headless run and carries on the same conversation in a tab. Headless runs share a machine-wide limit; the
 status bar says how many are going and how many wait for a place. With **Project default**, a card takes its
@@ -57,6 +57,10 @@ keeps the memory of its records folder. A session started before this resumes in
 | The tab opens in the wrong terminal | Theseus prefers a Windows Terminal that is already running, and the stable build over Preview. Set the path in **Tools > Options > Advanced**. |
 | Start does nothing | Claude Code or Windows Terminal could not be found (the status bar says which), or the card is already following a live session. Set the paths in **Tools > Options > Advanced**. |
 | Claude Code asks you to trust a folder in the tab | The folder has no trust record yet. The card says it needs you to trust the folder, and **Focus** brings the tab forward. Answer it there. A folder under one of your base folders (**Tools > Options > Folders**) is never asked about. |
+| "Failed to start: Claude Code ended with error …" | Claude Code ended within two minutes of the start, or later with no session ever seen to open. The card, its History and **Waiting for you** say so, and a session that asked for the start is told. The tab is held open with Claude Code's own message: read it, then **Start again**. |
+| "Failed to start: Windows Terminal opened the tab but never ran the session in it" | The tab did not reach Theseus within two minutes. Close that tab and start the card again. A session that asked for the start is told. |
+| "Failed to start: its tab closed before a session opened in it", or "Claude Code was closed before …" | The tab or Claude Code was closed, or its launcher stopped, before the session opened. Start the card again. |
+| "Failed to start: its headless run failed as it began: …", or "… could not be prepared: …" | The card runs headless and its run came to nothing within two minutes, or never began. The line gives the error. Put that right and start it again. A session that asked for the start is told. |
 | A tab says Claude Code exited with a code | The session failed, and the tab is held open for 15 minutes so you can read why. Press Enter to close it sooner. A held tab that is never closed is cleared up the next time Theseus starts. |
 | "did not start: No clone of … was found" | The card's row names a repo with no clone in the clones folder. Clone it there yourself, or correct the row's Repos. See [Worktrees made at the start](project-layout.md#worktrees-made-at-the-start). |
 | "did not start: … is on …, not …" | A worktree already at the card's place is on another branch. Put it on the row's branch, or correct the row. |
@@ -119,7 +123,7 @@ the typing.
 | What happens | Why, and what to do |
 |---|---|
 | Nothing, and the hook is not registered | Nothing will be delivered. **Tools > Set up Theseus…** shows the exact entry and adds it if you agree; Theseus never writes your Claude Code settings otherwise. **Help > About** says whether the hook is registered. |
-| The card offers **Exit session** | Theseus could not type `/exit` into the session. Press it to try once more with the terminal in front, or close the session yourself. |
+| The card's menu offers **Exit session** | Theseus could not type `/exit` into the session. Press it to try once more with the terminal in front, or close the session yourself. |
 | A banner says stops are waiting to finish | Sessions were asked to stop before this Theseus opened and are still open. **Close them** finishes the stop; **Leave them running** drops it. |
 | Nothing, and the hook is registered | Hooks load when a session starts, so a session older than the hook does not have it. Restart that session. This is the usual answer. |
 | The session is sitting idle | Theseus types into its console to start the turn that carries the request. If it cannot reach that console, it brings the tab to the front so you can press Enter. |

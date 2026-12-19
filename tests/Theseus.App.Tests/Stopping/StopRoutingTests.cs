@@ -21,7 +21,21 @@ public class StopRoutingTests
     }
 
     [Test]
-    public void For_NeverTypesIntoASessionWaitingOnItsUser()
+    public void For_ACutShortWait_InterruptsASessionWaitingOnItsUser_SoAProjectsStopIsNotLeftWaitingOnAnAnswer()
+    {
+        Assert.That(StopRouting.For(SessionLifecycle.NeedsAttention, hookInstalled: true, cutShortAWait: true),
+            Is.EqualTo(StopRoute.Interrupt));
+    }
+
+    [Test]
+    public void For_ACutShortWait_StillLeavesAWorkingSessionToEndItsTurn()
+    {
+        Assert.That(StopRouting.For(SessionLifecycle.Running, hookInstalled: true, cutShortAWait: true),
+            Is.EqualTo(StopRoute.WaitForTurnEnd));
+    }
+
+    [Test]
+    public void For_UnlessItsProjectStops_NeverTypesIntoASessionWaitingOnItsUser()
     {
         Assert.That(StopRouting.For(SessionLifecycle.NeedsAttention, hookInstalled: true),
             Is.EqualTo(StopRoute.AnswerItFirst),

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Theseus.Model.Projects;
 
 namespace Theseus.Tests.Projects;
@@ -51,6 +52,30 @@ public class BackgroundProjectReadsTests
             });
 
     private void WaitForTheResult() => Assert.That(_posted.Wait(TimeSpan.FromSeconds(10)), Is.True, "the read never came back");
+
+    [Test]
+    public void ACardComingToWork_HasItsProjectReadAgain_AndNoOther()
+    {
+        _readAnswers.Set();
+        ProjectFileReading[] projects = [Project("shop", "seller"), Project("farm", "grower")];
+        FakeProjectRepository repository = new(_ => projects);
+        BackgroundProjectReads reads = new(repository, action => { action(); _posted.Release(); });
+        reads.Request("folder");
+        WaitForTheResult();
+
+        reads.CardsAtWork(["seller", "a card in no project"]);
+        reads.Request("folder");
+        WaitForTheResult();
+        reads.CardsAtWork(["seller", "a card in no project"]);
+        reads.Request("folder");
+
+        Assert.That(repository.SingleReads, Is.EqualTo(1));
+        Assert.That(repository.ActiveCards, Does.Contain("seller"));
+        Assert.That(repository.WholeReads, Is.EqualTo(1));
+    }
+
+    private static ProjectFileReading Project(string name, string card) => ProjectFileReader.Read(name, TestProjectsFolder.ProjectText(name,
+        body: $"## Phase 0: Start\n\n### Objective 0.1: Go\n- [ ] Gone.\n\n**Pipeline:** feature\n| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n| {card} | {card} | none | r |\n"));
 
     [Test]
     public void ARequest_ReturnsWithoutWaitingForTheRead()
@@ -148,7 +173,12 @@ public class BackgroundProjectReadsTests
             .Replace("| A workstream |", "| old-card |", StringComparison.Ordinal));
         ProjectFileReading after = ProjectFileReader.Read("p", TestProjectsFolder.ProjectText("P", body: TestProjectsFolder.OneObjective("a-slug"))
             .Replace("| A workstream |", "| new-card |", StringComparison.Ordinal));
-        BackgroundProjectReads reads = Reads(_ => [before]);
+        BackgroundProjectReads reads = Reads(_ =>
+        {
+            _readAnswers.Wait(TimeSpan.FromSeconds(10));
+
+            return [before];
+        });
         _readAnswers.Set();
         reads.Request(@"C:\projects");
         WaitForTheResult();
@@ -216,12 +246,150 @@ public class BackgroundProjectReadsTests
         Assert.That((projects.WholeReads, projects.SingleReads), Is.EqualTo((2, 0)));
     }
 
-    private BackgroundProjectReads ReadsThrough(IProjectRepository projects) =>
+    private BackgroundProjectReads ReadsThrough(IProjectReadings projects) =>
         new(projects, action =>
         {
             action();
             _posted.Release();
         });
+
+    [Test]
+    public void TheMembers_AreSavedWithTheRead_SoWhatIsPostedOnlyPutsItInPlace()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), $"theseus-reads-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+
+        try
+        {
+            RememberedProjects remembered = new(Path.Combine(folder, "members.json"));
+            List<bool> savedBeforePosting = [];
+            BackgroundProjectReads reads = new(new FakeProjectRepository(_ => [Read]), action =>
+            {
+                savedBeforePosting.Add(File.Exists(remembered.FilePath));
+                action();
+                _posted.Release();
+            }, remembered);
+
+            reads.Request(@"C:\projects");
+            WaitForTheResult();
+
+            Assert.That(savedBeforePosting, Is.EqualTo(new[] { true }));
+            Assert.That(reads.HasLanded, Is.True);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TheFolderCleared_IsShownAtOnce_WhileTheMembersWaitOnTheDisk()
+    {
+        InAFolder(folder =>
+        {
+            RememberedProjects remembered = new(Path.Combine(folder, "members.json"));
+            BackgroundProjectReads reads = ReadsKept(_ => [OneCard("old-card", "a-slug")], remembered, null);
+            reads.Request(@"C:\projects");
+            WaitForTheResult();
+
+            using (Held(remembered.FilePath))
+            {
+                Assert.That(Took(() => reads.Request(string.Empty)), Is.LessThan(500));
+                Assert.That(reads.Current, Is.Empty);
+            }
+
+            Assert.That(() => new RememberedProjects(remembered.FilePath).Load().ByCard, Is.Empty.After(5000, 50));
+        });
+    }
+
+    [Test]
+    public void AProjectJustWritten_IsShownAtOnceWithItsIds_WhileTheyWaitOnTheDisk()
+    {
+        InAFolder(folder =>
+        {
+            string file = Path.Combine(folder, "piece-ids.json");
+            BackgroundProjectReads reads = ReadsKept(_ => [OneCard("a-card", "a-slug")], null, new PieceIdBook(file));
+            reads.Request(@"C:\projects");
+            WaitForTheResult();
+
+            using (Held(file))
+            {
+                Assert.That(Took(() => reads.Replace(OneCard("new-card", "new-slug"))), Is.LessThan(500));
+                Assert.That(reads.Members.Of("new-card")?.PieceId, Is.Not.Null);
+            }
+
+            Assert.That(() => new PieceIdBook(file).IdFor("P", "new-slug"), Is.EqualTo(reads.Members.Of("new-card")!.PieceId).After(5000, 50));
+        });
+    }
+
+    private BackgroundProjectReads ReadsKept(Func<string, IReadOnlyList<ProjectFileReading>> read, RememberedProjects? remembered, PieceIdBook? ids) =>
+        new(new FakeProjectRepository(read), action =>
+        {
+            action();
+            _posted.Release();
+        }, remembered, ids);
+
+    private static ProjectFileReading OneCard(string card, string slug) =>
+        ProjectFileReader.Read("P", TestProjectsFolder.ProjectText("P", body: TestProjectsFolder.OneObjective(slug))
+            .Replace("| A workstream |", $"| {card} |", StringComparison.Ordinal));
+
+    private static double Took(Action action)
+    {
+        Stopwatch watch = Stopwatch.StartNew();
+        action();
+
+        return watch.Elapsed.TotalMilliseconds;
+    }
+
+    // Readable but not replaceable, as a file a scanner holds is.
+    private static FileStream Held(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+    private static void InAFolder(Action<string> test)
+    {
+        string folder = Path.Combine(Path.GetTempPath(), $"theseus-reads-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+
+        try
+        {
+            test(folder);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public void AReadBegunBeforeAChange_DoesNotPutTheOldPlanBack()
+    {
+        ProjectFileReading before = OneCard("old-card", "a-slug");
+        ProjectFileReading after = OneCard("new-card", "a-slug");
+        BackgroundProjectReads reads = Reads(_ =>
+        {
+            _readAnswers.Wait(TimeSpan.FromSeconds(10));
+
+            return [before];
+        });
+        _readAnswers.Set();
+        reads.Request("folder");
+        WaitForTheResult();
+        _readAnswers.Reset();
+        reads.MarkStale();
+        reads.Request("folder");
+
+        reads.Replace(after);
+        _readAnswers.Set();
+        WaitForTheResult();
+
+        Assert.That(reads.Current.Single(), Is.SameAs(after));
+        Assert.That((reads.Members.Of("new-card")?.Project, reads.Members.Of("old-card")), Is.EqualTo(("P", (ProjectMember?)null)));
+
+        reads.MarkStale();
+        reads.Request("folder");
+        WaitForTheResult();
+
+        Assert.That(reads.Current.Single(), Is.SameAs(before), "a read begun after it is believed");
+    }
 
     [Test]
     public void NoFolderSet_RunsNoRead()

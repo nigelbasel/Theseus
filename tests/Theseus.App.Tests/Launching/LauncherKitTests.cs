@@ -66,6 +66,23 @@ public class LauncherKitTests
     }
 
     [Test]
+    public void Prepare_LeavesClearingOldKitsAway_ToWhenItsCallerSays()
+    {
+        string first = LauncherKit.Prepare(Installed(), _kits);
+        Directory.Delete(_installation, recursive: true);
+        Directory.CreateDirectory(_installation);
+        Action? later = null;
+
+        LauncherKit.Prepare(Installed(version: "2026.08.27.1"), _kits, () => [], work => later = work);
+
+        Assert.That(File.Exists(first), Is.True, "start-up does not wait for it");
+
+        later!();
+
+        Assert.That(File.Exists(first), Is.False);
+    }
+
+    [Test]
     public void Prepare_ReplacesTheKitWhenTheInstallationHasBeenUpgraded()
     {
         string first = LauncherKit.Prepare(Installed(), _kits);

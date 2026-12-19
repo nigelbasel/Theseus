@@ -60,12 +60,13 @@ public sealed class LinksModule(StartupState startup)
         chains.ReportArrived = shell.Say;
         chains.FocusCard = key => shell.FocusCardCommand.Execute(shell.Board.Card(key));
         chains.WaitingForYou.Actions = new WaitingQuestionActions((key, given) => shell.AnswerQuestion(key, given),
-            key => shell.FocusCardCommand.Execute(shell.Board.Card(key)), key => NotAQuestion(shell, key), key => ShowOnBoard(shell, key));
+            key => shell.FocusCardCommand.Execute(shell.Board.Card(key)), key => NotAQuestion(shell, key), new CardJump(shell).To);
         chains.ReportConfirmed = shell.ReportConfirmed;
         ReportDesk reports = new(DeskShell(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>()),
-            new SentBackBook(startup.Files.Claim("sent-back.json"), services.GetRequiredService<StoreHealth>()));
+            new SentBackBook(startup.Files.Claim("sent-back.json"), startup.Files.Claim("sent-back.history.jsonl"), services.GetRequiredService<StoreHealth>()));
         reports.Show = model => new ReportWindow(model) { Owner = startup.MainWindow }.Show();
         reports.Overviews = OverviewDeskFor(services, shell);
+        reports.Overviews.Busy = shell.BusyLine.Begin;
         shell.Reports = reports;
         chains.OpenReport = reports.Open;
         chains.IsOwnersToAccept = reports.IsOwnersToAccept;
@@ -94,7 +95,12 @@ public sealed class LinksModule(StartupState startup)
 
     private static ReportDeskShell DeskShell(ShellViewModel shell, ChainsViewModel chains, Theseus.Model.Markdown.DiagramCheck diagrams) => new()
     {
-        DiagramFaultsIn = text => diagrams.FaultsInAsync(text, CancellationToken.None),
+        DiagramFaultsIn = async text =>
+        {
+            using BusyScope busy = shell.BusyLine.Begin("Checking a report's diagrams…");
+
+            return await diagrams.FaultsInAsync(text, CancellationToken.None);
+        },
         Links = () => chains.AllLinks,
         OpenFile = shell.OpenFile,
         Notice = shell.Say,
@@ -102,7 +108,8 @@ public sealed class LinksModule(StartupState startup)
         AcceptBetweenSteps = chains.AcceptBetweenSteps,
         Confirm = chains.Confirm,
         Reject = chains.Reject,
-        WriteProjectFile = shell.WriteProjectFile,
+        ChangeProject = shell.ChangeProjectFromTool,
+        InBackground = shell.InBackground,
         PieceEvents = () => shell.PieceEvents,
         Now = () => DateTimeOffset.UtcNow,
         CardOfPiece = (project, slug) => shell.ProjectReadingOf(project)?.File?.Workstreams
@@ -113,6 +120,8 @@ public sealed class LinksModule(StartupState startup)
         CheckStepOf = key => shell.Board.Card(key) is { } card ? shell.CheckStepOf(card.Workstream) : null,
         ChecksConverged = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
                                  && shell.CheckRecords.Of(step.RecordsFolder).Read().IsConverged,
+        ChecksUnsettled = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
+            ? shell.CheckRecords.Of(step.RecordsFolder).Read().Unsettled : null,
         MemberOf = shell.MemberOf,
         ReadingOf = shell.ProjectReadingOf,
         IsRunning = key => shell.Started(key) && shell.Board.Card(key)?.Run.IsStopping != true,
@@ -126,21 +135,5 @@ public sealed class LinksModule(StartupState startup)
             shell.Questions.ClearGuess(session);
             shell.RefreshInBackground();
         }
-    }
-
-    private static void ShowOnBoard(ShellViewModel shell, string key)
-    {
-        if (shell.Board.Card(key) is not { } card)
-        {
-            return;
-        }
-
-        if (shell.IsProjectViewShown)
-        {
-            shell.CloseProject();
-        }
-
-        shell.Board.Select(card);
-        shell.Reveal(card);
     }
 }

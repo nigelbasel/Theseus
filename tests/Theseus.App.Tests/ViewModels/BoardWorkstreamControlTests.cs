@@ -147,6 +147,18 @@ public class BoardWorkstreamControlTests
     }
 
     [Test]
+    public void InAProject_APauseByReviewAndTests_IsNotReplaced_SoTheOwnersQuestionStands()
+    {
+        WorkstreamCardViewModel child = _board.Card("child")!;
+        WorkstreamCardViewModel parent = _board.Card("parent")!;
+        parent.Workstream = parent.Workstream with { Project = "theseus" };
+        child.Workstream = (child.Workstream with { Project = "theseus" }).Pause(BoardCheckCards.Pauser, "It did not settle.");
+
+        Assert.That(Control().Pause("child", "parent", "mine now"), Is.EqualTo("child is paused by its review and tests, and the user is asked what to do."));
+        Assert.That(child.Workstream.PausedBy, Is.EqualTo(BoardCheckCards.Pauser));
+    }
+
+    [Test]
     public void InAProject_AnotherSessionsPause_IsTakenOverOrCleared_ButNeverTheOwners()
     {
         WorkstreamCardViewModel child = _board.Card("child")!;

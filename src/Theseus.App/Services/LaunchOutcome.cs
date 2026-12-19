@@ -8,6 +8,9 @@ namespace Theseus.App.Services;
 /// <param name="Block">The breaker or limit that refused it, when one did.</param>
 public sealed record LaunchOutcome(string? SessionId, string? Refusal, StartBlock? Block)
 {
+    /// <summary>Whether it was refused because an earlier start of the card is still under way, which this refusal says nothing about.</summary>
+    public bool IsAlreadyUnderWay { get; init; }
+
     /// <summary>What was done before it opened, such as folders trusted in Claude Code, for the start's notice.</summary>
     public string? Note { get; init; }
 }

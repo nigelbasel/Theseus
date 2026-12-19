@@ -1,3 +1,4 @@
+using Theseus.Model.Launching;
 using Theseus.Model.Projects;
 
 namespace Theseus.Tests.Projects.Checks;
@@ -6,7 +7,7 @@ namespace Theseus.Tests.Projects.Checks;
 [TestFixture]
 public class ReviewBriefTests
 {
-    private static string Brief => new ReviewBrief("Build the login", @"C:\home\work\login", "nigel/theseus", 1, []).Text;
+    private static string Brief => new ReviewBrief("Build the login", @"C:\home\work\login", "nigel/theseus", 1, [], "The coding rules.").Text;
 
     [TestCase(FindingKind.Naming, "clear names and structure")]
     [TestCase(FindingKind.ClassSize, "small classes")]
@@ -30,7 +31,26 @@ public class ReviewBriefTests
     [Test]
     public void TheTestsBrief_WithNoHoldout_SaysThereAreNoHiddenScenarios()
     {
-        Assert.That(new TestsBrief("Build the login", "login", @"C:\home\work\login", string.Empty, 1).Text,
+        Assert.That(new TestsBrief("Build the login", "login", @"C:\home\work\login", "nigel/theseus", string.Empty, 1).Text,
             Does.Contain("no hidden scenarios").And.Contain("record_tests"));
     }
+
+    [Test]
+    public void TheTestsBrief_HasItBuildInItsCopy_AndRunEachFailingTestOnTheBaseCommitThere()
+    {
+        Assert.That(Tests with { CopyOf = @"C:\work\login\app" }, Has.Property(nameof(TestsBrief.Text))
+            .Contains(@"your own copy of the step's worktree, C:\work\login\app").And.Property(nameof(TestsBrief.Text))
+            .Contains("git merge-base HEAD origin/nigel/theseus").And.Property(nameof(TestsBrief.Text))
+            .Contains("check the base commit out in this folder").And.Property(nameof(TestsBrief.Text))
+            .Contains("check the commit you tested out again").And.Property(nameof(TestsBrief.Text))
+            .Contains("in failing_on_base"));
+    }
+
+    [Test]
+    public void TheTestsBrief_WithNoCopy_ChecksNoOtherCommitOut()
+    {
+        Assert.That(Tests.Text, Does.Contain("Check no other commit out in this folder").And.Contain("base_not_run").And.Not.Contain("merge-base"));
+    }
+
+    private static TestsBrief Tests => new("Build the login", "login", @"C:\home\work\login", "nigel/theseus", string.Empty, 1);
 }

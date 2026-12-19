@@ -52,6 +52,8 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         mcpHandler.PieceEvents = services.GetRequiredService<Theseus.Model.Projects.PieceEvents>();
 
         mcpHandler.MemberOf = shell.MemberOf;
+        mcpHandler.CriteriaNamedIn = new Theseus.Model.Projects.UseCases.CriteriaNamed(shell.MemberOf,
+            project => shell.ProjectReadingOf(project)?.File, new ReadableText().Of).In;
         mcpHandler.ProjectRead = project => shell.ProjectReadingOf(project) is not null;
         mcpHandler.ProjectsRead = () => shell.ProjectsHaveBeenRead;
         mcpHandler.ProposalProjectOf = project => shell.ProjectReadingOf(project)?.Folder is { } home
@@ -113,10 +115,25 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         StepChecks checks = new StepChecks(key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null,
             shell.ChecksHoldOf, shell.HoldoutFolderOf, shell.CheckRecords, shell.CheckCards,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? scratchWorktrees.SourceOf(builder) : null,
-            scratchWorktrees, shell, new DispatcherWindowThread(dispatcher), shell.Refreshes);
+            scratchWorktrees, shell, new DispatcherWindowThread(dispatcher), shell.Refreshes,
+            () => provider.GetRequiredService<Theseus.Model.Method.MethodInUse>().CodingRules)
+        {
+            Busy = shell.BusyLine.Begin,
+            FinishedOf = new FinishedSteps(git, key => snapshots.Current.Card(key), () => provider.GetRequiredService<LinkBook>().All,
+                shell.LastHandedWorkUtc).Of,
+            CommitsSinceOf = new CommitsSinceCheck(git, key => snapshots.Current.Card(key)?.Workstream is { } builder ? scratchWorktrees.SourceOf(builder) : null).Of,
+            IsArchiveShown = () => shell.Board.ShowArchived || snapshots.Current.ShowsArchive,
+            IsBeingChecked = (builder, role) => role == WorkstreamRole.None ? shell.Started(builder) : shell.Board.Everything.Any(card => card.Role == role
+                && string.Equals(card.ChecksFor, builder, StringComparison.OrdinalIgnoreCase) && shell.Started(card.Key)),
+        };
+        shell.IsWorkOver = checks.IsFinished;
+        shell.CommitsSinceChecked = checks.CommitsSinceLastPass;
+        startup.FinishedSteps = new Timer(_ => _ = checks.CloseFinished([.. snapshots.Current.Cards.Select(card => card.Key)]), null,
+            TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         shell.StalledChecks = new StalledChecks(key => _ = checks.Asked(key, onlyIfNeverChecked: false), shell.ChecksHoldOf,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null, shell.CheckRecords,
             shell.Board.Card, shell, shell.Refresh);
+        shell.StuckChecks = shell.StuckChecksAsking(key => _ = checks.Asked(key, onlyIfNeverChecked: false));
         Theseus.Infrastructure.Platform.Git.ScratchWorktree insideTheDataFolder = new Theseus.Infrastructure.Platform.Git.ScratchWorktree(git,
             new Theseus.Model.Launching.ScratchFolders(Path.Combine(startup.DataDirectory, "scratch")));
         startup.WhenInteractive.Add(() => _ = checks.RemoveEndedScratch(insideTheDataFolder));
@@ -158,7 +175,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 // read (review of PR 6, finding 2).
                 events: shell.EventsFor,
                 projectTools: new Theseus.Model.Mcp.ProjectTools(shell.MemberOf, shell.ProjectReadingOf, stageReports,
-                    () => DateTimeOffset.UtcNow, zone: null, write: (project, edit) => Task.Run(() => shell.WriteProjectFileFromTool(project, edit)),
+                    () => DateTimeOffset.UtcNow, zone: null, write: (project, change) => Task.Run(() => shell.ChangeProjectFromTool(project, change)),
                     pieceEvents: provider.GetRequiredService<Theseus.Model.Projects.PieceEvents>())
                 {
                     ChecksAsked = key => checks.Asked(key, onlyIfNeverChecked: false),
@@ -180,6 +197,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             Reported = key =>
             {
                 checks.Asked(key, onlyIfNeverChecked: true);
+                checks.CloseIfFinished(key);
                 dispatcher.BeginInvoke(() => shell.Reports?.Reported(key));
             },
         };

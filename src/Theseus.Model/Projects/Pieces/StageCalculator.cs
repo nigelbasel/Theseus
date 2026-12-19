@@ -9,7 +9,7 @@ namespace Theseus.Model.Projects;
 /// spec as it now reads; verify passes only on a <c>pass</c> result block; every other stage passes once a later stage
 /// is reached. A card never sits past an owner's gate that has not passed.
 /// </summary>
-public static class StageCalculator
+public static partial class StageCalculator
 {
     private static readonly PipelineStage[] FeatureStages =
     [
@@ -155,7 +155,7 @@ public static class StageCalculator
             (PipelineKind.Bug, PipelineStage.Spec) => BugArtefacts.HasRule(artefacts.FixText),
             (PipelineKind.Bug, PipelineStage.Implement) => BugArtefacts.HasFix(artefacts.FixText),
             (_, PipelineStage.Verify) when artefacts.Checks.HasAny => true,
-            (_, PipelineStage.Review) when artefacts.Checks.IsConverged => true,
+            (_, PipelineStage.Review) when artefacts.Checks.IsConverged || artefacts.Checks.ClosedBecause is not null => true,
             _ => RecordFileIn(pipeline, stage, artefacts.Files) is not null,
         };
 
@@ -176,16 +176,17 @@ public static class StageCalculator
             return files.Contains(name) ? name : null;
         }
 
-        Regex numbered = new System.Text.RegularExpressions.Regex(
-            $@"^{System.Text.RegularExpressions.Regex.Escape(Path.GetFileNameWithoutExtension(name))}-(pr)?(?<n>[0-9]{{1,6}})\.md$",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        string record = Path.GetFileNameWithoutExtension(name);
 
         return files
-            .Select(file => (File: file, Match: numbered.Match(file)))
-            .Where(each => each.Match.Success)
+            .Select(file => (File: file, Match: NumberedRecord().Match(file)))
+            .Where(each => each.Match.Success && each.Match.Groups["record"].ValueSpan.Equals(record, StringComparison.OrdinalIgnoreCase))
             .OrderBy(each => int.Parse(each.Match.Groups["n"].Value, CultureInfo.InvariantCulture))
             .LastOrDefault().File;
     }
+
+    [GeneratedRegex(@"^(?<record>.+?)-(pr)?(?<n>[0-9]{1,6})\.md$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NumberedRecord();
 
     private static StageGate Gate(PipelineKind pipeline, PipelineStage stage, IReadOnlyList<PipelineStage> reached,
         WorkstreamArtefacts artefacts, EvidenceBlock? evidence, SpecAcceptance? acceptance)
@@ -246,6 +247,11 @@ public static class StageCalculator
         if (checks.IsConverged)
         {
             return new StageGate(PipelineStage.Verify, GateState.Passed, false);
+        }
+
+        if (checks.ClosedBecause is { } closed)
+        {
+            return new StageGate(PipelineStage.Verify, GateState.Skipped, false, $"review and tests closed, since {closed}");
         }
 
         if (checks.HasAny)

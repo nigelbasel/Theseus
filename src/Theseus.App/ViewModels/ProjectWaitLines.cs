@@ -110,8 +110,11 @@ public sealed class ProjectWaitLines
                 }
             }),
             (WaitAnswerAction.NotNow, WaitKind.Decide) when CanEdit && int.TryParse(answer.Value, out int phase) => new Command(_ =>
-                _edits!.EditFile!(text => ProjectFileEditor.AddDecision(WaitEdits.Later(text, item.Criteria, phase), Today(),
-                    $"Not now, asked again when phase {phase} starts: {question.Question}", "owner"), $"Moved to Later in {_view.Title}.")),
+                _edits!.EditFile!(plan =>
+                {
+                    plan.HoldAsks(item.Criteria, phase);
+                    plan.RecordDecision(Today(), $"Not now, asked again when phase {phase} starts: {question.Question}", Project.Owner);
+                }, $"Moved to Later in {_view.Title}.")),
             (WaitAnswerAction.Choose, WaitKind.Answer) when card is not null =>
                 Run(ProjectCommand.AnswerQuestion, () => _actions.AnswerQuestion(card, answer.Value)),
             (WaitAnswerAction.OwnWords, WaitKind.Answer) when card is not null => Run(ProjectCommand.AnswerQuestion, () => _actions.AnswerQuestion(card, null)),
@@ -127,8 +130,15 @@ public sealed class ProjectWaitLines
                 Run(ProjectCommand.OpenReport, () => _actions.OpenReport(link.Id, report.AtUtc, report.Document)),
             (WaitAnswerAction.ReadAndDecide, WaitKind.ConfirmReport or WaitKind.Proposal) when card is not null =>
                 Run(ProjectCommand.OpenLinks, () => _actions.OpenLinks(card)),
-            (WaitAnswerAction.LetItRun, WaitKind.ChecksStuck) when card is not null && _actions.WhyNot(ProjectCommand.UnpauseAndStart) is null =>
-                new Command(_ => _actions.UnpauseAndStart(card)),
+            (WaitAnswerAction.RunChecksAgain, _) when card is not null && _actions.ChecksHoldOnceLifted(card) is { } hold => new UnavailableCommand(hold),
+            (WaitAnswerAction.AcceptAsItStands or WaitAnswerAction.SendBack, _) when card is not null && _actions.WordsHold(card) is { } hold =>
+                new UnavailableCommand(hold),
+            (WaitAnswerAction.RunChecksAgain, _) when card is not null => Run(ProjectCommand.SettleChecks, () => _actions.RunChecksAgain(card)),
+            (WaitAnswerAction.AcceptAsItStands, _) when card is not null => Run(ProjectCommand.SettleChecks, () =>
+                WithWords("Why accept it as it stands?", question.Question, reason => _actions.AcceptAsItStands(card, reason))),
+            (WaitAnswerAction.SendBack, _) when card is not null => Run(ProjectCommand.SettleChecks, () =>
+                WithWords("What should it do?", question.Question, note => _actions.SendBack(card, note))),
+            (WaitAnswerAction.StopCard, _) when card is not null => Run(ProjectCommand.SettleChecks, () => _actions.StopStuckCard(card)),
             (WaitAnswerAction.StartChecksAgain, _) when card is not null => _actions.ChecksHold(card) is { } hold
                 ? new UnavailableCommand(hold)
                 : Run(ProjectCommand.StartChecksAgain, () => _actions.StartChecksAgain(card)),
@@ -158,6 +168,15 @@ public sealed class ProjectWaitLines
         };
     }
 
+    // Nothing happens without words: he cancelled, or left it empty.
+    private void WithWords(string title, string about, Action<string> act)
+    {
+        if (_edits?.AskText?.Invoke(title, about, string.Empty) is { } words && !string.IsNullOrWhiteSpace(words))
+        {
+            act(words);
+        }
+    }
+
     // A command this host cannot run still shows, disabled, saying why.
     private ICommand Run(ProjectCommand command, Action run) =>
         _actions.WhyNot(command) is { } reason ? new UnavailableCommand(reason) : new Command(_ => run());
@@ -168,6 +187,9 @@ public sealed class ProjectWaitLines
 
     // An answer to a criterion's ask clears it from every criterion it covers, and is recorded so it is not asked again.
     private void Record(WaitItem item, string question, string answer) =>
-        _edits!.EditFile!(text => ProjectFileEditor.AddDecision(WaitEdits.Clear(text, item.Criteria), Today(),
-            $"{WaitEdits.AnsweredPrefix}{question} → {answer}", "owner"), $"Recorded your answer in {_view.Title}.");
+        _edits!.EditFile!(plan =>
+        {
+            plan.ClearAsks(item.Criteria);
+            plan.RecordDecision(Today(), $"{Project.AnsweredPrefix}{question} → {answer}", Project.Owner);
+        }, $"Recorded your answer in {_view.Title}.");
 }

@@ -39,26 +39,25 @@ public class DetailDrawerViewModelTests
     }
 
     [Test]
-    public void InARunningProject_TheDrawerSaysWhoStartsTheCard_AndItsStartReadsStartAnyway()
+    public void InARunningProject_TheDrawerSaysWhoStartsTheCard()
     {
         // Nigel, 2026-11-23: "Yes, same as the box" for the drawer's own Start.
         _drawer.WhoStarts = key => key == "one" ? new ProjectRunStart("Lead starts it, when the project's plan reaches it.") : null;
 
         _drawer.Show(Card("one"));
-        (string StartLabel, string? StartedBy) running = (_drawer.StartLabel, _drawer.StartedBy);
+        string? running = _drawer.StartedBy;
         _drawer.Show(Card("two"));
 
         Assert.Multiple(() =>
         {
-            Assert.That(running, Is.EqualTo(("Start anyway…", "Lead starts it, when the project's plan reaches it.")));
-            Assert.That((_drawer.StartLabel, _drawer.HasStartedBy), Is.EqualTo(("Start", false)), "elsewhere the card's own Start");
+            Assert.That(running, Is.EqualTo("Lead starts it, when the project's plan reaches it."));
+            Assert.That(_drawer.HasStartedBy, Is.False, "elsewhere no line");
         });
     }
 
     [Test]
-    public void StartsWords_FollowTheCard_WhenItsSessionEndsWithoutARefresh()
+    public void TheWhoStartsLine_FollowsTheCard_WhenItsSessionEndsWithoutARefresh()
     {
-        // Review of the drawer's Start: its words came only from a board refresh, so an ended session still read "Start".
         WorkstreamCardViewModel card = Card("one");
         card.Lifecycle = SessionLifecycle.Running;
         _drawer.Show(card);
@@ -67,11 +66,7 @@ public class DetailDrawerViewModelTests
 
         card.Lifecycle = SessionLifecycle.Ended;
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(_drawer.StartLabel, Is.EqualTo(card.PrimaryAction));
-            Assert.That(raised, Does.Contain(nameof(DetailDrawerViewModel.StartLabel)));
-        });
+        Assert.That(raised, Does.Contain(nameof(DetailDrawerViewModel.StartedBy)));
     }
 
     [Test]

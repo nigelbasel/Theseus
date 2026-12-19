@@ -1,3 +1,4 @@
+using Theseus.Model.Method;
 using Theseus.Model.Projects;
 using Theseus.Tests.Architecture;
 using Theseus.Infrastructure.Persistence.Projects;
@@ -11,6 +12,8 @@ namespace Theseus.Tests.Projects;
 [TestFixture]
 public class ProjectStarterTests
 {
+    private static readonly string Starter = new BuiltInMethod().Read("method/starter/project.md");
+
     private TestProjectsFolder _projects = null!;
 
     [SetUp]
@@ -24,26 +27,26 @@ public class ProjectStarterTests
     {
         string repository = File.ReadAllText(Path.Combine(new SourceTree().Root, "method", "starter", "project.md"));
 
-        Assert.That(ProjectStarter.StarterText(), Is.EqualTo(repository));
+        Assert.That(Starter, Is.EqualTo(repository));
     }
 
     [Test]
     public void ANewProjectsFirstPhase_HasAName()
     {
-        ProjectStarter.Start(_projects.Folder, "my-project");
+        ProjectStarter.Start(_projects.Folder, "my-project", Starter);
 
-        Assert.That(new ProjectFileRepository().ReadAll(_projects.Folder).Single().File!.Phases[0].Name, Is.EqualTo("Specify"));
+        Assert.That(new ProjectFilesOnDisk().ReadAll(_projects.Folder).Single().File!.Phases[0].Name, Is.EqualTo("Specify"));
     }
 
     [Test]
     public void ANewProject_IsReadable_WithItsNameAsTitle_AndAnEmptyWorkFolder()
     {
-        string home = ProjectStarter.Start(_projects.Folder, "my-project");
+        string home = ProjectStarter.Start(_projects.Folder, "my-project", Starter);
 
         Assert.That(home, Is.EqualTo(_projects.Home("my-project")));
         Assert.That(Directory.EnumerateFileSystemEntries(Path.Combine(home, "work")), Is.Empty);
 
-        ProjectFileReading reading = new ProjectFileRepository().ReadAll(_projects.Folder).Single();
+        ProjectFileReading reading = new ProjectFilesOnDisk().ReadAll(_projects.Folder).Single();
 
         Assert.That((reading.Name, reading.Reason, reading.File!.Title, reading.File.Kit),
             Is.EqualTo(("my-project", (string?)null, "my-project", MethodKits.Current)));
@@ -53,14 +56,14 @@ public class ProjectStarterTests
     public void ANewProjectsDetails_FillTheStarter_OnOneLineEach_AndWhatIsLeftEmptyKeepsItsPrompt()
     {
         string home = ProjectStarter.Start(_projects.Folder,
-            new NewProjectDetails("shop", "The shop", "Customers pay\r\nwithout calling us.", "dana/shop"));
-        ProjectFile file = new ProjectFileRepository().ReadAll(_projects.Folder).Single().File!;
+            new NewProjectDetails("shop", "The shop", "Customers pay\r\nwithout calling us.", "dana/shop"), Starter);
+        ProjectFile file = new ProjectFilesOnDisk().ReadAll(_projects.Folder).Single().File!;
         string text = File.ReadAllText(Path.Combine(home, "project.md"));
 
         Assert.That((file.Title, file.PrimaryBranch), Is.EqualTo(("The shop", "dana/shop")));
         Assert.That(text, Does.Contain("Customers pay without calling us."));
 
-        string bare = ProjectStarter.Filled(new NewProjectDetails("bare", "", "", ""));
+        string bare = ProjectStarter.Filled(new NewProjectDetails("bare", "", "", ""), Starter);
 
         Assert.That(bare, Does.StartWith("# bare"));
         Assert.That(bare, Does.Contain("One paragraph: the outcome the whole project exists for."));
@@ -70,10 +73,10 @@ public class ProjectStarterTests
     [Test]
     public void ANameThatExists_IsRefused()
     {
-        ProjectStarter.Start(_projects.Folder, "my-project");
+        ProjectStarter.Start(_projects.Folder, "my-project", Starter);
 
         Assert.That(ProjectStarter.Refusal(_projects.Folder, "my-project"), Is.EqualTo("my-project already exists in the projects folder."));
-        Assert.Throws<InvalidOperationException>(() => ProjectStarter.Start(_projects.Folder, "my-project"));
+        Assert.Throws<InvalidOperationException>(() => ProjectStarter.Start(_projects.Folder, "my-project", Starter));
     }
 
     [TestCase("")]
@@ -97,7 +100,7 @@ public class ProjectStarterTests
         string home = Directory.CreateDirectory(_projects.Home("raced")).FullName;
         File.WriteAllText(Path.Combine(home, "project.md"), "# Theirs\n");
 
-        Assert.Throws<InvalidOperationException>(() => ProjectStarter.Start(_projects.Folder, "raced"));
+        Assert.Throws<InvalidOperationException>(() => ProjectStarter.Start(_projects.Folder, "raced", Starter));
         Assert.That(File.ReadAllText(Path.Combine(home, "project.md")), Is.EqualTo("# Theirs\n"));
     }
 

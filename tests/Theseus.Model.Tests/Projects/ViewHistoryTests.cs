@@ -61,4 +61,16 @@ public class ViewHistoryTests
 
         Assert.That(history.Back(), Is.EqualTo(ViewPlace.Board));
     }
+
+    [Test]
+    public void AllProjects_IsAPlaceOfItsOwn_SoBackFromAProjectOpenedThereReturnsToIt()
+    {
+        ViewHistory history = new ViewHistory();
+        history.Jump(ViewPlace.AllProjects);
+        history.Jump(Project);
+
+        Assert.That(history.Back(), Is.EqualTo(ViewPlace.AllProjects));
+        Assert.That(ViewPlace.AllProjects.IsBoard, Is.False);
+        Assert.That(history.Back(), Is.EqualTo(ViewPlace.Board));
+    }
 }

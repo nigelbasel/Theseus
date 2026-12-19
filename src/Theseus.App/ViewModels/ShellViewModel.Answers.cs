@@ -101,6 +101,9 @@ public sealed partial class ShellViewModel
         _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, card.Key, outcome.Said) { Kind = CardEventKind.Answered });
         Notice = outcome.Said;
         SyncLifecycles();
+
+        ShowProjects();
+        _ = Reconcile.RunInBackground(afterAChange: true);
     }
 
     // A headless run going or queued first: it has no tab, though the registry may list its session.
@@ -120,7 +123,7 @@ public sealed partial class ShellViewModel
         Workstream workstream = card.Workstream;
         bool heldBack = workstream.IsPaused || workstream.IsBlocked || workstream.IsArchived
                        || settings.CardsStoppedByOwner.Contains(card.Key, StringComparer.OrdinalIgnoreCase)
-                       || (workstream.Project is { } project && settings.ProjectRunStates.ContainsKey(project));
+                       || new HeldCard(settings).HoldsProject(workstream.Project);
 
         return heldBack ? AnswerReach.HeldBack : AnswerReach.Ended;
     }

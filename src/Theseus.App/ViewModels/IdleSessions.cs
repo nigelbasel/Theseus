@@ -124,10 +124,9 @@ internal sealed class IdleSessions(IdleSessionsShell shell)
         MergedWork work, DateTimeOffset? reported)
     {
         IGit git = shell.Git();
-        Action remind = await shell.OffThread(() => work.LastCommitUtc(git) is { } commit && !(reported >= commit)
+        await shell.OffThread(() => work.LastCommitUtc(git) is { } commit && !(reported >= commit)
             ? () => Remind(card, session, since, commit)
             : () => { });
-        remind();
     }
 
     private void Remind(WorkstreamCardViewModel card, LiveSessionViewModel session, DateTimeOffset since, DateTimeOffset commit)

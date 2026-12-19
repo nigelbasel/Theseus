@@ -10,7 +10,7 @@ namespace Theseus.Model.Projects;
 /// </summary>
 public sealed class BackgroundProjectReads
 {
-    private readonly IProjectRepository _projects;
+    private readonly IProjectReadings _projects;
     private readonly Action<Action> _post;
     private readonly RememberedProjects? _remembered;
     private readonly PieceIdBook? _pieceIds;
@@ -20,7 +20,9 @@ public sealed class BackgroundProjectReads
     private ProjectMembers? _rememberedMembers;
     private bool _hasRequested;
     private bool _stale;
+    private Task _cleared = Task.CompletedTask;
     private readonly HashSet<string> _staleProjects = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ProjectFileReading> _replacedWhileReading = new(StringComparer.OrdinalIgnoreCase);
     private bool _hasPending;
     private string? _pending;
 
@@ -29,7 +31,7 @@ public sealed class BackgroundProjectReads
     /// <param name="post">Runs an action on the caller's thread, such as the dispatcher's BeginInvoke.</param>
     /// <param name="remembered">Where the readable projects' names are kept between runs; null keeps none.</param>
     /// <param name="pieceIds">Gives every piece the projects name a stable id as each read lands (7.3); null gives none.</param>
-    public BackgroundProjectReads(IProjectRepository projects, Action<Action> post,
+    public BackgroundProjectReads(IProjectReadings projects, Action<Action> post,
         RememberedProjects? remembered = null, PieceIdBook? pieceIds = null)
     {
         _projects = projects;
@@ -77,6 +79,9 @@ public sealed class BackgroundProjectReads
         ? Current.Where(reading => reading.IsReadable).Select(reading => reading.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)
         : Members.ByCard.Values.Select(member => member.Project).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
     /// <summary>Whether a read is under way.</summary>
     public bool IsReading { get; private set; }
 
@@ -104,6 +109,22 @@ public sealed class BackgroundProjectReads
         _staleProjects.UnionWith(change.Projects);
     }
 
+    /// <summary>Says which cards are at work, so the projects whose states that changes are read again.</summary>
+    public void CardsAtWork(IEnumerable<string> cards)
+    {
+        HashSet<string> now = new(cards, StringComparer.OrdinalIgnoreCase);
+        HashSet<string> changed = new(now, StringComparer.OrdinalIgnoreCase);
+        changed.SymmetricExceptWith(_projects.ActiveCards);
+
+        if (changed.Count == 0)
+        {
+            return;
+        }
+
+        _projects.ActiveCards = now;
+        _staleProjects.UnionWith(changed.Select(Members.Of).OfType<ProjectMember>().Select(member => member.Project));
+    }
+
     /// <summary>
     /// Puts in a project as Theseus has just written it, keeping its records as read, so a second edit made before the
     /// watcher's read lands is checked against, and placed by, the file as it now is (1.1c review, item 6).
@@ -117,8 +138,18 @@ public sealed class BackgroundProjectReads
             return;
         }
 
+        if (IsReading)
+        {
+            _replacedWhileReading[reading.Name] = reading;
+        }
+
         Current = [.. Current.Select(each => string.Equals(each.Name, reading.Name, StringComparison.OrdinalIgnoreCase) ? reading : each)];
-        _pieceIds?.Update(Current);
+
+        if (_pieceIds?.GiveIds(Current) == true)
+        {
+            Task.Run(_pieceIds.Save);
+        }
+
         _members = WithIds(ProjectMembers.From(Current));
         History.Remember(_members);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -152,19 +183,24 @@ public sealed class BackgroundProjectReads
         if (key is null)
         {
             _staleProjects.Clear();
-            Landed([]);
+            // A later read is kept after this, so what is remembered is always the latest.
+            _cleared = _cleared.ContinueWith(_ => Kept([]), TaskScheduler.Default);
+            Landed([], ProjectMembers.From([]));
 
             return;
         }
 
         IsReading = true;
+        _replacedWhileReading.Clear();
+        IDisposable? busy = Busy?.Invoke("Reading the projects…");
         IReadOnlyList<ProjectFileReading> before = Current;
         string[] only = due ? [] : [.. _staleProjects];
         _staleProjects.Clear();
 
-        Task.Run(() => only.Length == 0 ? ReadSafely(key) : ReadSafely(key, only, before)).ContinueWith(task => _post(() =>
+        _cleared.ContinueWith(_ => Kept(only.Length == 0 ? ReadSafely(key) : ReadSafely(key, only, before)), TaskScheduler.Default).ContinueWith(task => _post(() =>
         {
-            Landed(task.Result);
+            busy?.Dispose();
+            LandedOver(task.Result.Readings, task.Result.Members);
             IsReading = false;
 
             if (_hasPending)
@@ -219,14 +255,36 @@ public sealed class BackgroundProjectReads
         }
     }
 
-    // A read landed: what reads now is remembered for the next run's first seconds.
-    private void Landed(IReadOnlyList<ProjectFileReading> readings)
+    // With the read, off the caller's thread: the pieces get their ids, and what reads now is remembered for the next run's
+    // first seconds, so the read lands without touching the disk.
+    private (IReadOnlyList<ProjectFileReading> Readings, ProjectMembers Members) Kept(IReadOnlyList<ProjectFileReading> readings)
+    {
+        _pieceIds?.Update(readings);
+        ProjectMembers members = WithIds(ProjectMembers.From(readings));
+        _remembered?.Remember(WithIds(ProjectUpdate.KeepBroken(members, _remembered.Load(), readings)));
+
+        return (readings, members);
+    }
+
+    // A project changed while the read was under way keeps the change: the read may have been made before it.
+    private void LandedOver(IReadOnlyList<ProjectFileReading> readings, ProjectMembers members)
+    {
+        if (_replacedWhileReading.Count == 0)
+        {
+            Landed(readings, members);
+
+            return;
+        }
+
+        IReadOnlyList<ProjectFileReading> kept = [.. readings.Select(reading => _replacedWhileReading.GetValueOrDefault(reading.Name, reading))];
+        Landed(kept, WithIds(ProjectMembers.From(kept)));
+    }
+
+    private void Landed(IReadOnlyList<ProjectFileReading> readings, ProjectMembers members)
     {
         HasLanded = true;
-        _pieceIds?.Update(readings);
-        _members = WithIds(ProjectMembers.From(readings));
+        _members = members;
         History.Remember(_members);
-        _remembered?.Remember(WithIds(ProjectUpdate.KeepBroken(_members, _remembered.Load(), readings)));
         Current = readings;
         Changed?.Invoke(this, EventArgs.Empty);
     }

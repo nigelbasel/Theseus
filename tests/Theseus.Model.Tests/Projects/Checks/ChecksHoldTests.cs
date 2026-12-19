@@ -30,25 +30,25 @@ public class ChecksHoldTests
 
     [Test]
     public void AnArchivedCard_SaysRestoreIt() =>
-        Assert.That(Hold(Card().Archive()).Reason, Is.EqualTo("Bug fixing is archived: restore it, then Start again."));
+        Assert.That(Hold(Card().Archive()).Reason, Is.EqualTo("Bug fixing is archived: restore it, then try again."));
 
     [Test]
     public void ABlockedCard_SaysUnblockIt() =>
-        Assert.That(Hold(Card() with { IsBlocked = true }).Reason, Is.EqualTo("Bug fixing is marked blocked: unblock it, then Start again."));
+        Assert.That(Hold(Card() with { IsBlocked = true }).Reason, Is.EqualTo("Bug fixing is marked blocked: unblock it, then try again."));
 
     [Test]
     public void ACardTheOwnerPaused_SaysResumeIt() =>
-        Assert.That(Hold(Card().Pause()).Reason, Is.EqualTo("Bug fixing is paused: resume it, then Start again."));
+        Assert.That(Hold(Card().Pause()).Reason, Is.EqualTo("Bug fixing is paused: resume it, then try again."));
 
     [Test]
     public void ACardAnotherPaused_NamesWhoAndWhy() =>
         Assert.That((Hold(Card().Pause("lead", "waiting on the spec")) with { PausedByTitle = "Theseus lead" }).Reason,
-            Is.EqualTo("Bug fixing was paused by Theseus lead (waiting on the spec): resume it, then Start again."));
+            Is.EqualTo("Bug fixing was paused by Theseus lead (waiting on the spec): resume it, then try again."));
 
     [Test]
     public void ACardTheOwnerStopped_SaysLetItRun() =>
         Assert.That((Hold(Card()) with { StoppedByOwner = true }).Reason,
-            Is.EqualTo("Bug fixing is stopped: let it run by starting it, then Start again."));
+            Is.EqualTo("Bug fixing is stopped: let it run by starting it, then try again."));
 
     [Test]
     public void ACardInNoProject_SaysSo() =>
@@ -57,7 +57,7 @@ public class ChecksHoldTests
     [Test]
     public void AStoppedProject_IsNamed_AndSaysLetItRun() =>
         Assert.That((Hold(Card()) with { ProjectStopped = true }).Reason,
-            Is.EqualTo("Theseus is stopped: let the project run, then Start again."));
+            Is.EqualTo("Theseus is stopped: let the project run, then try again."));
 
     [Test]
     public void TheOwnersHold_LeavesOutWhatIsNotHis() =>
@@ -65,7 +65,7 @@ public class ChecksHoldTests
 
     [Test]
     public void TheOwnersHold_NamesAStoppedProject() =>
-        Assert.That((Hold(Card()) with { ProjectStopped = true }).OwnerHold, Is.EqualTo("Theseus is stopped: let the project run, then Start again."));
+        Assert.That((Hold(Card()) with { ProjectStopped = true }).OwnerHold, Is.EqualTo("Theseus is stopped: let the project run, then try again."));
 
     private static ChecksHold Hold(Workstream? card) =>
         new("bug-fixing") { RunsChecksItself = true, Card = card, ProjectTitle = "Theseus" };

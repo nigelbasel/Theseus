@@ -10,6 +10,7 @@ namespace Theseus.Tests.Platform.Edge;
 [NonParallelizable]
 public partial class DocsDiagramsTests
 {
+    private static readonly TimeSpan OnePage = TimeSpan.FromMinutes(2);
     private string _folder = null!;
 
     [SetUp]
@@ -25,7 +26,7 @@ public partial class DocsDiagramsTests
         {
             Directory.Delete(_folder, recursive: true);
         }
-        catch (IOException)
+        catch (Exception stillHeld) when (stillHeld is IOException or UnauthorizedAccessException)
         {
         }
     }
@@ -35,28 +36,33 @@ public partial class DocsDiagramsTests
     {
         string edge = new EdgeExecutable().Find() ?? throw new InconclusiveException("Microsoft Edge is not installed here.");
         string docs = Path.Combine(new SourceTree().Root, "docs");
-        List<(string Where, string Text)> diagrams = [];
+        EdgeDiagramDrawing drawing = new(_folder, () => edge, OnePage);
+        List<string> failed = [];
+        int drawn = 0;
 
-        foreach (string page in Directory.EnumerateFiles(docs, "*.md", SearchOption.AllDirectories))
+        // One page per run, as Theseus draws them: a run takes longer the more diagrams it draws, and the docs keep gaining them.
+        foreach (string page in Directory.EnumerateFiles(docs, "*.md", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             string text = File.ReadAllText(page).Replace("\r\n", "\n", StringComparison.Ordinal);
+            List<(string Where, string Text)> diagrams = [.. MermaidFence().Matches(text).Select(fence =>
+                ($"{Path.GetRelativePath(docs, page)}:{text[..fence.Index].Count(each => each == '\n') + 1}", fence.Groups["body"].Value))];
 
-            foreach (Match fence in MermaidFence().Matches(text))
+            if (diagrams.Count == 0)
             {
-                int line = text[..fence.Index].Count(each => each == '\n') + 1;
-                diagrams.Add(($"{Path.GetRelativePath(docs, page)}:{line}", fence.Groups["body"].Value));
+                continue;
             }
+
+            System.Diagnostics.Stopwatch took = System.Diagnostics.Stopwatch.StartNew();
+            IReadOnlyList<DiagramDrawing> drawings = await drawing.DrawAsync([.. diagrams.Select(each => each.Text)],
+                new DiagramStyle(DiagramTheme.Light, 1), CancellationToken.None);
+            failed.AddRange(diagrams.Zip(drawings).Where(pair => !pair.Second.IsDrawn).Select(pair => $"{pair.First.Where}: {pair.Second.Error}"));
+            drawn += diagrams.Count;
+            TestContext.Progress.WriteLine($"{Path.GetRelativePath(docs, page)}: {diagrams.Count} diagrams in {took.Elapsed.TotalSeconds:0.0} s");
         }
-
-        EdgeDiagramDrawing drawing = new(_folder, () => edge, TimeSpan.FromMinutes(5));
-        IReadOnlyList<DiagramDrawing> drawn = await drawing.DrawAsync([.. diagrams.Select(each => each.Text)],
-            new DiagramStyle(DiagramTheme.Light, 1), CancellationToken.None);
-
-        string[] failed = [.. diagrams.Zip(drawn).Where(pair => !pair.Second.IsDrawn).Select(pair => $"{pair.First.Where}: {pair.Second.Error}")];
 
         Assert.Multiple(() =>
         {
-            Assert.That(diagrams, Is.Not.Empty);
+            Assert.That(drawn, Is.Positive);
             Assert.That(failed, Is.Empty, "Fix these diagrams; node plugin/scripts/diagrams.js <page> checks one page");
         });
     }

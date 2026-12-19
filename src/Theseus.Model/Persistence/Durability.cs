@@ -7,8 +7,8 @@ public enum Durability
     Durable,
 
     /// <summary>
-    /// Coalesced for at most half a second, and written at once when Theseus closes: for layout only, where a burst of
-    /// changes such as a window being dragged is worth one write, not one each.
+    /// Written in the background within half a second, or at once when Theseus closes: for a file every command saves, so
+    /// the window never waits for the disk. A crash loses what is still waiting.
     /// </summary>
     Deferred,
 }

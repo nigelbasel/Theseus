@@ -34,11 +34,25 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
 
     /// <summary>The steps' Review and Tests cards on the board. On the UI thread.</summary>
     public BoardCheckCards CheckCards => _checkCards ??= new BoardCheckCards(Board, _plans, () => [.. Chains?.TakenKeys ?? []], Refresh, Started,
-        workstream => StartMany([workstream], startMode: StartMode.Fresh, explain: false, trigger: "ReviewAndTests"),
-        () => _launcher.Impediment ?? _launcher.LastRefusal, TellStep, PauseStep, () => _clock.UtcNow);
+        workstream => { StartRefusals.Forget(workstream.Key); StartMany([workstream], startMode: StartMode.Fresh, explain: false, trigger: "ReviewAndTests"); },
+        workstream => _launcher.Impediment ?? StartRefusals.WhyNot(workstream, _settings.Read(), ProjectTitle)
+            ?? (_heldForInputs.Any(held => held.Key == workstream.Key) ? "it waits for what a link is to hand it" : null), TellStep, LeadOf, (key, text) => { TellKey(key, text); _ = Board.Card(key) is { } card ? Idle.WakeToRead(card) : null; }, PauseStep, SetFlags, () => _clock.UtcNow);
 
     /// <summary>Start again and Clear the pass on a step whose review and tests are stalled. Set by the app.</summary>
     public StalledChecks? StalledChecks { get; set; }
+
+    /// <summary>The owner's ways out of review and tests that did not settle. Set by the app.</summary>
+    public StuckChecks? StuckChecks { get; set; }
+
+    public StuckChecks StuckChecksAsking(Action<string> ask) =>
+        new(Board.Card, CheckStepOf, CheckRecords, key => CheckHolds.OnceLifted(key), SetFlags, ask,
+            () => Theseus.Model.Stopping.HookInstallation.IsInstalled(SettingsFile()), Deliver, StartWith, card => BeginStop(CardSteps(card)), this, Say);
+
+    /// <summary>How many commits a step has had since its last pass, by its card's key, or null when not known; set by the app.</summary>
+    public Func<string, int?> CommitsSinceChecked { get; set; } = _ => null;
+
+    /// <summary>Whether a step's work is over, by its card's key, so its checks ask nothing of the owner; set by the app.</summary>
+    public Func<string, bool> IsWorkOver { get; set; } = _ => false;
 
     /// <summary>A building card's coding step in a project that reads, or null. Safe to call from any thread.</summary>
     public CheckStepFacts? CheckStepOf(Workstream builder)
@@ -56,7 +70,7 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
 
         return StageCalculator.PipelineFor(objective.Pipelines, artefacts.Files) is PipelineKind.Feature or PipelineKind.Bug
             ? new CheckStepFacts(builder.Key, builder.Title, member.Slug, Path.Combine(home, WorkstreamArtefacts.WorkFolder, member.Slug),
-                file.PrimaryBranch ?? string.Empty, string.Empty, _clock.UtcNow)
+                file.PrimaryBranch ?? string.Empty, string.Empty, _clock.UtcNow) { Branch = RowBranchOf(builder with { Project = member.Project, Slug = member.Slug }) }
             : null;
     }
 
@@ -77,22 +91,13 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
     /// A building card's project's holdout folder, by the card's key, for its Tests card: made when it is the default, or
     /// empty when it has none. Off the UI thread, since making it runs git.
     /// </summary>
-    public string HoldoutFolderOf(string builder)
-    {
-        if (_projectReads.Members.Of(builder) is not { } member)
-        {
-            return string.Empty;
-        }
+    public string HoldoutFolderOf(string builder) =>
+        _projectReads.Members.Of(builder) is { } member && _holdouts.LocationOfProject(member.Project) is { IsMissing: false } location
+        && !string.IsNullOrWhiteSpace(location.Folder) && (!location.IsDefault || location.Ensure()) ? location.Folder : string.Empty;
 
-        HoldoutLocation location = _holdouts.LocationOfProject(member.Project);
-
-        if (string.IsNullOrWhiteSpace(location.Folder) || location.IsMissing || (location.IsDefault && !location.Ensure()))
-        {
-            return string.Empty;
-        }
-
-        return location.Folder;
-    }
+    /// <summary>When a running card was last handed more work, or null. Safe to call from any thread.</summary>
+    public DateTimeOffset? LastHandedWorkUtc(string key) =>
+        _stores.CardEvents.For(key).Where(each => each.Kind == CardEventKind.HandedIn).Select(each => (DateTimeOffset?)each.AtUtc).Max();
 
     // Told, and started with it when it is stopped and nobody holds it, so it acts on what it is told.
     private void TellStep(WorkstreamCardViewModel card, string text, bool start)
@@ -104,6 +109,10 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
             StartForSession([card.Workstream], "ReviewAndTests");
         }
     }
+
+    private string? LeadOf(string builder) =>
+        _projectReads.Members.Of(builder) is { } member && ProjectReadingOf(member.Project)?.File is { } file
+            ? ProjectLead.KeyOf(file, _settings.Read().ProjectLeads) : null;
 
     private void PauseStep(WorkstreamCardViewModel card, string reason)
     {
@@ -134,25 +143,14 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
                                                && string.Equals(link.From, verifier, StringComparison.OrdinalIgnoreCase))
             .OrderBy(link => link.CreatedUtc).LastOrDefault()?.To;
 
-    /// <summary>"Let it run again" on a card the owner paused that Theseus made: unpaused and started.</summary>
-    public void UnpauseAndStart(string cardKey)
+    /// <summary>"Leave it paused" on a paused card's question: recorded, and the question is not asked again for this pause.</summary>
+    public void LeavePaused(string cardKey, DateTimeOffset pausedUtc)
     {
-        if (Board.Card(cardKey) is not { } card)
+        if (_stores.LeftPaused.IsLeft(cardKey, pausedUtc))
         {
             return;
         }
 
-        PauseAll([card], pause: false);
-
-        if (Board.Card(cardKey) is { IsLive: false } unpaused)
-        {
-            StartMany([unpaused.Workstream], trigger: "LetItRunAgain");
-        }
-    }
-
-    /// <summary>"Leave it paused" on a paused card's question: recorded, and the question is not asked again for this pause.</summary>
-    public void LeavePaused(string cardKey, DateTimeOffset pausedUtc)
-    {
         _stores.LeftPaused.Leave(cardKey, pausedUtc);
         _stores.OwnerEvents.Add(new OwnerEvent(cardKey, "The owner chose to leave you paused.", _clock.UtcNow));
         Notice = $"{Board.Card(cardKey)?.Title ?? cardKey} stays paused.";
@@ -161,7 +159,7 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
 
     // Whether a card's session is now starting, queued or running.
     internal bool Started(string key) =>
-        Board.Card(key) is { IsLive: true } || _launcher.InFlight.IsInFlight(key) || Headless?.Holds(key) == true;
+        Board.Card(key) is { IsLive: true } || IsStarting(key) || Headless?.Holds(key) == true;
 
     // The headless runs' and paused cards' waits, less a pause the owner chose to leave.
     private List<WaitItem> HeadlessWaitsOf(ProjectFileReading reading, IEnumerable<WorkstreamCardViewModel> cards) =>

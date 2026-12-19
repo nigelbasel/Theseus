@@ -184,7 +184,7 @@ public static class PiecesOfWork
             card?.HasSession == true, card is null ? null : currentPiece, card?.CanStart == true) { CanStop = card?.CanStop != false };
         List<StageDraft> stages = stage.Pipeline is null or PipelineKind.Freeform
             ? [FreeformDraft(isBeforeKit || objective.IsDone)]
-            : RecordDrafts(stage.Pipeline.Value, stage, artefacts, isBeforeKit);
+            : RecordDrafts(stage.Pipeline.Value, stage, artefacts, isBeforeKit, isHeldByChecks: isCurrent && card?.IsPausedByChecks == true);
         Dictionary<PipelineStage, string> skips = new Dictionary<PipelineStage, string>(artefacts.Skipped);
 
         foreach ((PipelineStage skipped, string? reason) in said.SkipsOf(file.Name, row.Slug))
@@ -440,7 +440,7 @@ public static class PiecesOfWork
     }
 
     private static List<StageDraft> RecordDrafts(PipelineKind pipeline, WorkstreamStage stage, WorkstreamArtefacts artefacts,
-        bool isBeforeKit)
+        bool isBeforeKit, bool isHeldByChecks)
     {
         List<StageDraft> drafts = new List<StageDraft>();
 
@@ -460,7 +460,7 @@ public static class PiecesOfWork
             drafts.Add(pipelineStage switch
             {
                 PipelineStage.Spec => SpecDraft(pipeline, stage.GateAfter(PipelineStage.Spec), isWritten),
-                PipelineStage.Verify => VerifyDraft(pipeline, stage.GateAfter(PipelineStage.Verify), artefacts, isWritten),
+                PipelineStage.Verify => VerifyDraft(pipeline, stage.GateAfter(PipelineStage.Verify), artefacts, isWritten, isHeldByChecks),
                 _ => Draft(pipeline, pipelineStage, byRecord, null, isWritten,
                     StageCalculator.RecordFileIn(pipeline, pipelineStage, artefacts.Files)),
             });
@@ -490,7 +490,8 @@ public static class PiecesOfWork
 
     // Review and tests decide it once they have run. Before that, an evidence block that cannot be read, or reads anything
     // but pass or open, is Stuck.
-    private static StageDraft VerifyDraft(PipelineKind pipeline, StageGate? gate, WorkstreamArtefacts artefacts, bool isWritten)
+    private static StageDraft VerifyDraft(PipelineKind pipeline, StageGate? gate, WorkstreamArtefacts artefacts, bool isWritten,
+        bool isHeldByChecks)
     {
         StageDraft Verify(StageNodeState state, string? reason = null) =>
             Draft(pipeline, PipelineStage.Verify, state, reason, isWritten);
@@ -500,9 +501,14 @@ public static class PiecesOfWork
             return Verify(StageNodeState.Done);
         }
 
-        if (artefacts.Checks.HasGivenUp)
+        if (artefacts.Checks.ClosedBecause is { } closed)
         {
-            return Verify(StageNodeState.Stuck, $"review and tests did not converge after {artefacts.Checks.Passes.Count} passes");
+            return Verify(StageNodeState.Done, $"review and tests closed, since {closed}");
+        }
+
+        if (isHeldByChecks && artefacts.Checks is { HasAny: true, IsUnderway: false })
+        {
+            return Verify(StageNodeState.Stuck, $"review and tests did not settle after {artefacts.Checks.Passes.Count} passes");
         }
 
         if (artefacts.Checks.HasAny)

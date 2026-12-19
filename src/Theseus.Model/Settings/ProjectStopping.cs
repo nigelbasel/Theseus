@@ -22,4 +22,10 @@ public sealed record ProjectStopping(DateTimeOffset StoppedUtc)
 
     /// <summary>The keys of the cards whose holds and queue places are released once their sessions have ended.</summary>
     public IReadOnlyList<string> PendingLockCards { get; init; } = [];
+
+    /// <summary>
+    /// The keys of the cards whose sessions the stop covers and that are still to be asked once registered, such as one
+    /// still opening when the stop was pressed. Each is asked once, then taken off.
+    /// </summary>
+    public IReadOnlyList<string> StillToAsk { get; init; } = [];
 }

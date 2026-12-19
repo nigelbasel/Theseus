@@ -62,9 +62,17 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/reports-read-before-accepting | Links, Projects, Frame |
 | nigel/project-overview | Projects |
 | nigel/verifier-card | Board, Projects, Questions, Proposals, Sessions |
-| nigel/window-never-freezes | Shell, Frame, Board, Workstreams, Sessions, Runs, Projects, Time |
+| nigel/window-never-freezes | Shell, Frame, Board, Workstreams, Sessions, Runs, Projects, Time, Settings, Questions |
+| nigel/time-everywhere | Shell, Frame, Projects, Time |
 | nigel/headless-runner | Runs, Projects |
-| nigel/defects-found-in-use | Projects, Proposals, Sessions, Links, Duties, Time |
+| nigel/defects-found-in-use | Shell, Frame, Questions, Projects, Proposals, Sessions, Links, Duties, Time, Runs, Settings |
+| nigel/ux-review | Frame, Projects, Board, Workstreams |
+| nigel/method-plugin-works-end-to-end | Shell, Projects |
+| nigel/stopping-a-project-stops-everything | Shell, Sessions, Projects, Questions, Duties, Runs, Settings |
+| nigel/project-store | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
+| nigel/plan-reshaped-through-tools | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
+| nigel/measures | Projects |
+| nigel/filters-everywhere | Shell, Frame, Board, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time, Links, Workstreams |
 <!-- /branches -->
 
 ## The shared fields, and who may delete each
@@ -114,7 +122,8 @@ shell used to open itself are given to it in `ShellStores`; each store goes with
 | `OwnerEvents`, `Tells`, `ReportsOpened` | Links |
 | `Questions`, `Prompts` | Questions |
 | `StartRequests`, `StopRequests`, `WorkflowActivity`, `WorkflowRuns` | Sessions |
-| `RememberedProjects`, `Acceptances`, `Reported`, `PieceIds` | Projects |
+| `RememberedProjects`, `Acceptances`, `Reported`, `PieceIds`, `Method` | Projects |
+| `Tools` | Frame |
 | `LeftPaused` | Time |
 
 ## The refresh

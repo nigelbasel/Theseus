@@ -28,7 +28,7 @@ Named for the thread through the Labyrinth: the point of the app is holding the 
 - **Duties** give a card an instruction on a cadence, and the overnight queue wakes idle cards that still have work.
 - **Time**, measured, never reported: your attended time at a card and the sessions' machine time, by any range,
   exported to Excel.
-- **Guards** ship with Theseus and install from Options: the trunk guard, the holdout guard and the tests-lock guard.
+- **Guards** ship with Theseus and install from Options: the trunk guard, the holdout guard, the tests-lock guard and the secrets guard.
 - **Updates** from GitHub releases, checked against their SHA-256, with pre-releases if you choose them.
 - **Account usage** in the status bar: the five-hour and weekly windows.
 - **Automatic tab colours**, allocated farthest-first in OKLab so no two workstreams look alike.
@@ -103,7 +103,7 @@ did not launch.
 
 | Path | Contents |
 |---|---|
-| `%LOCALAPPDATA%\Theseus\` | The data folder: the board, runs, links, proposals, locks, duties, time records and settings, one file each |
+| `%LOCALAPPDATA%\Theseus\` | The data folder: the board, runs, links, proposals, locks, duties, time records and settings, one file each, and each project's plan in `projects` |
 | `%LOCALAPPDATA%\Theseus\logs\` | A log a day, 14 days kept |
 | The plan directory you choose | One plan file per card, which Claude Code sessions also write |
 | The projects folder you choose | Each project's home folder: `project.md` and its records |

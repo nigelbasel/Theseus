@@ -203,6 +203,9 @@ public sealed class HeadlessRun
         };
     }
 
+    public RunRecord CutShort(DateTimeOffset lastHeardUtc) =>
+        Ended(exitCode: 0, lastHeardUtc, madeProgress: false) with { Outcome = RunOutcome.CutShort, Error = null, Limit = null, LimitDetail = null };
+
     private RunOutcome Outcome(int exitCode)
     {
         if (_interruptedAs is { } interrupted)

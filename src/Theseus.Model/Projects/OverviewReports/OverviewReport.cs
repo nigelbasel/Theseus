@@ -21,7 +21,7 @@ public sealed class OverviewReport
 
         OverviewReading records = new(_records);
         string projectPath = Path.Combine(request.Home, ProjectFile.FileName);
-        string projectText = request.Reading.Text ?? records.Read(projectPath) ?? string.Empty;
+        string projectText = request.Reading.Text ?? string.Empty;
         records.Read(projectPath);
         ProjectFileSections sections = new(projectText);
         OverviewRecordSections recorded = new(request, records, sections);
@@ -63,7 +63,7 @@ public sealed class OverviewReport
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        ProjectFileSections sections = new(request.Reading.Text ?? _records.ReadText(Path.Combine(request.Home, ProjectFile.FileName)) ?? string.Empty);
+        ProjectFileSections sections = new(request.Reading.Text ?? string.Empty);
 
         return new OverviewNotesBrief(request.File.Title, Path.Combine(request.Home, OverviewMade.Folder, OverviewNotes.FileName),
             sections.SnapshotOf(request.File)).Text;

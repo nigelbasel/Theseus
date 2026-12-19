@@ -33,9 +33,16 @@ public class BoardSnapshotReadingTests
         Assert.That(snapshot.Card("piece")?.Workstream.Project, Is.EqualTo("other"));
     }
 
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public void ABoardHoldingNoCurrentCard_WhenThereAreSome_ShowsItsArchive(bool isArchived, bool showsArchive)
+    {
+        Assert.That(Read(Card("lead") with { IsArchived = isArchived }, _ => null).ShowsArchive, Is.EqualTo(showsArchive));
+    }
+
     private static BoardSnapshot Read(Workstream workstream, Func<string, ProjectMember?> memberOf) =>
         new BoardSnapshotReading(new Dictionary<WorkstreamCardViewModel, string>(), [workstream], _ => null, memberOf, Nine).Read();
 
-    private static Workstream Card(string key) => new Workstream(key, key, "#C0392B", ColorIsManual: true, Path.GetTempPath(), [],
+    private static Workstream Card(string key) => new Workstream(key, key, "#C0392B", ColorIsManual: true, @"C:\no\such\folder", [],
         "Carry on.", 1, "Today", IsBlocked: false, ReopenTomorrow: false, IsArchived: false, LastSessionId: null, [], null, Nine);
 }

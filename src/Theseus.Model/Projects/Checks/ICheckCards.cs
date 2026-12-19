@@ -4,8 +4,8 @@ namespace Theseus.Model.Projects;
 public interface ICheckCards
 {
     /// <summary>
-    /// The step's card of this role, made beneath it if it has none, planned whole with its brief and the step's worktree as
-    /// its folder; its key. Throws <see cref="InvalidOperationException"/>, saying why, when it cannot be made.
+    /// The step's card of this role, made beneath it if it has none, planned whole with its brief and, as its folder,
+    /// the step's worktree for a reviewer and the copy of it for a tester; its key. Throws <see cref="InvalidOperationException"/>, saying why, when it cannot be made.
     /// </summary>
     /// <param name="step">The step.</param>
     /// <param name="role">Reviewer or Tester.</param>
@@ -25,6 +25,16 @@ public interface ICheckCards
     /// <param name="start">Whether to start it, if it is stopped, so it acts on what it is told.</param>
     void Tell(string builder, string text, bool start);
 
+    /// <summary>
+    /// Tells the lead of the building card's project something for the whole project: with its next turn, waking it when it is
+    /// idle, or when it next starts. It never starts the lead.
+    /// </summary>
+    /// <returns>False when the project has no lead to tell.</returns>
+    bool TellLead(string builder, string text);
+
     /// <summary>Pauses the building card, saying why.</summary>
     void Pause(string builder, string reason);
+
+    /// <summary>Lifts the pause its review and tests put on the building card, and no other, without starting it.</summary>
+    void LiftPause(string builder);
 }

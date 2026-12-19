@@ -1,4 +1,6 @@
 using Theseus.App.ViewModels;
+using Theseus.Model.Links;
+using Theseus.Model.Running;
 using Theseus.ViewModels.Primitives;
 
 namespace Theseus.Tests.ViewModels;
@@ -68,6 +70,25 @@ public class WaitingStartRefusalTests
         fixture.Shell.Refresh();
 
         Assert.That(asked, Is.GreaterThanOrEqualTo(2));
+    }
+
+    [Test]
+    public void ACardADutyStarts_AfterItsStartWasRefused_WaitsNoLonger()
+    {
+        using ShellFixture fixture = new(new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero));
+        fixture.Card("step");
+        fixture.Shell.Refresh();
+        LinkBook links = new(new LinkStateStore(Path.Combine(fixture.Folders.Data, "links.json")), fixture.Clock);
+        fixture.Shell.Chains = new ChainsViewModel(links, () => [.. fixture.Shell.Board.Cards], () => "briefs", fixture.Shell.Refresh, _ => { });
+        fixture.Processes.Takes = () => throw new InvalidOperationException("Access is denied");
+        fixture.Shell.StartCardCommand.Execute(fixture.Shell.Board.Card("step"));
+        Assert.That(fixture.Shell.Chains.WaitingForYou.StartRefusals.Select(row => row.Key), Is.EqualTo(new[] { "step" }));
+
+        fixture.Processes.Takes = () => TimeSpan.Zero;
+        RunRequestOutcome outcome = fixture.Shell.Request(new RunRequest("step", RunReason.Duty, "a duty"));
+
+        Assert.That(outcome, Is.Not.InstanceOf<RunRefused>());
+        Assert.That(fixture.Shell.Chains.WaitingForYou.StartRefusals, Is.Empty);
     }
 
     private static WaitingStartRefusalRow Row(string key, string reason) => new(key, key, reason, new Command(_ => { }));

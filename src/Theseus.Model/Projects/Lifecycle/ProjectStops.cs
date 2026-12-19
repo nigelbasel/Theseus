@@ -36,6 +36,7 @@ public static class ProjectStops
             QueueWasOn = queueOn,
             PausedDuties = [.. (earlier?.PausedDuties ?? []).Union(stopping.PausedDuties, StringComparer.OrdinalIgnoreCase)],
             PendingLockCards = [.. (earlier?.PendingLockCards ?? []).Union(stopping.PendingLockCards, StringComparer.OrdinalIgnoreCase)],
+            StillToAsk = [.. (earlier?.StillToAsk ?? []).Union(stopping.StillToAsk, StringComparer.OrdinalIgnoreCase)],
         };
 
         return With(settings, project, record) with

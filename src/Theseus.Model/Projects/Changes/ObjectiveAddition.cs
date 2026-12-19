@@ -15,4 +15,10 @@ public sealed record ObjectiveAddition(int Phase, string Title, IReadOnlyList<st
 
     /// <summary>Its state; the phase's default when null.</summary>
     public PlanState? State { get; init; }
+
+    /// <summary>The number it took.</summary>
+    public string Number { get; init; } = string.Empty;
+
+    /// <summary>"4.2 to 4.3, 4.3 to 4.4" for the objectives renumbered to make room for it; empty when none moved.</summary>
+    public string Moved { get; init; } = string.Empty;
 }

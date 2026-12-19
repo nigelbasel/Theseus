@@ -65,6 +65,12 @@ public sealed record ProjectCommands(
     /// </summary>
     public Func<PieceOfWork, IReadOnlyList<PieceActionViewModel>>? CardActions { get; init; }
 
+    /// <summary>Told when another box, stage or heading is selected, or none.</summary>
+    public Action? SelectionMoved { get; init; }
+
+    /// <summary>A box's right-click menu, given the piece and what its box offers; null leaves the menu as the box's own actions.</summary>
+    public Func<PieceOfWork, IReadOnlyList<PieceActionViewModel>, IReadOnlyList<PieceActionViewModel>>? CardMenu { get; init; }
+
     /// <summary>Told each jump within the view (a link followed), with what is now selected, for Back and Forward (1.1f I46).</summary>
     public Action<string?>? Jumped { get; init; }
 
@@ -95,9 +101,6 @@ public sealed record ProjectCommands(
     /// <summary>Leaves a card paused, by key and the time of the pause, so its question is not asked again (1.6b).</summary>
     public Action<string, DateTimeOffset>? LeavePaused { get; init; }
 
-    /// <summary>Lifts the owner's pause on a card Theseus made and starts it, by key (review of 1.6b, finding 3).</summary>
-    public Action<string>? UnpauseAndStart { get; init; }
-
     /// <summary>Clear up verifiers… for a project: stops, archives and rejects the verifier cards that should not be kept.</summary>
     public Action<string>? ClearVerifiers { get; init; }
 
@@ -110,13 +113,16 @@ public sealed record ProjectCommands(
     /// <summary>Start again and Clear the pass on a step whose review and tests are stalled, and its box's buttons for them.</summary>
     public StalledChecks? StalledChecks { get; init; }
 
+    /// <summary>The owner's ways out of review and tests that did not settle.</summary>
+    public StuckChecks? StuckChecks { get; init; }
+
     /// <summary>
     /// Opens another project at a place in it, for a link in a question to a card of the asking card's project when another
     /// project is open.
     /// </summary>
     public Action<ViewPlace>? GoToPlace { get; init; }
 
-    /// <summary>Opens a card's Properties, by key: the Waits question's Open its card.</summary>
+    /// <summary>Goes to a card, by key, where it is drawn: the Waits question's Open its card.</summary>
     public Action<string>? OpenCard { get; init; }
 
     /// <summary>Opens Options, where the headless limits are raised.</summary>
@@ -140,6 +146,10 @@ public sealed record ProjectCommands(
     /// <summary>The pending proposals a card raised, as the board's Chains panel shows them (1.1e item 30); null in tests.</summary>
     public Func<string, IReadOnlyList<ProposalRowViewModel>>? ProposalsOf { get; init; }
 
+    public Func<Theseus.Model.Reporting.Time.TimeTotals>? Times { get; init; }
+
+    Theseus.Model.Reporting.Time.TimeTotals IProjectCommands.Times => Times?.Invoke() ?? Theseus.Model.Reporting.Time.TimeTotals.None;
+
     string? IProjectCommands.WhyNot(ProjectCommand command) => Offers(command) ? null : NotHere;
 
     string? IProjectCommands.WhyNotFor(string card, StageAction action) => WhyNot?.Invoke(card, action);
@@ -149,6 +159,11 @@ public sealed record ProjectCommands(
     bool IProjectCommands.ReportOpened(string link, DateTimeOffset at) => ReportOpened?.Invoke(link, at) == true;
 
     IReadOnlyList<PieceActionViewModel> IProjectCommands.CardActions(PieceOfWork piece) => CardActions?.Invoke(piece) ?? [];
+
+    void IProjectCommands.SelectionMoved() => SelectionMoved?.Invoke();
+
+    IReadOnlyList<PieceActionViewModel> IProjectCommands.CardMenu(PieceOfWork piece, IReadOnlyList<PieceActionViewModel> onItsBox) =>
+        CardMenu?.Invoke(piece, onItsBox) ?? onItsBox;
 
     IReadOnlyList<ProposalRowViewModel> IProjectCommands.ProposalsOf(string card) => ProposalsOf?.Invoke(card) ?? [];
 
@@ -187,8 +202,6 @@ public sealed record ProjectCommands(
 
     void IProjectCommands.LeavePaused(string card, DateTimeOffset since) => LeavePaused?.Invoke(card, since);
 
-    void IProjectCommands.UnpauseAndStart(string card) => UnpauseAndStart?.Invoke(card);
-
     void IProjectCommands.ClearVerifiers(string project) => ClearVerifiers?.Invoke(project);
 
     void IProjectCommands.ResetBreaker(string card) => ResetBreaker?.Invoke(card);
@@ -196,6 +209,18 @@ public sealed record ProjectCommands(
     void IProjectCommands.ResetBreakerAndStart(string card) => ResetBreakerAndStart?.Invoke(card);
 
     void IProjectCommands.StartChecksAgain(string card) => StalledChecks?.StartAgain(card);
+
+    void IProjectCommands.RunChecksAgain(string card) => StuckChecks?.RunAgain(card);
+
+    void IProjectCommands.AcceptAsItStands(string card, string reason) => StuckChecks?.Accept(card, reason);
+
+    void IProjectCommands.SendBack(string card, string note) => StuckChecks?.SendBack(card, note);
+
+    void IProjectCommands.StopStuckCard(string card) => StuckChecks?.Stop(card);
+
+    string? IProjectCommands.ChecksHoldOnceLifted(string card) => StuckChecks?.HoldOf(card);
+
+    string? IProjectCommands.WordsHold(string card) => StuckChecks?.HoldOfWords(card);
 
     string? IProjectCommands.ChecksHold(string card) => StalledChecks?.HoldOf(card);
 
@@ -219,8 +244,12 @@ public sealed record ProjectCommands(
 
     void IProjectCommands.KeepInProject(string card, string project) => KeepInProject?.Invoke(card, project);
 
-    /// <summary>Makes and shows overview reports, and writes the brief for their prose; null where the view cannot.</summary>
-    public OverviewDesk? Overviews { get; init; }
+    /// <summary>Where reports are read and sent back, and overview reports made; null where the view cannot.</summary>
+    public ReportDesk? Reports { get; init; }
+
+    private OverviewDesk? Overviews => Reports?.Overviews;
+
+    IReadOnlyList<SentBack> IProjectCommands.SentBack() => Reports?.SentBackHistory() ?? [];
 
     void IProjectCommands.MakeOverview(OverviewRequest request) => _ = Overviews?.OpenAsync(request);
 
@@ -243,7 +272,7 @@ public sealed record ProjectCommands(
         ProjectCommand.AnswerStartRequest => AnswerStartRequest is not null,
         ProjectCommand.AnswerQuestion => AnswerQuestion is not null,
         ProjectCommand.LeavePaused => LeavePaused is not null,
-        ProjectCommand.UnpauseAndStart => UnpauseAndStart is not null,
+        ProjectCommand.SettleChecks => StuckChecks is not null,
         ProjectCommand.ClearVerifiers => ClearVerifiers is not null,
         ProjectCommand.ResetBreaker => ResetBreaker is not null,
         ProjectCommand.ResetBreakerAndStart => ResetBreakerAndStart is not null,

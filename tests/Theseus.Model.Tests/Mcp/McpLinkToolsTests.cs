@@ -127,6 +127,18 @@ public class McpLinkToolsTests
     }
 
     [Test]
+    public void ReportBack_KeepsHowTheCriteriaItNamesRead_AndTellsTheSession()
+    {
+        _book.Add(LinkKind.HandsOver, "token-spike", "auth-research", output: Output);
+        _handler.CriteriaNamedIn = (card, document) => card == "token-spike" && document == Output ? [new ReportedCriterion("1.1", 2, "It signs in.", "Sign in")] : null;
+
+        JsonNode result = Call("report_back", new JsonObject { ["document"] = Output, ["summary"] = "Found it." }, "spike-session");
+
+        Assert.That(_book.Active.Single().LatestReport!.Delivered, Is.EqualTo(new[] { new ReportedCriterion("1.1", 2, "It signs in.", "Sign in") }));
+        Assert.That(Text(result), Does.Contain("Its Delivers line names 1.1.2, \"It signs in.\""));
+    }
+
+    [Test]
     public void ReportBack_WithADiagramThatDoesNotDraw_IsRecorded_AndTellsTheSessionWhichAndWhy()
     {
         _book.Add(LinkKind.HandsOver, "token-spike", "auth-research", output: Output);

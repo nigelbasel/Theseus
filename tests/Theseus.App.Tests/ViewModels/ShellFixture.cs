@@ -15,6 +15,7 @@ using Theseus.Model.Terminal;
 using Theseus.Tests.Duties;
 using Theseus.ViewModels.Ports;
 using Theseus.Infrastructure.Persistence.Projects;
+using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.ViewModels;
 
@@ -82,17 +83,22 @@ internal sealed class ShellFixture : IDisposable
         _plans = new CountingPlans(new PlanStore(Settings.Settings.PlanDirectory));
         _board = new CountingBoard(new BoardStore(Path.Combine(Folders.Data, "board.json")));
         _runs = new CountingRuns(new RunLog(Path.Combine(Folders.Data, "runs.jsonl")));
-        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, new StoreHealth(), new ProjectFileRepository(),
-            new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)));
+        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, new ProjectFilesOnDisk(),
+            new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)),
+            new Theseus.Model.Method.MethodInUse(new Theseus.Model.Method.MethodFolder(() => string.Empty, () => null),
+                new Theseus.Infrastructure.Persistence.Method.MethodFolderText(), new Theseus.Model.Method.BuiltInMethod()),
+            new NoTools());
         string launcher = Path.Combine(Folders.Install, "Theseus.Launcher.exe");
         File.WriteAllText(launcher, string.Empty);
 
-        Launcher = new LaunchCoordinator(Sink, new FakeTerminals(), new FakeClaude(), new FakeSessionIds(), _runs, Clock,
+        Launcher = new LaunchCoordinator(Sink, new FakeTerminals(), new FakeClaude(this), new FakeSessionIds(), _runs, Clock,
             $"theseus-test-{Guid.NewGuid():N}", launcher, Settings, Processes);
         BoardViewModel board = new(_plans, _board, Settings);
         Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _plans, _runs,
             new FakeTodos(), new FakeColours(), new RunEndings(now), Folders, Stores, Clock, window ?? Dispatcher);
     }
+
+    public StoreHealth Health { get; } = new();
 
     /// <summary>The shell under test.</summary>
     public ShellViewModel Shell { get; }
@@ -115,6 +121,9 @@ internal sealed class ShellFixture : IDisposable
     /// <summary>Work the shell queued for the UI thread, run only when a test says.</summary>
     public QueuedDispatcher Dispatcher { get; } = new();
 
+    /// <summary>The plan files the shell reads and writes.</summary>
+    public PlanStore Plans => new(Settings.Settings.PlanDirectory);
+
     /// <summary>Every process the launcher asked to start; none is started.</summary>
     public RecordingProcesses Processes { get; } = new();
 
@@ -128,10 +137,10 @@ internal sealed class ShellFixture : IDisposable
     public IReadOnlyList<SessionRun> Runs => _runs.Read();
 
     /// <summary>Puts a card on the board, in a working folder that exists, as the board's own files would hold it.</summary>
-    public string Card(string key, string? lastSessionId = null)
+    public string Card(string key, string? lastSessionId = null, string? resumes = null)
     {
         string work = Folder(Path.Combine("work", key));
-        _plans.Write(key, new SessionPlan(1, $"Card {key}", "#208DD7", work, [], null, Clock.UtcNow.ToString("O"), "Carry on."));
+        _plans.Write(key, new SessionPlan(1, $"Card {key}", "#208DD7", work, [], resumes, Clock.UtcNow.ToString("O"), "Carry on."));
         _board.Write([.. _board.Read(), new WorkstreamSidecar(key, "New", false, false, false, true, [], null, lastSessionId,
             Clock.UtcNow, Clock.UtcNow) { Area = string.Empty }]);
 
@@ -142,6 +151,9 @@ internal sealed class ShellFixture : IDisposable
     public void Live(string sessionId, string status, DateTimeOffset since) =>
         _registry.Sessions.Add(new LiveSession(NoSuchProcess, sessionId, null, $"tab-{Guid.NewGuid():N}", status, "cli", since,
             Clock.UtcNow, since));
+
+    /// <summary>Says a Claude Code session has ended, as the session registry would once its process exits.</summary>
+    public void Gone(string sessionId) => _registry.Sessions.RemoveAll(session => session.SessionId == sessionId);
 
     /// <summary>Registers Theseus's stop hook in the temporary Claude Code settings, so a stop is asked of the session.</summary>
     public void InstallHook() =>
@@ -158,6 +170,8 @@ internal sealed class ShellFixture : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        Shell.Duties = null;
+
         try
         {
             foreach (string file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
@@ -295,6 +309,10 @@ internal sealed class ShellFixture : IDisposable
 
         public void Write(string key, SessionPlan plan) => Count(() => inner.Write(key, plan));
 
+        public void Update(string key, Func<SessionPlan, SessionPlan> change) => Count(() => inner.Update(key, change));
+
+        public Exception? UpdateOrKeep(string key, Func<SessionPlan, SessionPlan> change) => Count(() => inner.UpdateOrKeep(key, change));
+
         public void Delete(string key) => Count(() => inner.Delete(key));
 
         private T Count<T>(Func<T> call)
@@ -380,9 +398,12 @@ internal sealed class ShellFixture : IDisposable
         public TerminalResolution Resolve() => new(@"C:\terminal\wt.exe", TerminalSource.RunningInstance, 1);
     }
 
-    private sealed class FakeClaude : IClaudeLocator
+    /// <summary>Whether Claude Code is found on this machine.</summary>
+    public bool HasClaudeCode { get; set; } = true;
+
+    private sealed class FakeClaude(ShellFixture fixture) : IClaudeLocator
     {
-        public string? Locate() => @"C:\claude\claude.exe";
+        public string? Locate() => fixture.HasClaudeCode ? @"C:\claude\claude.exe" : null;
     }
 
     private sealed class FakeSessionIds : ISessionIdFactory

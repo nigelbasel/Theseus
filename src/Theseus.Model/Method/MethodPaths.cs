@@ -9,6 +9,12 @@ public sealed class MethodPaths
     /// <summary>The project format.</summary>
     public string ProjectFormat { get; } = "method/project.md";
 
+    /// <summary>The coding rules every change keeps.</summary>
+    public string CodingRules { get; } = "method/coding-rules.md";
+
+    /// <summary>The project file a new project begins with.</summary>
+    public string StarterProject { get; } = "method/starter/project.md";
+
     /// <summary>The pipelines' folder.</summary>
     public string Pipelines { get; } = "method/pipelines";
 

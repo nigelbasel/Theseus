@@ -165,6 +165,73 @@ public class PlanStoreTests
     }
 
     [Test]
+    public void AChangeMadeDuringAnother_IsKept()
+    {
+        _store.Write("job-queue", new SessionPlan(1, "t", "#000000", @"C:\dev", [], null, "2026-08-26T09:00:00", "Carry on."));
+        Task second = Task.CompletedTask;
+
+        _store.Update("job-queue", plan =>
+        {
+            second = Task.Run(() => _store.Update("job-queue", other => other with { Prompt = "Second." }));
+            Thread.Sleep(200);
+
+            return plan with { ResumeSessionId = "session-2" };
+        });
+        second.Wait(TimeSpan.FromSeconds(10));
+
+        SessionPlan read = _store.TryRead("job-queue")!;
+        Assert.That((read.ResumeSessionId, read.Prompt), Is.EqualTo(("session-2", "Second.")));
+    }
+
+    [Test]
+    public void AChangeThatGivesBackThePlan_WritesNothing()
+    {
+        _store.Write("job-queue", new SessionPlan(1, "t", "#000000", @"C:\dev", [], null, "2026-08-26T09:00:00", "Carry on."));
+        DateTime written = File.GetLastWriteTimeUtc(_store.PathFor("job-queue"));
+        Thread.Sleep(20);
+
+        _store.Update("job-queue", plan => plan);
+
+        Assert.That(File.GetLastWriteTimeUtc(_store.PathFor("job-queue")), Is.EqualTo(written));
+    }
+
+    [Test]
+    public void AChangeThatCannotBeWritten_IsReadAtOnce_AndWrittenOnceItCanBe()
+    {
+        _store.Write("job-queue", new SessionPlan(1, "t", "#000000", @"C:\dev", [], "session-1", "2026-08-26T09:00:00", "Carry on."));
+
+        using (new FileStream(_store.PathFor("job-queue"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.That(_store.UpdateOrKeep("job-queue", plan => plan with { ResumeSessionId = "session-2" }), Is.Not.Null);
+            Assert.That(_store.TryRead("job-queue")!.ResumeSessionId, Is.EqualTo("session-2"));
+        }
+
+        Assert.That(() => Written("job-queue"), Is.EqualTo("session-2").After(8000, 50));
+    }
+
+    [Test]
+    public void AKeptChange_IsForgotten_OnceALaterOneIsWritten()
+    {
+        _store.Write("job-queue", new SessionPlan(1, "t", "#000000", @"C:\dev", [], "session-1", "2026-08-26T09:00:00", "Carry on."));
+
+        using (new FileStream(_store.PathFor("job-queue"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            _store.UpdateOrKeep("job-queue", plan => plan with { ResumeSessionId = "session-2" });
+        }
+
+        _store.UpdateOrKeep("job-queue", plan => plan with { ResumeSessionId = "session-3" });
+
+        Assert.That(_store.TryRead("job-queue")!.ResumeSessionId, Is.EqualTo("session-3"));
+    }
+
+    private string? Written(string key)
+    {
+        _store.TryRead(key);
+
+        return new PlanStore(_directory).TryRead(key)!.ResumeSessionId;
+    }
+
+    [Test]
     public void Write_LeavesNoTemporaryFileBehindForTheWatcherToTripOver()
     {
         _store.Write("job-queue", new SessionPlan(1, "t", "#000000", @"C:\dev", [], null,

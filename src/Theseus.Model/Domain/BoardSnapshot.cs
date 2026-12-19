@@ -12,6 +12,12 @@ public sealed record BoardSnapshot(IReadOnlyList<BoardSnapshotCard> Cards, DateT
     /// <summary>The board before its first refresh.</summary>
     public static BoardSnapshot Empty { get; } = new([], DateTimeOffset.MinValue);
 
+    /// <summary>
+    /// Whether the board showed its archive instead of its current cards, so what is here of a current card's session is not
+    /// known: it reads as not running and never started.
+    /// </summary>
+    public bool ShowsArchive { get; init; }
+
     /// <summary>The card with this key, if it is on the board.</summary>
     public BoardSnapshotCard? Card(string key) =>
         Cards.FirstOrDefault(card => string.Equals(card.Key, key, StringComparison.OrdinalIgnoreCase));

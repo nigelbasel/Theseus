@@ -95,13 +95,13 @@ public sealed record PieceOfWork(
     /// <summary>
     /// Why its pass under way is not running, so it waits for the owner to start it again or clear it: a card that could
     /// not be made or started, or a half yet to report whose card is missing or neither running nor starting. Null when
-    /// no pass is under way, the pass is a leftover or held by the owner, or each half still to report has its card at work.
+    /// no pass is under way, the pass is a leftover or held by the owner, its work is over, or each half still to report has its card at work.
     /// </summary>
     public string? ChecksStalledBecause
     {
         get
         {
-            if (HasLeftoverChecks || ChecksHeldBecause is not null || Checks.Current is not { } pass)
+            if (HasLeftoverChecks || ChecksHeldBecause is not null || Card?.IsWorkOver == true || Checks.Current is not { } pass)
             {
                 return null;
             }
@@ -116,9 +116,14 @@ public sealed record PieceOfWork(
         }
     }
 
+    /// <summary>Whether its checks hold its card paused and ask the owner what to do: not once its work is over.</summary>
+    public bool AsksAboutStuckChecks => IsCurrentPiece && Card is { IsPausedByChecks: true, IsWorkOver: false }
+                                        && Checks is { HasAny: true, IsUnderway: false, IsConverged: false, ClosedBecause: null };
+
     private string? IdleHalf(WorkstreamRole role, string name) =>
         CheckCards.FirstOrDefault(card => card.Role == role && !card.IsArchived) is not { } card ? $"its {name} card was never made"
         : card.HasSession || card.IsStarting || card.IsHeadless || card.Lifecycle == SessionLifecycle.NeedsAttention ? null
+        : card.StartFailure is { } refused ? $"its {name.ToLowerInvariant()} card could not be started: {refused}"
         : $"{card.Title} is not running";
 
     /// <summary>Whether that report was confirmed by the owner on the board.</summary>

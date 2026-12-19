@@ -454,6 +454,12 @@ classDiagram
         +Select(item, reveal)
         +Escape()
         +GoTo(lens, selection)
+        +GoToCard(key)
+        +BoxOf(key)
+        +StepSearch(forward)
+    }
+    class CardJump {
+        +To(key)
     }
     class ProjectViewFolds
     class ProjectViewPane
@@ -465,7 +471,15 @@ classDiagram
         +OpenSpec(spec)
         +AnswerQuestion(card, answer)
         +WhyNot(command)
+        +CardMenu(piece, onItsBox)
     }
+    class PieceCardActions {
+        +StartAlone
+        +Start
+        +Stop
+        +Menu(piece, onItsBox)
+    }
+    class CardReasons
     class ProjectCommands {
         <<record>>
     }
@@ -488,6 +502,7 @@ classDiagram
     ProjectViewModel *-- ProjectViewPosition : survives every refresh
     ProjectViewModel *-- ProjectViewFilter
     ProjectViewModel *-- ProjectViewNavigation
+    CardJump ..> ProjectViewModel : opens, then GoToCard
     ProjectViewModel *-- ProjectViewFolds
     ProjectViewModel *-- ProjectViewPane
     ProjectViewModel --> IProjectCommands : every button
@@ -495,6 +510,9 @@ classDiagram
     IProjectCommands <|.. ProjectCommands
     ProjectViewCommands ..> ProjectCommands : builds over the shell's commands
     ProjectViewFileEdits ..> ProjectViewEdits : builds over the shell's file edit
+    ProjectCommands ..> PieceCardActions : a box's right-click menu
+    PieceCardActions ..> CardReasons : why an item is greyed
+    ChosenCardCommands ..> CardReasons : why an item is greyed
 ```
 
 On each refresh the shell hands the view a `ProjectViewSource`, the `IProjectCommands` it may use and the
@@ -502,7 +520,16 @@ On each refresh the shell hands the view a `ProjectViewSource`, the `IProjectCom
 fold, selection and focus, and `ProjectViewRedraw` tells the window only of the lists that were replaced. Where the user
 is in the view is held by `ProjectViewPosition`, which outlives every refresh. The view's buttons never call the shell:
 they call `IProjectCommands`, whose `ProjectCommands` record `ProjectViewCommands.For` builds over the shell's own card
-commands, so a box's Start runs exactly what a board card's Start runs.
+commands. A box's Start is the exception: `PieceCardActions.StartAlone` starts that card and no other, where the board's Start runs a
+stopped project again, since a project's view has a Start project of its own.
+
+A box's right-click menu is its card's menu. `PieceNodeViewModel.MenuEntries` asks `PieceCardActions.Menu` each time the
+menu opens, and the All projects card shows the same list through its `Box`. The same class holds the toolbar's Start card
+and Stop card, which act on the selected piece's card. `CardReasons` words why a card's command is off, for this menu, the
+toolbar and the Workstream menu alike. A new selection reaches the shell through `IProjectCommands.SelectionMoved`, which has
+every command that acts on the selected card asked again. `SearchSteps` sends Find next, Find previous and opening the match to
+the board or to the open project, whichever is shown. A stage inside a box keeps its own menu: `PieceMenu` leaves a right-click on a part
+with a menu of its own to that part.
 
 ## The All projects kanban
 
@@ -646,7 +673,7 @@ classDiagram
     IReconcileStep <|-- IReadingStep
     IReadingStep <|.. ReadingStep
     IReconcileStep <|.. ReconcileStep
-    Reconciliation o-- "15" IReconcileStep : in a fixed order
+    Reconciliation o-- "16" IReconcileStep : in a fixed order
     Reconciliation --> StepTimer
     ShellViewModel *-- Reconciliation
     ShellViewModel *-- RefreshRun
@@ -654,7 +681,7 @@ classDiagram
 ```
 
 A refresh is a fixed list of named steps, each owned by one feature: board, lanes, sessions, lifecycles, projects,
-snapshot, regroup, pull requests, adoption, stops, account, sweeps, drawer, duties and waiting. A reading step
+snapshot, regroup, pull requests, adoption, stops, account, sweeps, drawer, duties, time and waiting. A reading step
 (`ReadingStep`) is given as a function that, on the window's thread, captures its inputs and returns a reading; the
 reading runs on the thread pool, touching no view model, and returns the action that applies it, which runs back on the
 window's thread. A plain step (`ReconcileStep`) runs in place; one marked as a projection only redraws what is already
@@ -684,8 +711,7 @@ shows.
 A command's `Refresh()` asks for a background pass after a change (`afterAChange`), which also moves the generation
 on: the reading under way began before the command wrote. A watcher's ask does not, so a stream of them cannot keep a
 pass from finishing. A command that reads the card it has just written next calls `BoardViewModel.ShowWritten`, which
-puts that one plan on the board at once with the others as last read, and asks for the rest in the background. Only the
-first draw at start-up runs a pass in place.
+puts that one plan on the board at once with the others as last read, and asks for the rest in the background.
 
 ### Work in the background is shown
 
@@ -727,20 +753,26 @@ sequenceDiagram
     Comp->>Frame: BuildShell(services)
     Frame->>DI: ShellViewModel singleton, with BoardViewModel and SessionsViewModel
     Comp->>Modules: Links, Workstreams, Proposals, Sessions, Guards, Settings Wire
-    Comp->>Frame: FirstDraw(services)
-    Frame->>Shell: ReadOffThread = Task.Run
-    Frame->>Shell: Reconcile.Run(), every step in place
-    Frame->>Shell: ApplyTheme()
-    Comp->>Modules: WatchRegistry, Machine, Locks, Projects, Duties, Time, Server, Updates
     Comp->>Frame: ShowWindow(services)
-    Frame->>Main: new MainWindow with DataContext Shell
+    Frame->>Shell: ReadOffThread = Task.Run
+    Frame->>Shell: ApplyTheme()
+    Frame->>Main: new MainWindow with DataContext Shell, not enabled
     Frame->>Shell: dialog delegates such as ConfirmFlaggedStart, AskAnswer
     Frame->>Main: Show()
+    Comp->>Frame: FirstDraw(services)
+    Frame->>Shell: Reconcile.RunInBackground(), awaited
+    Comp->>Modules: ReadStores, off the window's thread
+    Comp->>Modules: Machine, Locks, Projects, Time, Server, Runs, Duties, WatchRegistry, Updates
+    Comp->>Frame: ShowWhatWasWired(services)
+    Frame->>Shell: RaiseEverything()
+    Comp->>Frame: Ready(services)
+    Frame->>Main: enabled
 ```
 
 `TheseusComposition.Start` wires the features in a fixed order. A store opens only after the start-up snapshot, the
 board is built only after the migration that may rewrite its settings, and the first draw happens before any watcher
-starts, so the first refresh is never raced by a change event. The splash shows each `Doing` line while this runs.
+starts, so the first refresh is never raced by a change event. The splash shows each `Doing` line until the window is
+drawn, and the window then shows what it is reading.
 
 ### V2. Start pressed on a board card
 
@@ -1197,7 +1229,8 @@ Most dialogs are asked for through a delegate property on the shell or on a chil
 module sets to open a window owned by whichever window is active. The shell never sees a window type, and a test can
 set the delegate to answer for the user. Plain dialogs such as `QuestionWindow` and `TextPromptWindow` take only their
 text. The project view's own control opens the full list of waits. `SplashWindow` runs on a thread of its own so
-start-up progress shows while the window's thread is busy.
+start-up progress shows while the window's thread is busy: the step, how far through it is, and, once a step runs well
+past its usual time, that it has. Usual is the middle of the last ten starts, kept in `start-times.jsonl`.
 
 ### V13. A modeless window opens from a flag
 

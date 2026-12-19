@@ -1,4 +1,6 @@
 namespace Theseus.Model.Locks;
 
-/// <summary>The machine's physical memory at one instant.</summary>
-public sealed record MemoryReading(long FreeBytes, long TotalBytes);
+public sealed record MemoryReading(long FreeBytes, long TotalBytes)
+{
+    public string Text => $"{new MemorySize(FreeBytes)} free of {new MemorySize(TotalBytes)}";
+}

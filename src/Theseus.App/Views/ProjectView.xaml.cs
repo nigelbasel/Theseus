@@ -46,6 +46,42 @@ public partial class ProjectView : UserControl
         }
     }
 
+    // As on the board, a right-click selects, so the toolbar's Start card and Stop card name the card the menu is of.
+    private void OnBoxMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: PieceNodeViewModel node } box && DataContext is ProjectViewModel view
+            && new PieceMenu(box) is var menu && !menu.IsOfAPart(e.OriginalSource as DependencyObject))
+        {
+            if (!ReferenceEquals(view.SelectedPiece, node.Piece))
+            {
+                view.Select(node);
+            }
+
+            menu.Open(node.MenuEntries, (Style)FindResource("StageMenuItem"), e);
+        }
+    }
+
+    // A click on a box leaves the focus on the view itself, so the Menu key and Shift+F10 arrive here for the box selected.
+    private void OnViewMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, this) && e.CursorLeft < 0 && DataContext is ProjectViewModel { SelectedPiece: { } piece } view
+            && view.AllNodes.FirstOrDefault(each => ReferenceEquals(each.Piece, piece)) is { } node && DrawnFor(Flow, node) is { } box)
+        {
+            new PieceMenu(box).Open(node.MenuEntries, (Style)FindResource("StageMenuItem"), e);
+        }
+    }
+
+    // A double-click does what the menu shows in bold: the card's properties, as on the board.
+    private void OnBoxMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2 && sender is FrameworkElement { DataContext: PieceNodeViewModel node }
+            && node.MenuEntries.FirstOrDefault(entry => entry.IsDefault) is { } properties)
+        {
+            properties.Command.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     // Hovering a box highlights its objective's chip, and a chip its boxes (1.1f I45).
     private void OnBoxEnter(object sender, MouseEventArgs e)
     {
@@ -117,9 +153,43 @@ public partial class ProjectView : UserControl
             // The tab strip, outside the view, takes the focus back after this when an arrow key in it opened the project.
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () => FocusView());
         }
+
+        ScrollToTarget();
     }
 
-    // A switch of grouping lays out other boxes entirely, so it starts at the top (PR 4 review, finding 3).
+    private void ScrollToTarget() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+    {
+        if (DataContext is ProjectViewModel view && view.TakeScrollTarget() is { } target)
+        {
+            UpdateLayout();
+            DrawnFor(Flow, target)?.BringIntoView();
+        }
+    });
+
+    private static FrameworkElement? DrawnFor(DependencyObject parent, object item)
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            if (VisualTreeHelper.GetChild(parent, index) is not UIElement { Visibility: Visibility.Visible } child)
+            {
+                continue;
+            }
+
+            if (child is FrameworkElement element && ReferenceEquals(element.DataContext, item))
+            {
+                return element;
+            }
+
+            if (DrawnFor(child, item) is { } deeper)
+            {
+                return deeper;
+            }
+        }
+
+        return null;
+    }
+
+    // A new grouping lays out other boxes entirely, so it starts at the top; a visit to Measures leaves the work where it was.
     private void OnViewChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ProjectViewModel.IsGroupedByFlow) && sender is ProjectViewModel view && view.Grouping != _grouping)
@@ -127,6 +197,11 @@ public partial class ProjectView : UserControl
             _grouping = view.Grouping;
             Flow.ScrollToHome();
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, RevealOpenPhase);
+        }
+
+        if (e.PropertyName == nameof(ProjectViewModel.ScrollTarget))
+        {
+            ScrollToTarget();
         }
     }
 

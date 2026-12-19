@@ -211,4 +211,28 @@ public class ProjectRunTests
 
         Assert.That((leads.Single(), _started.Count, _notices.Count), Is.EqualTo((BuildYourMarket, 0, 0)));
     }
+
+    [Test]
+    public void Join_ACardMadeDuringTheStop_StartsWithTheProject()
+    {
+        _settings.Write(ProjectStops.Stop(_settings.Read(), "p", new Theseus.Model.Settings.ProjectStopping(DateTimeOffset.UnixEpoch)));
+
+        bool joined = Runner().Join("p", "made");
+
+        Assert.That((joined, _settings.Read().ProjectRunStates["p"].Single()), Is.EqualTo((true, "made")));
+    }
+
+    [Test]
+    public void Join_InAProjectStillStopping_JoinsItsRunState()
+    {
+        _settings.Write(_settings.Read() with { ProjectRunStates = new Dictionary<string, IReadOnlyList<string>> { ["p"] = ["a"] } });
+
+        Assert.That((Runner().Join("p", "made"), _settings.Read().ProjectRunStates["p"]), Is.EqualTo((true, new[] { "a", "made" })));
+    }
+
+    [Test]
+    public void Join_InAProjectThatRuns_ChangesNothing()
+    {
+        Assert.That((Runner().Join("p", "made"), _settings.Read().ProjectRunStates.Count), Is.EqualTo((false, 0)));
+    }
 }

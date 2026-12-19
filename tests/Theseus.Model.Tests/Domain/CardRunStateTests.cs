@@ -68,6 +68,14 @@ public class CardRunStateTests
     }
 
     [Test]
+    public void ACardThatHasEnded_AndIsRefusedItsNextStart_SaysWhy()
+    {
+        CardRunState state = new CardRunState("a", SessionLifecycle.Ended, false, null, null, "the terminal would not start", DateTimeOffset.UnixEpoch);
+
+        Assert.That(state.Line, Is.EqualTo("Failed to start: the terminal would not start"));
+    }
+
+    [Test]
     public void AStartThatNeverReachedItsSession_FailedToStart_NamingWhy_AndOffersStartAgain()
     {
         CardRunState state = State(SessionLifecycle.Ghost, startFailure: "the terminal never ran the session");

@@ -25,7 +25,7 @@ internal static class SyntheticVerifiers
     {
         PlanStore plans = new(paths.Plans);
         BoardStore board = new(paths.Board);
-        List<WorkstreamSidecar> sidecars = [.. board.Read()];
+        List<WorkstreamSidecar> sidecars = [.. board.Read().Select(sidecar => sidecar with { LastSessionId = SyntheticDataFolder.SessionOf(sidecar.Key) })];
         List<Link> links = [];
 
         for (int project = 0; project < SyntheticDataFolder.ProjectCount; project++)
@@ -41,7 +41,7 @@ internal static class SyntheticVerifiers
                 plans.Write(key, new SessionPlan(order, $"Check {subject}", "#208DD7", Path.Combine(paths.Root, "holdouts", $"project-{project}"), [], null,
                     Start.AddMinutes(order).ToString("O"), "Check the build."));
                 sidecars.Add(new WorkstreamSidecar(key, "Done", IsBlocked: false, IsArchived: index >= LivePerProject, ColorIsManual: false,
-                    ReopenTomorrow: false, [], null, $"session-{key}", Start, Start.AddMinutes(order))
+                    ReopenTomorrow: false, [], null, SyntheticDataFolder.SessionOf(key), Start, Start.AddMinutes(order))
                 {
                     Role = WorkstreamRole.Verifier,
                 });

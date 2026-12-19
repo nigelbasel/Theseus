@@ -34,7 +34,30 @@ public sealed class StepCheckRecords
     {
         lock (_gate)
         {
-            return new CheckHistory(_passes.Read(), Under());
+            PassInProgress? current = _current.Load();
+
+            return new CheckHistory(_passes.Read(), Under())
+            {
+                LetRunOnAfter = current?.LetRunOnAfter ?? 0,
+                ClosedBecause = current?.Closed,
+                IsUntold = current?.IsUntold == true,
+                Unfinished = current is { Closed: not null } closed ? closed : null,
+            };
+        }
+    }
+
+    /// <summary>
+    /// The owner lets a step that gave up go on: it no longer counts as given up until a later pass does not
+    /// settle either. Nothing changes while a pass is under way.
+    /// </summary>
+    public void LetRunOn()
+    {
+        lock (_gate)
+        {
+            if (Under() is null)
+            {
+                _current.Save(NoneUnderWay() with { LetRunOnAfter = _passes.Read().Count });
+            }
         }
     }
 
@@ -77,7 +100,30 @@ public sealed class StepCheckRecords
     {
         lock (_gate)
         {
-            _current.Save(new PassInProgress(0));
+            _current.Save(NoneUnderWay());
+        }
+    }
+
+    /// <summary>The last finished pass has been acted on.</summary>
+    public void Told()
+    {
+        lock (_gate)
+        {
+            if (_current.Load() is { IsUntold: true } current)
+            {
+                _current.Save(current with { IsUntold = false });
+            }
+        }
+    }
+
+    /// <summary>Closes checks that have not settled, since the step's work is over: none is under way until a pass is begun again. A half already in is kept.</summary>
+    public void Close(string why)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(why);
+
+        lock (_gate)
+        {
+            _current.Save((Under() ?? new PassInProgress(0)) with { Pass = 0, Stalled = null, Closed = why });
         }
     }
 
@@ -101,7 +147,7 @@ public sealed class StepCheckRecords
     {
         lock (_gate)
         {
-            PassInProgress current = fill(Under() ?? new PassInProgress(_passes.Read().Count + 1));
+            PassInProgress current = fill(Under() ?? NoneUnderWay() with { Pass = _passes.Read().Count + 1 });
 
             if (current.Finished is not { } finished)
             {
@@ -111,11 +157,14 @@ public sealed class StepCheckRecords
             }
 
             _passes.Append(finished);
-            _current.Save(new PassInProgress(0));
+            _current.Save(new PassInProgress(0) { IsUntold = true });
 
             return finished;
         }
     }
+
+    // Dropping what else the file holds never drops that a result is still to be told.
+    private PassInProgress NoneUnderWay() => new(0) { IsUntold = _current.Load()?.IsUntold == true };
 
     // A pass numbered 0 is the file's way of saying none is under way, since the store keeps a document rather than deleting it.
     private PassInProgress? Under() => _current.Load() is { Pass: > 0 } current ? current : null;

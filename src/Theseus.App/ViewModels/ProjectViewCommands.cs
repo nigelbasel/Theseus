@@ -4,15 +4,15 @@ using Theseus.Model.Projects;
 namespace Theseus.App.ViewModels;
 
 /// <summary>
-/// The project view's buttons wired to the shell's own commands (1.1d AC 27): Focus, Start and Stop run the shell's card
-/// commands with the card, exactly as the card's own buttons do, and only when those commands can run.
+/// The project view's buttons wired to the shell's own commands (1.1d AC 27): Focus, Start and Stop run the commands
+/// given with the card, and only when those can run.
 /// </summary>
 public static class ProjectViewCommands
 {
     /// <summary>The actions for the view.</summary>
     /// <param name="cardOf">The board card with a key, or null.</param>
     /// <param name="focus">The shell's Focus command, which takes a card.</param>
-    /// <param name="start">The shell's Start command, which takes a card.</param>
+    /// <param name="start">Starts the card given and no other.</param>
     /// <param name="stop">The shell's Stop command, which takes a card.</param>
     /// <param name="openSpec">Opens a spec in its window.</param>
     /// <param name="acceptSpec">Accepts a spec, after asking.</param>

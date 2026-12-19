@@ -31,8 +31,9 @@ folder only if you understand what the guard then protects; a whole drive or a r
 that project's **Project properties**.
 
 Theseus writes the folders to `%LOCALAPPDATA%\Theseus\holdout-folders.json`, which the guard reads. A folder once listed
-stays listed, so a change of convention never leaves its scenarios unguarded. The guard also treats any folder named
-`<something>-holdout` as a holdout, however a session names it.
+stays listed, so a change of convention never leaves its scenarios unguarded. If the file is damaged, Theseus makes it
+again from its backup and the folders it knows, keeps the damaged copy beside it, and says so on the board. The guard
+also treats any folder named `<something>-holdout` as a holdout, however a session names it.
 
 To keep a project's scenarios in a private repository of your own, clone it beside the project's home repo as
 `<repo>-holdout`, record it in the Repos table of `project.md`, or choose it with **Change…**. Then set **Holdout remote
@@ -87,25 +88,38 @@ ready (it moves to Verify or Review, or reports back), Theseus makes two cards b
   its spec and the reviewer rubric, and always checks readability: clear names and structure, small classes, no class
   split into partial files to shorten it, minimal comments, and any comment that disagrees with the code, restates it
   or records a plan. Each finding has its kind.
-- The **Tests** card runs the full suite, then the hidden scenarios whose Checks line names the step. It reads the
-  scenarios as a verifier does, writes its details to the holdout's `results` folder, and reports only each scenario's
-  name, pass or fail, and one line. It also has a throwaway worktree of the step's own git worktree, at a detached
-  commit in Theseus's own scratch folder, `Theseus-scratch` beside its data folder, where it may break the change in a
-  copy to show the tests catch it, or add a scratch test. That worktree is the only new place it may write; it is
-  removed when the pass is in or cannot go on, and any left from a step with no pass under way is removed once the
-  board is open.
+- The **Tests** card runs the full suite, runs each failing test again on the commit the step started from or last
+  merged, and counts only those that pass there; the project's lead is told of the others. Then it runs the hidden
+  scenarios whose Checks line names the step. It reads the scenarios as a verifier does, writes its details to the
+  holdout's `results` folder, and reports only each scenario's name, pass or fail, and one line. It works
+  in a throwaway copy of the step's own git worktree, at the step's commit, in Theseus's own scratch folder,
+  `Theseus-scratch` beside its data folder. It builds and tests only there, so the step's own builds never find a file
+  locked by it, and it may break the change there to show the tests catch it, or add a scratch test. That copy is the
+  only new place it may write. A step in several repos has its first repo copied and tested, and a step worked in no
+  worktree of its own is tested in its card's folder. The copy is made afresh each time its tests start, and is removed once the pass is in or cannot go on and the card's session has ended, and
+  any left from a step with no pass under way is removed once the board is open.
 
-Both cards run in the folder where the step's branch is checked out, its own worktree. If either cannot be made or
+The Review card runs in the folder where the step's branch is checked out, its own worktree; it reads, and builds
+nothing. If the copy cannot be made, the review starts and the tests do not, and the pass is stalled with why. If either cannot be made or
 started, the pass is not left looking under way: the step's box says why, and one line in **Waits for you** offers
 **Start again**, which plans both cards afresh and starts whichever half has not reported, and **Clear the pass**, which
 drops it so none is under way. The same happens to a pass whose card is missing, or has stopped without recording its
 half. The step's box offers both, and **Independent check…** too, while the pass is stalled.
 
-When both have recorded a pass, the step is told the result. If the pass found nothing to fix and every test passed,
+When both have recorded a pass, the step is told the result. If the pass found nothing to fix and no test counted against it,
 the step finishes by itself: it merges and reports, and its report carries the checks, for example "Review: 3 passes,
 7 findings, all fixed · Tests: 4,612 run, 0 failed". Otherwise the step is told each finding and failure, fixes them and
-asks for the next pass. After five passes that do not settle, the step is paused and one line in **Waits for you** names
-what it cannot get past, with **Let it run again** and **Open its card**.
+asks for the next pass. After five passes that do not settle, the step is paused and one line in **Waits for you** says
+what was last found and whether anything has been committed since. Choose one:
+
+- **Run review and tests again** starts another pass now, on the work as it is committed.
+- **Accept as it stands…** asks for your reason, closes the step's review and tests, and tells it to merge and report.
+- **Send back with a note…** gives the step your note and starts it again.
+- **Stop the card** leaves it paused by you until you let it go on. A session that wants it started asks you.
+
+If something else holds the step, because you marked it blocked for example, the first three are off and say why; so are accepting and sending back while its session is still handing over and closing. Resuming
+the card any other way also answers the question: when it next runs, it fixes what was last found and asks for another
+pass.
 
 The step's box and its card on the projects kanban show the same line, and the **Checks** section of its Properties
 lists every pass: the commit checked, each finding with its kind and whether it was fixed, the tests run and failed,

@@ -20,6 +20,7 @@ public static class TheseusMcp
             "start_workstream", "stop_workstream", "pause_workstream", "resume_workstream", "workstreams",
             "gates", "accept_spec", "events", "rule_resource",
             "now_at", "record_round", "tick_criterion", "add_objective", "set_criteria", "record_decision", "set_waiting",
+            "move_objective", "move_criterion", "merge_criterion", "remove_criterion", "merge_objectives", "remove_objective",
             "record_review", "record_tests",
             "ask_owner",
             "set_duty", "duties", "pause_duty", "end_duty",
@@ -29,13 +30,15 @@ public static class TheseusMcp
     /// The tools a launched session may use without being asked. Those that change the board are left
     /// out: a report, a proposal or its withdrawal, a link made or removed, and
     /// a proposal approved or rejected all pass the person in the tab before they are sent. So do a new objective, an
-    /// objective's criteria and a new round in a project file, which are the owner's acts.
+    /// objective's criteria, a new round, and a change to the plan's shape in a project file, which are the owner's acts.
     /// </summary>
     public static readonly IReadOnlyList<string> PreApproved =
         [.. ToolNames.Where(tool => tool is not ("report_back" or "propose_workstream" or "withdraw_proposal"
                                        or "link_workstream" or "unlink_workstream" or "approve_proposal" or "reject_proposal"
                                        or "start_workstream" or "stop_workstream" or "pause_workstream" or "resume_workstream"
                                        or "accept_spec" or "add_objective" or "set_criteria" or "record_round" or "rule_resource"
+                                       or "move_objective" or "move_criterion" or "merge_criterion" or "remove_criterion"
+                                       or "merge_objectives" or "remove_objective"
                                        or "set_duty" or "pause_duty" or "end_duty"
                                        // A session's own words put in front of the owner, like a report: asked until he decides otherwise.
                                        or "standup_note"))];

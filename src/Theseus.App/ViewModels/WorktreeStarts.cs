@@ -9,7 +9,11 @@ namespace Theseus.App.ViewModels;
 /// A card whose worktrees are still being made is not started a second time meanwhile, and a card that is no longer
 /// startable by the time they are made, because it was paused, closed, removed or started some other way, is not launched.
 /// </summary>
-public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequest?> requestFor)
+/// <param name="git">The git they are made with.</param>
+/// <param name="requestFor">What a card needs, or null when it needs none.</param>
+/// <param name="heldBack">Hears of each card that could no longer start once its worktrees were made, and why.</param>
+/// <param name="refused">Hears of each card whose worktrees could not be made, and why.</param>
+public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequest?> requestFor, Action<Workstream, string> heldBack, Action<Workstream, string> refused)
 {
     private readonly HashSet<string> _making = new(StringComparer.OrdinalIgnoreCase);
 
@@ -21,6 +25,18 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
 
     /// <summary>Runs the git work away from the window's thread. Unset, it runs in place.</summary>
     public Func<Func<IReadOnlyList<WorktreePreparation?>>, Task<IReadOnlyList<WorktreePreparation?>>>? OffThread { get; set; }
+
+    /// <summary>Told of a card whose start has begun or ended here.</summary>
+    public Action<string>? Changed { get; set; }
+
+    /// <summary>Whether a card is starting or running, by its key, asked when a launch fails part way. Unset, every card may be.</summary>
+    public Func<string, bool>? IsUnderWay { get; init; }
+
+    /// <summary>Whether a card's worktrees are being made.</summary>
+    public bool IsMaking(string key) => _making.Contains(key);
+
+    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
 
     /// <summary>
     /// Makes what <paramref name="workstreams"/> need and hands each card and its preparation, null for a card that needs
@@ -67,18 +83,25 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         foreach (Workstream workstream in workstreams)
         {
             _making.Add(workstream.Key);
+            Changed?.Invoke(workstream.Key);
         }
+
+        using IDisposable? busy = Busy?.Invoke($"Making the worktrees for {Titles(workstreams)}…");
+
+        bool isLaunching = false;
 
         try
         {
             IReadOnlyList<WorktreePreparation?> prepared = await making;
-            _making.ExceptWith(workstreams.Select(workstream => workstream.Key));
+            isLaunching = true;
+            Made(workstreams);
             List<(Workstream Card, WorktreePreparation? Prepared)> still = [];
 
             foreach ((Workstream card, WorktreePreparation? preparation) in workstreams.Zip(prepared))
             {
                 if (WhyNotNow?.Invoke(card) is { } why)
                 {
+                    heldBack(card, why);
                     failed($"{card.Title} was not started once its worktrees were made: {why}.");
                 }
                 else
@@ -94,8 +117,24 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         }
         catch (Exception failure) when (failure is not OutOfMemoryException)
         {
-            _making.ExceptWith(workstreams.Select(workstream => workstream.Key));
+            Made(workstreams);
+
+            // Once the launch has begun some of them may be running, and those are not called refused.
+            foreach (Workstream workstream in workstreams.Where(each => !isLaunching || IsUnderWay?.Invoke(each.Key) == false))
+            {
+                refused(workstream, failure.Message);
+            }
+
             failed($"Not started: {Titles(workstreams)} could not be started once its worktrees were asked for ({failure.Message}).");
+        }
+    }
+
+    private void Made(IReadOnlyList<Workstream> workstreams)
+    {
+        foreach (Workstream workstream in workstreams)
+        {
+            _making.Remove(workstream.Key);
+            Changed?.Invoke(workstream.Key);
         }
     }
 

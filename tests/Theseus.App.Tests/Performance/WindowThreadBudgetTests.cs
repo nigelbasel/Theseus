@@ -1,13 +1,17 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
+using Theseus.App.ViewModels;
 using Theseus.Model.Diagnostics;
+using Theseus.Model.Questions;
 
 namespace Theseus.Tests.Performance;
 
 /// <summary>
 /// The window never freezes: a refresh in the background holds the window's thread for no more than the budget at any
 /// step, over a board shaped as one is after weeks of projects. The budget is 100 ms on the machine that recorded
-/// budgets.json, and as much more on a slower machine, such as a CI runner, as its calibration is slower.
+/// budgets.json, as much more as its calibration is slower, and on another machine, such as a CI runner, it catches only
+/// a slowdown several times over.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -28,6 +32,8 @@ public class WindowThreadBudgetTests
         _fixture = SyntheticDataFolder.CreateWithVerifiers();
         _shell = new StagedShell(_fixture.Paths);
         _shell.Shell.ReadOffThread = read => Task.Run(read);
+        RunASessionOnEachLiveCard();
+        LookAfterIdleSessions();
         _allowed = Allowed();
     }
 
@@ -68,6 +74,30 @@ public class WindowThreadBudgetTests
     }
 
     [Test]
+    public void AnEditToAProject_GivesTheWindowBack_WhileItsChangeIsStillToBeMade()
+    {
+        WorkstreamCardViewModel card = _shell.Shell.Board.Cards.First(each => each.Workstream.Project is not null && each.RemoveFromProjectCommand is not null);
+        TaskCompletionSource<Action> neverMade = new();
+        _shell.Shell.ReadOffThread = _ => neverMade.Task;
+        Stopwatch held = Stopwatch.StartNew();
+
+        try
+        {
+            _shell.Window.Run(() => card.RemoveFromProjectCommand!.Execute(null));
+        }
+        finally
+        {
+            held.Stop();
+            _shell.Shell.ReadOffThread = read => Task.Run(read);
+            neverMade.SetResult(() => { });
+            _shell.Settle();
+        }
+
+        Assert.That(held.Elapsed.TotalMilliseconds, Is.LessThanOrEqualTo(_allowed),
+            "the change, its save and project.md's write happen away from the window's thread");
+    }
+
+    [Test]
     public void WhatABackgroundRefreshRead_IsAppliedOnTheThreadThatRunsTheWindow()
     {
         ConcurrentBag<int> appliedOn = [];
@@ -92,6 +122,69 @@ public class WindowThreadBudgetTests
         }
 
         Assert.That(appliedOn, Is.Not.Empty.And.All.EqualTo(Environment.CurrentManagedThreadId));
+    }
+
+    [Test]
+    public void ARefreshWithNothingChanged_TellsTheWindowNothing_SoItDrawsNothingAgain()
+    {
+        RunABackgroundPass();
+        List<string> told = [];
+        Dictionary<INotifyPropertyChanged, PropertyChangedEventHandler> heard = [];
+
+        foreach (INotifyPropertyChanged shown in Shown())
+        {
+            heard[shown] = (_, change) => told.Add($"{shown.GetType().Name}.{change.PropertyName}");
+            shown.PropertyChanged += heard[shown];
+        }
+
+        RunABackgroundPass();
+
+        foreach ((INotifyPropertyChanged shown, PropertyChangedEventHandler handler) in heard)
+        {
+            shown.PropertyChanged -= handler;
+        }
+
+        Assert.That(told.CountBy(each => each), Is.Empty);
+    }
+
+    private IEnumerable<INotifyPropertyChanged> Shown() =>
+        [_shell.Shell, _shell.Shell.Board, .. _shell.Shell.Board.ProjectCards, .. _shell.Shell.Board.Cards, .. _shell.Shell.Board.Cards.Select(card => card.Run)];
+
+    // As on a board in use: most cards' sessions run, and some have a question open.
+    private void RunASessionOnEachLiveCard()
+    {
+        bool asks = false;
+
+        foreach (string session in _fixture.LiveKeys.Select(SyntheticDataFolder.SessionOf))
+        {
+            _shell.Fixture.Live(session, "idle", _shell.Fixture.Clock.UtcNow.AddMinutes(-5));
+            asks = !asks;
+
+            if (asks)
+            {
+                _shell.Fixture.Stores.Questions.Ask(new OwnerQuestion(session, "Which one?", IsGuess: false, _shell.Fixture.Clock.UtcNow));
+            }
+        }
+    }
+
+    // As the app does: the hook is in, every project is unattended, and each session has a transcript longer than is read.
+    private void LookAfterIdleSessions()
+    {
+        _shell.Fixture.InstallHook();
+        _shell.Shell.RunsChecksItself = true;
+        _shell.Fixture.Settings.Settings = _shell.Fixture.Settings.Settings with
+        {
+            UnattendedProjects = [.. Enumerable.Range(0, SyntheticDataFolder.ProjectCount).Select(project => $"project-{project}")],
+        };
+        string folder = Path.Combine(_shell.Fixture.Folders.ClaudeProjects, "a-folder");
+        Directory.CreateDirectory(folder);
+        string said = $$$"""{"type":"assistant","timestamp":"2026-06-01T08:00:00Z","message":{"content":[{"type":"text","text":"{{{new string('x', 2000)}}}"}]}}""";
+        string transcript = string.Join('\n', Enumerable.Repeat(said, 200));
+
+        foreach (string session in _fixture.LiveKeys.Select(SyntheticDataFolder.SessionOf))
+        {
+            File.WriteAllText(Path.Combine(folder, $"{session}.jsonl"), transcript);
+        }
     }
 
     private void RunABackgroundPass()
@@ -122,6 +215,8 @@ public class WindowThreadBudgetTests
         BudgetFile? baseline = BudgetFile.Read();
         double here = Timing.Of(PerformanceMeasures.Calibration(), 9).Fastest;
 
-        return baseline is null ? BudgetMilliseconds : BudgetMilliseconds * Math.Max(1, here / baseline.CalibrationMilliseconds);
+        return baseline is null
+            ? BudgetMilliseconds
+            : WindowThreadAllowance.Allowed(BudgetMilliseconds, here, baseline.CalibrationMilliseconds, baseline.IsThisMachine);
     }
 }

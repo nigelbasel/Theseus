@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
+using Theseus.Model.Domain;
 using Theseus.Model.Projects;
 using Theseus.Model.Projects.UseCases;
 using Theseus.Model.Worktrees;
@@ -15,6 +18,11 @@ public sealed class StepChecks
     private readonly Func<string, CheckStepFacts?> _stepOf;
     private readonly Func<string, string?> _holdOf;
     private readonly Func<string, string> _holdoutFolderOf;
+    // A telling that keeps failing is not tried for ever, since each try may tell the lead again.
+    private const int TellTries = 3;
+
+    private const string StillClosing = "the tests of its last pass are still closing";
+
     private readonly StepCheckRecordBook _records;
     private readonly ICheckCards _cards;
     private readonly Func<string, string?> _codeOf;
@@ -22,6 +30,12 @@ public sealed class StepChecks
     private readonly ICheckLog _log;
     private readonly IWindowThread _window;
     private readonly RefreshBatch _refreshes;
+    private readonly Func<string> _codingRules;
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _turns = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, bool> _finished = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, int> _failedTells = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, int> _commitsSince = new(StringComparer.OrdinalIgnoreCase);
+    private int _isLooking;
 
     /// <summary>Creates the checks.</summary>
     /// <param name="stepOf">A building card's coding step, by key, or null for any other card. Called off the window's thread.</param>
@@ -30,14 +44,16 @@ public sealed class StepChecks
     /// <param name="records">Every step's check records.</param>
     /// <param name="cards">The board's Review and Tests cards. On the window's thread.</param>
     /// <param name="codeOf">A building card's own git worktree, by key, or null when it has none.</param>
-    /// <param name="scratch">The steps' scratch worktrees, made for each pass's Tests card and removed when the pass is in.</param>
+    /// <param name="scratch">The steps' scratch worktrees, made for each pass's Tests card and removed when the pass is in and the card's session has ended.</param>
     /// <param name="log">Where what the checks did is said.</param>
     /// <param name="window">The window's thread.</param>
     /// <param name="refreshes">The board's refresh, run once for a whole pass's start.</param>
+    /// <param name="codingRules">The coding rules of the method in use, read off the window's thread.</param>
     public StepChecks(Func<string, CheckStepFacts?> stepOf, Func<string, string?> holdOf, Func<string, string> holdoutFolderOf,
         StepCheckRecordBook records, ICheckCards cards, Func<string, string?> codeOf, IScratchWorktrees scratch, ICheckLog log,
-        IWindowThread window, RefreshBatch refreshes)
+        IWindowThread window, RefreshBatch refreshes, Func<string> codingRules)
     {
+        _codingRules = codingRules;
         _log = log;
         _codeOf = codeOf;
         _scratch = scratch;
@@ -49,6 +65,33 @@ public sealed class StepChecks
         _window = window;
         _refreshes = refreshes;
     }
+
+    /// <summary>Shows the work named as under way until disposed, on the window's thread. Unset, nothing is shown.</summary>
+    public Func<string, IDisposable>? Busy { get; set; }
+
+    /// <summary>Why a step's work is over, or null while it goes on. Called off the window's thread. Unset, no step's is.</summary>
+    public Func<CheckStepFacts, FinishedStep?>? FinishedOf { get; set; }
+
+    /// <summary>Whether a step's Review or Tests card, or for no role its building card, is running, starting or queued, by the building card's key. On the window's thread.</summary>
+    public Func<string, WorkstreamRole, bool>? IsBeingChecked { get; set; }
+
+    /// <summary>How long a pass waits for the tests of the last one to close, which record their result just before they end.</summary>
+    public TimeSpan ClosingPatience { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Whether the board shows its archive, so no current card can be told anything or seen to run: no result is told and
+    /// nothing closed until it shows them again. On the window's thread. Unset, it never does.
+    /// </summary>
+    public Func<bool>? IsArchiveShown { get; set; }
+
+    /// <summary>How many commits a step's worktree has had since a commit, by the building card's key, or null when not known. Called off the window's thread. Unset, none is known.</summary>
+    public Func<string, string, int?>? CommitsSinceOf { get; set; }
+
+    /// <summary>How many commits a step that gave up had had since its last pass when it was last looked at, or null. From any thread.</summary>
+    public int? CommitsSinceLastPass(string builder) => _commitsSince.TryGetValue(builder, out int count) ? count : null;
+
+    /// <summary>Whether a step's work was over when it was last looked at, so nothing is asked of the owner about its checks. From any thread.</summary>
+    public bool IsFinished(string builder) => _finished.ContainsKey(builder);
 
     /// <summary>A building card said its change is ready: the next pass of its review and tests starts, in the background.</summary>
     /// <param name="builder">The building card's key.</param>
@@ -68,42 +111,232 @@ public sealed class StepChecks
         }
 
         CheckHistory before = _records.Of(step.RecordsFolder).Read();
-        bool newPass = !before.IsUnderway && !(onlyIfNeverChecked && before.HasAny);
 
-        if (newPass || (before.IsUnderway && !_scratch.Exists(builder)))
+        if (before.IsUntold)
         {
-            MakeScratch(builder);
+            await ActOnFinishedPass(step);
+
+            return;
         }
 
-        CheckStepFacts facts = step with { HoldoutFolder = _holdoutFolderOf(builder), Worktree = _codeOf(builder) ?? string.Empty };
-        string said = await _window.Run(() => _refreshes.Once(() => new StepCheckStart(_cards, _records.Of).Run(facts, onlyIfNeverChecked)));
+        bool newPass = !before.IsUnderway && !(onlyIfNeverChecked && before.HasAny);
+
+        string code = _codeOf(builder) ?? string.Empty;
+        CheckStepFacts facts = step with { HoldoutFolder = _holdoutFolderOf(builder), Worktree = code, Scratch = code.Length == 0 ? string.Empty : _scratch.FolderOf(builder) };
+
+        // A stopped session may have left its copy at another commit, or changed, so a pass resumed makes it afresh. Tests of a
+        // pass under way that are still running go on in theirs, and are not started again in it should they end meanwhile.
+        bool testsAreMissing = before.Current is { Tests: null } && !onlyIfNeverChecked;
+
+        if (code.Length > 0 && testsAreMissing && await _window.Run(() => IsTesting(builder)))
+        {
+            facts = facts with { NoScratchBecause = StillClosing };
+        }
+        else if (code.Length > 0 && (newPass || testsAreMissing))
+        {
+            facts = facts with { NoScratchBecause = await MakeScratch(step, code) };
+        }
+
+        // With the archive shown its card is out of sight, not held, and dropping the pass here would leave nothing to ask for it again.
+        if (await _window.Run(() => CannotSeeCards() ? null : _holdOf(builder)) is { } heldSince)
+        {
+            _log.Did(builder, $"not started: {heldSince}");
+            await RemoveScratch(builder);
+
+            return;
+        }
+
+        string codingRules = _codingRules();
+        string said = await _window.Run(() => _refreshes.Once(() => new StepCheckStart(_cards, _records.Of, codingRules).Run(facts, onlyIfNeverChecked)));
         _log.Did(builder, said);
     }, removeScratchOnFailure: true);
 
     /// <summary>Both halves of a pass are in: the building card is told to finish, what to fix, or is paused, in the background.</summary>
     public Task PassFinished(string builder) => Background(builder, async () =>
     {
-        _scratch.Remove(builder);
-
         if (_stepOf(builder) is not { } step)
+        {
+            await RemoveScratch(builder);
+        }
+        else if (_records.Of(step.RecordsFolder).Read().IsUntold)
+        {
+            await ActOnFinishedPass(step);
+        }
+    }, removeScratchOnFailure: true);
+
+    // The step hears the result first, so a scratch worktree that cannot be removed never keeps it from being told.
+    private async Task ActOnFinishedPass(CheckStepFacts step)
+    {
+        if (await _window.Run(CannotSeeCards))
         {
             return;
         }
 
-        CheckHistory history = await _window.Run(() => new StepCheckEnd(_cards, _records.Of).Run(step));
-        _log.Did(builder, $"pass {history.Passes.Count} is in: {history.Summary}");
+        FinishedStep? finished = FinishedOf?.Invoke(step);
+        LookForCommits(step.Builder, step);
+
+        if (await Told(step, finished) is not { } history)
+        {
+            return;
+        }
+
+        _log.Did(step.Builder, $"pass {history.Passes.Count} is in: {history.Summary}");
+        await RemoveScratch(step.Builder);
+    }
+
+    private async Task<CheckHistory?> Told(CheckStepFacts step, FinishedStep? finished)
+    {
+        try
+        {
+            CheckHistory? history = await _window.Run(() => CannotSeeCards() ? null : new StepCheckEnd(_cards, _records.Of).Run(step, finished));
+            _failedTells.TryRemove(step.Builder, out _);
+
+            return history;
+        }
+        catch
+        {
+            _failedTells.AddOrUpdate(step.Builder, 1, (_, tries) => tries + 1);
+
+            throw;
+        }
+    }
+
+    private bool CannotBeTold(string builder) => _failedTells.GetValueOrDefault(builder) >= TellTries;
+
+    private bool CannotSeeCards() => IsArchiveShown?.Invoke() == true;
+
+    // The Tests card's session holds the scratch worktree open until it ends, so one still running keeps it for the next look.
+    private async Task RemoveScratch(string builder)
+    {
+        if (!await _window.Run(() => CannotSeeCards() || IsTesting(builder)))
+        {
+            await Shown("Removing a scratch worktree…", () => RemoveScratchQuietly(builder));
+        }
+    }
+
+    private bool IsTesting(string builder) => IsBeingChecked?.Invoke(builder, WorkstreamRole.Tester) == true;
+
+    /// <summary>
+    /// Closes the checks of a step whose work is over, when nothing will settle them, so the owner is not asked about them.
+    /// In the background.
+    /// </summary>
+    public Task CloseIfFinished(string builder) => Background(builder, async () =>
+    {
+        CheckStepFacts? step = _stepOf(builder);
+
+        if (step is not null && _records.Of(step.RecordsFolder).Read().IsUntold && !CannotBeTold(builder))
+        {
+            await ActOnFinishedPass(step);
+        }
+
+        if (_scratch.Exists(builder) && (step is null || !_records.Of(step.RecordsFolder).Read().IsUnderway))
+        {
+            await RemoveScratch(builder);
+        }
+
+        bool isUnsettled = step is not null && _records.Of(step.RecordsFolder).Read() is { HasAny: true, IsConverged: false, ClosedBecause: null };
+
+        if (isUnsettled && await _window.Run(CannotSeeCards))
+        {
+            return;
+        }
+
+        bool hasNewCount = LookForCommits(builder, step);
+
+        if (!isUnsettled || FinishedOf?.Invoke(step!) is not { } finished)
+        {
+            if (hasNewCount)
+            {
+                await ReadBoardAgain();
+            }
+
+            if (_finished.TryRemove(builder, out _))
+            {
+                await ReadBoardAgain();
+            }
+
+            return;
+        }
+
+        bool isNews = _finished.TryAdd(builder, true);
+        bool closed = await _window.Run(() => !CannotSeeCards() && new StepCheckEnd(_cards, _records.Of)
+            .CloseIfIdle(step!, finished, role => IsBeingChecked?.Invoke(builder, role) == true, CannotBeTold(builder)));
+
+        if (closed || isNews)
+        {
+            await ReadBoardAgain();
+        }
+
+        if (closed)
+        {
+            _failedTells.TryRemove(builder, out _);
+            _log.Did(builder, $"closed before they settled, since {finished.Why}");
+            await RemoveScratch(builder);
+        }
     }, removeScratchOnFailure: false);
+
+    private bool LookForCommits(string builder, CheckStepFacts? step)
+    {
+        int? before = CommitsSinceLastPass(builder);
+        int? now = step is not null && _records.Of(step.RecordsFolder).Read() is { HasGivenUp: true } history
+            ? CommitsSinceOf?.Invoke(builder, history.Passes[^1].Commit)
+            : null;
+
+        if (now is { } count)
+        {
+            _commitsSince[builder] = count;
+        }
+        else
+        {
+            _commitsSince.TryRemove(builder, out _);
+        }
+
+        return now != before;
+    }
+
+    private Task ReadBoardAgain() => _window.Run(() =>
+    {
+        _refreshes.Request();
+
+        return true;
+    });
+
+    /// <summary>Closes the checks of each step given whose work is over, one at a time; does nothing while an earlier look runs.</summary>
+    public async Task CloseFinished(IReadOnlyList<string> builders)
+    {
+        ArgumentNullException.ThrowIfNull(builders);
+
+        if (Interlocked.Exchange(ref _isLooking, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (string builder in builders)
+            {
+                await CloseIfFinished(builder).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isLooking, 0);
+        }
+    }
 
     /// <summary>
     /// Removes, in the background, every scratch worktree whose step has no pass under way, and every one in
     /// <paramref name="retired"/>, a folder no session is given any more.
     /// </summary>
-    public Task RemoveEndedScratch(IScratchWorktrees retired) => Task.Run(() =>
+    public Task RemoveEndedScratch(IScratchWorktrees retired) => Task.Run(async () =>
     {
         try
         {
-            retired.RemoveAllBut(_ => false);
-            _scratch.RemoveAllBut(builder => _stepOf(builder) is { } step && _records.Of(step.RecordsFolder).Read().IsUnderway);
+            await Shown("Removing scratch worktrees no longer needed…", () =>
+            {
+                retired.RemoveAllBut(_ => false);
+                _scratch.RemoveAllBut(builder => _stepOf(builder) is { } step && _records.Of(step.RecordsFolder).Read().IsUnderway);
+            });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -111,19 +344,84 @@ public sealed class StepChecks
         }
     });
 
-    private void MakeScratch(string builder)
+    private Task Shown(string what, Action work) => Shown(what, () =>
     {
-        string? why = _codeOf(builder) is { } code ? _scratch.Make(builder, code) : "the step has no git worktree of its own to copy";
+        work();
 
-        if (why is not null)
+        return Task.CompletedTask;
+    });
+
+    private async Task Shown(string what, Func<Task> work)
+    {
+        IDisposable? busy = await _window.Run(() => Busy?.Invoke(what));
+
+        try
         {
-            _log.Did(builder, $"its Tests card has no scratch worktree: {why}");
+            await work();
+        }
+        finally
+        {
+            _ = _window.Run(() =>
+            {
+                busy?.Dispose();
+
+                return true;
+            });
         }
     }
 
-    // A session's tool call returns at once and nobody awaits this task, so whatever fails here is logged, or it is lost.
+    private async Task<bool> IsTestingStill(string builder)
+    {
+        if (!await _window.Run(() => IsTesting(builder)))
+        {
+            return false;
+        }
+
+        bool isTesting = true;
+        await Shown("Waiting for the last pass's tests to close…", async () =>
+        {
+            Stopwatch waited = Stopwatch.StartNew();
+
+            while (isTesting && waited.Elapsed < ClosingPatience)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                isTesting = await _window.Run(() => IsTesting(builder));
+            }
+        });
+
+        return isTesting;
+    }
+
+    private async Task<string?> MakeScratch(CheckStepFacts step, string code)
+    {
+        if (await IsTestingStill(step.Builder))
+        {
+            return StillClosing;
+        }
+
+        string? why = null;
+        await Shown($"Making the scratch worktree for {step.Title}'s tests…", () =>
+        {
+            try
+            {
+                why = _scratch.Make(step.Builder, code);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                why = exception.Message;
+            }
+        });
+
+        return why;
+    }
+
+    // A session's tool call returns at once and nobody awaits this task, so whatever fails here is logged, or it is lost. A
+    // step's work takes turns, so a pass is never closed, and its scratch worktree never removed, while another one starts.
     private Task Background(string builder, Func<Task> work, bool removeScratchOnFailure) => Task.Run(async () =>
     {
+        SemaphoreSlim turn = _turns.GetOrAdd(builder, _ => new SemaphoreSlim(1, 1));
+        await turn.WaitAsync();
+
         try
         {
             await work();
@@ -134,8 +432,12 @@ public sealed class StepChecks
 
             if (removeScratchOnFailure)
             {
-                RemoveScratchQuietly(builder);
+                await RemoveScratch(builder);
             }
+        }
+        finally
+        {
+            turn.Release();
         }
     });
 

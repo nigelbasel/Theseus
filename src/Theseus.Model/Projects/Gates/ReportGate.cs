@@ -5,7 +5,7 @@ namespace Theseus.Model.Projects;
 /// <summary>
 /// Which reports the user reads before they count: only an objective's finished report, the one filed when every other
 /// step of the objective has had its report accepted. A report between steps is Theseus's to accept once that step's
-/// review and tests have converged.
+/// review and tests have converged; one whose checks were closed before they settled is the user's.
 /// </summary>
 public sealed class ReportGate
 {
@@ -15,12 +15,14 @@ public sealed class ReportGate
     /// <param name="links">Every link, for the other steps' reports.</param>
     /// <param name="isCodingStep">Whether the reporting piece is reviewed and tested by Theseus.</param>
     /// <param name="checksConverged">Whether its last pass of review and tests found nothing to fix.</param>
-    public ReportGateKind Of(Link link, ProjectObjective? objective, IReadOnlyList<Link> links, bool isCodingStep, bool checksConverged)
+    /// <param name="checksClosed">Whether its review and tests were closed before they settled.</param>
+    public ReportGateKind Of(Link link, ProjectObjective? objective, IReadOnlyList<Link> links, bool isCodingStep, bool checksConverged,
+        bool checksClosed = false)
     {
         ArgumentNullException.ThrowIfNull(link);
         ArgumentNullException.ThrowIfNull(links);
 
-        if (link.Kind != LinkKind.ReportsBack || !link.IsActive || objective is null || IsFinished(link, objective, links))
+        if (link.Kind != LinkKind.ReportsBack || !link.IsActive || objective is null || (isCodingStep && checksClosed) || IsFinished(link, objective, links))
         {
             return ReportGateKind.Owner;
         }

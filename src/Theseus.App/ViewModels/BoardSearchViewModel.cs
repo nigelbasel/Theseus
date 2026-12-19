@@ -4,32 +4,40 @@ using Theseus.Model.Board;
 namespace Theseus.App.ViewModels;
 
 /// <summary>
-/// The board's search box and tag filter: what is typed, what is ticked, whether
-/// the rest is dimmed or hidden, and what the status bar and the title line say about it. The board applies it; this
-/// holds the owner's choices and the readings the board gives back.
+/// The filter bar: what is typed, what is ticked, how recently worked on, whether the rest is dimmed or hidden, and what
+/// the status bar and the title line say about it. The board applies it; this holds the owner's choices and the readings
+/// the board gives back.
 /// </summary>
 public sealed class BoardSearchViewModel : ObservableObject
 {
-    private readonly Action _changed;
+    private readonly Action<Action> _changed;
     private readonly SearchHistory _history = new();
     private string _text = string.Empty;
     private SearchQuery _query = SearchQuery.Empty;
     private bool _hideRest;
+    private bool _activeOnly;
+    private WorkedOn _workedOn = WorkedOn.AnyTime;
     private TagMatch _match = TagMatch.Any;
     private int _matching;
     private int _total;
     private bool _archivedWouldMatch;
 
-    /// <summary>Creates the search; <paramref name="changed"/> runs whenever what it filters by changes.</summary>
-    public BoardSearchViewModel(Action changed)
+    /// <summary>
+    /// Creates the search; <paramref name="changed"/> runs whenever what it filters by changes, and runs what it is given
+    /// once the new filter is on the board.
+    /// </summary>
+    public BoardSearchViewModel(Action<Action> changed, bool activeOnly)
     {
         _changed = changed;
+        _activeOnly = activeOnly;
         TickedTags.CollectionChanged += (_, _) =>
         {
             ShowTicks();
             Changed();
         };
         ClearCommand = new Command(_ => Clear(), _ => CanClear, this);
+        ClearTagsCommand = new Command(_ => ClearTags(), _ => Filter.Tags.Count > 0, this);
+        WorkedOnMenu = [.. WorkedOn.Choices.Select(choice => new WorkedOnChoiceViewModel(choice, () => _workedOn, chosen => WorkedOn = chosen))];
         FilterByTagCommand = new Command(parameter => FilterByTag(parameter as string), parameter => parameter is string, this);
     }
 
@@ -144,6 +152,45 @@ public sealed class BoardSearchViewModel : ObservableObject
         }
     }
 
+    public Command ClearTagsCommand { get; }
+
+    private void ClearTags()
+    {
+        foreach (string tag in Filter.Tags)
+        {
+            Tick(tag, ticked: false);
+        }
+    }
+
+    public IReadOnlyList<WorkedOn> WorkedOnChoices => WorkedOn.Choices;
+
+    public IReadOnlyList<WorkedOnChoiceViewModel> WorkedOnMenu { get; }
+
+    public WorkedOn WorkedOn
+    {
+        get => _workedOn;
+        set
+        {
+            if (value is not null && Set(ref _workedOn, value))
+            {
+                ShowWorkedOn();
+                Changed();
+            }
+        }
+    }
+
+    public bool ActiveOnly
+    {
+        get => _activeOnly;
+        set
+        {
+            if (Set(ref _activeOnly, value))
+            {
+                Changed();
+            }
+        }
+    }
+
     /// <summary>Any or All, for the tags (item 12).</summary>
     public TagMatch Match
     {
@@ -185,13 +232,12 @@ public sealed class BoardSearchViewModel : ObservableObject
         }
     }
 
-    /// <summary>The search and the tags together, as the board applies them (item 15).</summary>
-    public CardFilter Filter => new(_query, [.. TickedTags], _match);
+    public CardFilter Filter => new(_query, [.. TickedTags], _match) { WorkedOn = _workedOn, ActiveOnly = _activeOnly, HideRest = _hideRest };
 
     /// <summary>Whether anything filters the board.</summary>
     public bool IsOn => Filter.IsOn;
 
-    /// <summary>Hide the rest (item 3): cards that do not match are hidden instead of dimmed. Off by default (decision 1).</summary>
+    /// <summary>Hides what the filter does not match instead of dimming it, with any row, column, project box or tab left empty.</summary>
     public bool HideRest
     {
         get => _hideRest;
@@ -199,9 +245,7 @@ public sealed class BoardSearchViewModel : ObservableObject
         {
             if (Set(ref _hideRest, value))
             {
-                _changed();
-                Raise(nameof(CanClear));
-                Raise(nameof(ClearToolTip));
+                Changed();
             }
         }
     }
@@ -260,19 +304,19 @@ public sealed class BoardSearchViewModel : ObservableObject
     /// <summary>Whether the status bar shows <see cref="StatusText"/> in place of the board's count.</summary>
     public bool HasStatus => IsOn;
 
-    /// <summary>The board's title line while it filters (item 17), so it never looks complete when it is not.</summary>
+    /// <summary>The board's title line while it filters, so it never looks complete when it is not.</summary>
     public string FilteredLine => Filter.Describe(_matching, _total);
 
-    /// <summary>Clear (item 16): empties the box and unticks every tag.</summary>
+    /// <summary>Empties the box, unticks every tag, and turns Worked on and Hide the rest off.</summary>
     public Command ClearCommand { get; }
 
     /// <summary>Whether Clear has anything to clear.</summary>
-    public bool CanClear => _text.Length > 0 || TickedTags.Count > 0 || _hideRest;
+    public bool CanClear => _text.Length > 0 || TickedTags.Count > 0 || _workedOn.Narrows || _hideRest;
 
-    /// <summary>What Clear says, enabled or not (1.1e item 6b: a button that cannot act says why).</summary>
-    public string ClearToolTip => CanClear ? "Clear the search and the tag filter (Esc)" : "Nothing to clear: no search or tag is on";
+    /// <summary>What Clear says, enabled or not: a button that cannot act says why.</summary>
+    public string ClearToolTip => CanClear ? "Clear the search, the tags and Worked on (Esc)" : "Nothing to clear: no search, tag or Worked on is on";
 
-    /// <summary>Empties the box and unticks every tag; the board then shows exactly as before (item 16).</summary>
+    /// <summary>Empties the box, unticks every tag, and turns Worked on and Hide the rest off.</summary>
     public void Clear()
     {
         if (!CanClear)
@@ -286,6 +330,9 @@ public sealed class BoardSearchViewModel : ObservableObject
         Raise(nameof(ShowsPlaceholder));
         _hideRest = false;
         Raise(nameof(HideRest));
+        _workedOn = WorkedOn.AnyTime;
+        Raise(nameof(WorkedOn));
+        ShowWorkedOn();
         TickedTags.Clear();
         Changed();
     }
@@ -311,19 +358,31 @@ public sealed class BoardSearchViewModel : ObservableObject
     private string Describe()
     {
         CardFilter filter = Filter;
-        IEnumerable<string> parts = filter.Tags.Select(tag => "#" + tag).Concat(filter.Query.Words);
+        IEnumerable<string> parts = filter.Tags.Select(tag => "#" + tag).Concat(filter.Query.Words).Concat(_workedOn.Narrows ? [_workedOn.ToString()] : []);
 
         return $"'{string.Join(' ', parts)}'";
     }
 
-    // The board places first, so whoever hears Filter change reads the new matches (review R1).
+    private void ShowWorkedOn()
+    {
+        foreach (WorkedOnChoiceViewModel choice in WorkedOnMenu)
+        {
+            choice.ShowChosen();
+        }
+    }
+
     private void Changed()
     {
-        _changed();
-        Raise(nameof(IsOn));
-        Raise(nameof(Filter));
         Raise(nameof(CanClear));
         Raise(nameof(ClearToolTip));
+        _changed(Tell);
+    }
+
+    // The board places first, so whoever hears Filter change reads the new matches.
+    private void Tell()
+    {
+        Raise(nameof(IsOn));
+        Raise(nameof(Filter));
         RaiseReadings();
     }
 

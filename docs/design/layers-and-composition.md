@@ -26,7 +26,7 @@ Each scenario is one sequence diagram, naming the real classes and calls.
 | [A session reads the board](#a-session-reads-the-board) | a tool call answered from the published snapshot |
 | [A session asks the board to act](#a-session-asks-the-board-to-act) | a command run on the UI thread, and the board too busy to answer |
 | [A durable save fails](#a-durable-save-fails) | a write refused by the disk, shown in the store-health bar |
-| [A layout change is saved later](#a-layout-change-is-saved-later) | a deferred write, coalesced and flushed on close |
+| [A board change is saved in the background](#a-board-change-is-saved-in-the-background) | a deferred write, coalesced and flushed on close |
 | [A data file does not read at start](#a-data-file-does-not-read-at-start) | an unreadable file kept safe, and the user's three ways out |
 | [The tool server cannot listen](#the-tool-server-cannot-listen) | the port is taken, and sessions start without the tools |
 | [A session works while Theseus is down](#a-session-works-while-theseus-is-down) | the hook answers for the absent app |
@@ -370,7 +370,8 @@ classDiagram
         WatchRegistry()
     }
     class ProjectsModule {
-        IProjectRepository as ProjectFileRepository
+        IProjectRepository as ProjectDocumentRepository
+        IProjectReadings as StoredProjects
         IProjectFolderEvents as ProjectFolderWatcher
         StageReportBook
         PieceEvents
@@ -415,11 +416,11 @@ classDiagram
         Reconciliation Reconcile
         Refresh()
         RefreshInBackground()
-        WriteProjectFile(project, edit) string
-        WriteProjectFileFromTool(project, edit) string
+        ChangeProject(project, change)
+        ChangeProjectFromTool(project, change)
     }
     class ShellStores {
-        IProjectRepository Projects
+        IProjectReadings Projects
         StopRequestStore StopRequests
         StopRequestStore Tells
         OwnerQuestionStore Questions
@@ -535,7 +536,7 @@ classDiagram
     IReconcileStep <|-- IReadingStep
     IReconcileStep <|.. ReconcileStep
     IReadingStep <|.. ReadingStep
-    Reconciliation o-- "15" IReconcileStep : in order
+    Reconciliation o-- "16" IReconcileStep : in order
     Reconciliation --> StepTimer : times each step
     UiLagHeartbeat --> StepTimer : names the step that held the thread
     ReadingStep ..> BoardSnapshotSource : the snapshot step publishes
@@ -543,7 +544,7 @@ classDiagram
 ```
 
 A refresh is a fixed list of named steps, built once in `ShellViewModel.Frame.cs`: board, lanes, sessions, lifecycles,
-projects, snapshot, regroup, pull requests, adoption, stops, account, sweeps, drawer, duties and waiting. A reading step
+projects, snapshot, regroup, pull requests, adoption, stops, account, sweeps, drawer, duties, time and waiting. A reading step
 takes its inputs on the UI thread in `Prepare`, reads on the thread pool, and returns the action that applies the
 result on the UI thread. A projection step reads no file and only redraws. Every step is timed, and the heartbeat,
 ticking on the UI thread once the board is interactive, logs which step held the thread when a tick comes late. The
@@ -631,6 +632,15 @@ classDiagram
         class IProjectRepository {
             <<interface>>
         }
+        class IProjectReadings {
+            <<interface>>
+        }
+        class IProjectImport {
+            <<interface>>
+        }
+        class IProjectExport {
+            <<interface>>
+        }
         class IProjectFolderEvents {
             <<interface>>
         }
@@ -648,7 +658,10 @@ classDiagram
         }
     }
     namespace Infrastructure {
-        class ProjectFileRepository
+        class ProjectDocumentRepository
+        class StoredProjects
+        class ProjectFileImport
+        class ProjectFileExport
         class ProjectFolderWatcher
         class EdgeDiagramDrawing
         class KeptDiagramDrawing
@@ -657,7 +670,10 @@ classDiagram
         class ScratchWorktree
         class BoardMigrations
     }
-    IProjectRepository <|.. ProjectFileRepository
+    IProjectRepository <|.. ProjectDocumentRepository
+    IProjectReadings <|.. StoredProjects
+    IProjectImport <|.. ProjectFileImport
+    IProjectExport <|.. ProjectFileExport
     IProjectFolderEvents <|.. ProjectFolderWatcher
     IDiagramDrawing <|.. EdgeDiagramDrawing
     IDiagramDrawing <|.. KeptDiagramDrawing
@@ -672,6 +688,11 @@ adapters sit in `Infrastructure/Persistence/Projects`, `Infrastructure/Platform/
 `Infrastructure/Platform/Git`, and `BoardMigrations` in `Infrastructure/Persistence/Migrations`. Only the composition
 root builds them, so the model is tested against fakes of each interface and never touches Edge, git or the projects
 folder.
+
+Each `EdgeDiagramDrawing` runs Edge in a profile folder of its own, which no other drawing uses, and draws one batch at a
+time. It keeps that profile from batch to batch, because Edge starts more slowly in a new one. An Edge that was ended can
+hold the profile for a moment after its process has gone, and another started meanwhile exits having drawn nothing, so a
+batch first waits for `EdgeProfile` to say the profile is let go.
 
 ### Adapters still inside Model and App
 
@@ -699,6 +720,7 @@ classDiagram
     }
     namespace Model_adapters {
         class BoardStore
+        class BoardWrittenAtOnce
         class RunLog
         class SystemClock
         class ProcessLauncher
@@ -706,6 +728,7 @@ classDiagram
         class SessionRegistryReader
     }
     IBoardRepository <|.. BoardStore
+    IBoardRepository <|.. BoardWrittenAtOnce
     IRunLog <|.. RunLog
     IClock <|.. SystemClock
     IProcessRunner <|.. ProcessLauncher
@@ -823,17 +846,17 @@ stateDiagram-v2
     ServedFocus --> [*]
     GaveWay --> [*]
     Building --> Wired: modules registered, provider built, migrated
-    Wired --> Drawn: FirstDraw refreshes the board
+    Wired --> Visible: ShowWindow, splash closed on first render
+    Visible --> Drawn: FirstDraw reads the cards in the background
     Drawn --> Serving: registry watched, server listening
-    Serving --> Visible: ShowWindow, splash closed on first render
-    Visible --> Interactive: idle priority reached
+    Serving --> Interactive: Ready, then idle priority reached
     Interactive --> Stopping: main window closed or Windows ends the session
     Stopping --> [*]: StartupState.Stop, then the log ends
 ```
 
 `StartupState.Begin` decides the first branch: a copy started from the taskbar's jump list only focuses a session's
 tab and exits, and a copy that cannot claim the single-instance mutex exits at once. Once interactive, the work queued
-on `WhenInteractive` runs: the heartbeat, the start-up snapshot and the scratch clear-up.
+on `WhenInteractive` runs: the start-up snapshot, and clearing up old launchers and scratch folders.
 
 ### A guarded data file
 
@@ -895,28 +918,39 @@ sequenceDiagram
     App->>State: ShowSplash()
     App->>Root: Start()
     Root->>Frame: RestoreAndSnapshot()
-    Root->>Mods: Sessions.ClearUpLauncher()
+    Root->>Mods: Sessions.PrepareLauncher()
     Root->>DI: Services().BuildServiceProvider(validate on build)
     Root->>Board: Migrate(services)
     Root->>Frame: BuildShell(services)
     Frame->>DI: board, sessions, run log, sink, launcher, shell
     Root->>Mods: wire links, workstreams, proposals, launches, guards, settings, first run
+    Root->>Frame: ShowWindow(services)
+    Frame->>App: MainWindow shown, taking no commands yet
+    Note over Frame,App: first render closes the splash
     Root->>Frame: FirstDraw(services)
-    Frame->>Shell: Refresh()
-    Root->>Mods: WatchRegistry, machine, locks, projects, duties, standup
+    Frame->>Shell: Reconcile.RunInBackground(), awaited
+    Root->>Mods: lock, project, duty and time stores read, off the window's thread
+    Note over Root,App: from here the window draws between steps, and its busy line names each
+    Root->>Mods: machine, locks, projects, standup
     Root->>Mods: Server.WireHandler, Runs.Wire, time recording
     Root->>Mods: Server.Serve()
-    Root->>Mods: jump list, updates, CI status
-    Root->>Frame: ShowWindow(services)
-    Frame->>App: MainWindow shown
-    Note over Frame,App: first render closes the splash, idle runs WhenInteractive
+    Root->>Mods: duties, WatchRegistry
+    Root->>Mods: jump list, updates, CI status, the method
+    Root->>Frame: ShowWhatWasWired(services)
+    Root->>Frame: Ready(services)
+    Frame->>App: MainWindow takes commands
+    Note over Frame,App: idle runs WhenInteractive
 ```
 
-The order is fixed in `TheseusComposition.Start` and each step is there for a reason. A snapshot restore happens before
-any store opens. The launcher is copied into the data folder before anything can start a tab. The board's migration runs
-before the board is built, because it may rewrite what the board reads. The first refresh runs before the window
-shows, so the board is drawn with real cards. The server starts after the shell is wired, so the first tool call finds
-a board to answer from. Each step is marked on the start-up timer and named on the splash screen.
+The order is fixed in `TheseusComposition.Start` and, once the window shows, `Finish`, and each step is there for a
+reason. A snapshot restore happens before any store opens. The launcher is copied into the data folder before anything
+can start a tab. The board's migration runs before the board is built, because it may rewrite what the board reads.
+The window shows before the first refresh, which can be slow on a full board, and says it is reading; it takes no
+commands until everything a command needs is wired. What acts on the cards, such as the sweep of the locks, starts
+only once they are read. The server starts after the shell is wired, so the first tool call finds a board to answer
+from. The duties come after the server, because a refresh between two steps can start a due duty's card, and a session
+needs the server's address and the headless runner. Each step is named on the splash screen, or on the window's busy
+line once the window shows.
 
 ### A second copy starts
 
@@ -1106,8 +1140,8 @@ A change runs on the UI thread, in the same code a click runs, so a session's co
 session waits for the board for `BoardPatience` only, so a tool call stays inside its two-second budget however busy
 the window is. Past it the session is told the change is under way, the change is made when the board is free and is
 never withdrawn, and the calling card's events() say what became of it. propose_workstream in a project,
-approve_proposal work the same way. The tools that write project.md wait for the same patience, but their write runs off
-the UI thread, through the one writer every project.md write goes through, so a slow disk holds the tool and not the
+approve_proposal work the same way. The tools that change a project wait for the same patience, but their write runs off
+the UI thread, through the one writer every change to a project goes through, so a slow disk holds the tool and not the
 window; the work they do after the write (a piece event, a log line) runs when the write lands. Every tool and lock call is timed. `CallTimes` counts
 them, and the load log writes one line per sample naming each call's count and slowest time. Only a call of 2 s or more
 reaches the main log, as a warning: `Tool call <tool> for <session> took <n> ms`.
@@ -1139,31 +1173,36 @@ sequenceDiagram
 A durable write is made before the save returns. When it fails, the change stays in memory and on screen, the bar
 says the file could not be saved, and the next save that works clears the problem.
 
-### A layout change is saved later
+### A board change is saved in the background
 
 ```mermaid
 sequenceDiagram
     participant VM as BoardViewModel
-    participant Store as JsonDocumentStore
+    participant Store as BoardStore
     participant Timer
     participant File as GuardedFile
     participant Files as DataFiles
     participant Win as MainWindow
 
-    VM->>Store: Save(layout)
-    Store->>Timer: start or restart, 500 ms
-    VM->>Store: Save(layout again)
-    Store->>Timer: restart, 500 ms
-    Timer->>Store: Flush()
+    VM->>Store: Write(cards)
+    Store->>Timer: start, 500 ms
+    VM->>Store: Write(cards again)
+    Note over Store,Timer: the wait already started is kept
+    Timer->>Store: Flush() on a pool thread
     Store->>File: Write(latest text)
+    alt the disk refuses
+        Store->>Timer: start, 2 s
+    end
     Note over VM,Win: on close, or when Windows ends the session
     Win->>Files: FlushDeferred()
     Files->>Store: Flush() any pending text
 ```
 
-Only layout (lanes, folds, window positions) is deferred. Dragging a card or a splitter would otherwise write the file
-dozens of times a second; instead only the last state in each half second is written, on a pool thread. Closing the
-window flushes what is pending, so nothing is lost on exit.
+Only `board.json` is deferred. Every board command saves it, and a slow disk would otherwise hold the window's thread
+for as long as the write takes. What is waiting is what is read, so the board never shows an older state; a crash loses
+at most the last half second of board changes. Closing the window, exit and the end of the Windows session each write
+what is waiting. The migrations write the board through `BoardWrittenAtOnce`, because the cards must reach the disk
+before the settings or the data version that describe them.
 
 ### A data file does not read at start
 

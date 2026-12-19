@@ -12,7 +12,7 @@ public enum ProjectCommand
     AnswerStartRequest,
     AnswerQuestion,
     LeavePaused,
-    UnpauseAndStart,
+    SettleChecks,
     ClearVerifiers,
     ResetBreaker,
     ResetBreakerAndStart,

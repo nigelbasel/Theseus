@@ -409,6 +409,16 @@ public class McpProjectWorkstreamToolsTests
     }
 
     [Test]
+    public void APauseByReviewAndTests_MayBeCleared_ButNotTakenOver()
+    {
+        _cards[1] = Card("sibling", Project) with { Workstream = Card("sibling", Project).Workstream.WithHold(new CardHold(ChecksHold.Pauser, "It did not settle.", null)) };
+
+        Assert.That(Text(Call("pause_workstream", new JsonObject { ["card"] = "sibling" }, "lead-session")),
+            Is.EqualTo("Sibling is paused by its review and tests, and the user is asked what to do."));
+        Assert.That(IsError(Call("resume_workstream", new JsonObject { ["card"] = "sibling" }, "lead-session")), Is.False);
+    }
+
+    [Test]
     public void AnotherSessionsPause_MayBeClearedOrTakenOver_ButNotTheUsers()
     {
         Workstream paused = Card("sibling", Project).Workstream.WithHold(new CardHold("someone", null, null));
@@ -427,6 +437,20 @@ public class McpProjectWorkstreamToolsTests
             Assert.That(Text(Call("pause_workstream", new JsonObject { ["card"] = "sibling" }, "lead-session")), Is.EqualTo("Sibling is paused by the user."));
             Assert.That(_control.Calls, Is.EqualTo(new[] { "Pause sibling mine now by lead", "Resume sibling by lead" }));
         });
+    }
+
+    [TestCase("start_workstream")]
+    [TestCase("resume_workstream")]
+    public void ACardPausedAfterFailingRuns_IsLeftForTheOwner_AndSaysSo(string tool)
+    {
+        BreakerTrip trip = new(BreakerKind.NoProgress, "Paused after 3 runs with no progress.", DateTimeOffset.UnixEpoch);
+        _cards[1] = Card("sibling", Project) with { Workstream = Card("sibling", Project).Workstream.TripBreaker(trip, "breaker") };
+
+        string said = Text(Call(tool, new JsonObject { ["card"] = "sibling" }, "lead-session"));
+
+        Assert.That(said, Is.EqualTo("Sibling was paused after failing runs, and only the owner can let it run again, from Waits for you."));
+        Assert.That(_control.Calls, Is.Empty);
+        Assert.That(_requests.Pending, Is.Empty, "it is no pause of the user's, so no request is filed");
     }
 
     [TestCase("start_workstream")]

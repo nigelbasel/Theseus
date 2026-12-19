@@ -128,7 +128,7 @@ public class StalledChecksTests
     public void AConfirmedStepsLeftoverPass_OffersNoneOfThem() =>
         Assert.That(Stalled().ActionsFor(Piece(_book.Of(_records).Read()) with { IsReportConfirmed = true }), Is.Empty);
 
-    private const string Held = "Bug fixing is stopped: let it run by starting it, then Start again.";
+    private const string Held = "Bug fixing is stopped: let it run by starting it, then try again.";
 
     private StalledChecks Stalled(string? hold = null) =>
         new(_asked.Add, _ => hold, key => new CheckStepFacts(key, "Login", "login", _records, "main", string.Empty, DateTimeOffset.UnixEpoch), _book,

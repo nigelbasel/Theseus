@@ -4,4 +4,8 @@ namespace Theseus.Model.Projects;
 /// <param name="Objective">The objective, by number.</param>
 /// <param name="Criteria">The criteria.</param>
 /// <param name="Waits">What each criterion waits on, in the same order; shorter than the criteria when the rest wait on nothing.</param>
-public sealed record CriteriaAddition(string Objective, IReadOnlyList<string> Criteria, IReadOnlyList<CriterionWaiting?> Waits);
+public sealed record CriteriaAddition(string Objective, IReadOnlyList<string> Criteria, IReadOnlyList<CriterionWaiting?> Waits)
+{
+    /// <summary>The place, from 0, of the first.</summary>
+    public int First { get; init; }
+}

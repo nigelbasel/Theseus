@@ -29,7 +29,8 @@ on Chains.
 
 - **Ready**: cards whose inputs have arrived, so they can start. Nothing here starts a card.
 - **Chains**: the whole tree of linked cards, each card under the card that handed over to it. **Fold all** shows only
-  the first card of each chain; **Unfold all** shows every card.
+  the first card of each chain; **Unfold all** shows every card. Both, and **Add link…**, are also under **View > Side
+  panels**.
 
 **Find in chains** (**Ctrl+F** while the panel has the focus) finds cards by any part of a title, key, project, area,
 Jira key, tag, branch or repository; **Esc** clears it. **Filter ▾** (**Alt+Down** on it) keeps only part of the tree:
@@ -54,9 +55,11 @@ told with its next turn, a stopped card is started with it unless you paused or 
 
 In a project you are asked only at two gates: a step's spec, and an objective's finished report, the last of its steps
 to report. A report between an objective's steps is accepted by Theseus once that step's review and tests agree, and its
-window says so instead of offering Accept. Accepting the finished report ticks the criteria its **Delivers** line names,
+window says so instead of offering Accept. Accepting a report ticks the criteria its **Delivers** line names,
 such as `Delivers: 4.15.1, 4.15.2`, and marks the objective Done once every one of its criteria is ticked. When the
-line names no criterion, the window says so before you accept.
+line names no criterion, the window says so before you accept, and the board says so after. Both also name any criterion
+that is not as it was when the report was filed, because the plan changed meanwhile: it is not ticked, so tick it by hand
+where it is now if the report did meet it.
 
 ## What a session can do
 
@@ -123,7 +126,7 @@ their specs; the cards are the sessions'.
 - **On the board**: **Review…** in Waiting for you, **Review…** under the piece of work that proposed it in the
   project view, or **Read the proposal and decide…** in the project's **Waits for you**, opens the **proposal window**: what is proposed, under which objective, its brief drawn, what "done"
   means and its warnings. Nothing in it is editable; the session answers for the brief. **Approve** makes the card,
-  **Reject…** takes an optional note, **Cancel** decides nothing.
+  **Reject…** takes an optional note, **Cancel** decides nothing. Rejecting is done there only.
 - **In the session's tab**: ask the session to show you the proposal. It reads you the brief, what
   "done" means and any warnings. Then say approve or reject.
 

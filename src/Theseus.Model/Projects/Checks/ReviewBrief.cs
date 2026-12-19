@@ -9,7 +9,9 @@ namespace Theseus.Model.Projects;
 /// <param name="BaseBranch">The branch the step's branch was made from, or empty when the project names none.</param>
 /// <param name="Pass">The pass's number.</param>
 /// <param name="Open">The earlier findings not yet seen fixed, which this pass looks at again.</param>
-public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseBranch, int Pass, IReadOnlyList<CheckFinding> Open)
+/// <param name="CodingRules">The coding rules of the method in use, given whole.</param>
+public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseBranch, int Pass, IReadOnlyList<CheckFinding> Open,
+    string CodingRules)
 {
     /// <summary>The brief's text.</summary>
     public string Text => string.Join(Environment.NewLine,
@@ -37,7 +39,7 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         string.Empty,
         "The method's coding rules, which every change keeps:",
         string.Empty,
-        new CodingRules().Text,
+        CodingRules,
     ]);
 
     private IEnumerable<string> OpenLines()

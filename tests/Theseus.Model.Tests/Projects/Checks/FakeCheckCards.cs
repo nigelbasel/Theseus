@@ -12,6 +12,8 @@ internal sealed class FakeCheckCards : ICheckCards
 
     public List<(string Card, string Text, bool Start)> Told { get; } = [];
 
+    public List<(string Builder, string Text)> ToldLead { get; } = [];
+
     public List<(string Card, string Reason)> Paused { get; } = [];
 
     public HashSet<string> Running { get; } = [];
@@ -50,7 +52,36 @@ internal sealed class FakeCheckCards : ICheckCards
         return null;
     }
 
-    public void Tell(string builder, string text, bool start) => Told.Add((builder, text, start));
+    /// <summary>Thrown by the next telling of the building card, once.</summary>
+    public Exception? CannotTell { get; set; }
+
+    public void Tell(string builder, string text, bool start)
+    {
+        if (CannotTell is { } why)
+        {
+            CannotTell = null;
+
+            throw why;
+        }
+
+        Told.Add((builder, text, start));
+    }
+
+    public bool HasLead { get; set; } = true;
+
+    public bool TellLead(string builder, string text)
+    {
+        if (HasLead)
+        {
+            ToldLead.Add((builder, text));
+        }
+
+        return HasLead;
+    }
+
+    public List<string> PausesLifted { get; } = [];
+
+    public void LiftPause(string builder) => PausesLifted.Add(builder);
 
     public void Pause(string builder, string reason) => Paused.Add((builder, reason));
 }
