@@ -6,7 +6,7 @@ using Theseus.Model.Projects;
 namespace Theseus.App.ViewModels;
 
 /// <summary>
-/// A coding step's Review and Tests cards on the board: each made once, beneath its step, in the step's worktree, its plan
+/// A coding step's Review and Tests cards on the board: each made once, beneath its step, its plan
 /// written whole with the brief of each pass, since the plan store ignores a plan with no prompt and the card would vanish
 /// from the board; and the building card, told what a pass found and paused when the loop does not settle.
 /// </summary>
@@ -79,7 +79,7 @@ public sealed class BoardCheckCards : ICheckCards
         {
             if (builder is not null)
             {
-                Aim(standing.Key, builder, step, reach, brief);
+                Aim(standing.Key, builder, step, role, reach, brief);
             }
 
             return standing.Key;
@@ -92,9 +92,9 @@ public sealed class BoardCheckCards : ICheckCards
 
         string title = $"{(role == WorkstreamRole.Reviewer ? "Review" : "Tests")}: {step.Title}";
         string key = UnreadablePlanOf(title) ?? WorkstreamKey.Unique(title, [.. _plans.Keys(), .. _takenKeys()]);
-        string folder = FolderOf(builder, step);
+        string folder = FolderOf(builder, step, role);
         SessionPlan plan = new SessionPlan(_plans.NextOrder(), title, builder.ColorHex, folder,
-            Reach(builder, step, reach, folder), null, Written(), brief);
+            Reach(builder, step, role, reach, folder), null, Written(), brief);
 
         _plans.Write(key, plan);
         _board.Save(WorkstreamAssembler.Assemble(new Dictionary<string, SessionPlan> { [key] = plan }, []).Single() with
@@ -185,15 +185,15 @@ public sealed class BoardCheckCards : ICheckCards
     }
 
     // The step's folders, its records and this pass's brief, written in one go when any has changed since the card was made.
-    private void Aim(string key, Workstream builder, CheckStepFacts step, IReadOnlyList<string> reach, string brief)
+    private void Aim(string key, Workstream builder, CheckStepFacts step, WorkstreamRole role, IReadOnlyList<string> reach, string brief)
     {
         if (_plans.TryRead(key) is not { } plan)
         {
             return;
         }
 
-        string folder = FolderOf(builder, step);
-        IReadOnlyList<string> wanted = Reach(builder, step, reach, folder);
+        string folder = FolderOf(builder, step, role);
+        IReadOnlyList<string> wanted = Reach(builder, step, role, reach, folder);
 
         if (!string.Equals(plan.Cwd, folder, StringComparison.OrdinalIgnoreCase) || !plan.AddDirs.SequenceEqual(wanted)
             || !string.Equals(plan.Prompt, brief, StringComparison.Ordinal))
@@ -215,14 +215,17 @@ public sealed class BoardCheckCards : ICheckCards
         return _plans.Keys().Contains(key, StringComparer.OrdinalIgnoreCase) && _plans.TryRead(key) is null ? key : null;
     }
 
-    // Where the step's branch is checked out; the building card's own folder only when the step has no worktree of its own.
-    private static string FolderOf(Workstream builder, CheckStepFacts step) =>
-        step.Worktree.Length > 0 ? step.Worktree : builder.WorkingDirectory;
+    // The Tests card builds in its copy of the step's worktree; the Review card, which builds nothing, reads the worktree itself.
+    private static string FolderOf(Workstream builder, CheckStepFacts step, WorkstreamRole role) =>
+        WorksInACopy(step, role) ? step.Scratch : step.Worktree.Length > 0 ? step.Worktree : builder.WorkingDirectory;
 
-    private static IReadOnlyList<string> Reach(Workstream builder, CheckStepFacts step, IReadOnlyList<string> reach, string folder) =>
+    private static bool WorksInACopy(CheckStepFacts step, WorkstreamRole role) => role == WorkstreamRole.Tester && step.Scratch.Length > 0;
+
+    private static IReadOnlyList<string> Reach(Workstream builder, CheckStepFacts step, WorkstreamRole role, IReadOnlyList<string> reach, string folder) =>
     [
         .. reach.Concat(builder.AddDirectories).Append(builder.WorkingDirectory).Append(step.RecordsFolder)
             .Where(each => !string.IsNullOrWhiteSpace(each) && !string.Equals(each, folder, StringComparison.OrdinalIgnoreCase))
+            .Where(each => !WorksInACopy(step, role) || !string.Equals(each, step.Worktree, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase),
     ];
 

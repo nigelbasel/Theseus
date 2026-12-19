@@ -3,6 +3,9 @@ namespace Theseus.Model.Worktrees;
 /// <summary>Coding steps' scratch worktrees, one per building card, each a detached copy of the step's own code.</summary>
 public interface IScratchWorktrees
 {
+    /// <summary>Where the step's scratch worktree is, or would be.</summary>
+    string FolderOf(string builder);
+
     /// <summary>Whether the step has a scratch worktree now.</summary>
     bool Exists(string builder);
 

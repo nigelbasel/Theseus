@@ -34,6 +34,9 @@ public sealed class ScratchWorktree : IScratchWorktrees
     }
 
     /// <inheritdoc />
+    public string FolderOf(string builder) => _folders.For(builder);
+
+    /// <inheritdoc />
     public bool Exists(string builder) => Directory.Exists(_folders.For(builder));
 
     /// <summary>The building cards whose scratch worktrees are there now.</summary>
@@ -46,7 +49,7 @@ public sealed class ScratchWorktree : IScratchWorktrees
         Remove(builder);
         Directory.CreateDirectory(_folders.Folder);
 
-        GitResult made = _git.Run(code, "worktree", "add", "--detach", _folders.For(builder), "HEAD");
+        GitResult made = _git.Run(code, "-c", "core.longpaths=true", "worktree", "add", "--detach", _folders.For(builder), "HEAD");
 
         if (made.ExitCode == 0)
         {
@@ -72,7 +75,7 @@ public sealed class ScratchWorktree : IScratchWorktrees
 
         if (repository is not null)
         {
-            _git.Run(repository, "worktree", "remove", "--force", "--force", folder);
+            _git.Run(repository, "-c", "core.longpaths=true", "worktree", "remove", "--force", "--force", folder);
         }
 
         DeleteTree(folder);

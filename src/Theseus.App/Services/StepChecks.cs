@@ -41,7 +41,7 @@ public sealed class StepChecks
     /// <param name="records">Every step's check records.</param>
     /// <param name="cards">The board's Review and Tests cards. On the window's thread.</param>
     /// <param name="codeOf">A building card's own git worktree, by key, or null when it has none.</param>
-    /// <param name="scratch">The steps' scratch worktrees, made for each pass's Tests card and removed when the pass is in.</param>
+    /// <param name="scratch">The steps' scratch worktrees, made for each pass's Tests card and removed when the pass is in and the card's session has ended.</param>
     /// <param name="log">Where what the checks did is said.</param>
     /// <param name="window">The window's thread.</param>
     /// <param name="refreshes">The board's refresh, run once for a whole pass's start.</param>
@@ -115,12 +115,14 @@ public sealed class StepChecks
 
         bool newPass = !before.IsUnderway && !(onlyIfNeverChecked && before.HasAny);
 
-        if (newPass || (before.IsUnderway && !_scratch.Exists(builder)))
+        string code = _codeOf(builder) ?? string.Empty;
+        CheckStepFacts facts = step with { HoldoutFolder = _holdoutFolderOf(builder), Worktree = code, Scratch = code.Length == 0 ? string.Empty : _scratch.FolderOf(builder) };
+
+        if (code.Length > 0 && (newPass || (before.IsUnderway && !_scratch.Exists(builder))))
         {
-            await Shown($"Making the scratch worktree for {step.Title}'s tests…", () => MakeScratch(builder));
+            facts = facts with { NoScratchBecause = await MakeScratch(step, code) };
         }
 
-        CheckStepFacts facts = step with { HoldoutFolder = _holdoutFolderOf(builder), Worktree = _codeOf(builder) ?? string.Empty };
         string codingRules = _codingRules();
         string said = await _window.Run(() => _refreshes.Once(() => new StepCheckStart(_cards, _records.Of, codingRules).Run(facts, onlyIfNeverChecked)));
         _log.Did(builder, said);
@@ -180,7 +182,16 @@ public sealed class StepChecks
 
     private bool CannotSeeCards() => IsArchiveShown?.Invoke() == true;
 
-    private Task RemoveScratch(string builder) => Shown("Removing a scratch worktree…", () => RemoveScratchQuietly(builder));
+    // The Tests card's session holds the scratch worktree open until it ends, so one still running keeps it for the next look.
+    private async Task RemoveScratch(string builder)
+    {
+        if (!await _window.Run(() => CannotSeeCards() || IsTesting(builder)))
+        {
+            await Shown("Removing a scratch worktree…", () => RemoveScratchQuietly(builder));
+        }
+    }
+
+    private bool IsTesting(string builder) => IsBeingChecked?.Invoke(builder, WorkstreamRole.Tester) == true;
 
     /// <summary>
     /// Closes the checks of a step whose work is over, when nothing will settle them, so the owner is not asked about them.
@@ -193,6 +204,11 @@ public sealed class StepChecks
         if (step is not null && _records.Of(step.RecordsFolder).Read().IsUntold && !CannotBeTold(builder))
         {
             await ActOnFinishedPass(step);
+        }
+
+        if (_scratch.Exists(builder) && (step is null || !_records.Of(step.RecordsFolder).Read().IsUnderway))
+        {
+            await RemoveScratch(builder);
         }
 
         bool isUnsettled = step is not null && _records.Of(step.RecordsFolder).Read() is { HasAny: true, IsConverged: false, ClosedBecause: null };
@@ -324,14 +340,27 @@ public sealed class StepChecks
         }
     }
 
-    private void MakeScratch(string builder)
+    private async Task<string?> MakeScratch(CheckStepFacts step, string code)
     {
-        string? why = _codeOf(builder) is { } code ? _scratch.Make(builder, code) : "the step has no git worktree of its own to copy";
-
-        if (why is not null)
+        if (await _window.Run(() => IsTesting(step.Builder)))
         {
-            _log.Did(builder, $"its Tests card has no scratch worktree: {why}");
+            return "the tests of its last pass are still closing";
         }
+
+        string? why = null;
+        await Shown($"Making the scratch worktree for {step.Title}'s tests…", () =>
+        {
+            try
+            {
+                why = _scratch.Make(step.Builder, code);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                why = exception.Message;
+            }
+        });
+
+        return why;
     }
 
     // A session's tool call returns at once and nobody awaits this task, so whatever fails here is logged, or it is lost. A
@@ -351,7 +380,7 @@ public sealed class StepChecks
 
             if (removeScratchOnFailure)
             {
-                RemoveScratchQuietly(builder);
+                await RemoveScratch(builder);
             }
         }
         finally

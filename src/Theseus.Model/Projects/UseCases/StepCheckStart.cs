@@ -57,7 +57,10 @@ public sealed class StepCheckStart
         history = records.Begin();
         PassInProgress pass = history.Current!;
         string reviewBrief = new ReviewBrief(step.Title, step.RecordsFolder, step.BaseBranch, pass.Pass, history.Open, _codingRules).Text;
-        string testsBrief = new TestsBrief(step.Title, step.Slug, step.RecordsFolder, step.BaseBranch, ResultsFile(step, pass.Pass), pass.Pass).Text;
+        string testsBrief = new TestsBrief(step.Title, step.Slug, step.RecordsFolder, step.BaseBranch, ResultsFile(step, pass.Pass), pass.Pass)
+        {
+            CopyOf = step.Scratch.Length == 0 ? string.Empty : step.Worktree,
+        }.Text;
         List<string> started = [];
 
         try
@@ -74,7 +77,14 @@ public sealed class StepCheckStart
 
             if (pass.Tests is null && !(resuming && _cards.IsRunning(tester)))
             {
-                Start(tester, testsBrief, "tests", started, refused);
+                if (step.NoScratchBecause is { } why)
+                {
+                    refused.Add($"its tests card was not started, since its scratch worktree could not be made: {why}");
+                }
+                else
+                {
+                    Start(tester, testsBrief, "tests", started, refused);
+                }
             }
 
             if (refused.Count > 0)

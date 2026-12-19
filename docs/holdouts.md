@@ -91,13 +91,15 @@ ready (it moves to Verify or Review, or reports back), Theseus makes two cards b
 - The **Tests** card runs the full suite, runs each failing test again on the commit the step started from or last
   merged, and counts only those that pass there; the project's lead is told of the others. Then it runs the hidden
   scenarios whose Checks line names the step. It reads the scenarios as a verifier does, writes its details to the
-  holdout's `results` folder, and reports only each scenario's name, pass or fail, and one line. It also has a
-  throwaway worktree of the step's own git worktree, at a detached commit in Theseus's own scratch folder,
-  `Theseus-scratch` beside its data folder, where it may break the change in a copy to show the tests catch it, or add
-  a scratch test. That worktree is the only new place it may write; it is removed when the pass is in or cannot go on,
-  and any left from a step with no pass under way is removed once the board is open.
+  holdout's `results` folder, and reports only each scenario's name, pass or fail, and one line. It works
+  in a throwaway copy of the step's own git worktree, at the step's commit, in Theseus's own scratch folder,
+  `Theseus-scratch` beside its data folder. It builds and tests only there, so the step's own builds never find a file
+  locked by it, and it may break the change there to show the tests catch it, or add a scratch test. That copy is the
+  only new place it may write. It is removed once the pass is in or cannot go on and the card's session has ended, and
+  any left from a step with no pass under way is removed once the board is open.
 
-Both cards run in the folder where the step's branch is checked out, its own worktree. If either cannot be made or
+The Review card runs in the folder where the step's branch is checked out, its own worktree; it reads, and builds
+nothing. If the copy cannot be made, the review starts and the tests do not, and the pass is stalled with why. If either cannot be made or
 started, the pass is not left looking under way: the step's box says why, and one line in **Waits for you** offers
 **Start again**, which plans both cards afresh and starts whichever half has not reported, and **Clear the pass**, which
 drops it so none is under way. The same happens to a pass whose card is missing, or has stopped without recording its

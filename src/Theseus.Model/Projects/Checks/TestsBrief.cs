@@ -15,28 +15,43 @@ namespace Theseus.Model.Projects;
 /// <param name="Pass">The pass's number.</param>
 public sealed record TestsBrief(string Step, string StepName, string RecordsFolder, string BaseBranch, string ResultsFile, int Pass)
 {
+    /// <summary>The step's worktree, when the card works in a copy of it; empty when the step has none to copy.</summary>
+    public string CopyOf { get; init; } = string.Empty;
+
     /// <summary>The brief's text.</summary>
     public string Text => string.Join(Environment.NewLine,
     [
         $"You test the change made by {Step}, pass {Pass}. You did not write it, and you change nothing in its repos.",
         string.Empty,
+        .. FolderLines(),
         "Build it and run the full test suite as the repo's AGENTS.md says, from this folder. Count the tests run and failed.",
         .. BaseLines(),
         .. ScenarioLines(),
         string.Empty,
-        "When done, call record_tests once, with: the commit you tested (git rev-parse HEAD); tests run; every test "
+        "When done, call record_tests once, with: the commit you tested (git rev-parse HEAD, before any base commit is checked out); tests run; every test "
         + "that failed, counted in failed; those that pass on the base commit, in failures, by full name with their message; those that "
         + "fail there too, in failing_on_base, by full name with their error; the base commit, when any failed; and for each hidden scenario only its name, pass or fail, and one line of "
         + "reason. Then stop.",
     ]);
 
-    private IEnumerable<string> BaseLines() =>
+    private IEnumerable<string> FolderLines() => CopyOf.Length == 0 ? []
+        :
+        [
+            $"This folder is your own copy of the step's worktree, {CopyOf}, at the commit to test. Build and run only here, never in the step's "
+            + "worktree: its builder builds there, and your builds would lock its files.",
+            "The copy holds only what git holds, so restore its packages first. If the build needs a file git does not hold, copy that file here.",
+        ];
+
+    private IEnumerable<string> BaseLines() => CopyOf.Length == 0
+        ? ["Check no other commit out in this folder, which is not yours alone. For failing tests, say in base_not_run that the step has no worktree to copy."]
+        :
     [
         "A failing test counts against the step only if it passes without the step's change. So run each failing test by itself on the step's base commit:",
         $"- The base commit is {(BaseBranch.Length == 0 ? "git merge-base of HEAD and the branch this one was made from" : $"git merge-base HEAD origin/{BaseBranch}")}. "
         + "If that is HEAD itself, the change has landed: use the commit before the step's first.",
-        "- Check it out, detached, in the scratch worktree whose folder the THESEUS_SCRATCH variable holds, and build and run there. Never check anything out in this folder.",
-        "- Run it there up to three times. One failure is enough: a test that fails only at times fails there too.",
+        "- Note the commit you tested, then check the base commit out in this folder (git -c core.longpaths=true checkout --detach) and build it.",
+        "- Run the test there up to three times. One failure is enough: a test that fails only at times fails there too.",
+        "- Then check the commit you tested out again and build it, before going on.",
         "- If the base commit cannot be built or run, say why in base_not_run; the failures then count against the step.",
     ];
 

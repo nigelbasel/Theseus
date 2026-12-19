@@ -1,0 +1,155 @@
+using System.Diagnostics;
+using Theseus.App.Services;
+using Theseus.App.ViewModels;
+using Theseus.Infrastructure.Platform.Git;
+using Theseus.Model.Domain;
+using Theseus.Model.Launching;
+using Theseus.Model.Links;
+using Theseus.Model.Projects;
+using Theseus.Tests.Projects;
+using Theseus.Tests.ViewModels;
+using Theseus.Tests.Worktrees;
+
+namespace Theseus.Tests.Checks;
+
+/// <summary>
+/// Where a pass's Tests card works, through the real board, launcher and git: in a copy of the step's worktree, so the
+/// builder's own builds never find a file held open by it.
+/// </summary>
+[TestFixture]
+public class TestsCardFolderTests
+{
+    private const string Project = "a-project";
+
+    private static readonly DateTimeOffset Nine = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
+
+    private ScratchRepos _repos = null!;
+    private ShellFixture _fixture = null!;
+    private TestProjectsFolder _projects = null!;
+    private ScratchWorktree _scratch = null!;
+    private Log _log = null!;
+    private string _worktree = string.Empty;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _repos = new ScratchRepos();
+        string clone = _repos.Repo("a-repo");
+        _worktree = Path.Combine(_repos.Worktrees, "step", "a-repo");
+        _repos.Must(clone, "worktree", "add", "-b", "owner/step", _worktree);
+        _scratch = new ScratchWorktree(_repos.Git, new ScratchFolders(Path.Combine(_repos.Root, "Theseus-scratch")));
+        _log = new Log();
+
+        _fixture = new ShellFixture(Nine);
+        _projects = TestProjectsFolder.Create();
+        _projects.Write($"{Project}/{ProjectFile.FileName}", TestProjectsFolder.ProjectText("A project", body: TestProjectsFolder.OneObjective("step").Replace("A workstream", "step", StringComparison.Ordinal)));
+        _fixture.Settings.Settings = _fixture.Settings.Settings with
+        {
+            ProjectsFolder = _projects.Folder, ClonesFolder = _repos.Clones, WorktreesFolder = _repos.Worktrees,
+        };
+        _fixture.Card("step");
+        _fixture.Plans.Update("step", plan => plan with { Cwd = _worktree });
+        LinkBook links = new LinkBook(new LinkStateStore(Path.Combine(_fixture.Folders.Data, "links.json")), _fixture.Clock);
+        _fixture.Shell.Chains = new ChainsViewModel(links, () => [.. _fixture.Shell.Board.Cards], () => "briefs", _fixture.Shell.Refresh, _ => { });
+        _fixture.Shell.ReadOffThread = read => Task.FromResult(read());
+        _fixture.Shell.Reconcile.Run();
+
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return _fixture.Shell.Board.Card("step")?.Workstream.Project == Project;
+        }, TimeSpan.FromSeconds(10)), Is.True, "the step was never placed in the project");
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _fixture.Dispose();
+        _projects.Dispose();
+        _repos.Dispose();
+    }
+
+    [Test]
+    public void APassesTests_RunInTheirCopy_AndHoldNoFileOfTheStepsWorktreeOpen()
+    {
+        MakeItsCardInAnEarlierPass();
+
+        Checks().Asked("step", onlyIfNeverChecked: false).Wait();
+
+        Workstream tests = Card(WorkstreamRole.Tester);
+        Assert.That(_log.Failures, Is.Empty);
+        Assert.That(_fixture.Runs.Select(run => run.WorkstreamKey), Does.Contain(tests.Key), "its session was started");
+
+        using Process build = BuildIn(tests.WorkingDirectory);
+
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(tests.WorkingDirectory, Is.EqualTo(_scratch.FolderOf("step")));
+                Assert.That(Head(tests.WorkingDirectory), Is.EqualTo(Head(_worktree)), "it tests the step's commit");
+                Assert.That(tests.AddDirectories, Has.None.EqualTo(_worktree).IgnoreCase, "nor is the step's worktree put back when it starts");
+                Assert.That(Card(WorkstreamRole.Reviewer).WorkingDirectory, Is.EqualTo(_worktree), "the review builds nothing");
+                Assert.That(() => Directory.Move(_worktree, _worktree + "-moved"), Throws.Nothing, "Windows moves no folder with a file open in it");
+            });
+        }
+        finally
+        {
+            build.Kill(entireProcessTree: true);
+            build.WaitForExit();
+        }
+    }
+
+    private StepChecks Checks() => new(
+        key => _fixture.Shell.Board.Card(key)?.Workstream is { } builder ? _fixture.Shell.CheckStepOf(builder) : null,
+        _ => null, _ => string.Empty, _fixture.Shell.CheckRecords, _fixture.Shell.CheckCards,
+        key => _fixture.Shell.Board.Card(key)?.Workstream is { } builder ? _scratch.SourceOf(builder) : null,
+        _scratch, _log, new OneAtATime(), _fixture.Shell.Refreshes, () => "The coding rules.");
+
+    // Only a card already placed in the project has its row's worktree added to it as it starts.
+    private void MakeItsCardInAnEarlierPass()
+    {
+        CheckStepFacts step = _fixture.Shell.CheckStepOf(_fixture.Shell.Board.Card("step")!.Workstream)!;
+        _fixture.Shell.CheckCards.CardFor(step with { Worktree = _worktree }, WorkstreamRole.Tester, [], "Test it.");
+        _fixture.Shell.Refresh();
+
+        Assert.That(Card(WorkstreamRole.Tester).Project, Is.EqualTo(Project));
+    }
+
+    private Workstream Card(WorkstreamRole role) => _fixture.Shell.Board.Cards.Select(card => card.Workstream)
+        .Single(card => card.Role == role && card.ChecksFor == "step");
+
+    private string Head(string folder) => _repos.Must(folder, "rev-parse", "HEAD").Output.Trim();
+
+    // Stands for the session's build: a process working in the folder, with the file it builds open.
+    private static Process BuildIn(string folder)
+    {
+        string built = Path.Combine(folder, "app.dll");
+        Process build = Process.Start(new ProcessStartInfo("cmd.exe", "/d /c ping -n 60 127.0.0.1 > app.dll")
+        {
+            WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true,
+        })!;
+
+        Assert.That(() => File.Exists(built), Is.True.After(10000, 20), "the build never started");
+        Assert.That(() => File.Delete(built), Throws.InstanceOf<IOException>(), "the build holds its file open");
+
+        return build;
+    }
+
+    private sealed class OneAtATime : IWindowThread
+    {
+        public Task<T> Run<T>(Func<T> work) => Task.FromResult(work());
+    }
+
+    private sealed class Log : ICheckLog
+    {
+        public List<Exception> Failures { get; } = [];
+
+        public void Did(string builder, string what)
+        {
+        }
+
+        public void Failed(string builder, Exception exception) => Failures.Add(exception);
+    }
+}

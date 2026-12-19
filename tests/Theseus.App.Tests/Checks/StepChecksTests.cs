@@ -111,15 +111,58 @@ public class StepChecksTests
     }
 
     [Test]
-    public void AStepWithNoWorktreeOfItsOwn_GetsNoScratchWorktree_AndSaysWhy()
+    public void AStepWithNoWorktreeOfItsOwn_GetsNoScratchWorktree_AndIsStillChecked()
     {
-        Checks(new WindowOnlyCards(_window), code: null).Asked("builder", onlyIfNeverChecked: false).Wait();
+        WindowOnlyCards cards = new WindowOnlyCards(_window);
+
+        Checks(cards, code: null).Asked("builder", onlyIfNeverChecked: false).Wait();
 
         Assert.Multiple(() =>
         {
             Assert.That(_scratch.Made, Is.Empty);
-            Assert.That(_log.Said, Has.Some.Contains("no git worktree of its own"));
+            Assert.That(cards.Scratches, Has.All.Empty);
+            Assert.That(cards.Started, Is.EqualTo(new[] { "review", "tests" }));
         });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void WithNoScratchWorktree_TheReviewStarts_TheTestsDoNot_AndThePassIsStalledWithWhy(bool isHeldOpen)
+    {
+        WindowOnlyCards cards = new WindowOnlyCards(_window);
+        _scratch.CannotMake = isHeldOpen ? null : "the disk is full";
+        _scratch.CannotRemove = isHeldOpen ? new IOException("the disk is full") : null;
+
+        Checks(cards).Asked("builder", onlyIfNeverChecked: false).Wait();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cards.Started, Is.EqualTo(new[] { "review" }));
+            Assert.That(_book.Of(_records).Read().StalledBecause, Does.Contain("scratch worktree could not be made: the disk is full"));
+        });
+    }
+
+    [Test]
+    public void WhileTheLastPassesTestsStillRun_TheirScratchWorktreeIsLeft_UntilALookAfterTheyEnd()
+    {
+        bool isTesting = true;
+        FinishAPass();
+        _scratch.IsThere = true;
+        StepChecks checks = Checks(new WindowOnlyCards(_window));
+        checks.IsBeingChecked = (_, role) => role == WorkstreamRole.Tester && isTesting;
+
+        checks.PassFinished("builder").Wait();
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+
+        Assert.That(_scratch.Removed, Is.Empty);
+        Assert.That(_scratch.Made, Is.Empty, "nor is it made again under them");
+        Assert.That(_book.Of(_records).Read().StalledBecause, Does.Contain("still closing"));
+
+        _book.Of(_records).Clear();
+        isTesting = false;
+        checks.CloseIfFinished("builder").Wait();
+
+        Assert.That(_scratch.Removed, Is.EqualTo(new[] { "builder" }));
     }
 
     [Test]
@@ -383,9 +426,14 @@ public class StepChecksTests
 
         public List<string> Folders { get; } = [];
 
+        public List<string> Scratches { get; } = [];
+
+        public List<string> Started { get; } = [];
+
         public string CardFor(CheckStepFacts step, WorkstreamRole role, IReadOnlyList<string> reach, string brief)
         {
             Folders.Add(step.Worktree);
+            Scratches.Add(step.Scratch);
 
             return Called(role == WorkstreamRole.Reviewer ? "review" : "tests");
         }
@@ -399,6 +447,7 @@ public class StepChecksTests
 
         public string? Start(string key, string brief)
         {
+            Started.Add(key);
             Called(key);
 
             return null;
@@ -519,13 +568,24 @@ public class StepChecksTests
 
         public bool Kept(string builder) => _there.Contains(builder);
 
-        public bool Exists(string builder) => false;
+        public string FolderOf(string builder) => $@"C:\scratch\{builder}";
+
+        public bool IsThere { get; set; }
+
+        public bool Exists(string builder) => IsThere;
+
+        public string? CannotMake { get; set; }
 
         public string? Make(string builder, string code)
         {
+            if (CannotRemove is { } why)
+            {
+                throw why;
+            }
+
             Made.Add(builder);
 
-            return null;
+            return CannotMake;
         }
 
         public Exception? CannotRemove { get; set; }

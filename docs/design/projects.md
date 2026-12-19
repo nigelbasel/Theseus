@@ -926,8 +926,9 @@ classDiagram
     CheckTools --> StepCheckRecords
 ```
 
-A coding step is checked by two other cards, a reviewer and a tester, each in its own scratch worktree. A pass has two
-halves, recorded by the two cards through `record_review` and `record_tests`; when both are in, the pass is complete.
+A coding step is checked by two other cards: a reviewer, which reads the step's worktree and builds nothing, and a tester,
+which builds in a scratch worktree, a copy at the step's commit (`CheckStepFacts.Scratch`), so its builds never lock the
+builder's files. A start adds no worktree of the row to a tester's folders. A pass has two halves, recorded by the two cards through `record_review` and `record_tests`; when both are in, the pass is complete.
 `StepCheckEnd` then tells the builder to finish if the pass is clean, to fix the findings and go round again if not, or,
 after five passes that never converge, pauses the builder and asks the user. The use cases reach the board only through
 `ICheckCards`, implemented over the shell by `BoardCheckCards`.
@@ -952,12 +953,14 @@ when telling fails it stays untold, and the minute's look tries again, up to thr
 after which a step whose work is over has its checks closed, so its report reaches the owner. Whatever takes the step's
 next turn, the pass's end, a request for another pass or the minute's look, acts on an untold pass first, so no result is
 skipped, even across a restart. Its scratch worktree is removed after, so one that is held keeps nobody from being told.
+The tester's session holds it open until it ends, so while that runs the worktree is left for a later look. When it cannot
+be made, `StepCheckStart` starts the review, not the tests, and stalls the pass with why.
 
 While the board shows its archive it holds no current card, so none can be told anything and every one reads as not
 running. `StepChecks` then tells no result and closes nothing (`IsArchiveShown`), and the first look after acts on both.
 
-A check card's plan is written once and whole: its brief as the prompt and the step's own worktree as its folder,
-falling back to the building card's folder only when the step has none. The plan store ignores a plan with no prompt,
+A check card's plan is written once and whole: its brief as the prompt and, as its folder, the step's own worktree for a reviewer and its scratch
+worktree for a tester, falling back to the building card's folder only when the step has none. The plan store ignores a plan with no prompt,
 so a card planned first and briefed later disappears from the board at the next refresh. A plan left unreadable under a
 check card's own key is planned again under that key. When a card cannot be made or started, `StepCheckStart` marks the
 pass stalled in `checks-pass.json` with the reason and throws, and `StepChecks` logs every failure. A pass under way is
@@ -1779,8 +1782,8 @@ sequenceDiagram
     end
 ```
 
-The builder never checks its own work. Its reviewer and tester are separate cards, started with their briefs in
-scratch worktrees, and each records its half with a commit, so a pass is tied to exactly what was checked. Five passes
+The builder never checks its own work. Its reviewer and tester are separate cards, started with their briefs, the
+tester in a scratch worktree, and each records its half with a commit, so a pass is tied to exactly what was checked. Five passes
 without converging stop the loop and put the question to the user as a "checks stuck" wait.
 
 ### A report between steps is accepted by Theseus

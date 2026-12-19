@@ -9,7 +9,7 @@ namespace Theseus.Model.Projects;
 /// <param name="HoldoutFolder">The project's holdout folder, or empty when it has none that can be read.</param>
 /// <param name="Now">The time now.</param>
 /// <param name="Worktree">
-/// The folder where the step's branch is checked out, its own worktree, where its check cards run; empty when it has none,
+/// The folder where the step's branch is checked out, its own worktree, where its Review card reads; empty when it has none,
 /// and its building card's folder is used.
 /// </param>
 public sealed record CheckStepFacts(
@@ -22,6 +22,12 @@ public sealed record CheckStepFacts(
     DateTimeOffset Now,
     string Worktree = "")
 {
+    /// <summary>The copy of <see cref="Worktree"/> its Tests card builds and runs in, so the builder's own builds never find its files locked; empty when it has no worktree.</summary>
+    public string Scratch { get; init; } = string.Empty;
+
+    /// <summary>Why <see cref="Scratch"/> could not be made, so its tests cannot start, or null.</summary>
+    public string? NoScratchBecause { get; init; }
+
     /// <summary>The step's own branch, as its row names it, or null.</summary>
     public string? Branch { get; init; }
 }

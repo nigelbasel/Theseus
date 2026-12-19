@@ -82,7 +82,7 @@ public sealed partial class ShellViewModel
     /// <summary>What a start needs to prepare a card's worktrees, or null when it is in no readable project or has no row.</summary>
     private WorktreeRequest? WorktreeRequestFor(Workstream workstream)
     {
-        if (workstream is not { Project: { } project, Slug: { } slug } || Readable(project) is not { File: { } file } reading)
+        if (workstream is not { Role: not WorkstreamRole.Tester, Project: { } project, Slug: { } slug } || Readable(project) is not { File: { } file } reading)
         {
             return null;
         }

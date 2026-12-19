@@ -87,16 +87,31 @@ public class BoardCheckCardsTests
     }
 
     [Test]
-    public void ACheckCard_RunsWhereTheStepsBranchIsCheckedOut_NotInItsBuildersFolder()
+    public void TheReview_ReadsWhereTheStepsBranchIsCheckedOut_NotInItsBuildersFolder()
     {
         BoardFixture fixture = OverRealPlans().With("builder", folder: @"C:\repos\app");
         fixture.Board.Refresh();
         CheckStepFacts step = Step with { Worktree = @"C:\work\login\app" };
 
-        string key = Cards(fixture, fixture.Board.Refresh).CardFor(step, WorkstreamRole.Tester, [], Brief);
+        string key = Cards(fixture, fixture.Board.Refresh).CardFor(step, WorkstreamRole.Reviewer, [], Brief);
 
         Assert.That(new PlanStore(_plans!.FullName).TryRead(key), Has.Property(nameof(SessionPlan.Cwd)).EqualTo(@"C:\work\login\app")
             .And.Property(nameof(SessionPlan.AddDirs)).Contains(@"C:\repos\app"));
+    }
+
+    [Test]
+    public void ATestsCardThatWorkedInTheStepsWorktree_IsMovedToItsCopy_WithTheWorktreeOutOfReach()
+    {
+        BoardFixture fixture = OverRealPlans().With("builder", folder: @"C:\work\login\app");
+        fixture.Board.Refresh();
+        BoardCheckCards cards = Cards(fixture, fixture.Board.Refresh);
+        CheckStepFacts step = Step with { Worktree = @"C:\work\login\app" };
+        string key = cards.CardFor(step, WorkstreamRole.Tester, [], Brief);
+
+        Assert.That(cards.CardFor(step with { Scratch = @"C:\scratch\builder" }, WorkstreamRole.Tester, [], Brief), Is.EqualTo(key));
+
+        Assert.That(new PlanStore(_plans!.FullName).TryRead(key), Has.Property(nameof(SessionPlan.Cwd)).EqualTo(@"C:\scratch\builder")
+            .And.Property(nameof(SessionPlan.AddDirs)).EqualTo(new[] { Step.RecordsFolder }));
     }
 
     [Test]

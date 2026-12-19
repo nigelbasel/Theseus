@@ -36,10 +36,21 @@ public class ReviewBriefTests
     }
 
     [Test]
-    public void TheTestsBrief_HasEachFailingTestRunOnTheBaseCommit_InTheScratchWorktree()
+    public void TheTestsBrief_HasItBuildInItsCopy_AndRunEachFailingTestOnTheBaseCommitThere()
     {
-        Assert.That(new TestsBrief("Build the login", "login", @"C:\home\work\login", "nigel/theseus", string.Empty, 1).Text,
-            Does.Contain("git merge-base HEAD origin/nigel/theseus").And.Contain(ScratchFolders.Variable).And.Contain("up to three times")
-                .And.Contain("those that pass on the base commit, in failures").And.Contain("in failing_on_base"));
+        Assert.That(Tests with { CopyOf = @"C:\work\login\app" }, Has.Property(nameof(TestsBrief.Text))
+            .Contains(@"your own copy of the step's worktree, C:\work\login\app").And.Property(nameof(TestsBrief.Text))
+            .Contains("git merge-base HEAD origin/nigel/theseus").And.Property(nameof(TestsBrief.Text))
+            .Contains("check the base commit out in this folder").And.Property(nameof(TestsBrief.Text))
+            .Contains("check the commit you tested out again").And.Property(nameof(TestsBrief.Text))
+            .Contains("in failing_on_base"));
     }
+
+    [Test]
+    public void TheTestsBrief_WithNoCopy_ChecksNoOtherCommitOut()
+    {
+        Assert.That(Tests.Text, Does.Contain("Check no other commit out in this folder").And.Contain("base_not_run").And.Not.Contain("merge-base"));
+    }
+
+    private static TestsBrief Tests => new("Build the login", "login", @"C:\home\work\login", "nigel/theseus", string.Empty, 1);
 }
