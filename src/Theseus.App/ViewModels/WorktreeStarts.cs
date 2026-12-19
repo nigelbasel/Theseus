@@ -29,6 +29,9 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
     /// <summary>Told of a card whose start has begun or ended here.</summary>
     public Action<string>? Changed { get; set; }
 
+    /// <summary>Whether a card is starting or running, by its key, asked when a launch fails part way. Unset, every card may be.</summary>
+    public Func<string, bool>? IsUnderWay { get; init; }
+
     /// <summary>Whether a card's worktrees are being made.</summary>
     public bool IsMaking(string key) => _making.Contains(key);
 
@@ -116,8 +119,8 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         {
             Made(workstreams);
 
-            // Once the launch has begun some of them may be running, so none is called refused.
-            foreach (Workstream workstream in isLaunching ? [] : workstreams)
+            // Once the launch has begun some of them may be running, and those are not called refused.
+            foreach (Workstream workstream in workstreams.Where(each => !isLaunching || IsUnderWay?.Invoke(each.Key) == false))
             {
                 refused(workstream, failure.Message);
             }

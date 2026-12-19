@@ -38,6 +38,7 @@ public class WorktreeStartsTests
 
                 return prepare();
             },
+            IsUnderWay = key => key == "a",
         };
     }
 
@@ -153,13 +154,13 @@ public class WorktreeStartsTests
     }
 
     [Test]
-    public void ALaunchThatFailsPartWay_CallsNoCardRefused_AsSomeMayRun()
+    public void ALaunchThatFailsPartWay_CallsRefusedOnlyTheCardsNotUnderWay()
     {
         _starts.Start([Card("a"), Card("b")], inPlace: false, _said.Add, _failures.Add, (_, _) => throw new InvalidOperationException("the second one failed"));
         _gitDone.SetResult();
 
         Assert.That(() => _failures, Has.One.Contains("the second one failed").After(5000, 20));
-        Assert.That(_refused, Is.Empty);
+        Assert.That(_refused, Is.EqualTo(new[] { ("b", "the second one failed") }));
     }
 
     private void Launch(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> prepared)
