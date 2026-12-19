@@ -21,6 +21,7 @@ public sealed class CheckPassViewModel
             .. pass.Tests.Scenarios.Select(scenario => $"Hidden scenario {scenario.Name}: {(scenario.Passed ? "passed" : $"failed, {scenario.Reason}")}"),
             .. pass.Tests.Failed > 0 ? [$"Failing tests: {pass.Tests.Failures}"] : Array.Empty<string>(),
             .. pass.Tests.FailingOnBase.Select(failure => failure.Line),
+            .. pass.Review.FixedSince.Concat(pass.Tests.FixedSince).Select(each => each.Line),
         ];
         Comments = pass.Review.Comments;
     }

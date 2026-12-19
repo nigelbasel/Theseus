@@ -1447,6 +1447,10 @@ sequenceDiagram
   T->>X: makes or starts it in a throwaway worktree
   R->>T: record_review: findings by kind, fixed ids
   X->>X: each failing test again, on the base commit
+  opt The step has landed, or a test fails on the base commit too
+    R->>R: each finding again, on the primary as it now stands
+    X->>X: each failing test again, on the primary as it now stands
+  end
   X->>T: record_tests: run, failed, failing on base, verdicts
   opt A test fails on the base commit too, or the step has landed
     T->>T: told to the project's lead
@@ -1479,7 +1483,8 @@ scenarios.
 - When a pass finds nothing and every test counted passes, the step finishes by itself: it merges, reports, and its report
   carries the checks, such as "Review: 3 passes, 7 findings, all fixed · Tests: 4,612 run, 0 failed".
 - Once a step has landed or reported back as done, its checks pause nothing and ask you nothing. A running pass finishes, and
-  what it finds in landed work goes to the project's lead. One that cannot settle is closed, and you are asked to accept the
+  what it finds in landed work goes to the project's lead, if it still holds on the primary as it now stands. What has been
+  fixed since is kept with the commit that fixed it, and nobody is told. One that cannot settle is closed, and you are asked to accept the
   step's report, which says its review was not settled and what was last found.
 - After five passes that do not settle, the step is paused and one line in Waits for you names what it cannot get past.
 

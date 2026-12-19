@@ -51,9 +51,20 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
         + "If that is HEAD itself, the change has landed: use the commit before the step's first.",
         "- Note the commit you tested, then check the base commit out in this folder (git -c core.longpaths=true checkout --detach) and build it.",
         "- Run the test there up to three times. One failure is enough: a test that fails only at times fails there too.",
+        .. PrimaryLines(),
         "- Then check the commit you tested out again and build it, before going on.",
         "- If the base commit cannot be built or run, say why in base_not_run; the failures then count against the step.",
     ];
+
+    private IEnumerable<string> PrimaryLines() => BaseBranch.Length == 0 ? []
+        :
+        [
+            $"- A test that fails on the base commit may have been put right since. Run each on the primary as it now stands: git fetch origin {BaseBranch}, then "
+            + $"check origin/{BaseBranch} out in this folder the same way and build it. Give its commit in primary_commit. A test that passes there goes in fixed_since, with "
+            + "the commit that fixed it (git log), and not in failing_on_base.",
+            $"- If the commit you tested is already in origin/{BaseBranch} (git merge-base --is-ancestor), the step has landed: do the same with every failing test, and with "
+            + "every hidden scenario that fails. A scenario that passes there has passed; say so in its reason, with that commit.",
+        ];
 
     private IEnumerable<string> ScenarioLines() => ResultsFile.Length == 0
         ? ["This project has no holdout folder, so there are no hidden scenarios to run."]

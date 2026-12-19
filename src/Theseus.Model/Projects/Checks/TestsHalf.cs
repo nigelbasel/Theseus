@@ -25,6 +25,12 @@ public sealed record TestsHalf(
     /// <summary>The tests that fail on the base commit too.</summary>
     public IReadOnlyList<BaseFailure> FailingOnBase { get; init; } = [];
 
+    /// <summary>The primary's commit what was found was checked again on; empty when it was not.</summary>
+    public string PrimaryCommit { get; init; } = string.Empty;
+
+    /// <summary>What was found that is fixed there.</summary>
+    public IReadOnlyList<FixedSince> FixedSince { get; init; } = [];
+
     /// <summary>Whether every scenario passed, and every test but those that fail on the base commit too.</summary>
     public bool Passed => Failed == 0 && Scenarios.All(scenario => scenario.Passed);
 

@@ -13,4 +13,11 @@ public sealed record ReviewHalf(
     IReadOnlyList<CheckFinding> Findings,
     IReadOnlyList<string> Fixed,
     string Comments,
-    DateTimeOffset AtUtc);
+    DateTimeOffset AtUtc)
+{
+    /// <summary>The primary's commit what was found was checked again on; empty when it was not.</summary>
+    public string PrimaryCommit { get; init; } = string.Empty;
+
+    /// <summary>What was found that is fixed there.</summary>
+    public IReadOnlyList<FixedSince> FixedSince { get; init; } = [];
+}

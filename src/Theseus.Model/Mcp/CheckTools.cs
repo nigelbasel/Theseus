@@ -36,6 +36,9 @@ public sealed class CheckTools
         _clock = clock;
     }
 
+    /// <summary>Whether a step's work is in the primary, so what is found in it must still hold there. Runs git. Unset, no step's is.</summary>
+    public Func<CheckStepFacts, bool>? HasLanded { get; init; }
+
     /// <summary>The tools' names.</summary>
     public IReadOnlyList<string> Names { get; } = [RecordReview, RecordTests];
 
@@ -67,7 +70,7 @@ public sealed class CheckTools
             return ProjectToolOutcome.Refused("Give the commit you checked (git rev-parse HEAD).");
         }
 
-        if (name == RecordTests && WhyBaseIsMissing(commit, arguments) is { } missing)
+        if (((name == RecordTests ? WhyBaseIsMissing(commit, arguments) : null) ?? WhyPrimaryIsMissing(step, arguments)) is { } missing)
         {
             return ProjectToolOutcome.Refused(missing);
         }
@@ -109,10 +112,14 @@ public sealed class CheckTools
             }
         }
 
-        return new ReviewHalf(card, commit, findings, Strings(arguments["fixed"]), Text(arguments, "comments") ?? string.Empty, _clock());
+        return new ReviewHalf(card, commit, findings, Strings(arguments["fixed"]), Text(arguments, "comments") ?? string.Empty, _clock())
+        {
+            PrimaryCommit = Text(arguments, "primary_commit") ?? string.Empty,
+            FixedSince = FixedSince(arguments),
+        };
     }
 
-    private TestsHalf Tests(string card, string commit, JsonObject arguments)
+    private static List<ScenarioVerdict> Scenarios(JsonObject arguments)
     {
         List<ScenarioVerdict> scenarios = [];
 
@@ -125,13 +132,21 @@ public sealed class CheckTools
             }
         }
 
-        List<BaseFailure> onBase = FailingOnBase(arguments);
+        return scenarios;
+    }
 
-        return new TestsHalf(card, commit, Number(arguments, "run"), Number(arguments, "failed") - onBase.Count,
-            Failures(arguments), scenarios, _clock())
+    private TestsHalf Tests(string card, string commit, JsonObject arguments)
+    {
+        List<BaseFailure> onBase = FailingOnBase(arguments);
+        List<FixedSince> fixedSince = FixedSince(arguments);
+
+        return new TestsHalf(card, commit, Number(arguments, "run"), Number(arguments, "failed") - onBase.Count - fixedSince.Count,
+            Failures(arguments), Scenarios(arguments), _clock())
         {
             BaseCommit = Text(arguments, "base_commit") ?? string.Empty,
             FailingOnBase = onBase,
+            PrimaryCommit = Text(arguments, "primary_commit") ?? string.Empty,
+            FixedSince = fixedSince,
         };
     }
 
@@ -156,9 +171,16 @@ public sealed class CheckTools
             return "Give each test in failing_on_base once, by its full name, with its case when it has cases.";
         }
 
-        if (onBase.Count > failed)
+        List<FixedSince> fixedSince = FixedSince(arguments);
+
+        if (onBase.Any(failure => fixedSince.Any(each => each.What == failure.Test)))
         {
-            return "More tests fail on the base commit than failed: failed counts every failing test, those that fail on the base commit too among them.";
+            return "Give each failing test in failing_on_base or in fixed_since, not in both.";
+        }
+
+        if (onBase.Count + fixedSince.Count > failed)
+        {
+            return "More tests fail on the base commit, or are fixed since, than failed: failed counts every failing test, those among them.";
         }
 
         if (failed == 0 || (onBase.Count == 0 && Text(arguments, "base_not_run") is { Length: > 0 }))
@@ -176,6 +198,37 @@ public sealed class CheckTools
             ? "The base commit is the commit you tested, so it has the step's change. Use the commit before the step's first."
             : null;
     }
+
+    private string? WhyPrimaryIsMissing(CheckStepFacts step, JsonObject arguments)
+    {
+        List<FixedSince> fixedSince = FixedSince(arguments);
+
+        if (fixedSince.Any(each => each.What.Length == 0 || each.Commit.Length == 0) || fixedSince.DistinctBy(each => each.What).Count() < fixedSince.Count)
+        {
+            return "Give each of fixed_since once, with what was found and the commit that fixed it.";
+        }
+
+        if (step.BaseBranch.Length == 0 || Text(arguments, "primary_commit") is { Length: > 0 } || Text(arguments, "base_not_run") is { Length: > 0 })
+        {
+            return null;
+        }
+
+        bool isThePrimarys = fixedSince.Count > 0 || FailingOnBase(arguments).Count > 0;
+
+        return isThePrimarys || (FoundSomething(arguments) && HasLanded?.Invoke(step) == true)
+            ? $"Check each thing found again on origin/{step.BaseBranch} as it now stands first, as your brief says. Give the commit you checked there in "
+              + "primary_commit, and put what is fixed there in fixed_since, with the commit that fixed it, and nowhere else."
+            : null;
+    }
+
+    private static bool FoundSomething(JsonObject arguments) => (arguments["findings"] as JsonArray)?.Count > 0 || Number(arguments, "failed") > 0
+        || Scenarios(arguments).Any(scenario => !scenario.Passed);
+
+    private static List<FixedSince> FixedSince(JsonObject arguments) =>
+    [
+        .. (arguments["fixed_since"] as JsonArray ?? []).OfType<JsonObject>()
+            .Select(each => new FixedSince(Text(each, "what") ?? string.Empty, Text(each, "commit") ?? string.Empty)),
+    ];
 
     private static List<BaseFailure> FailingOnBase(JsonObject arguments) =>
     [

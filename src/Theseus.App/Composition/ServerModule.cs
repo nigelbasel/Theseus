@@ -139,7 +139,10 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         startup.WhenInteractive.Add(() => _ = checks.RemoveEndedScratch(insideTheDataFolder));
         Theseus.Model.Mcp.CheckTools checkTools = new Theseus.Model.Mcp.CheckTools(key => snapshots.Current.Card(key)?.Workstream,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null, shell.CheckRecords.Of,
-            () => DateTimeOffset.UtcNow);
+            () => DateTimeOffset.UtcNow)
+        {
+            HasLanded = step => checks.FinishedOf(step) is { HasLanded: true },
+        };
         checkTools.PassFinished += key =>
         {
             _ = checks.PassFinished(key);

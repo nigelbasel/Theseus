@@ -13,6 +13,9 @@ public sealed class StepCheckEnd
     // How long a builder that was told what to fix is given to start, before it counts as not at work.
     private static readonly TimeSpan TimeToStart = TimeSpan.FromMinutes(5);
 
+    private static readonly string NotRechecked = $"{Environment.NewLine}This was found before the step landed and not checked again since, so see that each "
+        + "still holds on the primary as it now stands before acting on it.";
+
     private readonly ICheckCards _cards;
     private readonly Func<string, StepCheckRecords> _records;
 
@@ -58,7 +61,7 @@ public sealed class StepCheckEnd
         {
             _cards.Tell(step.Builder,
                 $"Review and tests passed on pass {pass.Pass}: {history.Summary}. Finish the step as your brief says: merge, then "
-                + "write your report and call report_back. Theseus adds the checks to your report's summary.", start: true);
+                + "write your report and call report_back. Theseus adds the checks to your report's summary.", start: finished?.ReportedUtc is null);
 
             return;
         }
@@ -150,6 +153,9 @@ public sealed class StepCheckEnd
         }
 
         string? unsettled = Unsettled(history);
+        bool isRechecked = history.Current is { } last && (last.Review?.Findings.Count > 0 || last.Tests is { Passed: false })
+            ? IsRechecked(last.Review, last.Tests)
+            : history.Passes.Count == 0 || IsRechecked(history.Passes[^1].Review, history.Passes[^1].Tests);
 
         if (finished.GoesOn)
         {
@@ -159,11 +165,14 @@ public sealed class StepCheckEnd
         }
         else if (finished.HasLanded && unsettled is not null)
         {
-            TellLead(step, $"A defect for the project: {step.Title} has landed with its review and tests not settled. {unsettled}");
+            TellLead(step, $"A defect for the project: {step.Title} has landed with its review and tests not settled. {unsettled}{(isRechecked ? string.Empty : NotRechecked)}");
         }
 
         records.Close(finished.Why);
     }
+
+    private static bool IsRechecked(ReviewHalf? review, TestsHalf? tests) =>
+        (review is not { Findings.Count: > 0 } || review.PrimaryCommit.Length > 0) && (tests is not { Passed: false } || tests.PrimaryCommit.Length > 0);
 
     // What the pass under way has found so far, else what the last finished one did; null when neither found anything.
     private static string? Unsettled(CheckHistory history)
@@ -188,7 +197,7 @@ public sealed class StepCheckEnd
                 $"A defect for the project, found by the tests of {step.Title}, pass {pass}. These fail on the primary too "
                 + $"(commit {tests.BaseCommit}), so they do not count against the step:",
                 .. found.Select(failure => $"- {failure.Test}: {failure.Error}"),
-            ]));
+            ]) + (tests.PrimaryCommit.Length > 0 ? $"{Environment.NewLine}They still fail there as it now stands (commit {tests.PrimaryCommit})." : string.Empty));
         }
     }
 

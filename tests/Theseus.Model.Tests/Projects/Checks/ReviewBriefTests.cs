@@ -52,5 +52,13 @@ public class ReviewBriefTests
         Assert.That(Tests.Text, Does.Contain("Check no other commit out in this folder").And.Contain("base_not_run").And.Not.Contain("merge-base"));
     }
 
+    [Test]
+    public void BothBriefs_HaveWhatIsFoundInLandedWork_CheckedOnThePrimaryAsItStands()
+    {
+        string tests = (Tests with { CopyOf = @"C:\work\login\app" }).Text;
+
+        Assert.That(new[] { Brief, tests }, Has.All.Contain("git fetch origin nigel/theseus").And.All.Contain("--is-ancestor").And.All.Contain("fixed_since"));
+    }
+
     private static TestsBrief Tests => new("Build the login", "login", @"C:\home\work\login", "nigel/theseus", string.Empty, 1);
 }

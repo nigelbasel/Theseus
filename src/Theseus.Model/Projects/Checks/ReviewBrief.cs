@@ -32,6 +32,7 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         "Also check each diagram in a changed document, and in the step's spec and report, against their text and the code (kind Diagram).",
         "Other kinds: Correctness, Design, Tests, Security, Performance, Other.",
         .. OpenLines(),
+        .. LandedLines(),
         string.Empty,
         "When done, call record_review once, with: the commit you reviewed (git rev-parse HEAD); each finding with its kind and "
         + "a comment that says where and what to change; the ids of earlier findings you saw fixed; and your comments in full. "
@@ -41,6 +42,16 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         string.Empty,
         CodingRules,
     ]);
+
+    private IEnumerable<string> LandedLines() => BaseBranch.Length == 0 ? []
+        :
+        [
+            string.Empty,
+            $"Before you record, run git fetch origin {BaseBranch}. If HEAD is already in it (git merge-base --is-ancestor HEAD origin/{BaseBranch}), the change has "
+            + "landed and may have been put right since. Then check each finding against the file as it now stands there "
+            + $"(git show origin/{BaseBranch}:<path>), and give that branch's commit in primary_commit. Raise only what still holds there; put what does not "
+            + "in fixed_since, with the commit that fixed it (git log), and the id of an earlier finding in fixed too.",
+        ];
 
     private IEnumerable<string> OpenLines()
     {

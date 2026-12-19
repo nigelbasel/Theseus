@@ -115,6 +115,51 @@ public class StepCheckEndTests
     }
 
     [Test]
+    public void WhatIsFixedSince_IsNotToldToTheLead_ButWhatStillHoldsIs()
+    {
+        StepCheckRecords records = new(_folder);
+        records.Begin();
+        records.Review(Review([Finding("1.1", FindingKind.Correctness, "A resuming card is not asked.")]) with
+        {
+            PrimaryCommit = "4f327093",
+            FixedSince = [new FixedSince("NextTurnTells shortens an expiry.", "a9d3c6eb")],
+        });
+        records.Tests(TestRun() with
+        {
+            PrimaryCommit = "4f327093",
+            FixedSince = [new FixedSince("CorruptThenSaveTests.TheLockResourceTable_IsNotSavedOver", "a9d3c6eb")],
+        });
+
+        new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).Run(Step, new FinishedStep("its work has landed in nigel/theseus", true));
+
+        string told = string.Join(Environment.NewLine, _cards.ToldLead.Select(each => each.Text));
+        Assert.Multiple(() =>
+        {
+            Assert.That(told, Does.Contain("A resuming card is not asked."));
+            Assert.That(told, Does.Not.Contain("NextTurnTells").And.Not.Contain("CorruptThenSaveTests").And.Not.Contain("not checked again since"));
+        });
+    }
+
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void ACleanPass_DoesNotStartACardThatHasReported(bool hasReported, bool isStarted)
+    {
+        FinishedStep landed = new("its work has landed in nigel/theseus", true) { ReportedUtc = hasReported ? DateTimeOffset.UnixEpoch : null };
+
+        Finish([], TestRun(), landed);
+
+        Assert.That(_cards.Told.Single().Start, Is.EqualTo(isStarted));
+    }
+
+    [Test]
+    public void WhatWasFoundBeforeItLanded_IsToldToTheLead_AsNotCheckedAgain()
+    {
+        Finish([Finding("1.1")], TestRun(), new FinishedStep("its work has landed in nigel/theseus", true));
+
+        Assert.That(_cards.ToldLead.Single().Text, Does.Contain("not checked again since"));
+    }
+
+    [Test]
     public void ACleanPass_OnceTheWorkHasLanded_SettlesAsAnyOther()
     {
         CheckHistory history = Finish([], TestRun(), Landed);

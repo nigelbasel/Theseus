@@ -745,6 +745,22 @@ public sealed partial class McpHandler
                         ["items"] = new JsonObject { ["type"] = "string" },
                         ["description"] = "The ids of earlier findings you saw fixed, such as 1.2.",
                     },
+                    ["primary_commit"] = Property("The commit of the project's primary branch, as it now stands, on which you checked again what you found. Your brief says when it is needed."),
+                    ["fixed_since"] = new JsonObject
+                    {
+                        ["type"] = "array",
+                        ["description"] = "What you found that the primary, as it now stands, no longer has. It is recorded, and nobody is asked to fix it. Leave it out of findings.",
+                        ["items"] = new JsonObject
+                        {
+                            ["type"] = "object",
+                            ["properties"] = new JsonObject
+                            {
+                                ["what"] = Property("Where, and what was found."),
+                                ["commit"] = Property("The commit that fixed it."),
+                            },
+                            ["required"] = new JsonArray("what", "commit"),
+                        },
+                    },
                     ["comments"] = Property("Your review in full, for the step's card."),
                 },
                 "commit", "findings", "comments"),
@@ -770,6 +786,22 @@ public sealed partial class McpHandler
                                 ["error"] = Property("Its error there, in one line."),
                             },
                             ["required"] = new JsonArray("test", "error"),
+                        },
+                    },
+                    ["primary_commit"] = Property("The commit of the project's primary branch, as it now stands, on which you checked again what you found. Your brief says when it is needed."),
+                    ["fixed_since"] = new JsonObject
+                    {
+                        ["type"] = "array",
+                        ["description"] = "Each failing test that passes on the primary as it now stands, though it fails on the commit you tested. It is recorded, and nobody is asked to fix it. Count it in failed, and leave it out of failures and failing_on_base.",
+                        ["items"] = new JsonObject
+                        {
+                            ["type"] = "object",
+                            ["properties"] = new JsonObject
+                            {
+                                ["what"] = Property("The test's full name, with its case when it has cases."),
+                                ["commit"] = Property("The commit that fixed it."),
+                            },
+                            ["required"] = new JsonArray("what", "commit"),
                         },
                     },
                     ["base_not_run"] = Property("Why the failing tests could not be run on the base commit; only when they could not."),
