@@ -110,9 +110,6 @@ public sealed record ProjectCommands(
     /// <summary>The owner's ways out of review and tests that did not settle.</summary>
     public StuckChecks? StuckChecks { get; init; }
 
-    /// <summary>What would still hold a card's review and tests once the pause they put on it ends, or null.</summary>
-    public Func<string, string?>? ChecksHoldOnceLifted { get; init; }
-
     /// <summary>
     /// Opens another project at a place in it, for a link in a question to a card of the asking card's project when another
     /// project is open.
@@ -210,7 +207,7 @@ public sealed record ProjectCommands(
 
     void IProjectCommands.StopStuckCard(string card) => StuckChecks?.Stop(card);
 
-    string? IProjectCommands.ChecksHoldOnceLifted(string card) => ChecksHoldOnceLifted?.Invoke(card);
+    string? IProjectCommands.ChecksHoldOnceLifted(string card) => StuckChecks?.HoldOf(card);
 
     string? IProjectCommands.ChecksHold(string card) => StalledChecks?.HoldOf(card);
 

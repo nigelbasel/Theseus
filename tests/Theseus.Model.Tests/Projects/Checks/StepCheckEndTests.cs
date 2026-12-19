@@ -352,8 +352,9 @@ public class StepCheckEndTests
             Finish([Finding($"{pass}.1", text: "Name the class for what it does.")]);
         }
 
-        Assert.That(_cards.Paused.Single(), Is.EqualTo(("builder", "Review and tests did not converge after 5 passes: Name the class for what it does.")));
+        Assert.That(_cards.Paused.Single(), Is.EqualTo(("builder", "Review and tests did not settle after 5 passes: Name the class for what it does.")));
         Assert.That(_cards.Told[^1].Start, Is.False);
+        Assert.That(_cards.Told[^1].Text, Does.Contain("When you next run").And.Contain("now_at(\"review\", ...) for pass 6"), "however its pause ends, it knows what to do");
     }
 
     [Test]

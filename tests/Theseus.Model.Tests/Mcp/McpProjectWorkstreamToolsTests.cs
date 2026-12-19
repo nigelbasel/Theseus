@@ -409,6 +409,16 @@ public class McpProjectWorkstreamToolsTests
     }
 
     [Test]
+    public void APauseByReviewAndTests_MayBeCleared_ButNotTakenOver()
+    {
+        _cards[1] = Card("sibling", Project) with { Workstream = Card("sibling", Project).Workstream.WithHold(new CardHold(ChecksHold.Pauser, "It did not settle.", null)) };
+
+        Assert.That(Text(Call("pause_workstream", new JsonObject { ["card"] = "sibling" }, "lead-session")),
+            Is.EqualTo("Sibling is paused by its review and tests, and the user is asked what to do."));
+        Assert.That(IsError(Call("resume_workstream", new JsonObject { ["card"] = "sibling" }, "lead-session")), Is.False);
+    }
+
+    [Test]
     public void AnotherSessionsPause_MayBeClearedOrTakenOver_ButNotTheUsers()
     {
         Workstream paused = Card("sibling", Project).Workstream.WithHold(new CardHold("someone", null, null));

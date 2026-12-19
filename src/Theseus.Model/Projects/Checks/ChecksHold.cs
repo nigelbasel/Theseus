@@ -18,6 +18,9 @@ public sealed record ChecksHold(string CardKey)
     /// <summary>The building card as the board holds it, or null when it is not on the board.</summary>
     public Workstream? Card { get; init; }
 
+    /// <summary>Who a card is paused by when its review and tests did not settle.</summary>
+    public const string Pauser = "review and tests";
+
     /// <summary>The title of the card that paused it, when another did.</summary>
     public string? PausedByTitle { get; init; }
 
@@ -59,14 +62,14 @@ public sealed record ChecksHold(string CardKey)
     /// project stopped. While it stands, a pass with nothing running waits on him and is not stalled. Null otherwise.
     /// </summary>
     public string? OwnerHold => Card is not { } card ? null
-        : CardHold(card) ?? (ProjectStopped ? $"{ProjectTitle ?? card.Project} is stopped: let the project run, then Start again." : null);
+        : CardHold(card) ?? (ProjectStopped ? $"{ProjectTitle ?? card.Project} is stopped: let the project run, then try again." : null);
 
     private string? CardHold(Workstream card) =>
-        card.IsArchived ? $"{card.Title} is archived: restore it, then Start again."
-        : card.IsBlocked ? $"{card.Title} is marked blocked: unblock it, then Start again."
+        card.IsArchived ? $"{card.Title} is archived: restore it, then try again."
+        : card.IsBlocked ? $"{card.Title} is marked blocked: unblock it, then try again."
         : card.PausedBy is { } by
-            ? $"{card.Title} was paused by {PausedByTitle ?? by}{(card.PauseReason is { } why ? $" ({why})" : string.Empty)}: resume it, then Start again."
-        : card.IsPaused ? $"{card.Title} is paused: resume it, then Start again."
-        : StoppedByOwner ? $"{card.Title} is stopped: let it run by starting it, then Start again."
+            ? $"{card.Title} was paused by {PausedByTitle ?? by}{(card.PauseReason is { } why ? $" ({why})" : string.Empty)}: resume it, then try again."
+        : card.IsPaused ? $"{card.Title} is paused: resume it, then try again."
+        : StoppedByOwner ? $"{card.Title} is stopped: let it run by starting it, then try again."
         : null;
 }

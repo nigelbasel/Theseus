@@ -47,8 +47,8 @@ public sealed class StepCheckRecords
     }
 
     /// <summary>
-    /// The owner lets a step that gave up go on: it no longer counts as given up, and the next pass starts when its building
-    /// card asks for it, on its fixed commit. Nothing changes while a pass is under way.
+    /// The owner lets a step that gave up go on: it no longer counts as given up until a later pass does not
+    /// settle either. Nothing changes while a pass is under way.
     /// </summary>
     public void LetRunOn()
     {

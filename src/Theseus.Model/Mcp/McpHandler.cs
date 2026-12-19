@@ -1080,6 +1080,8 @@ public sealed partial class McpHandler
                     : inProject
                         ? $"{card.Title} is paused by {TitleOf(board, by)}: resume it instead."
                         : $"{card.Title} is paused by {TitleOf(board, by)}.",
+            WorkstreamCall.Pause when card.Workstream.PausedBy == ChecksHold.Pauser
+                => $"{card.Title} is paused by its review and tests, and the user is asked what to do.",
             // In a project any session's pause may be taken over or cleared (item 9); elsewhere only the caller's own.
             WorkstreamCall.Pause when !inProject && card.Workstream.PausedBy is { } by && !string.Equals(by, session.WorkstreamKey, StringComparison.OrdinalIgnoreCase)
                 => $"{card.Title} is paused by {TitleOf(board, by)}.",

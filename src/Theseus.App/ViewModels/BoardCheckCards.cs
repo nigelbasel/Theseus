@@ -8,12 +8,12 @@ namespace Theseus.App.ViewModels;
 /// <summary>
 /// A coding step's Review and Tests cards on the board: each made once, beneath its step, in the step's worktree, its plan
 /// written whole with the brief of each pass, since the plan store ignores a plan with no prompt and the card would vanish
-/// from the board; and the building card, told what a pass found and paused when the loop does not converge.
+/// from the board; and the building card, told what a pass found and paused when the loop does not settle.
 /// </summary>
 public sealed class BoardCheckCards : ICheckCards
 {
     /// <summary>Who a step paused by its review and tests is paused by, as its card shows it.</summary>
-    public const string Pauser = "review and tests";
+    public const string Pauser = ChecksHold.Pauser;
 
     private readonly BoardViewModel _board;
     private readonly ISessionPlanFiles _plans;

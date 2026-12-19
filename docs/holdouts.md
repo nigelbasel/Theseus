@@ -112,9 +112,11 @@ what was last found and whether anything has been committed since. Choose one:
 - **Run review and tests again** starts another pass now, on the work as it is committed.
 - **Accept as it stands…** asks for your reason, closes the step's review and tests, and tells it to merge and report.
 - **Send back with a note…** gives the step your note and starts it again.
-- **Stop the card** leaves it stopped until you start it.
+- **Stop the card** leaves it paused by you until you let it go on. A session that wants it started asks you.
 
-Resuming the card any other way also answers the question.
+If something else holds the step, because you marked it blocked for example, the first three are off and say why. Resuming
+the card any other way also answers the question: when it next runs, it fixes what was last found and asks for another
+pass.
 
 The step's box and its card on the projects kanban show the same line, and the **Checks** section of its Properties
 lists every pass: the commit checked, each finding with its kind and whether it was fixed, the tests run and failed,

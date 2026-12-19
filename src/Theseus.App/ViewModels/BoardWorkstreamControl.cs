@@ -210,6 +210,8 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
             WorkstreamCall.Start or WorkstreamCall.Resume or WorkstreamCall.Pause when workstream is { IsPaused: true, PausedBy: null }
                 => $"{card.Title} is paused by the user.",
             WorkstreamCall.Start when workstream.PausedBy is { } by => $"{card.Title} is paused by {TitleOf(by)}.",
+            WorkstreamCall.Pause when workstream.PausedBy == BoardCheckCards.Pauser
+                => $"{card.Title} is paused by its review and tests, and the user is asked what to do.",
             WorkstreamCall.Pause when !inProject && workstream.PausedBy is { } by && !Same(by, caller) => $"{card.Title} is paused by {TitleOf(by)}.",
             WorkstreamCall.Resume when inProject && workstream.PausedBy is null => $"{card.Title} is not paused.",
             WorkstreamCall.Resume when !inProject && !Same(workstream.PausedBy, caller) => $"{card.Title} is not paused by you.",

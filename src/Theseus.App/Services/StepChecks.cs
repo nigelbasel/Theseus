@@ -148,15 +148,11 @@ public sealed class StepChecks
         }
 
         FinishedStep? finished = FinishedOf?.Invoke(step);
+        LookForCommits(step.Builder, step);
 
         if (await Told(step, finished) is not { } history)
         {
             return;
-        }
-
-        if (LookForCommits(step.Builder, step))
-        {
-            await ReadBoardAgain();
         }
 
         _log.Did(step.Builder, $"pass {history.Passes.Count} is in: {history.Summary}");

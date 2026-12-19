@@ -242,14 +242,14 @@ public class StepChecksTests
         checks.CommitsSinceOf = (_, commit) => commit == "abc" ? commits : null;
 
         checks.PassFinished("builder").Wait();
-        Assert.That((checks.CommitsSinceLastPass("builder"), _refreshes), Is.EqualTo(((int?)0, 1)));
+        Assert.That((checks.CommitsSinceLastPass("builder"), _refreshes), Is.EqualTo(((int?)0, 0)), "the pause it counts for reads the board itself");
 
         checks.CloseIfFinished("builder").Wait();
-        Assert.That(_refreshes, Is.EqualTo(1));
+        Assert.That(_refreshes, Is.Zero);
 
         commits = 2;
         checks.CloseIfFinished("builder").Wait();
-        Assert.That((checks.CommitsSinceLastPass("builder"), _refreshes), Is.EqualTo(((int?)2, 2)));
+        Assert.That((checks.CommitsSinceLastPass("builder"), _refreshes), Is.EqualTo(((int?)2, 1)));
     }
 
     private void FinishAPass()
@@ -338,12 +338,12 @@ public class StepChecksTests
     {
         WindowOnlyCards cards = new WindowOnlyCards(_window);
 
-        Checks(cards, hold: "Bug fixing is stopped: let it run by starting it, then Start again.").Asked("builder", onlyIfNeverChecked: false).Wait();
+        Checks(cards, hold: "Bug fixing is stopped: let it run by starting it, then try again.").Asked("builder", onlyIfNeverChecked: false).Wait();
 
         Assert.Multiple(() =>
         {
             Assert.That(cards.Calls, Is.Zero);
-            Assert.That(_log.Said, Is.EqualTo(new[] { "not started: Bug fixing is stopped: let it run by starting it, then Start again." }));
+            Assert.That(_log.Said, Is.EqualTo(new[] { "not started: Bug fixing is stopped: let it run by starting it, then try again." }));
         });
     }
 

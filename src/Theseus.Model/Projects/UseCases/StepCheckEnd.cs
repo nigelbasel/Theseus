@@ -81,8 +81,9 @@ public sealed class StepCheckEnd
 
         if (history.HasGivenUp)
         {
-            string reason = $"Review and tests did not converge after {pass.Pass} passes: {history.Sticking}";
-            _cards.Tell(step.Builder, $"{found} {reason}. The user has been asked; wait for them.", start: false);
+            string reason = $"Review and tests did not settle after {pass.Pass} passes: {history.Sticking}";
+            _cards.Tell(step.Builder, $"{found} {reason}. You are paused, and the owner is asked what to do. When you next run, do what he says; if he "
+                + $"says nothing, fix each, commit, then call now_at(\"review\", ...) for pass {pass.Pass + 1}.", start: false);
             _cards.Pause(step.Builder, reason);
 
             return;

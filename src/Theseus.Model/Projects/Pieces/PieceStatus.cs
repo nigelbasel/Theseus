@@ -310,6 +310,8 @@ public sealed record PieceStatus(StageNodeState State, string Text)
                 : !piece.Checks.HasAny ? "Review and tests start once it is ready; no action needed."
                 : isWorking ? $"{piece.Workstream} is fixing what was found; Theseus starts the next pass when it is ready."
                 : piece.IsCurrentPiece && piece.Card?.ChecksHeld is not null ? "Nobody, until you let it go on."
+                : piece is { IsCurrentPiece: true, Card: { HasSession: false, IsStarting: false, IsHeadless: false, CanStart: true }, Checks: { IsUnderway: false, IsUntold: false } }
+                    ? $"{piece.Workstream}, once you start it: it fixes what was found and asks for the next pass."
                 : "Theseus starts the next pass itself; no action needed.",
         };
     }

@@ -3,7 +3,7 @@ using Theseus.Model.Worktrees;
 
 namespace Theseus.App.Services;
 
-/// <summary>How many commits a step's worktree has had since a commit that was checked. Runs git, so it is used off the window's thread.</summary>
+/// <summary>How many commits of its own a step's worktree has had since one that was checked, merges and what they bring left out. Runs git, so it is used off the window's thread.</summary>
 /// <param name="git">Git.</param>
 /// <param name="codeOf">A building card's own git worktree, by key, or null when it has none.</param>
 public sealed class CommitsSinceCheck(IGit git, Func<string, string?> codeOf)
@@ -17,7 +17,7 @@ public sealed class CommitsSinceCheck(IGit git, Func<string, string?> codeOf)
             return null;
         }
 
-        GitResult counted = git.Run(folder, "rev-list", "--count", $"{commit}..HEAD");
+        GitResult counted = git.Run(folder, "rev-list", "--count", "--first-parent", "--no-merges", $"{commit}..HEAD");
 
         return counted.Succeeded && int.TryParse(counted.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int count) ? count : null;
     }

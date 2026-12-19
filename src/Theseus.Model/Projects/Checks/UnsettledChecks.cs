@@ -14,7 +14,7 @@ public sealed record UnsettledChecks(CheckHistory Checks, int? CommitsSince)
 
     private string Since => CommitsSince switch
     {
-        null => "Theseus cannot tell whether it has been fixed since: run review and tests again to find out, or send it back with a note.",
+        null => "Theseus does not know yet whether it has been fixed since: run review and tests again to find out, or send it back with a note.",
         0 => "It has not been fixed since, as nothing has been committed: send it back with a note, or accept it as it stands.",
         1 => "1 commit has been made since, and no pass has checked it: run review and tests again to see whether it is fixed.",
         { } count => $"{count.ToString("N0", CultureInfo.InvariantCulture)} commits have been made since, and no pass has checked them: "

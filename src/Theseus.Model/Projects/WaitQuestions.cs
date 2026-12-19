@@ -72,7 +72,7 @@ public static class WaitQuestions
                 new("Run review and tests again", "Its pause ends and another pass starts now, on the work as it is committed.", WaitAnswerAction.RunChecksAgain),
                 new("Accept as it stands…", "You give a reason. Its review and tests close, and it goes on to merge and report.", WaitAnswerAction.AcceptAsItStands),
                 new("Send back with a note…", "You say what to do. Its pause ends and it starts on your note.", WaitAnswerAction.SendBack),
-                new("Stop the card", "It stays stopped until you start it, and this question goes.", WaitAnswerAction.StopCard),
+                new("Stop the card", "It stays paused by you until you let it go on; a session that wants it started asks you.", WaitAnswerAction.StopCard),
             ]),
             WaitKind.ChecksStalled => new WaitQuestion($"Review and tests of {work} could not start. Start them again?", why,
             [

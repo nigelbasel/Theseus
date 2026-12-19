@@ -13,7 +13,7 @@ public class CommitsSinceCheckTests
         CountingGit git = new CountingGit(new GitResult(0, "3\n", string.Empty));
 
         Assert.That(new CommitsSinceCheck(git, _ => @"C:\work\step").Of("step", "abc1234"), Is.EqualTo(3));
-        Assert.That(git.Ran.Single(), Is.EqualTo(@"C:\work\step: rev-list --count abc1234..HEAD"));
+        Assert.That(git.Ran.Single(), Is.EqualTo(@"C:\work\step: rev-list --count --first-parent --no-merges abc1234..HEAD"));
     }
 
     [Test]

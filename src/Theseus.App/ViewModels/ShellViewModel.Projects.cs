@@ -1641,7 +1641,7 @@ public sealed partial class ShellViewModel
                 ClearVerifiers = ClearUpVerifiers,
                 ResetBreaker = key => ResetBreakers([key]),
                 ResetBreakerAndStart = ResetBreakerAndStart,
-                StalledChecks = StalledChecks, StuckChecks = StuckChecks, ChecksHoldOnceLifted = CheckHolds.OnceLifted,
+                StalledChecks = StalledChecks, StuckChecks = StuckChecks,
                 OpenCard = new CardJump(this).To,
                 OpenOptions = () => Settings.OpenCommand.Execute(null),
                 UndoClearVerifiers = UndoClearUp,

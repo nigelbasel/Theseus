@@ -131,9 +131,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         shell.StalledChecks = new StalledChecks(key => _ = checks.Asked(key, onlyIfNeverChecked: false), shell.ChecksHoldOf,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null, shell.CheckRecords,
             shell.Board.Card, shell, shell.Refresh);
-        shell.StuckChecks = new StuckChecks(key => shell.Board.Card(key) is { } card ? shell.CheckStepOf(card.Workstream) : null, shell.CheckRecords,
-            shell.CheckCards.LiftPause, key => _ = checks.Asked(key, onlyIfNeverChecked: false), shell.Deliver, shell.StopUntilStarted, shell,
-            shell.Say);
+        shell.StuckChecks = shell.StuckChecksAsking(key => _ = checks.Asked(key, onlyIfNeverChecked: false));
         Theseus.Infrastructure.Platform.Git.ScratchWorktree insideTheDataFolder = new Theseus.Infrastructure.Platform.Git.ScratchWorktree(git,
             new Theseus.Model.Launching.ScratchFolders(Path.Combine(startup.DataDirectory, "scratch")));
         startup.WhenInteractive.Add(() => _ = checks.RemoveEndedScratch(insideTheDataFolder));
