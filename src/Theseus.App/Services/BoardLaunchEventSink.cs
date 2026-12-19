@@ -64,6 +64,9 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
     /// </summary>
     public Action<string, string, bool>? StartLost { get; set; }
 
+    /// <summary>Told the ids, before and after, of a session that was opened again under another.</summary>
+    public Action<string, string>? SessionReplaced { get; set; }
+
     /// <inheritdoc />
     public void TicketLapsed(string ticket, string workstreamKey)
     {
@@ -81,7 +84,11 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
 
     /// <inheritdoc />
     public void Reminted(string ticket, RemintedPayload payload) =>
-        Post(ticket, card => _board.RememberSession(card.Key, payload.NewSessionId));
+        Post(ticket, card =>
+        {
+            _board.RememberSession(card.Key, payload.NewSessionId);
+            SessionReplaced?.Invoke(payload.PreviousSessionId, payload.NewSessionId);
+        });
 
     /// <inheritdoc />
     public void Exited(string ticket, ExitedPayload payload)

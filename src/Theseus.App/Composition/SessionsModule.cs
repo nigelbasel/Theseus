@@ -69,6 +69,7 @@ public sealed class SessionsModule(StartupState startup)
         LaunchCoordinator launcher = services.GetRequiredService<LaunchCoordinator>();
 
         sink.StartLost = shell.StartLost;
+        sink.SessionReplaced = shell.SessionReplaced;
         shell.RunsChecksItself = true;
         shell.AskChecklist = model =>
             new ChecklistWindow(model) { Owner = startup.ActiveWindow }

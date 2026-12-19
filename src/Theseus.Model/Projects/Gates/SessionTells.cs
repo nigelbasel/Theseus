@@ -42,6 +42,20 @@ public sealed class SessionTells
     public bool Queue(string cardKey, string cardTitle, string? sessionId, string text, DateTimeOffset now) =>
         new NextTurnTells(_waiting).Queue(cardKey, cardTitle, sessionId, text, now, now + AcceptedTell.Waits);
 
+    /// <summary>Has what waits for a session wait for the one that took its place, for as long as it had left.</summary>
+    public void Follow(string? from, string to, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(from) || string.Equals(from, to, StringComparison.OrdinalIgnoreCase) || _waiting.Waiting(from) is not { } waiting)
+        {
+            return;
+        }
+
+        if (TakeForStart(from, now) is { } text)
+        {
+            new NextTurnTells(_waiting).Queue(waiting.WorkstreamKey, waiting.WorkstreamTitle, to, text, now, waiting.ExpiresUtc);
+        }
+    }
+
     /// <summary>What waits for a session, taken for the start that resumes it, so its opening is told instead; null when none.</summary>
     public string? TakeForStart(string? sessionId, DateTimeOffset now)
     {

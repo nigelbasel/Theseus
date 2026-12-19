@@ -267,6 +267,9 @@ public sealed partial class ShellViewModel
         }
     }
 
+    /// <summary>A session that died as it resumed was opened again under another id.</summary>
+    public void SessionReplaced(string previous, string next) => CarriedAnswers.Replaced(previous, next);
+
     /// <summary>
     /// Asks the owner whether to allow a start request, given its title and question: true allows, false refuses, null
     /// leaves it waiting. Set by the App.
@@ -1292,7 +1295,7 @@ public sealed partial class ShellViewModel
 
             // What its last session was still to be told is given with this start instead: neither lost nor told twice.
             string? previousSession = workstream.LastSessionId;
-            string? tookTell = Tells.TakeForStart(workstream.LastSessionId, _clock.UtcNow);
+            string? tookTell = CardStarts.IsStarting(workstream.Key) ? null : Tells.TakeForStart(workstream.LastSessionId, _clock.UtcNow);
 
             if (tookTell is { } waitingTell)
             {

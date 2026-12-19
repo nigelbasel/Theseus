@@ -268,7 +268,8 @@ classDiagram
     class CarriedAnswers {
         +Launched(start, session)
         +Refused(start)
-        +Lost(card)
+        +Lost(card, isCertain)
+        +Forget(card)
     }
     class StartRefusals {
         +AskedBy(workstream, session's card)
@@ -1192,8 +1193,8 @@ sequenceDiagram
         From->>Shell: StartLost(card, why, certain)
     end
     Shell->>Lost: Say(card, why, certain)
+    Lost->>Lost: what the start took to tell the session waits again, if it was not read (CarriedAnswers)
     opt certain, or its session was never seen to open
-        Lost->>Lost: what the start took to tell the session waits again (CarriedAnswers)
         Lost->>Lost: status bar, card History (DidNotStart)
         Lost->>Ref: Refused(card, why)
         Ref->>Ref: the card's face and Waiting for you
@@ -1209,8 +1210,11 @@ launch, since its worktrees are made after the call is answered. A tab closed af
 session or only a question asked before one, such as folder trust, so it counts only when no session was seen to open.
 
 What the start took from the board to tell its session, such as the user's answer to a question, waits again for the
-card's next start (`CarriedAnswers`), unless the session was seen to open and the failure came more than two minutes
-after the start: it has then been read. One that ends as it opens may be told twice, which is better than never.
+card's next start (`CarriedAnswers`) when the start is known to have failed, when its session was never seen to open, or
+when the session ended within two minutes of its launch. One that ends as it opens may be told twice, which is better than
+never. When the launcher opens a session that died as it resumed again under a new id, what waits for it follows
+(`SessionReplaced`). What comes for a card that is still opening is not taken by a second start of it, and follows it to
+the session it opens.
 
 Who asked, and what the start carried, are kept in memory: when Theseus closes between a start and its failure, nobody is
 told, the answer does not wait again, and the card shows an ordinary ended run.

@@ -94,7 +94,7 @@ public sealed partial class ShellViewModel
             {
                 StartMany([card.Workstream], trigger: "AnswerOnTheBoard");
 
-                return Tells.Waiting.Waiting(sessionId) is null ? null : _launcher.LastRefusal ?? "it did not start";
+                return Tells.Waiting.Waiting(sessionId) is null ? null : CardStarts.IsStarting(card.Key) ? "it is already starting" : _launcher.LastRefusal ?? "it did not start";
             });
 
         TheseusLog.Information("Answered {Workstream}'s question on the board: {Route}", card.Key, outcome.Route);

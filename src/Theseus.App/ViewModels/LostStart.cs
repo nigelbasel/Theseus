@@ -12,9 +12,9 @@ namespace Theseus.App.ViewModels;
 /// <param name="events">The cards' History.</param>
 /// <param name="warn">The status bar.</param>
 /// <param name="isUnregistered">Whether a session launched from here has never been seen to open, by its id.</param>
-/// <param name="putBack">Has what the start took to tell its session wait again, by the card's key.</param>
+/// <param name="putBack">Has what the start took to tell its session wait again if it was not read, by the card's key and whether the start is known to have failed.</param>
 public sealed class LostStart(BoardViewModel board, StartRefusals refusals, CardEventLog events, Action<string> warn, Func<string, bool> isUnregistered,
-    Action<string> putBack)
+    Action<string, bool> putBack)
 {
     /// <summary>Says it of one card, and why.</summary>
     /// <param name="key">The card.</param>
@@ -23,6 +23,7 @@ public sealed class LostStart(BoardViewModel board, StartRefusals refusals, Card
     /// <param name="now">The time now.</param>
     public void Say(string key, string why, bool isCertain, DateTimeOffset now)
     {
+        putBack(key, isCertain);
         WorkstreamCardViewModel? card = board.Card(key);
 
         if (!isCertain && (card?.Workstream.LastSessionId is not { } session || !isUnregistered(session)))
@@ -30,7 +31,6 @@ public sealed class LostStart(BoardViewModel board, StartRefusals refusals, Card
             return;
         }
 
-        putBack(key);
         string reason = why.TrimEnd('.');
         warn($"{card?.Title ?? key} did not start: {reason}.");
         events.Append(new CardEvent(now, key, $"Did not start: {reason}") { Kind = CardEventKind.DidNotStart });

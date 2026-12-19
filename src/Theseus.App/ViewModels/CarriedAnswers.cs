@@ -10,48 +10,67 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 /// <param name="tells">Where it waits.</param>
 /// <param name="questions">The questions, whose wait clears when a start takes the answer.</param>
-/// <param name="isUnregistered">Whether a session launched from here has never been seen to open, by its id.</param>
+/// <param name="sessionOf">The session a card last opened, by the card's key.</param>
+/// <param name="unregistered">The sessions launched from here that have never been seen to open, with when they were launched.</param>
 /// <param name="clock">The time now.</param>
-public sealed class CarriedAnswers(SessionTells tells, IOwnerQuestionBook questions, Func<string, bool> isUnregistered, Func<DateTimeOffset> clock)
+public sealed class CarriedAnswers(SessionTells tells, IOwnerQuestionBook questions, Func<string, string?> sessionOf, Dictionary<string, DateTimeOffset> unregistered,
+    Func<DateTimeOffset> clock)
 {
-    private readonly Dictionary<string, (CardStart Start, string Session, DateTimeOffset At)> _carried = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (CardStart Start, DateTimeOffset At)> _carried = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>A start was refused before it launched.</summary>
     public void Refused(CardStart start)
     {
         ArgumentNullException.ThrowIfNull(start);
-        WaitAgain(start, start.PreviousSession);
+        WaitAgain(start);
     }
 
-    /// <summary>A start launched, in this session.</summary>
+    /// <summary>A start launched, in this session; what came for the last one meanwhile waits for it.</summary>
     public void Launched(CardStart start, string session)
     {
         ArgumentNullException.ThrowIfNull(start);
-        _carried.Remove(start.Workstream.Key);
+        Forget(start.Workstream.Key);
+        tells.Follow(start.PreviousSession, session, clock());
 
         if (start.TookTell is not null)
         {
-            _carried[start.Workstream.Key] = (start, session, clock());
+            _carried[start.Workstream.Key] = (start, clock());
             questions.ClearAnswered(start.PreviousSession);
         }
     }
 
-    /// <summary>A card's start came to nothing after it launched.</summary>
-    public void Lost(string key)
+    /// <summary>A card started by another way than a <see cref="CardStart"/>: its last start is over, and what that took was read.</summary>
+    public void Forget(string key) => _carried.Remove(key);
+
+    /// <summary>A session that died as it resumed was opened again under another id, which takes what waits for it.</summary>
+    public void Replaced(string previous, string next)
+    {
+        if (unregistered.Remove(previous, out DateTimeOffset launched))
+        {
+            unregistered[next] = launched;
+        }
+
+        tells.Follow(previous, next, clock());
+    }
+
+    /// <summary>A card's session ended, or never opened.</summary>
+    /// <param name="key">The card.</param>
+    /// <param name="isCertain">Whether its start is known to have failed.</param>
+    public void Lost(string key, bool isCertain)
     {
         // A session that ends as it opens may have read it: told twice is better than never.
-        if (_carried.Remove(key, out (CardStart Start, string Session, DateTimeOffset At) carried)
-            && (isUnregistered(carried.Session) || clock() - carried.At <= RunRecord.StartLimit))
+        if (_carried.Remove(key, out (CardStart Start, DateTimeOffset At) carried)
+            && (isCertain || clock() - carried.At <= RunRecord.StartLimit || (sessionOf(key) is { } session && unregistered.ContainsKey(session))))
         {
-            WaitAgain(carried.Start, carried.Session);
+            WaitAgain(carried.Start);
         }
     }
 
-    private void WaitAgain(CardStart start, string? session)
+    private void WaitAgain(CardStart start)
     {
         if (start.TookTell is { } tell)
         {
-            tells.Queue(start.Workstream.Key, start.Workstream.Title, session, tell, clock());
+            tells.Queue(start.Workstream.Key, start.Workstream.Title, sessionOf(start.Workstream.Key) ?? start.PreviousSession, tell, clock());
         }
     }
 }

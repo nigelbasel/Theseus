@@ -37,6 +37,7 @@ public sealed class LostStartTests
         _sink = new BoardLaunchEventSink(Shell.Board, Dispatcher.CurrentDispatcher, new RunLog(Path.Combine(_fixture.Folders.Data, "ended.jsonl")))
         {
             StartLost = Shell.StartLost,
+            SessionReplaced = Shell.SessionReplaced,
             InFlight = _fixture.Launcher.InFlight,
         };
     }
@@ -306,24 +307,118 @@ public sealed class LostStartTests
     }
 
     [Test]
-    public void AnAnswerASessionHasRead_DoesNotWaitAgain_WhenItsCardIsLaterSaidNotToStart()
+    public void AnAnswerASessionHasRead_DoesNotWaitAgain_WhenItsTabCloses()
     {
         StartsWithAnAnswer();
         Opens();
         _fixture.Clock.UtcNow += TimeSpan.FromHours(1);
+
+        Closes(Launched());
+
+        Assert.That(Waiting(), Is.Null);
+    }
+
+    [Test]
+    public void AnAnswerASessionHasRead_DoesNotWaitAgain_WhenALaterRunOfItsCardFails()
+    {
+        StartsWithAnAnswer();
+        Opens();
+        _fixture.Launcher.InFlight.Ended(Launched());
+        _fixture.Clock.UtcNow += TimeSpan.FromDays(2);
+        Shell.Refresh();
+        RunRequestOutcome requested = Shell.Request(new RunRequest(Card, RunReason.Owner, "the test"));
+        Assert.That(requested, Is.Not.InstanceOf<RunRefused>(), () => requested.ToString());
 
         Shell.StartLost(Card, "its budget is spent");
 
         Assert.That(Waiting(), Is.Null);
     }
 
+    [Test]
+    public void AnAnswerTakenByASessionKilledSecondsAfterItOpened_WaitsAgain()
+    {
+        StartsWithAnAnswer();
+        Opens();
+
+        Closes(Launched());
+
+        Assert.That(Waiting(), Is.EqualTo(Answer));
+    }
+
+    [Test]
+    public void WhatCameWhileASessionWasDying_WaitsForTheOneOpenedInItsPlace()
+    {
+        Shell.Board.RememberSession(Card, Session);
+        Shell.StartCardCommand.Execute(OnBoard);
+        LeaveAnAnswer();
+
+        _sink.Reminted(Launched(), new RemintedPayload(Session, Minted, "Resume exited 1."));
+        Pump();
+
+        Assert.That((OnBoard.Workstream.LastSessionId, Waiting()), Is.EqualTo((Minted, Answer)));
+    }
+
+    [TestCase(true, TestName = "AnAnswerTakenByASessionOpenedAgainUnderAnotherId_WaitsAgain_WhenThatFails")]
+    [TestCase(false, TestName = "AnAnswerTakenByASessionOpenedAgainUnderAnotherId_WaitsAgain_WhenItsTabClosesOnAQuestion")]
+    public void AnAnswerTakenByAReplacedSession(bool isFailure)
+    {
+        StartsWithAnAnswer();
+        string ticket = Launched();
+        _sink.ShimConnected(ticket, 1);
+        _sink.Reminted(ticket, new RemintedPayload(OnBoard.Workstream.LastSessionId!, Minted, "Resume exited 1."));
+        Pump();
+        _fixture.Clock.UtcNow += TimeSpan.FromMinutes(isFailure ? 0 : 30);
+
+        if (isFailure)
+        {
+            _sink.Exited(ticket, new ExitedPayload(Minted, 1, 9000));
+            Pump();
+        }
+        else
+        {
+            Closes(ticket);
+        }
+
+        Assert.That((OnBoard.Workstream.LastSessionId, Waiting()), Is.EqualTo((Minted, Answer)));
+        Assert.That(OnBoard.Run.StartFailure, Is.Not.Null);
+    }
+
+    [Test]
+    public void AnAnswerGivenWhileItsCardIsOpening_WaitsForTheSessionThatOpens()
+    {
+        TaskCompletionSource<Func<LaunchOutcome>> opening = new();
+        Shell.CardStarts.OffThread = async open => (await opening.Task)();
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        Shell.Board.RememberSession(Card, Session);
+        Shell.StartCardCommand.Execute(OnBoard);
+        LeaveAnAnswer();
+
+        Shell.StartCardCommand.Execute(OnBoard);
+        opening.SetResult(() => new LaunchOutcome(Minted, null, null));
+        Pump();
+
+        Assert.That((OnBoard.Workstream.LastSessionId, Waiting()), Is.EqualTo((Minted, Answer)));
+    }
+
+    private const string Minted = "a1b2c3d4-0000-4000-8000-0000000000bb";
     private const string Answer = "The user answered on the board: use the second folder.";
 
     private void StartsWithAnAnswer()
     {
-        _fixture.Stores.Tells.Write(new PendingStopRequest(Session, Card, Card, Answer, _fixture.Clock.UtcNow, _fixture.Clock.UtcNow.AddDays(7)));
+        LeaveAnAnswer();
         Shell.Board.RememberSession(Card, Session);
         Shell.StartCardCommand.Execute(OnBoard);
+    }
+
+    private void LeaveAnAnswer() =>
+        _fixture.Stores.Tells.Write(new PendingStopRequest(Session, Card, Card, Answer, _fixture.Clock.UtcNow, _fixture.Clock.UtcNow.AddDays(7)));
+
+    private void Closes(string ticket)
+    {
+        _sink.ShimConnected(ticket, 1);
+        _sink.Started(ticket, new StartedPayload(Session, 2));
+        _sink.Disconnected(ticket);
+        Pump();
     }
 
     private string? Waiting() => _fixture.Stores.Tells.Waiting(OnBoard.Workstream.LastSessionId!)?.Text;
