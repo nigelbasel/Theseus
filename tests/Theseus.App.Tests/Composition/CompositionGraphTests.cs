@@ -27,6 +27,10 @@ public sealed class CompositionGraphTests
     {
         _root = Path.Combine(Path.GetTempPath(), $"theseus-composition-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_root);
+
+        // The shell goes on reading in the background after a test has ended. NUnit's own context ends the process when
+        // told of it then; the window's takes it.
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
     }
 
     [TearDown]
