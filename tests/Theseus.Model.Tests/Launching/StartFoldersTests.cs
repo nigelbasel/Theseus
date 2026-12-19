@@ -46,6 +46,14 @@ public class StartFoldersTests
     }
 
     [Test]
+    public void ATestsCard_StaysInItsOwnFolder_SinceTheWorkstreamFolderHoldsWhatItsBuilderBuildsIn()
+    {
+        Workstream tests = Card(_records, Worktree("feature", "repo")) with { Role = WorkstreamRole.Tester };
+
+        Assert.That(StartFolders.Arrange(tests, _work, null, _projects).Workstream, Is.SameAs(tests));
+    }
+
+    [Test]
     public void ACardWithSeveralRepositories_StartsInTheOneFolderHoldingThemAll()
     {
         string first = Worktree("feature", "one");

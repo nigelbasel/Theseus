@@ -29,6 +29,7 @@ public class TestsCardFolderTests
     private ScratchWorktree _scratch = null!;
     private Log _log = null!;
     private string _worktree = string.Empty;
+    private string _otherWorktree = string.Empty;
 
     [SetUp]
     public void SetUp()
@@ -37,6 +38,8 @@ public class TestsCardFolderTests
         string clone = _repos.Repo("a-repo");
         _worktree = Path.Combine(_repos.Worktrees, "step", "a-repo");
         _repos.Must(clone, "worktree", "add", "-b", "owner/step", _worktree);
+        _otherWorktree = Path.Combine(_repos.Worktrees, "step", "b-repo");
+        _repos.Must(_repos.Repo("b-repo"), "worktree", "add", "-b", "owner/step", _otherWorktree);
         _scratch = new ScratchWorktree(_repos.Git, new ScratchFolders(Path.Combine(_repos.Root, "Theseus-scratch")));
         _log = new Log();
 
@@ -48,7 +51,7 @@ public class TestsCardFolderTests
             ProjectsFolder = _projects.Folder, ClonesFolder = _repos.Clones, WorktreesFolder = _repos.Worktrees,
         };
         _fixture.Card("step");
-        _fixture.Plans.Update("step", plan => plan with { Cwd = _worktree });
+        _fixture.Plans.Update("step", plan => plan with { AddDirs = [_worktree, _otherWorktree] });
         LinkBook links = new LinkBook(new LinkStateStore(Path.Combine(_fixture.Folders.Data, "links.json")), _fixture.Clock);
         _fixture.Shell.Chains = new ChainsViewModel(links, () => [.. _fixture.Shell.Board.Cards], () => "briefs", _fixture.Shell.Refresh, _ => { });
         _fixture.Shell.ReadOffThread = read => Task.FromResult(read());
@@ -79,19 +82,19 @@ public class TestsCardFolderTests
 
         Workstream tests = Card(WorkstreamRole.Tester);
         Assert.That(_log.Failures, Is.Empty);
-        Assert.That(_fixture.Runs.Select(run => run.WorkstreamKey), Does.Contain(tests.Key), "its session was started");
+        string startedIn = _fixture.Runs.Single(run => run.WorkstreamKey == tests.Key).WorkingDirectory;
 
-        using Process build = BuildIn(tests.WorkingDirectory);
+        using Process build = BuildIn(startedIn);
 
         try
         {
             Assert.Multiple(() =>
             {
-                Assert.That(tests.WorkingDirectory, Is.EqualTo(_scratch.FolderOf("step")));
-                Assert.That(Head(tests.WorkingDirectory), Is.EqualTo(Head(_worktree)), "it tests the step's commit");
-                Assert.That(tests.AddDirectories, Has.None.EqualTo(_worktree).IgnoreCase, "nor is the step's worktree put back when it starts");
+                Assert.That(startedIn, Is.EqualTo(_scratch.FolderOf("step")));
+                Assert.That(Head(startedIn), Is.EqualTo(Head(_worktree)), "it tests the step's commit");
+                Assert.That(tests.AddDirectories, Is.EqualTo(new[] { Records }), "nor is a worktree of the step's put back when it starts");
                 Assert.That(Card(WorkstreamRole.Reviewer).WorkingDirectory, Is.EqualTo(_worktree), "the review builds nothing");
-                Assert.That(() => Directory.Move(_worktree, _worktree + "-moved"), Throws.Nothing, "Windows moves no folder with a file open in it");
+                Assert.That(() => Directory.Move(Path.Combine(_repos.Worktrees, "step"), Path.Combine(_repos.Worktrees, "moved")), Throws.Nothing, "Windows moves no folder with a file open in it");
             });
         }
         finally
@@ -99,6 +102,20 @@ public class TestsCardFolderTests
             build.Kill(entireProcessTree: true);
             build.WaitForExit();
         }
+    }
+
+    private string Records => Path.Combine(_projects.Home(Project), "work", "step");
+
+    [Test]
+    public void StartedByHandBetweenPasses_ItSaysItsCopyIsMadeAsAPassStarts()
+    {
+        CheckStepFacts step = _fixture.Shell.CheckStepOf(_fixture.Shell.Board.Card("step")!.Workstream)!;
+        string key = _fixture.Shell.CheckCards.CardFor(step with { Worktree = _worktree, Scratch = _scratch.FolderOf("step") }, WorkstreamRole.Tester, [], "Test it.");
+
+        _fixture.Shell.CheckCards.Start(key, "Test it.");
+
+        Assert.That(_fixture.Shell.Board.Card(key)!.Run.StartFailure, Does.Contain("works in a copy of its step's code"));
+        Assert.That(_fixture.Runs, Is.Empty);
     }
 
     private StepChecks Checks() => new(

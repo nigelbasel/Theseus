@@ -61,6 +61,17 @@ public class ScratchWorktreeTests
     }
 
     [Test]
+    public void AScratchWorktreeDeletedByHand_CanBeMadeAgain()
+    {
+        string clone = _repos.Repo("app");
+        ScratchWorktree scratch = new ScratchWorktree(_repos.Git, _folders);
+        scratch.Make("builder", clone);
+        Directory.Move(_folders.For("builder"), Path.Combine(_repos.Root, "gone"));
+
+        Assert.That(scratch.Make("builder", clone), Is.Null);
+    }
+
+    [Test]
     public void AScratchWorktreeLeftHalfMade_IsStillRemoved()
     {
         Directory.CreateDirectory(Path.Combine(_folders.For("builder"), "src"));

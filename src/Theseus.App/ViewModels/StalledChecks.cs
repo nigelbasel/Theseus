@@ -87,7 +87,7 @@ public sealed class StalledChecks
         return
         [
             new PieceActionViewModel("Start review and tests again", () => StartAgain(card.Key), hold is null,
-                hold ?? $"Plan {card.Title}'s Review and Tests cards afresh in its worktree and start them") { Note = hold },
+                hold ?? $"Plan {card.Title}'s Review and Tests cards afresh and start them") { Note = hold },
             new PieceActionViewModel("Clear the pass", () => Clear(card.Key), toolTip: $"Drop {card.Title}'s stalled pass, so none is under way"),
             new PieceActionViewModel("Independent check…", () => card.VerifyWithHoldoutsCommand?.Execute(null), canVerify,
                 canVerify ? card.VerifyToolTip : card.VerifyOffReason ?? card.VerifyToolTip),

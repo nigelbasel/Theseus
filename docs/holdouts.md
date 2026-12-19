@@ -95,7 +95,8 @@ ready (it moves to Verify or Review, or reports back), Theseus makes two cards b
   in a throwaway copy of the step's own git worktree, at the step's commit, in Theseus's own scratch folder,
   `Theseus-scratch` beside its data folder. It builds and tests only there, so the step's own builds never find a file
   locked by it, and it may break the change there to show the tests catch it, or add a scratch test. That copy is the
-  only new place it may write. It is removed once the pass is in or cannot go on and the card's session has ended, and
+  only new place it may write. A step in several repos has its first repo copied and tested, and a step worked in no
+  worktree of its own is tested in its card's folder. The copy is made afresh each time its tests start, and is removed once the pass is in or cannot go on and the card's session has ended, and
   any left from a step with no pass under way is removed once the board is open.
 
 The Review card runs in the folder where the step's branch is checked out, its own worktree; it reads, and builds

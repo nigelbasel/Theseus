@@ -143,7 +143,7 @@ public class StepChecksTests
     }
 
     [Test]
-    public void WhileTheLastPassesTestsStillRun_TheirScratchWorktreeIsLeft_UntilALookAfterTheyEnd()
+    public void WhileTheLastPassesTestsStillRun_TheirScratchWorktreeIsLeft_AndTheNextPassWaits()
     {
         bool isTesting = true;
         FinishAPass();
@@ -158,11 +158,41 @@ public class StepChecksTests
         Assert.That(_scratch.Made, Is.Empty, "nor is it made again under them");
         Assert.That(_book.Of(_records).Read().StalledBecause, Does.Contain("still closing"));
 
-        _book.Of(_records).Clear();
         isTesting = false;
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+
+        Assert.That(_scratch.Made, Is.EqualTo(new[] { "builder" }), "started again, the pass gets a copy of its own");
+    }
+
+    [Test]
+    public void AScratchWorktreeLeftByTestsStillRunning_IsRemovedByTheLookAfterTheyEnd()
+    {
+        bool isTesting = true;
+        FinishAPass();
+        _scratch.IsThere = true;
+        StepChecks checks = Checks(new WindowOnlyCards(_window));
+        checks.IsBeingChecked = (_, role) => role == WorkstreamRole.Tester && isTesting;
+        checks.PassFinished("builder").Wait();
+        isTesting = false;
+
         checks.CloseIfFinished("builder").Wait();
 
         Assert.That(_scratch.Removed, Is.EqualTo(new[] { "builder" }));
+    }
+
+    [TestCase(false, 1)]
+    [TestCase(true, 0)]
+    public void APassResumed_HasItsCopyMadeAfresh_SinceItMayBeAtAnotherCommit_UnlessItsTestsStillRun(bool isTesting, int made)
+    {
+        _book.Of(_records).Begin();
+        _scratch.IsThere = true;
+        StepChecks checks = Checks(new WindowOnlyCards(_window));
+        checks.IsBeingChecked = (_, role) => role == WorkstreamRole.Tester && isTesting;
+
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+
+        Assert.That(_scratch.Made, Has.Count.EqualTo(made));
+        Assert.That(_book.Of(_records).Read().StalledBecause, Is.Null);
     }
 
     [Test]
@@ -392,7 +422,10 @@ public class StepChecksTests
 
     private StepChecks Checks(ICheckCards cards, string? code = @"C:\work\login\app", string? hold = null) =>
         new(key => key == "builder" ? new CheckStepFacts("builder", "Login", "login", _records, "main", string.Empty, DateTimeOffset.UnixEpoch) : null,
-            _ => hold, _ => string.Empty, _book, cards, _ => code, _scratch, _log, _window, _batch, () => "The coding rules.");
+            _ => hold, _ => string.Empty, _book, cards, _ => code, _scratch, _log, _window, _batch, () => "The coding rules.")
+        {
+            ClosingPatience = TimeSpan.Zero,
+        };
 
     private sealed class QueuedWindow : IWindowThread
     {

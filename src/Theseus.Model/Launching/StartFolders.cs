@@ -10,7 +10,8 @@ namespace Theseus.Model.Launching;
 /// asks about an added folder unless it is trusted itself, and a worktree is keyed by its main clone, so adding worktrees
 /// made every card ask; a plain folder under the trusted worktrees folder is never asked about, nor are the repositories
 /// below it. A worktree is therefore never added. A resume stays in the folder its transcript was recorded under, because
-/// Claude Code finds a session by the folder it started in.
+/// Claude Code finds a session by the folder it started in. A Tests card stays in its own folder, its copy of the code:
+/// the workstream folder holds the worktrees its builder builds in.
 /// </summary>
 public static class StartFolders
 {
@@ -23,7 +24,7 @@ public static class StartFolders
     {
         ArgumentNullException.ThrowIfNull(workstream);
 
-        if (string.IsNullOrWhiteSpace(worktreesFolder) || string.IsNullOrWhiteSpace(workstream.WorkingDirectory)
+        if (workstream.Role == WorkstreamRole.Tester || string.IsNullOrWhiteSpace(worktreesFolder) || string.IsNullOrWhiteSpace(workstream.WorkingDirectory)
             || WorkstreamFolder(workstream, worktreesFolder) is not { } start)
         {
             return new StartArrangement(workstream, null);

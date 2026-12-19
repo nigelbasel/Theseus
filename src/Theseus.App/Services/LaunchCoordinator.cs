@@ -205,6 +205,11 @@ public sealed class LaunchCoordinator : IAsyncDisposable
                 $"{workstream.Title} is already starting: its tab is open, perhaps asking whether to trust its folder. Answer it there.", null);
         }
 
+        if (workstream.Role == WorkstreamRole.Tester && !Directory.Exists(workstream.WorkingDirectory))
+        {
+            return new LaunchOutcome(null, $"{workstream.Title} works in a copy of its step's code, which Theseus makes as a pass starts. Start the step's review and tests instead.", null);
+        }
+
         if (_claude.Locate() is not { } claudePath)
         {
             return Failed;

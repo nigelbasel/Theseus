@@ -4,8 +4,8 @@ namespace Theseus.Model.Projects;
 public interface ICheckCards
 {
     /// <summary>
-    /// The step's card of this role, made beneath it if it has none, planned whole with its brief and the step's worktree as
-    /// its folder; its key. Throws <see cref="InvalidOperationException"/>, saying why, when it cannot be made.
+    /// The step's card of this role, made beneath it if it has none, planned whole with its brief and, as its folder,
+    /// the step's worktree for a reviewer and the copy of it for a tester; its key. Throws <see cref="InvalidOperationException"/>, saying why, when it cannot be made.
     /// </summary>
     /// <param name="step">The step.</param>
     /// <param name="role">Reviewer or Tester.</param>

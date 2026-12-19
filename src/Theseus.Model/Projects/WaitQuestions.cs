@@ -76,7 +76,7 @@ public static class WaitQuestions
             ]),
             WaitKind.ChecksStalled => new WaitQuestion($"Review and tests of {work} could not start. Start them again?", why,
             [
-                new("Start again", "Its Review and Tests cards are planned afresh in its worktree and started.", WaitAnswerAction.StartChecksAgain),
+                new("Start again", "Its Review and Tests cards are planned afresh and started.", WaitAnswerAction.StartChecksAgain),
                 new("Clear the pass", "The pass is dropped, so none is under way; Independent check… can check it instead.", WaitAnswerAction.ClearChecks),
             ]),
             WaitKind.RaiseBudget => new WaitQuestion($"{work} stopped at its spending limit. Raise the limit?", why,

@@ -49,7 +49,8 @@ public sealed class ScratchWorktree : IScratchWorktrees
         Remove(builder);
         Directory.CreateDirectory(_folders.Folder);
 
-        GitResult made = _git.Run(code, "-c", "core.longpaths=true", "worktree", "add", "--detach", _folders.For(builder), "HEAD");
+        // Forced, since git still records a worktree whose folder was deleted by hand, and refuses its path otherwise.
+        GitResult made = _git.Run(code, "-c", "core.longpaths=true", "worktree", "add", "--force", "--detach", _folders.For(builder), "HEAD");
 
         if (made.ExitCode == 0)
         {

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
 using Theseus.Model.Domain;
 using Theseus.Model.Projects;
@@ -72,6 +73,9 @@ public sealed class StepChecks
     /// <summary>Whether a step's Review or Tests card, or for no role its building card, is running, starting or queued, by the building card's key. On the window's thread.</summary>
     public Func<string, WorkstreamRole, bool>? IsBeingChecked { get; set; }
 
+    /// <summary>How long a pass waits for the tests of the last one to close, which record their result just before they end.</summary>
+    public TimeSpan ClosingPatience { get; init; } = TimeSpan.FromMinutes(1);
+
     /// <summary>
     /// Whether the board shows its archive, so no current card can be told anything or seen to run: no result is told and
     /// nothing closed until it shows them again. On the window's thread. Unset, it never does.
@@ -118,7 +122,10 @@ public sealed class StepChecks
         string code = _codeOf(builder) ?? string.Empty;
         CheckStepFacts facts = step with { HoldoutFolder = _holdoutFolderOf(builder), Worktree = code, Scratch = code.Length == 0 ? string.Empty : _scratch.FolderOf(builder) };
 
-        if (code.Length > 0 && (newPass || (before.IsUnderway && !_scratch.Exists(builder))))
+        // A stopped session may have left its copy at another commit, or changed, so a pass resumed makes it afresh.
+        bool testsAreToStart = newPass || (before.Current is { Tests: null } && !await _window.Run(() => IsTesting(builder)));
+
+        if (code.Length > 0 && testsAreToStart)
         {
             facts = facts with { NoScratchBecause = await MakeScratch(step, code) };
         }
@@ -340,9 +347,26 @@ public sealed class StepChecks
         }
     }
 
+    private async Task<bool> IsTestingStill(string builder)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+
+        while (await _window.Run(() => IsTesting(builder)))
+        {
+            if (waited.Elapsed >= ClosingPatience)
+            {
+                return true;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1));
+        }
+
+        return false;
+    }
+
     private async Task<string?> MakeScratch(CheckStepFacts step, string code)
     {
-        if (await _window.Run(() => IsTesting(step.Builder)))
+        if (await IsTestingStill(step.Builder))
         {
             return "the tests of its last pass are still closing";
         }

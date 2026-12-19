@@ -221,11 +221,11 @@ public sealed class BoardCheckCards : ICheckCards
 
     private static bool WorksInACopy(CheckStepFacts step, WorkstreamRole role) => role == WorkstreamRole.Tester && step.Scratch.Length > 0;
 
+    // A card in a copy reaches none of its builder's folders: any of them may be, or hold, a worktree the builder builds in.
     private static IReadOnlyList<string> Reach(Workstream builder, CheckStepFacts step, WorkstreamRole role, IReadOnlyList<string> reach, string folder) =>
     [
-        .. reach.Concat(builder.AddDirectories).Append(builder.WorkingDirectory).Append(step.RecordsFolder)
+        .. reach.Concat(WorksInACopy(step, role) ? [] : [.. builder.AddDirectories, builder.WorkingDirectory]).Append(step.RecordsFolder)
             .Where(each => !string.IsNullOrWhiteSpace(each) && !string.Equals(each, folder, StringComparison.OrdinalIgnoreCase))
-            .Where(each => !WorksInACopy(step, role) || !string.Equals(each, step.Worktree, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase),
     ];
 

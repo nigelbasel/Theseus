@@ -928,7 +928,9 @@ classDiagram
 
 A coding step is checked by two other cards: a reviewer, which reads the step's worktree and builds nothing, and a tester,
 which builds in a scratch worktree, a copy at the step's commit (`CheckStepFacts.Scratch`), so its builds never lock the
-builder's files. A start adds no worktree of the row to a tester's folders. A pass has two halves, recorded by the two cards through `record_review` and `record_tests`; when both are in, the pass is complete.
+builder's files. The copy is made afresh whenever the tests start, a resumed pass too. Nothing puts a tester near the
+step's worktrees: its folders leave out all its builder's, a start adds none of the row's, and `StartFolders` does not
+move it to the workstream folder that holds them. A pass has two halves, recorded by the two cards through `record_review` and `record_tests`; when both are in, the pass is complete.
 `StepCheckEnd` then tells the builder to finish if the pass is clean, to fix the findings and go round again if not, or,
 after five passes that never converge, pauses the builder and asks the user. The use cases reach the board only through
 `ICheckCards`, implemented over the shell by `BoardCheckCards`.
@@ -953,8 +955,8 @@ when telling fails it stays untold, and the minute's look tries again, up to thr
 after which a step whose work is over has its checks closed, so its report reaches the owner. Whatever takes the step's
 next turn, the pass's end, a request for another pass or the minute's look, acts on an untold pass first, so no result is
 skipped, even across a restart. Its scratch worktree is removed after, so one that is held keeps nobody from being told.
-The tester's session holds it open until it ends, so while that runs the worktree is left for a later look. When it cannot
-be made, `StepCheckStart` starts the review, not the tests, and stalls the pass with why.
+The tester's session holds it open until it ends, so while that runs the worktree is left for a later look, and a next pass
+waits up to a minute for it. When it cannot be made, `StepCheckStart` starts the review, not the tests, and stalls the pass with why.
 
 While the board shows its archive it holds no current card, so none can be told anything and every one reads as not
 running. `StepChecks` then tells no result and closes nothing (`IsArchiveShown`), and the first look after acts on both.
