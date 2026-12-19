@@ -405,8 +405,12 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         return sessionId;
     }
 
-    /// <summary>Whether a card has a tab open or a headless run going or queued.</summary>
-    public bool HasRunUnderWay(string card) => InFlight.IsInFlight(card) || Headless?.Holds(card) == true;
+    /// <summary>
+    /// Whether a start of a card would be refused because a tab is open, or a headless run is going or queued. A tab may
+    /// open over the last of a headless run.
+    /// </summary>
+    public bool HasRunUnderWay(Workstream card) =>
+        InFlight.IsInFlight(card.Key) || (Headless?.Holds(card.Key) == true && RunModeOf(card) == RunMode.Headless);
 
     private string? RelatedSinceLastRun(string key, Func<DateTimeOffset, string?>? relatedSince)
     {

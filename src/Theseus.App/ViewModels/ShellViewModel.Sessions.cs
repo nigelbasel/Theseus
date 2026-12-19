@@ -1293,7 +1293,7 @@ public sealed partial class ShellViewModel
 
             // What its last session was still to be told is given with this start instead: neither lost nor told twice.
             string? previousSession = workstream.LastSessionId;
-            string? tookTell = CardStarts.IsStarting(workstream.Key) || _launcher.HasRunUnderWay(workstream.Key) ? null : CarriedAnswers.Take(workstream);
+            string? tookTell = CardStarts.IsStarting(workstream.Key) || _launcher.HasRunUnderWay(workstream) ? null : CarriedAnswers.Take(workstream);
 
             if (tookTell is { } waitingTell)
             {

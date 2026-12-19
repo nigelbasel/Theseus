@@ -505,6 +505,34 @@ public sealed class LostStartTests
         Assert.That(Waiting(), Is.EqualTo(Answer));
     }
 
+    [Test]
+    public void AHeadlessRunOpenedInATabAsItStarts_GivesItsAnswerToTheTab()
+    {
+        HeadlessRunner runner = new(new RunLedger(Path.Combine(_fixture.Folders.Data, "ledger.jsonl")), _fixture.Settings.Read, _fixture.Clock,
+            (_, _, _) => throw new InvalidOperationException("no process is started"), Path.Combine(_fixture.Folders.Data, "runs"))
+        {
+            NeverBegan = Shell.CarriedAnswers.NeverBegan,
+            InBackground = _ => { },
+        };
+        (Shell.Headless, _fixture.Launcher.Headless) = (runner, runner);
+        Shell.RunHeadlessCommand.Execute(OnBoard);
+        StartsWithAnAnswer();
+        Assert.That((runner.Holds(Card), Waiting()), Is.EqualTo((true, (string?)null)), "the run took it, and is starting");
+        string? told = null;
+        _fixture.Launcher.BranchRulesFor = opened =>
+        {
+            told = opened.StartInstruction;
+
+            return null;
+        };
+
+        Shell.OpenInTabCommand.Execute(OnBoard);
+        Pump();
+
+        Assert.That(runner.Holds(Card), Is.True, "its slot is not yet free");
+        Assert.That(told, Does.Contain(Answer));
+    }
+
     [TestCase(RunOutcome.Completed, 0, null, TestName = "AnAnswerAShortRunFinishedWith_WasRead")]
     [TestCase(RunOutcome.Interrupted, 500, null, TestName = "AnAnswerARunAnsweredBeforeItWasInterrupted_WasRead")]
     [TestCase(RunOutcome.Interrupted, 0, Answer, TestName = "AnAnswerARunHadNoTimeToRead_WaitsAgain")]
