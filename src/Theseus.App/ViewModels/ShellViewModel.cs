@@ -341,7 +341,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
                 if (created.StartNow)
                 {
-                    StartMany([card.Workstream], explain: !created.BySession);
+                    StartMany([card.Workstream], explain: !created.BySession, askedBy: approved?.RequesterKey);
 
                     if (joined is not null)
                     {

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
+using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Running;
@@ -30,6 +31,7 @@ public sealed class RunsModule(StartupState startup)
 
         // The one instance the Time window and the MCP tools read too: a second over the same file lost lines (RUN-18).
         Theseus.Model.Running.RunLedger runLedger = services.GetRequiredService<Theseus.Model.Running.RunLedger>();
+        HeadlessStarts starts = new HeadlessStarts((key, why) => shell.StartLost(key, why), work => startup.Dispatcher.BeginInvoke(work));
         HeadlessRunner runner = new Theseus.Model.Running.HeadlessRunner(
             runLedger,
             settings.Read,
@@ -38,10 +40,14 @@ public sealed class RunsModule(StartupState startup)
             Path.Combine(startup.DataDirectory, "runs"))
         {
             Tripped = (key, trip) => startup.Dispatcher.BeginInvoke(() => shell.BreakerTripped(key, trip)),
-            Refused = (_, detail) => startup.Dispatcher.BeginInvoke(() => shell.Say(detail)),
+            Refused = starts.Refused,
             StartOf = new Theseus.Model.Sessions.ProcessProbe().GetStartFileTime,
             EndLeftBehind = EndTree,
-            Ended = _ => startup.Dispatcher.BeginInvoke(shell.RefreshInBackground),
+            Ended = run =>
+            {
+                starts.Ended(run);
+                startup.Dispatcher.BeginInvoke(shell.RefreshInBackground);
+            },
         };
 
         launcher.Headless = runner;

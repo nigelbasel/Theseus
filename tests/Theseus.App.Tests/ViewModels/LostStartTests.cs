@@ -1,7 +1,9 @@
 using System.Windows.Threading;
 using Theseus.App.Services;
 using Theseus.App.ViewModels;
+using Theseus.Model.Domain;
 using Theseus.Model.Persistence;
+using Theseus.Model.Running;
 using Theseus.Model.Links;
 using Theseus.Model.Messaging;
 
@@ -102,14 +104,72 @@ public sealed class LostStartTests
         _sink.Disconnected(ticket);
         Pump();
 
-        Assert.That(OnBoard.Run.State.Line, Is.EqualTo("Failed to start: its tab closed before Claude Code ran in it"));
+        Assert.That(OnBoard.Run.State.Line, Is.EqualTo("Failed to start: its tab closed before a session opened in it"));
         Assert.That(Told(Lead), Has.Length.EqualTo(1));
+    }
+
+    [Test]
+    public void ATabClosedOnAQuestionAskedBeforeItsSessionOpened_IsALostStart()
+    {
+        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+
+        string ticket = Launched();
+        _sink.ShimConnected(ticket, 1);
+        _sink.Started(ticket, new StartedPayload(Session, 2));
+        _sink.Disconnected(ticket);
+        Pump();
+
+        Assert.That(Told(Lead).Single(), Does.Contain("its tab closed before a session opened in it"));
+    }
+
+    [Test]
+    public void ARefreshReadBeforeTheStartFailed_LeavesTheReasonOnTheCard()
+    {
+        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Exits(1, TimeSpan.FromSeconds(13));
+
+        OnBoard.Run.Lifecycle = SessionLifecycle.Running;
+        Shell.Refresh();
+
+        Assert.That(OnBoard.Run.State.Line, Does.StartWith("Failed to start: "));
+    }
+
+    [Test]
+    public void AHeadlessRunThatCouldNotStart_IsSaidOnTheCardAndToTheSessionThatAskedForIt()
+    {
+        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        _fixture.Launcher.InFlight.Ended(Launched());
+
+        new HeadlessStarts((key, why) => Shell.StartLost(key, why), work => work()).Refused(Card, "its budget is spent.");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(OnBoard.Run.State.Line, Is.EqualTo("Failed to start: its budget is spent"));
+            Assert.That(Told(Lead), Is.EqualTo(new[] { $"Card {Card}, which you asked to start, did not start after all: its budget is spent." }));
+        });
+    }
+
+    [TestCase(RunOutcome.FailedStart, 600, false, true, TestName = "AHeadlessRunWithNoSession_IsALostStart")]
+    [TestCase(RunOutcome.Crashed, 13, false, true, TestName = "AHeadlessRunThatCrashesAtOnce_IsALostStart")]
+    [TestCase(RunOutcome.Crashed, 600, false, false, TestName = "AHeadlessRunThatCrashesAfterItsWork_IsNoLostStart")]
+    [TestCase(RunOutcome.Completed, 13, false, false, TestName = "AShortHeadlessRun_IsNoLostStart")]
+    [TestCase(RunOutcome.FailedStart, 13, true, false, TestName = "AHandoffRunThatDoesNotStart_IsNoLostStart")]
+    public void HeadlessRunEnded(RunOutcome outcome, int seconds, bool isHandoffRun, bool isLost)
+    {
+        List<string> lost = [];
+        DateTimeOffset start = _fixture.Clock.UtcNow;
+
+        new HeadlessStarts((key, why) => lost.Add($"{key}: {why}"), work => work()).Ended(new RunRecord(Guid.NewGuid(), Card, null, Session,
+            RunReason.Owner, start, start.AddSeconds(seconds), outcome, null, default!) { Error = "no session began", IsHandoffRun = isHandoffRun });
+
+        Assert.That(lost, Is.EqualTo(isLost ? new[] { $"{Card}: its headless run ended before it could work: no session began" } : []));
     }
 
     [Test]
     public void ATabClosedWhileItsSessionRan_IsNoLostStart()
     {
         Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Opens();
 
         string ticket = Launched();
         _sink.ShimConnected(ticket, 1);
@@ -125,6 +185,7 @@ public sealed class LostStartTests
     public void NotLost(int exitCode, int seconds)
     {
         Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Opens();
 
         Exits(exitCode, TimeSpan.FromSeconds(seconds));
 
@@ -152,6 +213,14 @@ public sealed class LostStartTests
         _sink.Expect(ticket, Card, _fixture.Runs[^1].Id);
 
         return ticket;
+    }
+
+    private void Opens()
+    {
+        string session = OnBoard.Workstream.LastSessionId!;
+        _fixture.Live(session, "busy", _fixture.Clock.UtcNow);
+        Shell.Refresh();
+        _fixture.Gone(session);
     }
 
     private void Exits(int code, TimeSpan after)

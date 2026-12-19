@@ -46,8 +46,8 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
         _refresh = refresh;
     }
 
-    /// <summary>Told, by card, which card's session had it started, once it launched.</summary>
-    public Action<string, string>? Launched { get; init; }
+    /// <summary>Told which card's session had a card started, once it launched.</summary>
+    public Action<Workstream, string>? Launched { get; init; }
 
     /// <summary>
     /// Whether a project is closed or archived, by name: a session then starts and resumes
@@ -83,7 +83,7 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
             return notStarted;
         }
 
-        Launched?.Invoke(key, caller);
+        Launched?.Invoke(card.Workstream, caller);
         Say(card, CardEventKind.Started, Said(verb, caller, instruction), caller, Instruction(instruction));
 
         return null;
@@ -175,7 +175,7 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
             return notStarted;
         }
 
-        Launched?.Invoke(key, caller);
+        Launched?.Invoke(card.Workstream, caller);
         Say(card, CardEventKind.Resumed, Said("Resumed", caller, instruction), caller, Instruction(instruction));
 
         return null;

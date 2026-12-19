@@ -28,6 +28,9 @@ public sealed record RunRecord(
     decimal? CostUsd,
     RunTokens Tokens)
 {
+    /// <summary>How soon after its start Claude Code ending with an error means the start failed, not that a session's work ended.</summary>
+    public static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(2);
+
     /// <summary>The project's piece of work the card was on, when known, so cost can be told per piece.</summary>
     public string? Piece { get; init; }
 
@@ -57,4 +60,10 @@ public sealed record RunRecord(
 
     /// <summary>Its process's exit code.</summary>
     public int ExitCode { get; init; }
+
+    /// <summary>Why it opened no session to work in, or null when it did.</summary>
+    public string? WhyNotStarted =>
+        !IsHandoffRun && (Outcome == RunOutcome.FailedStart || (Outcome == RunOutcome.Crashed && EndedUtc - StartedUtc < StartLimit))
+            ? $"its headless run ended before it could work: {Error ?? $"Claude Code ended with error {ExitCode}"}"
+            : null;
 }

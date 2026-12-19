@@ -3,6 +3,7 @@ using Theseus.App.ViewModels;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
 using Theseus.Model.Messaging;
+using Theseus.Model.Running;
 
 namespace Theseus.App.Services;
 
@@ -12,9 +13,6 @@ namespace Theseus.App.Services;
 /// </summary>
 public sealed class BoardLaunchEventSink : ILaunchEventSink
 {
-    /// <summary>How soon after its start Claude Code ending with an error means the start failed, not that a session's work ended.</summary>
-    public static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(2);
-
     private readonly BoardViewModel _board;
     private readonly Dispatcher _dispatcher;
     private readonly IRunLog _runs;
@@ -60,8 +58,11 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
         Set(ticket, SessionLifecycle.Running);
     }
 
-    /// <summary>Told, by card and why, when a start that was reported done opened no session.</summary>
-    public Action<string, string>? StartLost { get; set; }
+    /// <summary>
+    /// Told, by card and why, when a start that was reported done opened no session, and whether that is certain: a tab
+    /// that ran Claude Code may have closed on a session or on a question asked before one.
+    /// </summary>
+    public Action<string, string, bool>? StartLost { get; set; }
 
     /// <inheritdoc />
     public void TicketLapsed(string ticket, string workstreamKey)
@@ -75,7 +76,7 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
             _ticketsToWorkstreams.Remove(ticket);
         }
 
-        Lose(workstreamKey, "Windows Terminal opened the tab but never ran the session in it; close that tab and start it again");
+        Lose(workstreamKey, "Windows Terminal opened the tab but never ran the session in it; close that tab and start it again", isCertain: true);
     }
 
     /// <inheritdoc />
@@ -91,9 +92,10 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
 
         Set(ticket, payload.ExitCode == 0 ? SessionLifecycle.Ended : SessionLifecycle.Ghost);
 
-        if (payload.ExitCode != 0 && payload.DurationMs < StartLimit.TotalMilliseconds && Find(ticket) is { } launched)
+        if (payload.ExitCode != 0 && Find(ticket) is { } launched)
         {
-            Lose(launched.WorkstreamKey, $"Claude Code ended with error {payload.ExitCode} after {Math.Max(1, payload.DurationMs / 1000)} s; its tab shows why");
+            Lose(launched.WorkstreamKey, $"Claude Code ended with error {payload.ExitCode} after {Math.Max(1, payload.DurationMs / 1000)} s; its tab shows why",
+                isCertain: payload.DurationMs < RunRecord.StartLimit.TotalMilliseconds);
         }
     }
 
@@ -105,10 +107,14 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
     {
         InFlight?.Ended(ticket);
 
-        if (Find(ticket) is { Ran: false, Ended: false } launched)
+        if (Find(ticket) is { Ended: false } launched)
         {
-            Set(ticket, SessionLifecycle.Ghost);
-            Lose(launched.WorkstreamKey, "its tab closed before Claude Code ran in it");
+            if (!launched.Ran)
+            {
+                Set(ticket, SessionLifecycle.Ghost);
+            }
+
+            Lose(launched.WorkstreamKey, "its tab closed before a session opened in it", isCertain: !launched.Ran);
         }
 
         End(ticket, null, SessionExitReason.CrashedOrKilled);
@@ -148,7 +154,7 @@ public sealed class BoardLaunchEventSink : ILaunchEventSink
             card.LifecycleSinceUtc = DateTimeOffset.UtcNow;
         });
 
-    private void Lose(string key, string why) => _dispatcher.BeginInvoke(() => StartLost?.Invoke(key, why));
+    private void Lose(string key, string why, bool isCertain) => _dispatcher.BeginInvoke(() => StartLost?.Invoke(key, why, isCertain));
 
     private Launched? Find(string ticket)
     {

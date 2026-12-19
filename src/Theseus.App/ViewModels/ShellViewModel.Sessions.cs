@@ -104,7 +104,7 @@ public sealed partial class ShellViewModel
         () => _clock.UtcNow,
         Refresh)
     {
-        Launched = StartRefusals.Launched,
+        Launched = StartRefusals.AskedBy,
         IsProjectClosed = IsProjectClosed,
         IsProjectStopped = project => new HeldCard(_settings.Read()).HoldsProject(project),
     };
@@ -256,9 +256,9 @@ public sealed partial class ShellViewModel
         StepsFor([.. Board.CardsOf(Runner.StopSelected([.. Chosen().Select(card => card.Key)], [.. Board.ChosenProjects.Select(project => project.OnBoard)])).Where(card => card.Run.State.CanStop)]);
 
     /// <summary>A start that opened no session: said on the board, in the card's History and to the session that asked for it.</summary>
-    public void StartLost(string key, string why)
+    public void StartLost(string key, string why, bool isCertain = true)
     {
-        new LostStart(Board, StartRefusals, _stores.CardEvents, Warn, TellKey).Say(key, why, _clock.UtcNow);
+        new LostStart(Board, StartRefusals, _stores.CardEvents, Warn, _notYetRegistered.ContainsKey).Say(key, why, isCertain, _clock.UtcNow);
 
         if (Board.Card(key) is { Workstream.Role: WorkstreamRole.Verifier })
         {
@@ -331,7 +331,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        StartRefusals.Launched(card.Key, request.RequesterKey);
+        StartRefusals.AskedBy(card.Workstream, request.RequesterKey);
         StartRequests.Decide(request.Id, StartRequestStatus.Allowed, null);
         _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, card.Key, $"Started by {by}, allowed by you")
         {
@@ -736,7 +736,7 @@ public sealed partial class ShellViewModel
             (card.Run.Now, card.Lifecycle, card.Run.IsLaunchInFlight) = (_clock.UtcNow, state.Lifecycle, IsStarting(card.Key));
             (card.LifecycleSinceUtc, card.LastExitedUtc, card.LastStartedUtc) = (state.Since, state.LastExitedUtc, state.LastStartedUtc);
             card.WaitsHeld = new HeldCard(reasons).HoldsWaitsOf(card.Workstream);
-            StartRefusals.Recheck(card.Key, card.WaitsHeld || ProjectClosures.Holds(reasons, card.Workstream));
+            StartRefusals.Recheck(card.Key, card.WaitsHeld || ProjectClosures.Holds(reasons, card.Workstream), live);
             card.IsInLastStage = lastStage is not null && string.Equals(card.Column, lastStage, StringComparison.OrdinalIgnoreCase);
             card.StopReason = CardStopReasons.For(card, reasons.ProjectRunStates, ProjectTitle, reasons.CardsStoppedByOwner,
                 Chains?.AllLinks ?? [], key => Board.Card(key)?.Title ?? key);
@@ -1174,18 +1174,17 @@ public sealed partial class ShellViewModel
     private void StartMany(IReadOnlyList<Workstream> workstreams,
         StartMode? startMode = null, bool evenIfWaiting = false, bool chosenOnTheCard = false, bool explain = true,
         [System.Runtime.CompilerServices.CallerMemberName] string trigger = "", bool worktreesInPlace = false,
-        bool byOwner = false)
+        bool byOwner = false, string? askedBy = null)
     {
-        // Which gesture asked, recorded before anything can go wrong with it. There are four callers
-        // — a card's own button, Start selected, Start without inputs, and creating a workstream — and
-        // when one press produced two launches nothing said whether one caller had run
-        // twice or two callers had each run once. Those want different fixes.
+        workstreams.ToList().ForEach(workstream => StartRefusals.AskedBy(workstream, askedBy));
+        // Which gesture asked: one press that launches twice is one caller run twice, or two callers.
         TheseusLog.Information("{Trigger} asked to start {Count} workstream(s) ({StartMode}): {Keys}",
             trigger, workstreams.Count, startMode?.ToString() ?? "board default", string.Join(", ", workstreams.Select(workstream => workstream.Key)));
 
         if (_launcher.Impediment is { } impediment)
         {
             Warn(impediment);
+            workstreams.ToList().ForEach(workstream => StartRefusals.TellWhoAsked(workstream.Key, impediment));
 
             return;
         }

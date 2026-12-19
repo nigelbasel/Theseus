@@ -8,30 +8,38 @@ namespace Theseus.App.ViewModels;
 /// card's History, and to the session that asked for it, whose call was answered before anyone could know.
 /// </summary>
 /// <param name="board">The board the card is on.</param>
-/// <param name="refusals">What shows a failed start, and knows who asked for it.</param>
+/// <param name="refusals">What shows a failed start, and tells who asked for it.</param>
 /// <param name="events">The cards' History.</param>
 /// <param name="warn">The status bar.</param>
-/// <param name="tell">Tells a card's session something, by the card's key.</param>
-public sealed class LostStart(BoardViewModel board, StartRefusals refusals, CardEventLog events, Action<string> warn, Action<string, string> tell)
+/// <param name="isUnregistered">Whether a session launched from here has never been seen to open, by its id.</param>
+public sealed class LostStart(BoardViewModel board, StartRefusals refusals, CardEventLog events, Action<string> warn, Func<string, bool> isUnregistered)
 {
     /// <summary>Says it of one card, and why.</summary>
-    public void Say(string key, string why, DateTimeOffset now)
+    /// <param name="key">The card.</param>
+    /// <param name="why">Why no session opened.</param>
+    /// <param name="isCertain">Whether the start is known to have failed; otherwise it is said only when its session was never seen to open.</param>
+    /// <param name="now">The time now.</param>
+    public void Say(string key, string why, bool isCertain, DateTimeOffset now)
     {
         WorkstreamCardViewModel? card = board.Card(key);
-        string title = card?.Title ?? key;
 
-        warn($"{title} did not start: {why}.");
-        events.Append(new CardEvent(now, key, $"Did not start: {why}") { Kind = CardEventKind.DidNotStart });
-
-        if (card is not null)
+        if (!isCertain && (card?.Workstream.LastSessionId is not { } session || !isUnregistered(session)))
         {
-            card.Run.IsLaunchInFlight = false;
-            refusals.Refused(card.Workstream, why);
+            return;
         }
 
-        if (refusals.TakeAskedBy(key) is { } askedBy)
+        string reason = why.TrimEnd('.');
+        warn($"{card?.Title ?? key} did not start: {reason}.");
+        events.Append(new CardEvent(now, key, $"Did not start: {reason}") { Kind = CardEventKind.DidNotStart });
+
+        if (card is null)
         {
-            tell(askedBy, $"{title}, which you asked to start, did not start after all: {why}.");
+            refusals.TellWhoAsked(key, reason);
+
+            return;
         }
+
+        card.Run.IsLaunchInFlight = false;
+        refusals.Refused(card.Workstream, reason);
     }
 }

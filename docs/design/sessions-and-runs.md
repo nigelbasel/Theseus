@@ -258,6 +258,18 @@ classDiagram
         +Expect(ticket, workstreamKey, runId)
         +Action StartLost
     }
+    class HeadlessStarts {
+        +Refused(card, why)
+        +Ended(run)
+    }
+    class LostStart {
+        +Say(card, why, isCertain, now)
+    }
+    class StartRefusals {
+        +AskedBy(workstream, session's card)
+        +Refused(workstream, why)
+        +TellWhoAsked(card, why)
+    }
     class ShimProtocol {
         Serialise(kind, payload)
         PayloadAs(envelope)
@@ -287,6 +299,9 @@ classDiagram
     }
     LaunchPipeServer --> ILaunchEventSink
     ILaunchEventSink <|.. BoardLaunchEventSink
+    BoardLaunchEventSink ..> LostStart : through the shell's StartLost
+    HeadlessStarts ..> LostStart : through the shell's StartLost
+    LostStart --> StartRefusals
     LaunchPipeServer ..> ShimProtocol
     LauncherPipeClient ..> ShimProtocol
     ShimProtocol --> ShimMessageKind
@@ -1158,30 +1173,35 @@ redeemed by another launcher or belongs to a Theseus that has since restarted.
 sequenceDiagram
     participant Ctl as BoardWorkstreamControl
     participant Ref as StartRefusals
-    participant Pipe as LaunchPipeServer
-    participant Sink as BoardLaunchEventSink
+    participant From as BoardLaunchEventSink or HeadlessStarts
     participant Shell as ShellViewModel
     participant Lost as LostStart
-    Ctl->>Ref: Launched(card, the session that asked)
+    Ctl->>Ref: AskedBy(card, the session that asked)
     Ctl-->>Ctl: the call answers "started"
-    alt Claude Code ends with an error within two minutes
-        Pipe->>Sink: Exited(ticket, code, duration)
-    else the tab closes before Claude Code runs
-        Pipe->>Sink: Disconnected(ticket)
-    else the ticket lapses
-        Pipe->>Sink: TicketLapsed(ticket, card)
+    alt Claude Code ends with an error within two minutes, or the ticket lapses
+        From->>Shell: StartLost(card, why, certain)
+    else the tab closes, or Claude Code fails later
+        From->>Shell: StartLost(card, why, certain only if it never ran)
+    else a headless run is refused, or ends before it could work
+        From->>Shell: StartLost(card, why, certain)
     end
-    Sink->>Shell: StartLost(card, why)
-    Shell->>Lost: Say(card, why)
-    Lost->>Lost: status bar, card History (DidNotStart)
-    Lost->>Ref: Refused(card, why): its face and Waiting for you
-    Lost->>Ref: TakeAskedBy(card)
-    Lost->>Shell: tell the session that asked
+    Shell->>Lost: Say(card, why, certain)
+    opt certain, or its session was never seen to open
+        Lost->>Lost: status bar, card History (DidNotStart)
+        Lost->>Ref: Refused(card, why)
+        Ref->>Ref: the card's face and Waiting for you
+        Ref->>Shell: tell the session that asked
+    end
 ```
 
-A start asked for by a session is answered as soon as its tab is launched, before anyone can know whether Claude Code
-will run in it. `StartRefusals` therefore remembers who asked until the card's next start, and `LostStart` tells them
-when the launch comes to nothing. An error after two minutes of running is a session's ending, not a failed start.
+A start asked for by a session is answered as soon as its tab is launched or its headless run is queued, before anyone
+can know whether a session will open. `StartRefusals` therefore remembers who asked until the card's next start, and
+tells them when the start comes to nothing, however late. A proposal started as it is made is remembered before its
+launch, since its worktrees are made after the call is answered. A tab closed after Claude Code ran may have held a
+session or only a question asked before one, such as folder trust, so it counts only when no session was seen to open.
+
+Who asked is kept in memory: when Theseus closes between a start and its failure, nobody is told, and the card shows an
+ordinary ended run.
 
 ### A resume dies at once
 

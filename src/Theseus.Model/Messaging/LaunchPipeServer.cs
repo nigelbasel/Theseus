@@ -242,7 +242,9 @@ public sealed class LaunchPipeServer : IAsyncDisposable
                 _tickets.Count);
 
             await RefuseAsync(writer, hello.Ticket, "That launch ticket is unknown or has already been used.");
-            return hello.Ticket;
+
+            // Not this connection's ticket: its going away must not end the launch of the one that redeemed it.
+            return currentTicket;
         }
 
         _redeemed[hello.Ticket] = (hello.ShimProcessId, _clock.UtcNow);

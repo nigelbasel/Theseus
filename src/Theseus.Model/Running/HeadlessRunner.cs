@@ -402,7 +402,7 @@ public sealed class HeadlessRunner
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
             TheseusLog.Warning(exception, "The headless run of {Workstream} could not be prepared", key);
-            Refused?.Invoke(key, $"{submission.Workstream.Title} could not start headless: {exception.Message}");
+            Refused?.Invoke(key, $"its headless run could not be prepared: {exception.Message}");
             (active, request) = (null, null);
         }
 
