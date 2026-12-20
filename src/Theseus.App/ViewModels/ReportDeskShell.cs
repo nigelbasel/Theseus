@@ -32,8 +32,11 @@ public sealed class ReportDeskShell
     /// <summary>Rejects a report with the user's reason; why not, or null.</summary>
     public required Func<string, string, string?> Reject { get; init; }
 
-    /// <summary>Applies an edit to a project's file by name, returning the text written.</summary>
-    public required Func<string, Func<string, string>, string> WriteProjectFile { get; init; }
+    /// <summary>Changes a project, by name, on the caller's thread.</summary>
+    public required Action<string, Action<Project>> ChangeProject { get; init; }
+
+    /// <summary>Does work away from the window's thread, saying what, then applies what it gives back.</summary>
+    public required Func<string, Func<Action>, Task> InBackground { get; init; }
 
     /// <summary>Where criterion ticks are kept, or null.</summary>
     public required Func<PieceEvents?> PieceEvents { get; init; }
@@ -58,6 +61,9 @@ public sealed class ReportDeskShell
 
     /// <summary>Whether a card's last pass of review and tests found nothing to fix.</summary>
     public required Func<string, bool> ChecksConverged { get; init; }
+
+    /// <summary>What the user is told of a card whose review and tests were closed before they settled, or null.</summary>
+    public Func<string, string?> ChecksUnsettled { get; init; } = _ => null;
 
     /// <summary>The project a card belongs to, or null.</summary>
     public required Func<string, ProjectMember?> MemberOf { get; init; }

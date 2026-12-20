@@ -21,6 +21,7 @@ public sealed class ReportWindowViewModel : ObservableObject
     private string _reason = string.Empty;
     private string _notice = string.Empty;
     private bool _namesNoCriteria;
+    private string _criteriaWarning = string.Empty;
     private int _diagramsWaiting;
 
     /// <summary>Creates the window's model.</summary>
@@ -76,6 +77,16 @@ public sealed class ReportWindowViewModel : ObservableObject
 
     /// <summary>Said before Accept when accepting would tick nothing, since its <c>Delivers:</c> line names no criterion.</summary>
     public const string NoCriteriaWarning = "This report names no criteria, so accepting it ticks nothing.";
+
+    /// <summary>What accepting it does not tick, or ticks by number alone; empty when there is nothing to say.</summary>
+    public string CriteriaWarning
+    {
+        get => _criteriaWarning;
+        private set => Set(ref _criteriaWarning, value);
+    }
+
+    /// <summary>Whether there is a warning about its criteria.</summary>
+    public bool HasCriteriaWarning => _criteriaWarning.Length > 0;
 
     /// <summary>Whether it is an objective's finished report whose <c>Delivers:</c> line names no criterion.</summary>
     public bool NamesNoCriteria
@@ -179,15 +190,18 @@ public sealed class ReportWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(read);
 
         string path = Report.Document;
-        (IReadOnlyList<MarkdownBlock> blocks, bool namesNone) = await Task.Run(() =>
+        (IReadOnlyList<MarkdownBlock> blocks, bool namesNone, string? warning) = await Task.Run(() =>
         {
             string? text = read(path);
 
             return (MarkdownParser.Blocks(text ?? $"*The report cannot be read: {path}*"),
-                text is not null && new DeliveredCriteria(text).Criteria.Count == 0);
+                text is not null && new DeliveredCriteria(text).Criteria.Count == 0,
+                text is null ? null : Report.CriteriaWarning?.Invoke(text));
         }).ConfigureAwait(true);
         _blocks = blocks;
         NamesNoCriteria = Report.TicksCriteria && namesNone;
+        CriteriaWarning = warning ?? string.Empty;
+        Raise(nameof(HasCriteriaWarning));
         IsLoaded = true;
         Raise(nameof(Blocks));
         Raise(nameof(CanAccept));

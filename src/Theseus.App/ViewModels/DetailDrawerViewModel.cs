@@ -433,18 +433,13 @@ public sealed class DetailDrawerViewModel : ObservableObject
     /// </summary>
     public Func<string, ProjectRunStart?>? WhoStarts { get; set; }
 
-    /// <summary>The Start button's words: Start anyway… for a card its running project starts, else the card's own.</summary>
-    public string StartLabel => _card is null
-        ? string.Empty
-        : WhoStarts?.Invoke(_card.Key) is not null ? Theseus.Model.Projects.WhoStarts.StartAnywayLabel : _card.PrimaryAction;
-
     /// <summary>Who starts it and when, while its project is running and starting it is the project's; null otherwise.</summary>
     public string? StartedBy => _card is null ? null : WhoStarts?.Invoke(_card.Key)?.Line;
 
-    /// <summary>Whether the who-starts line shows above the buttons.</summary>
+    /// <summary>Whether the who-starts line shows.</summary>
     public bool HasStartedBy => !string.IsNullOrEmpty(StartedBy);
 
-    // A session can end with no board refresh (the launcher reports it), so Start's words follow the card itself too.
+    // A session can end with no board refresh (the launcher reports it), so the who-starts line follows the card itself too.
     private void OnCardChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(WorkstreamCardViewModel.PrimaryAction) or nameof(WorkstreamCardViewModel.Lifecycle)
@@ -458,10 +453,9 @@ public sealed class DetailDrawerViewModel : ObservableObject
         }
     }
 
-    /// <summary>Works out Start's words and the who-starts line again, as the board refreshes.</summary>
+    /// <summary>Works out the who-starts line again, as the board refreshes.</summary>
     public void RefreshStart()
     {
-        Raise(nameof(StartLabel));
         Raise(nameof(StartedBy));
         Raise(nameof(HasStartedBy));
     }
@@ -645,10 +639,9 @@ public sealed class DetailDrawerViewModel : ObservableObject
 
         string key = _card.Key;
 
-        if (_plans.TryRead(key) is { } plan && !string.Equals(plan.Title, Title, StringComparison.Ordinal))
-        {
-            _plans.Write(key, plan with { Title = Title, WrittenAt = DateTimeOffset.Now.ToString("s") });
-        }
+        _plans.Update(key, plan => string.Equals(plan.Title, Title, StringComparison.Ordinal)
+            ? plan
+            : plan with { Title = Title, WrittenAt = DateTimeOffset.Now.ToString("s") });
 
         Workstream held = IsPaused ? _card.Workstream.Pause() : _card.Workstream.Resume();
 
@@ -675,11 +668,13 @@ public sealed class DetailDrawerViewModel : ObservableObject
 
         string key = _card.Key;
 
-        SessionPlan plan = _plans.TryRead(key)
-                   ?? new SessionPlan(BoardOrder, Title, ColorHex, WorkingDirectory, [],
-                       _card.Workstream.LastSessionId, DateTimeOffset.Now.ToString("s"), Prompt);
+        if (_plans.TryRead(key) is null)
+        {
+            _plans.Write(key, new SessionPlan(BoardOrder, Title, ColorHex, WorkingDirectory, [],
+                _card.Workstream.LastSessionId, DateTimeOffset.Now.ToString("s"), Prompt));
+        }
 
-        _plans.Write(key, plan with
+        _plans.Update(key, plan => plan with
         {
             Cwd = WorkingDirectory,
             AddDirs = [.. AddDirectories],

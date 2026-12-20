@@ -5,7 +5,7 @@ namespace Theseus.Model.Reporting;
 /// <param name="Title">The project's title, or "Not in a project".</param>
 /// <param name="Items">Its work items, newest movement last.</param>
 /// <param name="Untracked">Its cards that moved on no single work item, newest movement last.</param>
-/// <param name="Summary">How far its objectives have got; empty for the cards in no project.</param>
+/// <param name="Summary">How far its objectives have got, and what the owner decided of it on the board; empty for the cards in no project.</param>
 public sealed record StandupProject(
     string? Name,
     string Title,

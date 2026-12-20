@@ -1,7 +1,10 @@
 using Theseus.Model.Domain;
 using System.IO;
+using Theseus.App.Services;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Links;
+using Theseus.Model.Method;
+using Theseus.Model.Setup;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Model.Questions;
@@ -17,10 +20,19 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 public sealed class ShellStores
 {
+    private readonly ShellFolders _folders;
+    private readonly StoreHealth _health;
+    private readonly GuardedFile _holdoutList;
+
     /// <summary>Opens every store under <paramref name="folders"/>, each data file claimed from <paramref name="files"/>.</summary>
-    public ShellStores(ShellFolders folders, DataFiles files, IClock clock, StoreHealth health, IProjectRepository projects,
-        IProjectFolderEvents projectFolder)
+    public ShellStores(ShellFolders folders, DataFiles files, IClock clock, StoreHealth health, IProjectReadings projects,
+        IProjectFolderEvents projectFolder, MethodInUse method, IToolRunner tools)
     {
+        _folders = folders;
+        _health = health;
+        _holdoutList = new GuardedFile(folders.HoldoutList, "the holdout folders", StoreFailureMode.ReadOnly);
+        Method = method;
+        Tools = tools;
         Projects = projects;
         ProjectFolder = projectFolder;
         CardEvents = new CardEventLog(files.Claim("card-events.jsonl"));
@@ -37,12 +49,24 @@ public sealed class ShellStores
         Reported = new ReportedAcceptanceStore(files.Claim("reported-acceptances.json"), health);
         PieceIds = new PieceIdBook(files.Claim("piece-ids.json"), health: health);
         LeftPaused = new LeftPaused(files.Claim("left-paused.json"), health);
+        CarriedAnswers = new CarriedAnswerStore(files.Claim("carried-answers.json"), health);
         WorkflowActivity = new WorkflowActivityReader(folders.ClaudeProjects);
         WorkflowRuns = new WorkflowRunReader(folders.ClaudeProjects);
+
+        if (folders.DamagedHoldoutLists.Count > 0)
+        {
+            HoldoutListWasDamaged();
+        }
     }
 
+    /// <summary>The method files Theseus applies: the method in use, else the copy built in.</summary>
+    public MethodInUse Method { get; }
+
+    /// <summary>Runs the tools the method needs, for the setup's tools check.</summary>
+    public IToolRunner Tools { get; }
+
     /// <summary>The projects in the projects folder.</summary>
-    public IProjectRepository Projects { get; }
+    public IProjectReadings Projects { get; }
 
     /// <summary>Says which projects' files changed.</summary>
     public IProjectFolderEvents ProjectFolder { get; }
@@ -57,7 +81,7 @@ public sealed class ShellStores
     public StartRequestBook StartRequests { get; }
 
     /// <summary>Stop requests, shared with the hook.</summary>
-    public StopRequestStore StopRequests { get; }
+    public IStopRequestStore StopRequests { get; internal set; }
 
     /// <summary>Text waiting for a session's next turn.</summary>
     public StopRequestStore Tells { get; }
@@ -86,11 +110,22 @@ public sealed class ShellStores
     /// <summary>Cards left paused, so a later look can tell.</summary>
     public LeftPaused LeftPaused { get; }
 
+    /// <summary>What each card's last start carried to its session.</summary>
+    public CarriedAnswerStore CarriedAnswers { get; }
+
     /// <summary>The workflow activity of each session.</summary>
     public WorkflowActivityReader WorkflowActivity { get; }
 
     /// <summary>Each session's workflow runs.</summary>
     public WorkflowRunReader WorkflowRuns { get; }
+
+    /// <summary>When a session last wrote to its transcript, or null when it has none.</summary>
+    public DateTimeOffset? LastWrote(string sessionId) =>
+        TranscriptLocator.Find(sessionId, _folders.ClaudeProjects) is { } transcript ? File.GetLastWriteTimeUtc(transcript) : null;
+
+    internal void HoldoutListWasDamaged() => _health.Report(new StoreProblem(_holdoutList, StoreProblemKind.EntriesLost,
+        "The list of holdout folders was damaged, so Theseus made it again. A folder added by hand may be missing, and then the guard no longer protects it. "
+        + $"Compare {_holdoutList.Path} with each damaged copy ({string.Join(", ", _folders.DamagedHoldoutLists)}), then delete the copies: this shows at each start until you do."));
 
     // Theseus records the ending beside the stop it asks for; the owner's or a lead's stop has no such record.
     internal bool TheseusAskedToStop(string cardKey, string sessionId) =>

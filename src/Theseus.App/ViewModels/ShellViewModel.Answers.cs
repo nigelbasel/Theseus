@@ -101,12 +101,15 @@ public sealed partial class ShellViewModel
         _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, card.Key, outcome.Said) { Kind = CardEventKind.Answered });
         Notice = outcome.Said;
         SyncLifecycles();
+
+        ShowProjects();
+        _ = Reconcile.RunInBackground(afterAChange: true);
     }
 
-    // A headless run going or queued first: it has no tab, though the registry may list its session.
+    // A headless run going or queued first: it has no tab, though the registry may list its session. One still opening cannot be typed into.
     private AnswerReach ReachOf(WorkstreamCardViewModel card)
     {
-        if (Headless?.Holds(card.Key) == true)
+        if (Headless?.Holds(card.Key) == true || CardStarts.IsStarting(card.Key))
         {
             return AnswerReach.Headless;
         }
@@ -120,7 +123,7 @@ public sealed partial class ShellViewModel
         Workstream workstream = card.Workstream;
         bool heldBack = workstream.IsPaused || workstream.IsBlocked || workstream.IsArchived
                        || settings.CardsStoppedByOwner.Contains(card.Key, StringComparer.OrdinalIgnoreCase)
-                       || (workstream.Project is { } project && settings.ProjectRunStates.ContainsKey(project));
+                       || new HeldCard(settings).HoldsProject(workstream.Project);
 
         return heldBack ? AnswerReach.HeldBack : AnswerReach.Ended;
     }
@@ -128,7 +131,7 @@ public sealed partial class ShellViewModel
     private static string ReachesWhen(AnswerReach reach) => reach switch
     {
         AnswerReach.Tab => "Your answer is typed into its tab as its next turn.",
-        AnswerReach.Headless => "It runs headless: your answer is given to it when its turn ends.",
+        AnswerReach.Headless => "Your answer is given to it when its turn ends.",
         AnswerReach.Ended => "Its session has ended: it is resumed with your answer.",
         _ => "It is stopped: your answer is kept and given to it when it next runs.",
     };

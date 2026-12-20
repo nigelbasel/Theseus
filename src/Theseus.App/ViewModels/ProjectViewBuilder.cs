@@ -49,6 +49,7 @@ internal sealed class ProjectViewBuilder
         FillLead(file, source);
         ProjectTabViewModel? own = source.Tabs.FirstOrDefault(tab => string.Equals(tab.Name, source.Reading.Name, StringComparison.OrdinalIgnoreCase));
         _view.Standing = own?.Standing;
+        _view.Unstopped = own?.Unstopped ?? [];
         _view.StartProjectCommand = own?.StartCommand;
         _view.OverviewRequest = new OverviewRequest(source.Reading, source.Pieces, source.Links.Links, source.Overview.Sentence,
             [.. source.Overview.Waits.Select(wait => wait.Text)])
@@ -166,6 +167,7 @@ internal sealed class ProjectViewBuilder
 
         return new PieceNodeViewModel(node, children, stages, boxActions, PieceFolds.IsOpen(_position.Folds, piece.Name), _view.Toggle, _view.Select)
         {
+            Menu = _actions.CardMenu,
             LinkLines = new PieceLinkLines(source.Links, tree, parents).For(node),
             Evidence = new ProjectRecordsAtHand(source.Reading).EvidenceOf(piece.Name),
             Objective = piece.ObjectiveNumber is { } number ? source.File.Objectives.FirstOrDefault(objective => objective.Number == number) : null,
@@ -326,6 +328,5 @@ internal sealed class ProjectViewBuilder
     }
 
     private static bool SameTabs(IReadOnlyList<ProjectTabViewModel> shown, IReadOnlyList<ProjectTabViewModel> fresh) =>
-        shown.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount, tab.Standing?.Hold))
-            .SequenceEqual(fresh.Select(tab => (tab.Name, tab.Title, tab.IsOpen, tab.ColourHex, tab.WaitingCount, tab.Standing?.Hold)));
+        shown.SequenceEqual(fresh);
 }

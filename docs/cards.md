@@ -27,15 +27,15 @@ the work itself are not Theseus's files and are left alone. It is refused while 
 ## Projects
 
 A card can belong to a project. Each project is a folder inside the **Projects folder** you set in **Tools >
-Options**, holding a `project.md` in the method's format and a `work` folder of its workstreams' records, all plain
-files kept outside your code repositories. Theseus watches the folder and reads a project again as soon as a file in it
-changes. With no projects folder set, nothing here appears.
+Options**, holding a `project.md` and a `work` folder of its workstreams' records, all plain files kept outside your code
+repositories. Theseus keeps the project's plan itself, and writes `project.md` from it for you and your sessions to
+read. Theseus watches the folder and reads a project's records again as soon as a file in it changes. With no projects folder set, nothing here appears.
 
-The project file says which cards are in the project: each row of its workstreams table names a card by its name on the
+The plan says which cards are in the project: each row of its workstreams table names a card by its name on the
 board, with the name of the piece of work it does, which is also the name of its records folder. A card named in
 several rows has worked on several pieces of work, and its last row is its current one. A verifier card goes with the card it checks. To change it, use a card's
-**Add to project…**, **Remove from project** or **Convert to project…**, or edit `project.md`: both change the file,
-and the board follows within a couple of seconds. In the project view, select a piece of work to see its objective's
+**Add to project…**, **Remove from project** or **Convert to project…**. Do not edit `project.md`: Theseus does not read it back. If you do,
+it keeps a copy of your version in the `projects` folder of its data folder and writes the plan out again. In the project view, select a piece of work to see its objective's
 criteria and **Rename objective…** in the Properties pane; use the project card's menu for **Add objective…**.
 
 Every project in the folder shows on the board as one **project card**. It is as wide as a card, with a stripe and a
@@ -80,15 +80,15 @@ where you put it. Properties shows the same line.
 
 A project is given its own colour when it first shows, from a set of eight project colours that are never used for
 workstreams, so a project card never shares a colour with a card; two projects get different colours while there are
-colours left. **Project properties…** on its menu is where its title and its colour are changed. OK writes a new title
-to the first line of its `project.md`; if the file changed since the dialog opened, or the title is empty, it says so
+colours left. **Project properties…** on its menu is where its title and its colour are changed. OK writes a new title;
+if it changed since the dialog opened, or the title is empty, it says so
 there and writes nothing. Its colour, place and run state stay with the project's folder, so nothing else changes. The
 path of its `project.md` is shown read only. Colours come from the same eight; a dot marks a colour another project has, and hovering over it names the
 project. The card, the project's tab and its summary in the project view all take the colour.
 
 The box **Workstreams may branch off <primary branch>, push, and merge back into it without asking** in Project
-properties is yours to tick, and is kept by Theseus, never in `project.md`. It covers the primary branch the file names
-when you tick it; if the file later names another, it gives nothing until you tick it again, and a trunk such as `main`
+properties is yours to tick, and is kept by Theseus, never in `project.md`. It covers the primary branch the plan names
+when you tick it; if the plan later names another, it gives nothing until you tick it again, and a trunk such as `main`
 can never be granted. While it is ticked, each card of the project is told at its start that it may make its own branch
 off the primary branch, named after its records folder, push it, and merge it back once its suite passes and its review
 is done, and still to ask before any Jira item, pull request into the trunk, force push, deleted branch, or anything
@@ -98,57 +98,73 @@ withdrawn. **New project** has the same box, ticked to begin with, so a project 
 untick it, provided its primary branch is a branch of its own (not empty, a trunk or a placeholder); the notice says
 which.
 
-One whose `project.md` does not read, or is in an older shape, is dimmed and says only **Needs updating**, keeping its
+A folder you add with a `project.md` becomes a project: Theseus reads the file once, checks that nothing in it was lost,
+and keeps a copy of it as it was. One whose `project.md` does not read, or is in an older shape, is dimmed and says only **Needs updating**, keeping its
 mark, colour and the word PROJECT but with no ▷ or □; the reason is in its tooltip and Project properties, for the
 session that fixes it. Its **Update** button, a double-click or **Enter** starts a short session that brings the file into
 the method's current shape, changing nothing else; the card says **Updating…** meanwhile. Once the file has changed, Theseus
 asks that session to write its handover and exit once its turn has ended. If the file still does not read, the card says
 **Still needs updating**, and Update starts that session again. Update waits while one of the project's own
 cards is running. **Not a project** on its menu hides a folder's card; **Tools > Options** lists hidden folders, and
-**Show again** then **Save** brings one back. A hidden folder whose file reads again is a project again. **↗ Open**, the first button on a project card that reads, a double-click,
-**Enter** on it, **Open** on its menu, or **View > Open project**, opens the project's tab: see
+**Show again** then **Save** brings one back. A hidden folder whose file reads again is a project again.
+
+One whose plan Theseus cannot read, because its stored file is damaged, is dimmed and says **Its plan cannot be read**.
+Its menu has **Retry**; **Restore backup**, which goes back to the plan as it was before it was last saved; and **Import
+again**, which takes the plan from its `project.md` and keeps the damaged one aside. Import again starts the plan's
+history afresh, since `project.md` does not hold it, and leaves the backup as it was, so Restore backup still works
+after it. Theseus writes nothing to the project until one of them works.
+
+One that Theseus could not bring in, because something in its `project.md` would have been lost or the file could not be
+opened, says **Needs updating** with the reason in its tooltip, and its `project.md` is left as it was. **Update**
+starts the session that mends the file, as above, and Theseus tries again as soon as the file changes.
+
+**↗ Open**, the first button on a project card that reads, a double-click,
+**Enter** on it, **Open** on its menu, or **Go > Open project**, opens the project's tab: see
 [The project view](project-view.md). The button beside it brings the project's lead session forward. A spec waiting for you shows **Waiting on you**, with
 **View spec** and **Accept spec…**, which asks first and names the version it accepts; a spec changed after you accept
 it waits for you again. **View spec**, wherever it appears, opens the [spec window](project-view.md#the-spec-window). **Board** on the toolbar,
-**Ctrl+B**, **Alt+Left**, or **View > Back to the board**, goes back.
+**Ctrl+B**, **Alt+Left**, or **Go > Board**, goes back.
 
 A project card's menu also has **Tags**, **Open project.md**, **Add objective…** (at the end of the current phase),
 **Duties…**, **Close project**, **Archive project** and **Project properties**. **Close project** asks each running card
 to hand over and stop, pauses the project's duties and queue, and takes the project off the board and out of the
 project tabs. **Archive project** does the same and archives its cards too; `project.md` and its records stay where
-they are. A closed or archived project shows only in **View > Archive**, marked Closed or Archived, with **Reopen**,
+they are. A closed or archived project shows only in **View > Show archived cards**, marked Closed or Archived, with **Reopen**,
 which puts it back as it was, with its duties, its queue and its cards. Nothing starts.
 
 ## The buttons on a card
 
+A card has one main button and ⋯ **More**. Stop, Pause and Archive are on the toolbar, for the selected cards, and
+on the card's menu. Opening a card's Properties selects it, so the toolbar acts on it.
+
 | Button | What it does |
 |---|---|
-| ▷ **Play** | Starts or restarts this workstream's session. |
-| □ **Stop** | Asks the session to write its handover notes when its turn ends. When the notes appear and the session has been quiet for 20 seconds, Theseus types `/exit` into the tab so it closes. Nothing is ever killed: a killed session writes nothing. While the stop is under way the card's icon turns amber and does nothing when clicked; hover over it to see how far the stop has got. |
-| **Exit session** | Appears only when Theseus could not type `/exit` and nothing was typed, for example because the terminal was not in front. It tries once more, bringing the terminal to the front, and types only if the session is idle and quiet at that moment. If Windows refused the keystrokes, or the terminal runs as administrator, the amber icon says to close the session yourself instead. The card's menu has it too. |
-| ‖ **Pause** | On a running card: stops the session the same way and marks the card paused. On a stopped card: turns the paused mark on or off. Amber while the card is paused. |
-| ↗ **Focus** | Brings this session's tab to the front. The taskbar icon's menu does this too. |
-| **Archive** | Takes the workstream off the board without losing anything. In the archive view it restores it instead. Refused while a session is running. |
+| ▷ **Play** | Starts or restarts this workstream's session. Shows while it has no session. |
+| ↗ **Focus** | Brings this session's tab to the front. Shows while it has a session. The taskbar icon's menu does this too. |
 | ⌃ | Folds the card to its title. |
 | ⋯ **More** | The card's menu, the same as right-clicking it. See [the card's menu](#the-cards-menu). |
 
-Hover over any button to see what it does.
+While a stop is under way an amber □ shows in place of the button, and does nothing when clicked; hover over it to see
+how far the stop has got. Hover over any button to see what it does.
 
 ## The card's menu
 
 Right-click a card, press **Shift+F10** or the Menu key on it, or press ⋯ **More**. Items that do not apply to the card
-as it is are left out.
+as it is are left out. The **Workstream** menu has every one of them for the selected card, greyed with the reason when
+it does not apply.
 
 | Item | What it does |
 |---|---|
 | **Properties** | Opens Properties (**Alt+Enter**). |
 | **Duties…** | The instructions Theseus gives this card on a cadence: run, pause, change or add them. See [Duties](duties.md). |
 | **Resume the last conversation**, **Start fresh from the handoff** | The two ways to start a card with no session: carry on its last conversation, or begin a new one from its handover notes. |
-| **Pause** or **Unpause** | As the ‖ button. |
-| **Exit session** | As the button of that name, when it shows. |
+| **Stop** | Asks the session to write its handover notes when its turn ends. When the notes appear and the session has been quiet for 20 seconds, Theseus types `/exit` into the tab so it closes. Nothing is ever killed: a killed session writes nothing. |
+| **Pause** or **Unpause** | On a running card: stops the session the same way and marks the card paused. On a stopped card: turns the paused mark on or off. The toolbar's **Pause** does the same for the selected cards. |
+| **Exit session** | Shows only when Theseus could not type `/exit` and nothing was typed, for example because the terminal was not in front. It tries once more, bringing the terminal to the front, and types only if the session is idle and quiet at that moment. If Windows refused the keystrokes, or the terminal runs as administrator, the amber icon says to close the session yourself instead. |
+| **Archive** or **Bring back** | Takes the workstream off the board without losing anything; in the archive view, puts it back. Not while a session is running. |
 | **Block** or **Unblock** | Sets or clears the Blocked mark. |
 | **Reopen tomorrow** | Includes this card when the whole board is started. |
-| **Headless** | **Run mode**: **Tab**, **Headless** (no tab, inside its budget, its output on the card) or **Project default**. **Output…** shows what a headless run has written. **Open in a tab** ends the headless run and carries on the same conversation in a tab. **Resume after failing runs** unpauses a card Theseus paused after several failed runs. |
+| **Headless** | How it runs: **Tab**, **Headless** (no tab, inside its budget, its output on the card) or **Project default**. **Output…** shows what a headless run has written. **Open in a tab** ends the headless run and carries on the same conversation in a tab. **Resume after failing runs** unpauses a card Theseus paused after several failed runs. |
 | **Tags** | Puts a tag on this card, or on the selected cards, or takes one off. |
 | **Spawn follow-on…** | Makes a new card this one hands over to. See [Chains and proposals](chains.md). |
 | **Rename handover to match title** | Shows when the handover file's name no longer matches the card's title. |
@@ -170,6 +186,7 @@ as it is are left out.
 | **Jira 12 ▾** | The card's Jira issues. Click to list them with their titles and open one. Keys come from the opening prompt, the card itself and the session's plan file; titles come from the session, which reports each issue it works on. Taking a key off a card is remembered. |
 | **PR 22174 ▾** | The card's pull requests, with titles where the session reported them. When the card's repositories have more than one remote, or none, a number cannot be tied to one of them, so it is not linked, and hovering it says why. |
 | **PR 41 · ✓ CI passed ▾** | The card's pull request and CI, read from GitHub. For each of the card's repositories: the open pull request from its branch (draft or ready) and the newest CI run on that branch (running, passed, failed, or the run's own word, such as cancelled), with when. Click a row to open it on GitHub. With several repositories the button says how many and the worst of them. Theseus reads GitHub without a token, every five minutes or less often when there are many repositories, so it keeps within GitHub's 60 calls an hour; the status bar says when it last read, and its tooltip how many calls are left. What it does not know it says: **CI unknown** before the first read, when GitHub's limit is used up (with when it resets), or when GitHub does not show the repository; **CI not read** for a repository on another host, which Theseus does not read; **No CI run** when none of the repository's newest 100 runs is on the branch. Nothing is shown as passing unless GitHub said so. |
+| **You 1.2 h · Sessions 6.5 h** | The time recorded on the card: yours, with its tab in front of you, and its sessions', working. See [Time](time.md#time-on-the-cards-and-in-projects). |
 | on dana/ledger | The git branch checked out. If the card's extra directories include repositories (a clone, a worktree, or a feature folder holding several), it is their branch: "on dana/ledger · 3 repos" when they agree, **branches differ** in amber when they do not, with each repository's branch in the tooltip. Otherwise it is the branch of the card's working directory. |
 | "shares … with …" in amber | Two workstreams share a handover document or a Jira issue. Two sessions writing the same file overwrite each other without either noticing, so give one its own document in its details. |
 | "Restarted outside Theseus" | A session is running in this workstream's folder that the board is not following. **Adopt** it. |

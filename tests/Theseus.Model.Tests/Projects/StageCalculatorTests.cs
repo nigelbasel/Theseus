@@ -286,4 +286,20 @@ public class StageCalculatorTests
     private static StageGate Verify(string evidence) =>
         Feature(Artefacts("spec.md", "implementation.md", "evidence.md") with { EvidenceText = evidence }, Accepted("spec-now"))
             .GateAfter(PipelineStage.Verify)!;
+
+    [Test]
+    public void LookingForARecordThatIsNotThere_CostsNextToNothing()
+    {
+        HashSet<string> files = ["BRIEF.md"];
+        StageCalculator.RecordFileIn(PipelineKind.Feature, PipelineStage.Review, files);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+
+        for (int look = 0; look < 100; look++)
+        {
+            StageCalculator.RecordFileIn(PipelineKind.Feature, PipelineStage.Review, files);
+        }
+
+        Assert.That((GC.GetAllocatedBytesForCurrentThread() - before) / 100, Is.LessThan(2000), "bytes a look, on the window's thread, for every stage of every piece");
+    }
 }

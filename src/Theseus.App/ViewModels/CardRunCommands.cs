@@ -121,6 +121,14 @@ public sealed class CardRunCommands
             return;
         }
 
+        StartAlone(card);
+    }
+
+    /// <summary>Starts this card and no other, even one its stopped project would start again: what a project's view offers.</summary>
+    public void StartAlone(WorkstreamCardViewModel card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+
         if (!Allowed([card], "Start"))
         {
             return;

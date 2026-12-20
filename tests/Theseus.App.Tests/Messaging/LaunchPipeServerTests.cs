@@ -81,6 +81,22 @@ public class LaunchPipeServerTests
     }
 
     [Test]
+    public void ASecondLauncherWithAUsedTicket_DoesNotEndTheFirstOnesLaunchWhenItGoes()
+    {
+        _server.Register(Ticket("t-1"));
+        using LauncherPipeClient first = Connect();
+        first.Redeem("t-1", 1);
+
+        using (LauncherPipeClient second = Connect())
+        {
+            second.Redeem("t-1", 2);
+        }
+
+        Assert.That(WaitFor(() => _sink.Disconnected.Count == 1), Is.True);
+        Assert.That(_sink.Disconnected, Is.EqualTo(new[] { string.Empty }));
+    }
+
+    [Test]
     public void Redeem_RefusesAnExpiredTicket()
     {
         _server.Register(Ticket("t-1") with { ExpiresUtc = _clock.UtcNow.AddSeconds(-1) });
@@ -90,6 +106,7 @@ public class LaunchPipeServerTests
         Assert.That(client.Redeem("t-1", 1), Is.Null);
         Assert.That(WaitFor(() => _sink.Refused.Count == 1), Is.True);
         Assert.That(_sink.Refused.Single().Reason, Does.Contain("expired"));
+        Assert.That(_sink.Lapsed.Select(lapsed => lapsed.Ticket), Is.EqualTo(new[] { "t-1" }), "its start is reported lost, since no sweep will see it");
     }
 
     [Test]

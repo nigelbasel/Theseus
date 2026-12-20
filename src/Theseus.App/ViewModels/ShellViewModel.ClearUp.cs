@@ -262,25 +262,15 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        try
+        IReadOnlyList<ClearedRow> taken = [];
+        ChangeInBackground(reading.Name, plan => taken = plan.TakeMembers(due), () =>
         {
-            IReadOnlyList<ClearedRow> taken = [];
-            WriteProjectFile(reading.Name, text =>
-            {
-                (string? edited, taken) = ProjectFileEditor.TakeRows(text, due);
-
-                return edited;
-            });
             clearUp.TookRows(taken);
             _settings.Write(_settings.Read() with { VerifierClearUp = clearUp.Record });
             TheseusLog.Information("Took the rows of {Cards} out of the project file of {Project}, cleared up", string.Join(", ", due),
                 clearUp.Project);
-        }
-        catch (Exception exception) when (exception is ProjectEditRefusedException or IOException or UnauthorizedAccessException)
-        {
-            TheseusLog.Warning("The rows of {Cards} could not be taken out of the project file of {Project} yet: {Reason}",
-                string.Join(", ", due), clearUp.Project, exception.Message);
-        }
+        }, exception => TheseusLog.Warning("The rows of {Cards} could not be taken out of the project file of {Project} yet: {Reason}",
+            string.Join(", ", due), clearUp.Project, exception.Message));
     }
 
     /// <summary>
@@ -294,12 +284,19 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        if (clearUp.Rows.Count > 0
-            && !EditProject(project, text => ProjectFileEditor.PutBackRows(text, clearUp.Rows), $"Put back {clearUp.Rows.Count} row(s) in {project}."))
+        if (clearUp.Rows.Count > 0)
         {
-            return;
+            EditProject(project, plan => plan.PutBackMembers(clearUp.Rows), $"Put back {clearUp.Rows.Count} row(s) in {project}.",
+                () => RestoreClearedCards(clearUp, project));
         }
+        else
+        {
+            RestoreClearedCards(clearUp, project);
+        }
+    }
 
+    private void RestoreClearedCards(VerifierClearUp clearUp, string project)
+    {
         foreach (WorkstreamCardViewModel? card in clearUp.Archived.Select(Board.Card).OfType<WorkstreamCardViewModel>().Where(card => card.IsArchived))
         {
             Board.SetArchived(card, false);

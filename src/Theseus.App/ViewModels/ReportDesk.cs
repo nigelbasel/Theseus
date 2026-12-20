@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using Theseus.App.Services;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Markdown;
@@ -10,7 +11,7 @@ namespace Theseus.App.ViewModels;
 
 /// <summary>
 /// Where reports are read and decided. Each opens in the Report window; the gate rule says whether the user decides it
-/// there or Theseus accepts it between steps. Accepting an objective's finished report ticks what it delivered and marks
+/// there or Theseus accepts it between steps. A report the user accepts ticks what it delivered and marks
 /// the objective Done once every criterion is ticked; sending a report or a spec back needs a reason, which goes to the card as its next instruction.
 /// On the UI thread.
 /// </summary>
@@ -36,6 +37,9 @@ public sealed class ReportDesk
 
     /// <summary>What a card shows until it reports again, or null.</summary>
     public string? SentBackLine(string cardKey) => _sentBack.Of(cardKey)?.CardLine;
+
+    /// <summary>Everything the user sent back, oldest first. Reads a file, so it is called in the background.</summary>
+    public IReadOnlyList<SentBack> SentBackHistory() => _sentBack.History();
 
     /// <summary>Opens the report on a link in the Report window.</summary>
     public void Open(string linkId)
@@ -143,19 +147,52 @@ public sealed class ReportDesk
         }
 
         int left = objective.Criteria.Count - objective.TickedCount;
-        List<string> said = [];
 
-        if (_gate.IsFinished(link, objective, _shell.Links()) && Read(report.Document) is { } text)
+        if (link.SatisfiedBy == LinkBook.AcceptedBetweenSteps)
         {
-            (string ticked, int? notTicked) = TickFinished(place.Project, objective, report.Document, text);
-            said.Add(ticked);
-            left = notTicked ?? left;
+            Said(link, objective, left, [], []);
+
+            return;
         }
+
+        TickInBackground(link, report, place.Project, objective, left);
+    }
+
+    private async void TickInBackground(Link link, LinkReport report, string project, ProjectObjective objective, int left) =>
+        await _shell.InBackground("Ticking what the report delivered…", () =>
+        {
+            string text = Read(report.Document) ?? string.Empty;
+            (string ticked, int? notTicked, IReadOnlyList<ChangedCriterion> changed) = TickDelivered(project, objective, report, text);
+            bool isUnreadable = new DeliveredCriteria(text).IsUnreadable;
+
+            return () =>
+            {
+                List<string> said = [];
+
+                if (isUnreadable)
+                {
+                    said.Add($"{_shell.TitleOf(link.From)}'s report was accepted, but its Delivers line cannot be read, so nothing was ticked: {report.Document}");
+                }
+
+                if (!isUnreadable || notTicked is not > 0)
+                {
+                    said.Add(ticked);
+                }
+
+                Said(link, objective, notTicked ?? left, said, changed);
+            };
+        });
+
+    private void Said(Link link, ProjectObjective objective, int left, List<string> said, IReadOnlyList<ChangedCriterion> changed)
+    {
+        string leftToTheUser = changed.Count == 0
+            ? string.Empty
+            : $" The plan is not as it was when you reported, so these were left for the user to tick, and are not yours to do again: {string.Join("; ", changed)}.";
 
         if (left > 0 && IsToCarryOn(link, objective))
         {
             said.Add(_shell.Deliver(link.From,
-                $"The user accepted your report. Objective {objective.Number} still has unticked criteria, and no other card is working on it: carry on from your handover."));
+                $"The user accepted your report. Objective {objective.Number} still has unticked criteria, and no other card is working on it: carry on from your handover.{leftToTheUser}"));
         }
 
         if (said.Count > 0)
@@ -164,22 +201,31 @@ public sealed class ReportDesk
         }
     }
 
-    private (string Said, int? NotTicked) TickFinished(string project, ProjectObjective objective, string document, string text)
+    private (string Said, int? NotTicked, IReadOnlyList<ChangedCriterion> Changed) TickDelivered(string project, ProjectObjective objective, LinkReport report, string text)
     {
         try
         {
-            FinishedReportOutcome outcome = new AcceptFinishedReport(_shell.WriteProjectFile, _shell.PieceEvents())
-                .Accepted(project, objective.Number, document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime));
+            AcceptedReportOutcome outcome = new AcceptReport(_shell.ChangeProject, _shell.PieceEvents())
+                .Accepted(project, objective.Number, report.Document, text, DateOnly.FromDateTime(_shell.Now().LocalDateTime), report.Delivered);
             string ticked = outcome.Ticks.Ticked.Count.ToString(CultureInfo.InvariantCulture);
+            string missing = outcome.Ticks.NotFound.Count == 0
+                ? string.Empty
+                : $" project.md has no criterion {string.Join(", ", outcome.Ticks.NotFound)}, which the report names.";
+            string changed = outcome.Ticks.Changed.Count == 0
+                ? string.Empty
+                : $" Not ticked, since they are not as they were when the report was filed: {string.Join("; ", outcome.Ticks.Changed)}. Tick by hand what the report did meet.";
+            string byNumber = report.Delivered is null && outcome.Ticks.Ticked.Count > 0
+                ? " The report was filed without its criteria's wording, so they were ticked by number alone: check them if the plan has changed."
+                : string.Empty;
 
-            return (outcome.IsDone
+            return ((outcome.IsDone
                 ? $"Objective {objective.Number} is Done; {ticked} of its criteria ticked from the report."
-                : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.",
-                outcome.NotTicked);
+                : $"{ticked} of objective {objective.Number}'s criteria ticked from the report; it is not marked Done while {outcome.NotTicked.ToString(CultureInfo.InvariantCulture)} {(outcome.NotTicked == 1 ? "is" : "are")} not ticked.") + missing + changed + byNumber,
+                outcome.NotTicked, outcome.Ticks.Changed);
         }
-        catch (ProjectEditRefusedException refused)
+        catch (Exception refused) when (refused is ProjectEditRefusedException or IOException or UnauthorizedAccessException)
         {
-            return ($"The report was accepted, but objective {objective.Number} could not be marked Done: {refused.Message}", null);
+            return ($"The report was accepted, but objective {objective.Number} could not be marked Done: {refused.Message}", null, []);
         }
     }
 
@@ -193,7 +239,7 @@ public sealed class ReportDesk
     {
         ArgumentNullException.ThrowIfNull(spec);
 
-        return SendBackTo(_shell.CardOfPiece(spec.Project, spec.Slug), spec.IsRule ? "rule" : "spec", reason, null);
+        return SendBackTo(_shell.CardOfPiece(spec.Project, spec.Slug), spec.IsRule ? "rule" : "spec", reason, null, (spec.Project, spec.Slug));
     }
 
     private string? Accept(string linkId) => _shell.Confirm(linkId);
@@ -210,17 +256,17 @@ public sealed class ReportDesk
             return new SendBackOutcome(refusal, string.Empty);
         }
 
-        return new SendBackOutcome(null, SendBackTo(link.From, Report, reason, link.To));
+        return new SendBackOutcome(null, SendBackTo(link.From, Report, reason, link.To, StepOf(link.From)));
     }
 
-    private string SendBackTo(string? cardKey, string what, string reason, string? alsoTold)
+    private string SendBackTo(string? cardKey, string what, string reason, string? alsoTold, (string Project, string Slug)? step)
     {
         if (cardKey is null)
         {
             return "No card works it, so no session was told.";
         }
 
-        SentBack sent = new(cardKey, what, reason, _shell.Now());
+        SentBack sent = new(cardKey, what, reason, _shell.Now(), step?.Project, step?.Slug);
         _sentBack.Add(sent);
 
         if (alsoTold is not null)
@@ -249,12 +295,34 @@ public sealed class ReportDesk
             ? objective
             : null;
         IReadOnlyList<string> checks = finished is null
-            ? []
+            ? _shell.ChecksUnsettled(link.From) is { } unsettled ? [unsettled] : []
             : [.. finished.Workstreams.Select(row => row.Workstream).Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(step => _shell.ChecksSummaryOf(step) is { } summary ? $"{_shell.TitleOf(step)}: {summary}" : null)
+                .Select(step => _shell.ChecksSummaryOf(step) is { } summary ? $"{_shell.TitleOf(step)}: {summary}. {_shell.ChecksUnsettled(step)}".TrimEnd() : null)
                 .OfType<string>()];
 
-        return new ReportToRead(link.Id, title, report.Document, gate, checks) { TicksCriteria = finished is not null };
+        return new ReportToRead(link.Id, title, report.Document, gate, checks)
+        {
+            TicksCriteria = finished is not null,
+            CriteriaWarning = gate is null && link.Kind == LinkKind.ReportsBack && _shell.MemberOf(link.From) is { } member && _shell.ReadingOf(member.Project) is { File: { } plan }
+                ? text => WarningOf(report, plan, text)
+                : null,
+        };
+    }
+
+    private static string? WarningOf(LinkReport report, ProjectFile plan, string text)
+    {
+        IReadOnlyList<DeliveredCriterion> named = new DeliveredCriteria(text).Criteria;
+
+        if (report.Delivered is null)
+        {
+            return named.Count == 0 ? null
+                : "This report was filed without its criteria's wording, so accepting it ticks them by number alone: check them if the plan has changed since.";
+        }
+
+        CriteriaAsReported asReported = new(report.Delivered, new PlanCriteria(plan).All);
+        List<ChangedCriterion> changed = [.. named.Select(asReported.ChangeOf).OfType<ChangedCriterion>()];
+
+        return changed.Count == 0 ? null : $"Accepting this report does not tick, since they are not as they were when it was filed: {string.Join("; ", changed)}.";
     }
 
     private ReportGateKind GateOf(Link link)
@@ -267,7 +335,7 @@ public sealed class ReportDesk
         bool coding = _shell.CheckStepOf(link.From) is not null;
         bool converged = coding && _shell.ChecksConverged(link.From);
 
-        return _gate.Of(link, place.Objective, _shell.Links(), coding, converged);
+        return _gate.Of(link, place.Objective, _shell.Links(), coding, converged, coding && _shell.ChecksUnsettled(link.From) is not null);
     }
 
     private (string Project, ProjectObjective? Objective)? PlaceOf(string cardKey) =>
@@ -275,23 +343,12 @@ public sealed class ReportDesk
             ? (member.Project, file.ObjectiveOf(member.Slug))
             : null;
 
+    private (string Project, string Slug)? StepOf(string cardKey) =>
+        _shell.MemberOf(cardKey) is { } member ? (member.Project, member.Slug) : null;
+
     private static bool IsPending(Link link) => link.LatestReport is not null && link.SatisfiedUtc is null && !link.ReportIsRejected;
 
-    private static string? Read(string path)
-    {
-        try
-        {
-            return File.Exists(path) ? File.ReadAllText(path) : null;
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
+    private static string? Read(string path) => new ReadableText().Of(path);
 
     private static bool Same(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 }

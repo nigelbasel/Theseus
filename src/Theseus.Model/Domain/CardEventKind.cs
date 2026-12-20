@@ -22,4 +22,7 @@ public enum CardEventKind
 
     /// <summary>Theseus reminded it to report work it had merged.</summary>
     RemindedToReport,
+
+    /// <summary>A start of it launched, but opened no session.</summary>
+    DidNotStart,
 }

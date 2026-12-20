@@ -35,10 +35,12 @@ and a duty's run: one the owner set, or one a session set on a card
 `start_workstream` lets it act on; and the overnight queue waking an open, idle card of a project whose owner switched
 it on, never starting a stopped one; and, in a project, a stopped card started with the reason the owner gave when
 sending its spec or report back, unless the owner paused or held it, and the parent a report accepted between steps
-reports to, as a confirmed report's parent is (objective 4.3's accepted spec); and a project's card whose report the
-owner accepted, while its objective has unticked criteria and no other running card works it, unless the owner paused or
-held the card or stopped its project.
+reports to, as a confirmed report's parent is (objective 4.3's accepted spec); and a lock grant waking the open,
+idle session that asked to be told of it with `ndc-test-lock.sh queue`, to hand it its token, never starting a stopped
+one (objective 4.26's accepted brief); and a project's card whose report the owner accepted, while its objective has
+unticked criteria and no other running card works it, unless the owner paused or held the card or stopped its project.
 Source: `src/Theseus.App/ViewModels/ChainsViewModel.cs`; `src/Theseus.App/MainWindow.xaml`, chains.
+Lock grants: `src/Theseus.App/Services/LockGrantTells.cs`.
 Descendants: `src/Theseus.Model/Proposals/WorkstreamDescendants.cs`, `src/Theseus.Model/Mcp/McpHandler.cs`.
 
 **R4. Theseus reads trackers and never writes them; sessions never report durations.**
@@ -76,8 +78,9 @@ Source: `src/Theseus.Model/Locks/LockHttpApi.cs`.
 
 **R9. Nothing destructive happens at startup without asking.**
 A stop left half-finished is not completed silently on the next launch: it waits, naming the sessions, until
-the owner says.
-*Breaks if* launching the board can end or alter a session with no confirmation.
+the owner says. One exception, objective 4.27: a headless run left going when Theseus closed is ended at the next
+launch, once its process is known to be that run's by its id and start time.
+*Breaks if* launching the board can end or alter any other session with no confirmation.
 Source: `src/Theseus.App/ViewModels/ShellViewModel.cs`, `src/Theseus.App/MainWindow.xaml`.
 
 **R10. Do not be silent about state the user can see.**
@@ -145,6 +148,9 @@ Source: `src/Theseus.App/ViewModels/LockColours.cs`.
 No refresh step or command holds the window's thread for more than 100 ms. Files, git, processes and building
 what a view shows happen in the background; the window's thread applies only the finished result. Background work
 is shown, naming what it does, with no modal wait, and no background thread waits on the window's thread.
+One exception, for the owner to confirm: approving a proposal in a project writes the new card's row in the plan on
+the window's thread, so the card is in the project before a Start now starts it and the proposing session's answer
+says where it is. Every other change to a project is made in the background.
 *Breaks if* a step or command reads a file, runs git or a process, or loops over every run, record or card per card
 on the window's thread; or background work runs with nothing on screen to say so.
 Source: `tests/Theseus.App.Tests/Performance/WindowThreadBudgetTests.cs`; `src/Theseus.App/ViewModels/Reconciliation.cs`

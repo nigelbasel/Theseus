@@ -6,40 +6,25 @@ namespace Theseus.App.ViewModels;
 
 /// <summary>
 /// One workstream a session has proposed, under Proposed in the Chains tab. Review opens the proposal
-/// window, whose Approve makes the card; Cancel there leaves it pending. Reject asks for an optional note, which the proposer reads
-/// back through <c>proposal_status</c>.
+/// window, whose Approve makes the card and whose Reject turns it down; Cancel there leaves it pending.
 /// </summary>
 public sealed class ProposalRowViewModel : ObservableObject
 {
-    private readonly Func<string, string?, string?> _reject;
-    private string _note = string.Empty;
-    private string _refusal = string.Empty;
-    private bool _isRejecting;
-
     /// <summary>Creates the row for one pending proposal.</summary>
     /// <param name="proposal">The proposal.</param>
     /// <param name="requesterTitle">The proposing card's title, or its key when it is not on the board.</param>
     /// <param name="colorHex">The proposing card's colour, as the row's left border.</param>
     /// <param name="review">Opens the proposal window for this proposal.</param>
-    /// <param name="reject">Rejects it with a note, returning why not if it was refused.</param>
     /// <param name="showBrief">Shows the brief in Theseus's Markdown view; null opens it with the system's handler.</param>
     public ProposalRowViewModel(WorkstreamProposal proposal, string requesterTitle, string colorHex,
-        Action<WorkstreamProposal> review, Func<string, string?, string?> reject, Action<string>? showBrief = null)
+        Action<WorkstreamProposal> review, Action<string>? showBrief = null)
     {
         Proposal = proposal;
         RequesterTitle = requesterTitle;
         ColorHex = colorHex;
-        _reject = reject;
 
         ReviewCommand = new Command(_ => review(proposal));
         OpenBriefCommand = new Command(_ => (showBrief ?? Open)(proposal.Request.Brief), _ => File.Exists(proposal.Request.Brief), this);
-        AskRejectCommand = new Command(_ => IsRejecting = true);
-        CancelRejectCommand = new Command(_ =>
-        {
-            IsRejecting = false;
-            Note = string.Empty;
-        });
-        RejectCommand = new Command(_ => Refusal = _reject(proposal.Id, Note) ?? string.Empty);
     }
 
     /// <summary>The proposal shown.</summary>
@@ -76,36 +61,6 @@ public sealed class ProposalRowViewModel : ObservableObject
 
     /// <summary>Opens the brief.</summary>
     public Command OpenBriefCommand { get; }
-
-    /// <summary>Shows the note box.</summary>
-    public Command AskRejectCommand { get; }
-
-    /// <summary>Hides the note box.</summary>
-    public Command CancelRejectCommand { get; }
-
-    /// <summary>Rejects it with the note.</summary>
-    public Command RejectCommand { get; }
-
-    /// <summary>Whether the note box is showing.</summary>
-    public bool IsRejecting
-    {
-        get => _isRejecting;
-        set => Set(ref _isRejecting, value);
-    }
-
-    /// <summary>The owner's note on the rejection, which the proposer reads.</summary>
-    public string Note
-    {
-        get => _note;
-        set => Set(ref _note, value);
-    }
-
-    /// <summary>Why the last press did nothing.</summary>
-    public string Refusal
-    {
-        get => _refusal;
-        private set => Set(ref _refusal, value);
-    }
 
     private static void Open(string path)
     {

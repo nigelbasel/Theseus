@@ -132,6 +132,7 @@ public sealed class LockHttpApi
                 };
             })]),
             ["tickets"] = new JsonArray([.. tickets.Select(ticket => (JsonNode?)Public(ticket.PublicView()))]),
+            ["memory"] = _book.MemoryNow()?.Text,
             ["memoryHold"] = _book.MemoryHeldBack()?.Text,
             ["resources"] = new JsonArray([.. ResourceNames(tickets, table).Select(name => (JsonNode?)new JsonObject
             {
@@ -205,7 +206,6 @@ public sealed class LockHttpApi
         ["overtaken"] = holder.Overtaken,
         ["told"] = holder.Told,
     };
-
 
     private static JsonObject Problem(string detail) =>
         new() { ["status"] = "refused", ["detail"] = detail };

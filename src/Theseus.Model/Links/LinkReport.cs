@@ -16,6 +16,9 @@ public sealed record LinkReport(
     string Summary,
     string? Verdict)
 {
+    /// <summary>The criteria its document named when it was filed, as they read then; null when that was not kept.</summary>
+    public IReadOnlyList<ReportedCriterion>? Delivered { get; init; }
+
     /// <summary>The longest summary accepted.</summary>
     public const int MaxSummaryLength = 2000;
 }

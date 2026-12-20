@@ -24,4 +24,22 @@ public sealed record HoldoutReading(
     public static HoldoutReading Empty { get; } = new(
         new Dictionary<string, string>(), new Dictionary<string, (HoldoutLocation, bool)>(), new Dictionary<string, IReadOnlySet<string>>(),
         new HashSet<string>(), new HashSet<string>(), new Dictionary<string, string?>());
+
+    public IReadOnlyList<HoldoutFolderEntry>? Listed { get; private init; }
+
+    public bool IsListed => Listed is not null && GuardedEntries is { } guarded && Listed.Take(guarded.Count).SequenceEqual(guarded);
+
+    public IReadOnlyList<HoldoutFolderEntry> Entries =>
+        [.. ByProject.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(pair => new HoldoutFolderEntry(pair.Key.Length == 0 ? HoldoutLocation.AdHocFolder : pair.Key, pair.Value.Location.Folder,
+                pair.Value.Location.Source))];
+
+    public IReadOnlyList<HoldoutFolderEntry> GuardedEntries =>
+        [.. Entries.Where(entry => entry.Folder.Length > 0),
+            .. BesideRepo.Where(each => each.Value is not null
+                                        && !string.Equals(each.Value, ByProject[each.Key].Location.Folder, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(each => each.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(each => new HoldoutFolderEntry(each.Key, each.Value!, HoldoutSource.BesideRepo))];
+
+    public HoldoutReading ComparedWith(string list) => this with { Listed = HoldoutFolderFile.Read(list) };
 }

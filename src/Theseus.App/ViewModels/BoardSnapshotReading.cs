@@ -44,5 +44,8 @@ public sealed class BoardSnapshotReading
         .. _shown,
         .. _hidden.Select(workstream => new BoardSnapshotCard(workstream, HandoffPath.For(workstream), SessionLifecycle.NotStarted, false, false, null, false)),
     ],
-    _taken);
+    _taken)
+    {
+        ShowsArchive = !_shown.Any(card => !card.Workstream.IsArchived) && _hidden.Any(workstream => !workstream.IsArchived),
+    };
 }

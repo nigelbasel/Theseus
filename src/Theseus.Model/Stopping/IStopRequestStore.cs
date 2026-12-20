@@ -7,8 +7,9 @@ public interface IStopRequestStore
     /// Records a request for one session, replacing any it has not yet been given. A request still waiting from this
     /// run of the session keeps its first time; one from an earlier run (asked before
     /// <paramref name="sessionStartedUtc"/>) is reported as unfinished and replaced.
+    /// Whether it was written.
     /// </summary>
-    void Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null);
+    bool Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null);
 
     /// <summary>Withdraws an undelivered request. A request already given cannot be taken back.</summary>
     bool Cancel(string sessionId);
@@ -53,4 +54,14 @@ public interface IStopRequestStore
     /// into ones that had since been resumed - closing the same window twice.
     /// </summary>
     bool Retire(string? sessionId);
+
+    /// <summary>
+    /// Withdraws the requests to stop a workstream that is being started again under <paramref name="sessionId"/>: one still
+    /// waiting, and one already handed over. A resumed session keeps its identifier, so either would otherwise reach the new
+    /// session and stop it before it had done anything.
+    /// </summary>
+    void StartedAgain(string workstreamKey, string sessionId, Func<PendingStopRequest, bool> closed, DateTimeOffset nowUtc);
+
+    /// <summary>Whether a sweep would find anything to remove; safe on any thread, where a sweep is not.</summary>
+    bool HasExpired(DateTimeOffset now);
 }

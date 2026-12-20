@@ -187,9 +187,6 @@ dotnet_diagnostic.RS0030.severity = none
 [Settings/TheseusSettings.cs]
 dotnet_diagnostic.RS0030.severity = none
 
-[Setup/ToolVersions.cs]
-dotnet_diagnostic.RS0030.severity = none
-
 [Status/StatusSeenStore.cs]
 dotnet_diagnostic.RS0030.severity = none
 

@@ -60,6 +60,12 @@ public sealed class McpHttpServer : IAsyncDisposable
     /// <summary>The port it listens on.</summary>
     public int Port { get; }
 
+    /// <summary>Waits for the next request. Settable so a test can fail it as a closing listener does.</summary>
+    internal Func<HttpListener, Task<HttpListenerContext>> Accept { get; set; } = listener => listener.GetContextAsync();
+
+    /// <summary>The loop that serves requests, or null until it has started.</summary>
+    internal Task? Listening => _loop;
+
     /// <summary>Starts listening, or says why it could not and returns false.</summary>
     public bool Start()
     {
@@ -106,9 +112,14 @@ public sealed class McpHttpServer : IAsyncDisposable
 
             try
             {
-                context = await _listener.GetContextAsync().ConfigureAwait(false);
+                context = await Accept(_listener).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is HttpListenerException or ObjectDisposedException or InvalidOperationException)
+            {
+                return;
+            }
+            // Closing the listener between the check above and the wait leaves it an invalid handle.
+            catch (ArgumentException) when (!_listener.IsListening)
             {
                 return;
             }

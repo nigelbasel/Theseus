@@ -46,11 +46,20 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
         _refresh = refresh;
     }
 
+    /// <summary>Told which card's session had a card started, once it launched.</summary>
+    public Action<Workstream, string>? Launched { get; init; }
+
     /// <summary>
     /// Whether a project is closed or archived, by name: a session then starts and resumes
     /// none of its cards, since only the owner reopens it. Null treats every project as open.
     /// </summary>
     public Func<string, bool>? IsProjectClosed { get; set; }
+
+    /// <summary>
+    /// Whether a project is stopped or stopping, by name: a session then starts, resumes and hands work to none of its
+    /// cards, since only the owner lets it run. Null treats every project as running.
+    /// </summary>
+    public Func<string, bool>? IsProjectStopped { get; set; }
 
     /// <inheritdoc />
     public string? Start(string key, string? instruction, string caller)
@@ -74,6 +83,7 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
             return notStarted;
         }
 
+        Launched?.Invoke(card.Workstream, caller);
         Say(card, CardEventKind.Started, Said(verb, caller, instruction), caller, Instruction(instruction));
 
         return null;
@@ -165,6 +175,7 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
             return notStarted;
         }
 
+        Launched?.Invoke(card.Workstream, caller);
         Say(card, CardEventKind.Resumed, Said("Resumed", caller, instruction), caller, Instruction(instruction));
 
         return null;
@@ -196,12 +207,16 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
             _ when workstream.IsArchived => $"{card.Title} is archived.",
             WorkstreamCall.Start or WorkstreamCall.Resume when workstream.Project is { } project && IsProjectClosed?.Invoke(project) == true
                 => $"{card.Title} is in {project}, which the user closed: only they reopen it.",
+            WorkstreamCall.Start or WorkstreamCall.Resume when workstream.Project is { } project && IsProjectStopped?.Invoke(project) == true
+                => $"{card.Title} waits: {project} is stopped, and only the user lets it run.",
             WorkstreamCall.Start or WorkstreamCall.Resume
                 when LiveStart.Refusal(card.Title, card.IsLive, card.Lifecycle, instruction) is { } open => open,
             WorkstreamCall.Start or WorkstreamCall.Resume when workstream.IsBlocked => $"{card.Title} is blocked: the user marked it so.",
             WorkstreamCall.Start or WorkstreamCall.Resume or WorkstreamCall.Pause when workstream is { IsPaused: true, PausedBy: null }
                 => $"{card.Title} is paused by the user.",
             WorkstreamCall.Start when workstream.PausedBy is { } by => $"{card.Title} is paused by {TitleOf(by)}.",
+            WorkstreamCall.Pause when workstream.PausedBy == BoardCheckCards.Pauser
+                => $"{card.Title} is paused by its review and tests, and the user is asked what to do.",
             WorkstreamCall.Pause when !inProject && workstream.PausedBy is { } by && !Same(by, caller) => $"{card.Title} is paused by {TitleOf(by)}.",
             WorkstreamCall.Resume when inProject && workstream.PausedBy is null => $"{card.Title} is not paused.",
             WorkstreamCall.Resume when !inProject && !Same(workstream.PausedBy, caller) => $"{card.Title} is not paused by you.",

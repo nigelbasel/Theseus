@@ -250,14 +250,15 @@ public sealed class LinkBook
     /// <param name="document">The output document. It must be the path recorded on each link.</param>
     /// <param name="summary">What was done, at most <see cref="LinkReport.MaxSummaryLength"/> characters.</param>
     /// <param name="verdict">One of <see cref="ReportVerdicts.All"/>, or null.</param>
+    /// <param name="delivered">The criteria the document names, as they read now; null when that cannot be told.</param>
     public ReportOutcome Report(string from, string sessionId, IReadOnlyList<string> linkIds, string document,
-        string summary, string? verdict)
+        string summary, string? verdict, IReadOnlyList<ReportedCriterion>? delivered = null)
     {
         ReportOutcome outcome;
 
         lock (_gate)
         {
-            outcome = TryReport(from, sessionId, linkIds, document, summary, verdict);
+            outcome = TryReport(from, sessionId, linkIds, document, summary, verdict, delivered);
         }
 
         if (outcome.Refusal is { } refusal)
@@ -399,7 +400,7 @@ public sealed class LinkBook
     }
 
     private ReportOutcome TryReport(string from, string sessionId, IReadOnlyList<string> linkIds, string document,
-        string summary, string? verdict)
+        string summary, string? verdict, IReadOnlyList<ReportedCriterion>? delivered)
     {
         if (string.IsNullOrWhiteSpace(document))
         {
@@ -476,7 +477,7 @@ public sealed class LinkBook
             }
         }
 
-        LinkReport report = new LinkReport(_clock.UtcNow, sessionId, document.Trim(), summary.Trim(), word);
+        LinkReport report = new LinkReport(_clock.UtcNow, sessionId, document.Trim(), summary.Trim(), word) { Delivered = delivered };
         List<Link> reported = new List<Link>();
 
         foreach (Link link in chosen)

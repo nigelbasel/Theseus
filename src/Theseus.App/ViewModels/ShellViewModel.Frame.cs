@@ -168,7 +168,11 @@ public sealed partial class ShellViewModel
     /// <summary>Re-reads the plans, the board and the live sessions in the background, after a command has changed them.</summary>
     public void Refresh() => Refreshes.Request();
 
-    internal Theseus.App.Services.RefreshBatch Refreshes => _refreshes ??= new Theseus.App.Services.RefreshBatch(async () => await Reconcile.RunInBackground(afterAChange: true));
+    internal Theseus.App.Services.RefreshBatch Refreshes => _refreshes ??= new Theseus.App.Services.RefreshBatch(async () =>
+    {
+        ShowProjects();
+        await Reconcile.RunInBackground(afterAChange: true);
+    });
 
     /// <summary>Re-reads as Refresh does, with the reading off the window's thread, for a trigger that does not read the board next.</summary>
     public async void RefreshInBackground() => await Reconcile.RunInBackground();
@@ -217,19 +221,15 @@ public sealed partial class ShellViewModel
         // changes both. Without this it would still name a session that had gone.
         new ReconcileStep("stops", "Sessions", StopsChanged, isProjection: true),
         new ReconcileStep("account", "Frame", () => SyncAccount()),
-        new ReconcileStep("sweeps", "Sessions", () =>
-        {
-            _stores.StopRequests.Sweep(_clock.UtcNow, _closed.IsFinished);
-            Tells.Waiting.Sweep(_clock.UtcNow, _ => true);
-            LapseStartRequests();
-        }),
+        new ReadingStep("sweeps", "Sessions", () => new ExpirySweep(_stores, _closed.IsFinished, LapseStartRequests).Reading(_clock.UtcNow)),
 
         // Last, once lifecycles and the projects' running state are set, which its words read.
         new ReconcileStep("drawer", "Workstreams", Drawer.RefreshStart, isProjection: true),
 
         // A turn that ends is what lets a waiting duty go, so it is looked at on every refresh, not only by its timer.
         new ReconcileStep("duties", "Duties", TickDuties),
-        new ReconcileStep("waiting", "Board", () => Chains?.WaitingForYou.Show(Board.Cards, ProjectTabs), isProjection: true),
+        new ReconcileStep("time", "Time", () => Figures.Show(Board), isProjection: true),
+        new ReconcileStep("waiting", "Board", () => Chains?.WaitingForYou.Show(Board.Cards, TabFilter.All), isProjection: true),
     ], () => Steps, read => ReadOffThread is { } offThread ? offThread(read) : Task.FromResult(read()));
 
     private Reconciliation? _reconcile;
@@ -275,55 +275,42 @@ public sealed partial class ShellViewModel
     // The project view's refusals come through ProjectViewCommands without a title, so they get a general one.
     private void Refuse(string text) => Refuse("Can't do that yet", text);
 
-    public System.Windows.Input.ICommand GoBackCommand => _goBack ??= _commands.Track(new Command(_ => GoTo(History.Back()), _ => History.CanGoBack, this));
+    public System.Windows.Input.ICommand GoBackCommand => _goBack ??= _commands.Track(new Command(_ => Walk.Back(), _ => History.CanGoBack, this));
 
     /// <summary>Forward ▶, Alt+Right and the mouse's forward button.</summary>
-    public System.Windows.Input.ICommand GoForwardCommand => _goForward ??= _commands.Track(new Command(_ => GoTo(History.Forward()), _ => History.CanGoForward, this));
+    public System.Windows.Input.ICommand GoForwardCommand => _goForward ??= _commands.Track(new Command(_ => Walk.Forward(), _ => History.CanGoForward, this));
 
     private System.Windows.Input.ICommand? _goBack;
     private System.Windows.Input.ICommand? _goForward;
+    private HistoryWalk? _walk;
+
+    private HistoryWalk Walk => _walk ??= new HistoryWalk(History, Show, _commands.RaiseAll);
 
     /// <summary>Records a jump to a place in the open project: a link followed, or a tab switched (I46).</summary>
     public void Jumped(string? selection)
     {
-        if (!_goingTo && _openProjectName is { } project)
+        if (!Walk.IsWalking && _openProjectName is { } project)
         {
             History.Jump(new ViewPlace(project, ProjectView?.Grouping.ToString(), selection));
             _commands.RaiseAll();
         }
     }
 
-    // Shows a place from the history without recording it as a new jump.
-    private void GoTo(ViewPlace? place)
+    private void Show(ViewPlace place)
     {
-        if (place is null)
+        if (place.IsBoard || place.IsAllProjects)
         {
+            (place.IsBoard ? (Action)CloseProject : OpenAllProjects)();
+
             return;
         }
 
-        _goingTo = true;
-
-        try
+        if (!string.Equals(_openProjectName, place.Project, StringComparison.OrdinalIgnoreCase))
         {
-            if (place.IsBoard)
-            {
-                CloseProject();
-
-                return;
-            }
-
-            if (!string.Equals(_openProjectName, place.Project, StringComparison.OrdinalIgnoreCase))
-            {
-                OpenProject(place.Project!);
-            }
-
-            ProjectView?.GoTo(place.Lens, place.Selection);
+            OpenProject(place.Project!);
         }
-        finally
-        {
-            _goingTo = false;
-            _commands.RaiseAll();
-        }
+
+        ProjectView?.GoTo(place.Lens, place.Selection);
     }
 
     private void OpenFolder(string path)

@@ -19,7 +19,6 @@ public sealed class BoardViewModel : ObservableObject
     private WorkstreamCardViewModel? _selectedCard;
     private bool _showArchived;
     private BoardShows _shows;
-    private bool _activeOnly;
     private string _activeOnlyNote = string.Empty;
     private Command? _toggleActiveOnly;
     private BoardColumnsBy _columnsBy;
@@ -30,7 +29,6 @@ public sealed class BoardViewModel : ObservableObject
     private IReadOnlyDictionary<string, ProjectCardPlace>? _projectPlaces;
     private IReadOnlyList<Workstream> _archived = [];
     private IReadOnlyList<IBoardCard> _matches = [];
-    private HashSet<IBoardCard> _matching = [];
     private IBoardCard? _current;
 
     /// <summary>Creates the board over its stores.</summary>
@@ -41,10 +39,10 @@ public sealed class BoardViewModel : ObservableObject
         _settings = settings;
         _showArchived = settings.Read().ShowArchived;
         _shows = settings.Read().BoardShows;
-        _activeOnly = settings.Read().ShowActiveOnly;
         _columnsBy = settings.Read().ColumnsBy;
         _rowsBy = settings.Read().RowsBy;
-        Search = new BoardSearchViewModel(OnSearchChanged);
+        Filtering = new BoardFiltering(this);
+        Search = new BoardSearchViewModel(Filtering.OnFilterChanged, settings.Read().ShowActiveOnly);
         Tags = new BoardTags(this, board, settings);
 
         SyncConfigured(ConfiguredLanes(), ConfiguredAreas());
@@ -63,7 +61,7 @@ public sealed class BoardViewModel : ObservableObject
     public IReadOnlyList<IBoardCard> Matches => _matches;
 
     /// <summary>Whether the search matches this card or project card; true for everything with no search.</summary>
-    public bool IsMatch(IBoardCard item) => !Search.IsOn || _matching.Contains(item);
+    public bool IsMatch(IBoardCard item) => Filtering.Shown.IsMatch(item);
 
     /// <summary>
     /// Selects the next match, or the one before, and returns it for the view to scroll to (item 6): the first from none,
@@ -120,81 +118,49 @@ public sealed class BoardViewModel : ObservableObject
     /// </summary>
     public IReadOnlyList<Workstream> ArchivedWorkstreams => _archived;
 
-    private void OnSearchChanged()
-    {
-        _current = null;
-        Place();
-    }
+    /// <summary>The one filter: what the filter bar chose, with Active only left out of the archive, a view of its own.</summary>
+    public CardFilter Filter => ShowArchived ? Search.Filter with { ActiveOnly = false } : Search.Filter;
 
-    /// <summary>What the search reads of a project card: its name, title and tags.</summary>
-    private static SearchableCard SearchableOf(ProjectCardViewModel project) =>
-        new(project.Name, project.Title, string.Empty, string.Empty, [], project.Tags, [], []);
+    /// <summary>Works the one filter out for the board, the project tabs and the project views.</summary>
+    public BoardFiltering Filtering { get; }
 
-    /// <summary>
-    /// Works out what the search matches before the cards are placed (items 2, 3, 7): a card by its own fields, a project
-    /// card by its own or by any of its cards.
-    /// </summary>
-    private void Evaluate()
-    {
-        CardFilter filter = Search.Filter;
+    internal void ForgetCurrentMatch() => _current = null;
 
-        if (!filter.IsOn)
-        {
-            _matching = [];
+    /// <summary>The cards each project claims, by its name, such as a verifier of one of its cards or its scenario writer.</summary>
+    internal ILookup<string, string> ClaimedByProjects() =>
+        _all.ToLookup(card => card.Workstream.Project ?? card.ProjectOfRole ?? string.Empty, card => card.Key, StringComparer.OrdinalIgnoreCase);
 
-            return;
-        }
+    // A project holds the cards its pieces name and the cards it claims, which leave the grid with them.
+    internal IEnumerable<string> KeysIn(ProjectCardViewModel project, ILookup<string, string> claimed) =>
+        project.MemberKeys.Concat(claimed[project.Name]).Distinct(StringComparer.OrdinalIgnoreCase);
 
-        HashSet<IBoardCard> matching = new HashSet<IBoardCard>(_all.Where(card => filter.Admits(card.Searchable)));
-
-        foreach (ProjectCardViewModel project in _projects)
-        {
-            if (filter.Admits(SearchableOf(project)) || KeysIn(project).Any(key => Card(key) is { } member && matching.Contains(member)))
-            {
-                matching.Add(project);
-            }
-        }
-
-        _matching = matching;
-    }
+    private IEnumerable<string> KeysIn(ProjectCardViewModel project) => KeysIn(project, ClaimedByProjects());
 
     /// <summary>
-    /// The cards a project holds for the search: those its pieces name, and any card the project claims, such as a verifier
-    /// of one of them, which leaves the grid with them (project-view-usability item 4: "Verify: Theseus" found 0 of 69), or
-    /// its scenario writer.
-    /// </summary>
-    private IEnumerable<string> KeysIn(ProjectCardViewModel project) =>
-        project.MemberKeys.Concat(_all
-                .Where(card => string.Equals(card.Workstream.Project ?? card.ProjectOfRole, project.Name, StringComparison.OrdinalIgnoreCase))
-                .Select(card => card.Key))
-            .Distinct(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Hides what the search does not match while Hide the rest is on (item 3).</summary>
-    private bool HiddenBySearch(IBoardCard item) => Search.IsOn && Search.HideRest && !_matching.Contains(item);
-
-    /// <summary>
-    /// Shows the search on every card, project card, cell and row after placing (items 3, 4, 5, 7), and counts what is on
+    /// Shows the search on every card, project card, cell and row after placing, and counts what is on
     /// the board and what matches.
     /// </summary>
     private void ShowSearch()
     {
-        CardFilter filter = Search.Filter;
+        CardFilter filter = Filtering.Shown.Filter;
         bool on = filter.IsOn;
         IReadOnlyList<string> words = on ? filter.Query.Words : [];
 
         foreach (WorkstreamCardViewModel card in _all)
         {
-            // Only a match is highlighted: a dimmed card can hold a word yet fail the tags (item 3).
-            bool matched = on && _matching.Contains(card);
+            // Only a match is highlighted: a dimmed card can hold a word yet fail the tags.
+            bool matched = Filtering.Shown.IsFound(card);
             card.ShowSearch(on && !matched, matched ? CardSearch.Highlights(card.Title, words) : []);
         }
+
+        ILookup<string, string> claimed = ClaimedByProjects();
 
         foreach (ProjectCardViewModel project in _projects)
         {
             List<string> inside = on
-                ? KeysIn(project).Where(key => Card(key) is { } member && _matching.Contains(member)).ToList()
+                ? KeysIn(project, claimed).Where(key => Card(key) is { } member && Filtering.Shown.IsFound(member)).ToList()
                 : [];
-            bool projectMatched = on && _matching.Contains(project);
+            bool projectMatched = Filtering.Shown.IsFound(project);
             project.ShowSearch(on && !projectMatched, projectMatched ? CardSearch.Highlights(project.Title, words) : [], inside);
         }
 
@@ -222,7 +188,7 @@ public sealed class BoardViewModel : ObservableObject
             foreach (ColumnViewModel cell in row.Cells)
             {
                 List<IBoardCard> inCell = on
-                    ? cell.Projects.Cast<IBoardCard>().Concat(cell.Cards).Where(_matching.Contains).ToList()
+                    ? cell.Projects.Cast<IBoardCard>().Concat(cell.Cards).Where(Filtering.Shown.IsFound).ToList()
                     : [];
                 cell.MatchCount = inCell.Count;
                 inRow.AddRange(inCell);
@@ -238,15 +204,13 @@ public sealed class BoardViewModel : ObservableObject
         IReadOnlyList<IBoardCard> projects = [.. _projects.Where(project => project.IsPutAway == ShowArchived)];
         List<IBoardCard> hiddenKind = Kept(BoardShows.Projects) ? cardsOnGrid : Kept(BoardShows.Workstreams) ? [.. projects] : [];
         List<IBoardCard> shownKinds = cardsOnGrid.Concat(projects).Except(hiddenKind).ToList();
-        List<IBoardCard> onBoard = shownKinds.Where(item => !HiddenByActiveOnly(item)).ToList();
-        int onScreen = onBoard.Count(item => !HiddenBySearch(item));
-        Search.HiddenByShows = on ? hiddenKind.Count(_matching.Contains) : 0;
-        Search.HiddenByActiveOnly = on ? shownKinds.Except(onBoard).Count(_matching.Contains) : 0;
-        ActiveOnlyNote = _activeOnly && !ShowArchived ? $"Showing {onScreen} of {shownKinds.Count} cards · active only" : string.Empty;
-        bool archivedWouldMatch = on && !ShowArchived && _archived.Any(workstream => filter.Admits(new SearchableCard(
-            workstream.Key, workstream.Title, workstream.Project ?? string.Empty, workstream.Area ?? string.Empty,
-            workstream.JiraKeys, workstream.Tags, [], [])));
-        Search.Counted(on ? onBoard.Count(_matching.Contains) : 0, onBoard.Count, archivedWouldMatch);
+        List<IBoardCard> onBoard = shownKinds.Where(item => !Filtering.Shown.HiddenByActiveOnly(item)).ToList();
+        int onScreen = onBoard.Count(item => !Filtering.Shown.HiddenBySearch(item));
+        Search.HiddenByShows = hiddenKind.Count(Filtering.Shown.IsFound);
+        Search.HiddenByActiveOnly = shownKinds.Except(onBoard).Count(Filtering.Shown.IsFound);
+        ActiveOnlyNote = filter.ActiveOnly ? $"Showing {onScreen} of {shownKinds.Count} cards · active only" : string.Empty;
+        bool archivedWouldMatch = on && !ShowArchived && _archived.Any(workstream => filter.Admits(Filtering.Filterable(workstream)));
+        Search.Counted(onBoard.Count(Filtering.Shown.IsFound), onBoard.Count, archivedWouldMatch);
     }
 
     /// <summary>The stages, as configured: what a card's stage can be, whatever the columns show.</summary>
@@ -617,7 +581,7 @@ public sealed class BoardViewModel : ObservableObject
             if (existing.TryGetValue(workstream.Key, out WorkstreamCardViewModel? card))
             {
                 // The plans do not say a card's project, and the step that does can run seconds later.
-                card.Workstream = placed with { Project = card.Workstream.Project, Slug = card.Workstream.Slug };
+                card.Workstream = (placed with { Project = card.Workstream.Project, Slug = card.Workstream.Slug }).KeepingListsOf(card.Workstream);
             }
             else
             {
@@ -646,18 +610,20 @@ public sealed class BoardViewModel : ObservableObject
     /// </summary>
     public void Regroup() => Place();
 
-    private void Place()
+    private void Place() => Place(Filtering.Reading()());
+
+    internal void Place(BoardFilterReading filtered)
     {
         (IReadOnlyList<string>? columns, IReadOnlyList<string>? rows) = ViewAxes();
         SyncGrid(columns, rows);
-        Evaluate();
+        Filtering.Shown = filtered;
 
         Dictionary<ColumnViewModel, List<WorkstreamCardViewModel>> wanted = Cells.ToDictionary(cell => cell, _ => new List<WorkstreamCardViewModel>());
         Dictionary<(string Column, string Area), ColumnViewModel> byPlace = Cells.ToDictionary(cell => (cell.Column, cell.Area));
 
         foreach (WorkstreamCardViewModel card in _all)
         {
-            if (KeepOutOfGrid?.Invoke(card) == true || HiddenBySearch(card) || Kept(BoardShows.Projects) || HiddenByActiveOnly(card))
+            if (KeepOutOfGrid?.Invoke(card) == true || Filtering.Shown.Hides(card) || Kept(BoardShows.Projects))
             {
                 continue;
             }
@@ -718,9 +684,10 @@ public sealed class BoardViewModel : ObservableObject
         }
 
         ShowSearch();
+        Filtering.HideEmptyPlaces();
 
         // A ticked card that has just left the grid (its project began to read, or it joined one) is unticked, so the
-        // selection commands never reach a card that cannot be seen (PR 2 re-review, item 1).
+        // selection commands never reach a card that cannot be seen.
         if (KeepOutOfGrid is not null || SelectionOrder is not null)
         {
             DeselectUnshown();
@@ -752,7 +719,7 @@ public sealed class BoardViewModel : ObservableObject
         foreach (ColumnViewModel cell in Cells)
         {
             List<ProjectCardViewModel> wanted = _projects
-                .Where(project => project.IsPutAway == ShowArchived && !HiddenBySearch(project) && !Kept(BoardShows.Workstreams) && !HiddenByActiveOnly(project))
+                .Where(project => project.IsPutAway == ShowArchived && !Filtering.Shown.Hides(project) && !Kept(BoardShows.Workstreams))
                 .Where(project =>
                 {
                     ProjectCardPlace? place = places.FirstOrDefault(entry => string.Equals(entry.Key, project.Name, StringComparison.OrdinalIgnoreCase)).Value;
@@ -916,7 +883,7 @@ public sealed class BoardViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(left);
 
         int index = StageHeaders.IndexOf(left);
-        StageHeaderViewModel? right = StageHeaders.Skip(index + 1).FirstOrDefault(header => !header.IsCollapsed);
+        StageHeaderViewModel? right = StageHeaders.Skip(index + 1).FirstOrDefault(header => header.IsOpen);
 
         if (index < 0 || right is null || left.IsCollapsed)
         {
@@ -931,7 +898,7 @@ public sealed class BoardViewModel : ObservableObject
     }
 
     /// <summary>The open columns' combined share, so a drag in pixels can be turned into a share.</summary>
-    public double OpenColumnWeight => StageHeaders.Where(header => !header.IsCollapsed).Sum(header => header.Weight);
+    public double OpenColumnWeight => StageHeaders.Where(header => header.IsOpen).Sum(header => header.Weight);
 
     /// <summary>Sets every column back to the even share.</summary>
     public void ResetColumnWidths()
@@ -1410,14 +1377,15 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>Records which session a workstream now follows, so Focus and resume can find it.</summary>
     public void RememberSession(string key, string sessionId)
     {
-        WorkstreamCardViewModel? card = Card(key);
-        if (card is null)
+        if (Card(key) is { } card)
         {
-            return;
+            card.Workstream = card.Workstream with { LastSessionId = sessionId };
+            Persist(card);
         }
-
-        card.Workstream = card.Workstream with { LastSessionId = sessionId };
-        Persist(card);
+        else if (Stored(key) is { } hidden)
+        {
+            Save(hidden with { LastSessionId = sessionId });
+        }
     }
 
     /// <summary>Which cards the board shows: all, only project cards, or only workstreams. Remembered.</summary>
@@ -1477,13 +1445,14 @@ public sealed class BoardViewModel : ObservableObject
     /// </summary>
     public bool ShowsActiveOnly
     {
-        get => _activeOnly;
+        get => Search.ActiveOnly;
         set
         {
-            if (Set(ref _activeOnly, value))
+            if (Search.ActiveOnly != value)
             {
                 _settings.Write(_settings.Read() with { ShowActiveOnly = value });
-                Place();
+                Search.ActiveOnly = value;
+                Raise(nameof(ShowsActiveOnly));
             }
         }
     }
@@ -1510,17 +1479,6 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>The note as the status bar shows it, after a separator; empty, with no separator, while it is off.</summary>
     public string ActiveOnlyNoteInStatus => _activeOnlyNote.Length == 0 ? string.Empty : $"  ·  {_activeOnlyNote}";
 
-    private bool IsActive(IBoardCard item) => item switch
-    {
-        WorkstreamCardViewModel card => card.IsLive || (!card.WaitsHeld && WaitsOnOwner?.Invoke(card.Key) == true),
-        ProjectCardViewModel project => project.IsLive || (!project.ShowsStanding && project.WaitingCount > 0)
-            || KeysIn(project).Any(key => Card(key) is { } member && IsActive(member)),
-        _ => item.IsLive,
-    };
-
-    // The archive is a view of its own, so the filter leaves it alone, as Show does.
-    private bool HiddenByActiveOnly(IBoardCard item) => _activeOnly && !ShowArchived && !IsActive(item);
-
     /// <summary>
     /// Lifts whatever hides this card, so a wait, count or Active only entry followed to it lands on it: Active only, the
     /// search's Hide the rest, Show, a folded row or column, and the folded project card that keeps it. What was lifted is
@@ -1536,13 +1494,15 @@ public sealed class BoardViewModel : ObservableObject
         IBoardCard shown = holder ?? (IBoardCard)card;
         List<string> lifted = [];
 
-        if (HiddenByActiveOnly(shown))
+        bool searchHides = Filtering.Shown.HiddenBySearch(shown);
+
+        if (Filtering.Shown.HiddenByActiveOnly(shown))
         {
             ShowsActiveOnly = false;
             lifted.Add("Active only");
         }
 
-        if (HiddenBySearch(shown))
+        if (searchHides)
         {
             Search.Clear();
             lifted.Add("the search");
@@ -1552,6 +1512,11 @@ public sealed class BoardViewModel : ObservableObject
         {
             Shows = BoardShows.All;
             lifted.Add("Show");
+        }
+
+        if (lifted.Count > 0)
+        {
+            Place();
         }
 
         lifted.AddRange(UnfoldAround(shown));

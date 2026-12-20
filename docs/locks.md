@@ -15,6 +15,7 @@ machine's shared **resources** and grants each request the ones it needs, all at
 | **worktree:&lt;path&gt;** | 1 each | A source tree's build output. Two builds in one tree corrupt each other. |
 | **dev-stack** | 1 | The shared local docker stack. |
 | **llama** | 1 | The local model server on port 8090. |
+| **memory** | any number | Nothing: a run that waits only for free memory, and runs beside every other. |
 
 The table lives in `resources.json` in Theseus's data folder. A request may name a resource the table
 does not know; it is held alone, clashing with everything, until the **arbiter** rules on it.
@@ -38,7 +39,7 @@ Three lock names stand for a set of resources. **tests** means `sql-containers`,
   once with a token and leaves nothing running, so nothing waiting can be stopped. Theseus keeps the place for as long
   as the session lives, and when it is granted, tells the session with its next turn, waking it if it is idle. The
   session then has ten minutes to start `run --token <token> -- <command>` before the grant passes on. `wait` is for
-  sessions Theseus did not launch.
+  sessions Theseus did not launch; called from one it did, it queues instead.
 - `ndc-test-lock.sh steps "<who>" "<label>" -- <build> ::: <unit suite> ::: <container suite>` runs
   each command under its own hold and releases it after; later steps keep the sequence's place.
   Chaining commands with `&&` holds everything they need for the whole chain.
@@ -64,7 +65,10 @@ granted into too little memory, and every wait beside it, could be stopped part 
 A run's expected size is 4 GB unless its label has a size of its own. Runs are granted memory in queue order, so a
 large run is not passed for ever by small ones. Session holds, such as the dev stack, are not held back for memory.
 
-While a run is held back, its waiters are told why, and the Locks panel shows **Held back for memory**: how much is free,
+Theseus's own test suites start no containers, so they take no lock and run beside any other suite. They still start
+through the script, so that they wait for memory: the tests-lock guard refuses one started any other way.
+
+The Locks panel and `status` always show the machine's free and total memory. While a run is held back, its waiters are told why, and the Locks panel shows **Held back for memory**: how much is free,
 how much the run needs, and the programs holding the most, such as the WSL machine Docker's containers run in. It is
 granted within 15 seconds of memory being free.
 
@@ -97,8 +101,8 @@ panel.
 Each resource folds to one line: its name and its state, such as *free*, *held by 2 · 3 waiting* or
 *1 deadlock stopped*. Select a line, or press Right on it, to unfold its holds, its queue and what you can
 do; Left folds it again. The queue under a resource folds on its own, so a long one can be put away. The
-sections below the resources fold the same way. **Expand all** and **Collapse all** at the top of the
-panel open or fold everything, and the panel remembers what you left open.
+sections below the resources fold the same way. **Unfold all** and **Fold all** at the top of the
+panel open or fold everything (also under **View > Side panels**), and the panel remembers what you left open.
 
 A hold taken by a session that has been idle for 30 minutes, or whose session has gone, shows amber
 with how long, for you to release. Nothing releases it by itself. A folded line says so too: **⚠ idle**

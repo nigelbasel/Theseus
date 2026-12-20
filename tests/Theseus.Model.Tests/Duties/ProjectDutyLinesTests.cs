@@ -2,54 +2,24 @@ using Theseus.Model.Duties;
 
 namespace Theseus.Tests.Duties;
 
-/// <summary>The project file's duty lines: written under the right objective's table, rewritten whole, removed when none.</summary>
+/// <summary>The project file's duty lines, and whether a project has the ones it should.</summary>
 [TestFixture]
 public class ProjectDutyLinesTests
 {
-    private const string File =
-        "## Phase 2: Unattended\n\n"
-        + "### Objective 2.2: A runner\n[criteria to be written]\n\n**Pipeline:** feature\n"
-        + "| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n| runner-card | runner | nigel/runner | Theseus |\n\n"
-        + "### Objective 2.3: A queue\n- [ ] it runs\n\n**Pipeline:** feature\n"
-        + "| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n| queue-card | queue | nigel/queue | Theseus |\n\n"
-        + "## Phase 3: The Hub\n";
+    private const string Text = "### Objective 2.2: A runner\n\n**Duty:** a\n\n### Objective 2.3: A queue\n\n**Duty:** b\n**Duty:** c\n";
 
     [Test]
-    public void Write_PutsEachObjectivesLinesAfterItsTable()
-    {
-        string written = ProjectDutyLines.Write(File, new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["2.3"] = ["**Duty:** Queue · Check · every 20 min · look"],
-        });
+    public void TheSameLinesUnderTheSameObjectives_AreAsTheyShouldBe() =>
+        Assert.That(ProjectDutyLines.AreAs(Text, new Dictionary<string, IReadOnlyList<string>> { ["2.2"] = ["**Duty:** a"], ["2.3"] = ["**Duty:** b", "**Duty:** c"] }));
 
-        Assert.That(written, Does.Contain("| queue-card | queue | nigel/queue | Theseus |\n\n**Duty:** Queue · Check · every 20 min · look\n\n## Phase 3"));
-        Assert.That(written, Does.Not.Contain("Theseus |\n\n**Duty:** Queue · Check · every 20 min · look\n\n### Objective 2.3"));
-    }
+    [TestCase("2.2", "**Duty:** b")]
+    [TestCase("2.3", "**Duty:** a")]
+    public void ALineChanged_OrUnderAnotherObjective_IsNot(string objective, string line) =>
+        Assert.That(ProjectDutyLines.AreAs("### Objective 2.2: A runner\n\n**Duty:** a\n", new Dictionary<string, IReadOnlyList<string>> { [objective] = [line] }), Is.False);
 
     [Test]
-    public void Write_Again_ReplacesTheLines_AndWithNoneLeavesTheFileAsItWas()
-    {
-        string once = ProjectDutyLines.Write(File, new Dictionary<string, IReadOnlyList<string>> { ["2.3"] = ["**Duty:** a"] });
-        string twice = ProjectDutyLines.Write(once, new Dictionary<string, IReadOnlyList<string>> { ["2.3"] = ["**Duty:** b"], ["2.2"] = ["**Duty:** c"] });
-        string none = ProjectDutyLines.Write(twice, new Dictionary<string, IReadOnlyList<string>>());
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(twice, Does.Not.Contain("**Duty:** a"));
-            Assert.That(twice, Does.Contain("| runner-card | runner | nigel/runner | Theseus |\n\n**Duty:** c\n"));
-            Assert.That(none, Is.EqualTo(File));
-        });
-    }
-
-    [Test]
-    public void Write_KeepsTheFilesLineEndings()
-    {
-        string crlf = File.Replace("\n", "\r\n", StringComparison.Ordinal);
-
-        string written = ProjectDutyLines.Write(crlf, new Dictionary<string, IReadOnlyList<string>> { ["2.3"] = ["**Duty:** a"] });
-
-        Assert.That(written.Replace("\r\n", string.Empty, StringComparison.Ordinal), Does.Not.Contain("\n"));
-    }
+    public void ALineNoDutyHasNow_IsNot() =>
+        Assert.That(ProjectDutyLines.AreAs(Text, new Dictionary<string, IReadOnlyList<string>> { ["2.2"] = ["**Duty:** a"] }), Is.False);
 
     [Test]
     public void Line_NamesTheCardTheDutyItsCadenceAndItsInstruction()

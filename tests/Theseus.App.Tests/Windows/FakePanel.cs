@@ -12,6 +12,8 @@ internal sealed class FakePanel
     /// <summary>The lock panel's line for a run held back for memory; empty when none.</summary>
     public string MemoryHold => string.Empty;
 
+    public string MemoryFree => string.Empty;
+
     /// <summary>Opens or closes the panel.</summary>
     public RecordingCommand ToggleCommand { get; } = new();
 }

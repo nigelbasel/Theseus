@@ -42,6 +42,17 @@ public class LinkBookReportTests
     }
 
     [Test]
+    public void Report_KeepsHowItsCriteriaRead_AcrossARestart()
+    {
+        HandOver("token-spike", "auth-research");
+        ReportedCriterion[] named = [new("1.1", 2, "It signs in.", "Sign in")];
+
+        _book.Report("token-spike", "session-1", [], Output, "Found the lifetime.", "go", named);
+
+        Assert.That(Open().Active.Single().LatestReport!.Delivered, Is.EqualTo(named));
+    }
+
+    [Test]
     public void Report_IsRefusedWhenTheCallerDoesNotWriteTheDocument()
     {
         Link link = HandOver("token-spike", "auth-research");

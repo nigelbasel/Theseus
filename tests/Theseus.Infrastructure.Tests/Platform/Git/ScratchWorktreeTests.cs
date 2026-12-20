@@ -41,6 +41,37 @@ public class ScratchWorktreeTests
     }
 
     [Test]
+    public void AFileWhosePathIsTooLongForWindowsByDefault_IsInTheScratchWorktreeToo()
+    {
+        string clone = _repos.Repo("app");
+        string file = Path.Combine(string.Join(Path.DirectorySeparatorChar, Enumerable.Repeat(new string('n', 45), 5)), "Login.cs");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(clone, file))!);
+        File.WriteAllText(Path.Combine(clone, file), "code");
+        _repos.Must(clone, "config", "core.longpaths", "true");
+        _repos.Commit(clone, "a long path");
+        _repos.Must(clone, "config", "--unset", "core.longpaths");
+        ScratchWorktree scratch = new ScratchWorktree(_repos.Git, _folders);
+
+        Assert.That(scratch.Make("builder", clone), Is.Null);
+        Assert.That(File.Exists(Path.Combine(_folders.For("builder"), file)), Is.True);
+
+        scratch.Remove("builder");
+
+        Assert.That(scratch.Exists("builder"), Is.False);
+    }
+
+    [Test]
+    public void AScratchWorktreeDeletedByHand_CanBeMadeAgain()
+    {
+        string clone = _repos.Repo("app");
+        ScratchWorktree scratch = new ScratchWorktree(_repos.Git, _folders);
+        scratch.Make("builder", clone);
+        Directory.Move(_folders.For("builder"), Path.Combine(_repos.Root, "gone"));
+
+        Assert.That(scratch.Make("builder", clone), Is.Null);
+    }
+
+    [Test]
     public void AScratchWorktreeLeftHalfMade_IsStillRemoved()
     {
         Directory.CreateDirectory(Path.Combine(_folders.For("builder"), "src"));

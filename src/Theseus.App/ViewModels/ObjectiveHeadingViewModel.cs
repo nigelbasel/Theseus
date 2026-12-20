@@ -30,6 +30,7 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
     private bool _isOpen;
     private bool _isShown = true;
     private bool _isSelected;
+    private Theseus.Model.Reporting.Time.TimeSpent _time = Theseus.Model.Reporting.Time.TimeSpent.None;
 
     internal ObjectiveHeadingViewModel(ObjectiveGroup group, string? phaseTitle, IReadOnlyList<PieceNodeViewModel> pieces,
         bool isOpen, Action<IFoldable> toggle, Action<object> select, ProjectViewEdits? edits, IReadOnlyList<WaitItemViewModel> projectWaits,
@@ -60,6 +61,11 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
             menu.Add(new PieceActionViewModel("Rename objective…", () => edit.Execute(null), toolTip: EditObjectiveToolTip));
         }
 
+        if (Objective is { } shaped && edits?.ShapeItems is { } shapeItems)
+        {
+            menu.AddRange(shapeItems(shaped));
+        }
+
         if (Objective is { } switched && edits is { RunsHeadless: { } runsHeadless, ToggleHeadless: { } toggleHeadless })
         {
             RunsHeadless = runsHeadless(switched);
@@ -77,6 +83,12 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
     /// when there are any (project-view-usability item 6).
     /// </summary>
     public IReadOnlyList<WaitItemViewModel> Waits { get; private set; }
+
+    public Theseus.Model.Reporting.Time.TimeSpent Time
+    {
+        get => _time;
+        internal set => Set(ref _time, value);
+    }
 
     /// <summary>Whether any item of Waits for you belongs to this objective.</summary>
     public bool HasWaits => Waits.Count > 0;
@@ -165,7 +177,6 @@ public sealed class ObjectiveHeadingViewModel : ObservableObject, IFoldable
 
     public bool CanSwitchHeadless => ToggleHeadlessCommand is not null;
 
-    /// <summary>Its right-click menu: Properties (the default), then Rename objective….</summary>
     public IReadOnlyList<PieceActionViewModel> MenuItems { get; private set; }
 
     /// <summary>Its right-click menu as drawn: each item with the access key the menu gave it (W26, C9).</summary>

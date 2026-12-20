@@ -202,7 +202,12 @@ public sealed class LaunchCoordinator : IAsyncDisposable
             TheseusLog.Information("Refused a second start of {Workstream}: its launch is still in flight", workstream.Key);
 
             return new LaunchOutcome(null,
-                $"{workstream.Title} is already starting: its tab is open, perhaps asking whether to trust its folder. Answer it there.", null);
+                $"{workstream.Title} is already starting: its tab is open, perhaps asking whether to trust its folder. Answer it there.", null) { IsAlreadyUnderWay = true };
+        }
+
+        if (workstream.Role == WorkstreamRole.Tester && !Directory.Exists(workstream.WorkingDirectory))
+        {
+            return new LaunchOutcome(null, $"{workstream.Title} works in a copy of its step's code, which Theseus makes as a pass starts. Start the step's review and tests instead.", null);
         }
 
         if (_claude.Locate() is not { } claudePath)
@@ -223,7 +228,10 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         {
             TheseusLog.Information("Refused a headless start of {Workstream}: {Refusal}", workstream.Key, refusal);
 
-            return new LaunchOutcome(null, refusal, Headless.Holds(workstream.Key) ? null : Headless.Block(workstream));
+            return new LaunchOutcome(null, refusal, Headless.Holds(workstream.Key) ? null : Headless.Block(workstream))
+            {
+                IsAlreadyUnderWay = Headless.Holds(workstream.Key),
+            };
         }
         StartMode requested = startMode ?? settings.DefaultStartMode;
 
@@ -396,6 +404,13 @@ public sealed class LaunchCoordinator : IAsyncDisposable
 
         return sessionId;
     }
+
+    /// <summary>
+    /// Whether a start of a card would be refused because a tab is open, or a headless run is going or queued. A tab may
+    /// open over the last of a headless run.
+    /// </summary>
+    public bool HasRunUnderWay(Workstream card) =>
+        InFlight.IsInFlight(card.Key) || (Headless?.Holds(card.Key) == true && RunModeOf(card) == RunMode.Headless);
 
     private string? RelatedSinceLastRun(string key, Func<DateTimeOffset, string?>? relatedSince)
     {

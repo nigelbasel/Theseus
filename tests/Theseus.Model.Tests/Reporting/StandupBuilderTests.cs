@@ -319,6 +319,24 @@ public class StandupBuilderTests
     }
 
     [Test]
+    public void APlanChangeTheOwnerMadeOnTheBoard_IsToldInTheSummary_NamingItsProject()
+    {
+        StandupReport report = Build(Records([Card("fix", "A fix", "bugs", "ABC-1")], Bugs, Tool)
+            with
+            {
+                PieceEvents =
+                [
+                    new PieceEvent(At(15, 50), PieceEventKind.Decision, "tool", null, null, PieceEvent.Owner) { Text = "Moved Sell to phase 2" },
+                    new PieceEvent(At(15, 50).AddDays(-8), PieceEventKind.Decision, "tool", null, null, PieceEvent.Owner) { Text = "Earlier" },
+                ],
+            });
+
+        Assert.That(report.Projects.Single(project => project.Name == "tool").Summary.Skip(1).Select(line => line.Text),
+            Is.EqualTo(new[] { "The Tool: you decided on the board at 15:50: Moved Sell to phase 2." }));
+        Assert.That(report.Projects.Single(project => project.Name == "bugs").Summary, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void BeforeTheJournalStarted_TheReportSaysFromWhen()
     {
         StandupReport report = Build(Records([Card("fix", "A fix", "bugs", "ABC-1")])

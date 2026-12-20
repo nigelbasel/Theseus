@@ -415,7 +415,7 @@ public class HoldoutLocationTests
 
         HoldoutFolderFile.Write(path, [new HoldoutFolderEntry("theseus", @"C:\holdouts\theseus", HoldoutSource.TheseusOwn)]);
 
-        Assert.That(HoldoutFolderFile.Read(path).Select(entry => entry.Folder), Is.EquivalentTo(new[] { @"C:\holdouts\theseus", @"C:\src\Theseus-holdout" }),
+        Assert.That(HoldoutFolderFile.Read(path)!.Select(entry => entry.Folder), Is.EquivalentTo(new[] { @"C:\holdouts\theseus", @"C:\src\Theseus-holdout" }),
             "a folder once listed stays guarded when the convention changes");
         Assert.That(folders[0].HowFound, Is.EqualTo("beside its repo, by convention"));
     }

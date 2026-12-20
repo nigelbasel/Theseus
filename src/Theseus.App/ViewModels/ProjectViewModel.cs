@@ -36,7 +36,10 @@ public sealed class ProjectViewModel : ObservableObject
     private ProjectViewEdits? _edits;
     private PropertiesViewModel _properties = PropertiesViewModel.Empty;
     private ProjectViewGrouping _grouping;
+    private bool _isMeasures;
     private readonly ProjectViewPane _pane;
+    private Theseus.Model.Reporting.Time.TimeSpent _time = Theseus.Model.Reporting.Time.TimeSpent.None;
+    private Theseus.Model.Reporting.Time.TimeSpent _timeOnNoPiece = Theseus.Model.Reporting.Time.TimeSpent.None;
 
     private ProjectViewModel(string name, ISettingsStore settings, IProjectCommands actions, bool isPaneDocked)
     {
@@ -51,6 +54,7 @@ public sealed class ProjectViewModel : ObservableObject
         TheseusSettings stored = settings.Read();
         _pane = new ProjectViewPane(this, settings, isPaneDocked);
         _grouping = stored.ProjectGrouping.GetValueOrDefault(name, ProjectViewGrouping.Objectives);
+        Measures = new MeasuresViewModel(name);
 
         CollapseAllCommand = new Command(_ => _folds.SetAll(false));
         ExpandAllCommand = new Command(_ => _folds.SetAll(true));
@@ -102,14 +106,23 @@ public sealed class ProjectViewModel : ObservableObject
         }
     }
 
+    public Theseus.Model.Reporting.Time.TimeSpent Time
+    {
+        get => _time;
+        internal set => Set(ref _time, value);
+    }
+
+    public Theseus.Model.Reporting.Time.TimeSpent TimeOnNoPiece
+    {
+        get => _timeOnNoPiece;
+        internal set => Set(ref _timeOnNoPiece, value);
+    }
+
     public string LeadText { get; internal set; } = string.Empty;
 
     public ICommand? FocusLeadCommand { get; internal set; }
 
     public string FocusLeadToolTip { get; internal set; } = string.Empty;
-
-    public string FocusLeadIconToolTip => "Focus lead session (Ctrl+L): "
-        + (FocusLeadToolTip.Length == 0 ? "this project has no lead card" : char.ToLowerInvariant(FocusLeadToolTip[0]) + FocusLeadToolTip[1..]);
 
     public bool HasLead => LeadText.Length > 0;
 
@@ -119,11 +132,14 @@ public sealed class ProjectViewModel : ObservableObject
 
     public bool IsHeld => Standing is { IsHeld: true };
 
+    /// <summary>The project's cards not yet stopped, each with why and Stop now, while it is stopped or stopping.</summary>
+    public IReadOnlyList<UnstoppedCardViewModel> Unstopped { get; internal set; } = [];
+
+    public bool HasUnstopped => Unstopped.Count > 0;
+
     public ICommand? StartProjectCommand { get; internal set; }
 
     public string StartProjectLabel => IsHeld ? ProjectStanding.LetItRun : "Start the project";
-
-    public bool OffersStart => IsHeld || (HasLead && FocusLeadCommand?.CanExecute(null) != true && StartProjectCommand is not null);
 
     public ICommand? GoBackCommand => Actions.GoBack;
 
@@ -221,15 +237,37 @@ public sealed class ProjectViewModel : ObservableObject
 
     public bool IsGroupedByFlow
     {
-        get => _grouping == ProjectViewGrouping.Flow;
+        get => !_isMeasures && _grouping == ProjectViewGrouping.Flow;
         set => Choose(value, ProjectViewGrouping.Flow);
     }
 
     public bool IsGroupedByObjectives
     {
-        get => _grouping == ProjectViewGrouping.Objectives;
+        get => !_isMeasures && _grouping == ProjectViewGrouping.Objectives;
         set => Choose(value, ProjectViewGrouping.Objectives);
     }
+
+    public bool IsMeasures
+    {
+        get => _isMeasures;
+        set
+        {
+            if (value && !_isMeasures)
+            {
+                _isMeasures = true;
+
+                // No work is drawn on Measures, so Properties would show something no longer on screen.
+                Select(null);
+                ReadMeasures();
+            }
+
+            RaiseViews();
+        }
+    }
+
+    public bool IsShowingWork => !IsMeasures;
+
+    public MeasuresViewModel Measures { get; }
 
     public IReadOnlyList<PieceNodeViewModel> FlowRoots => IsGroupedByFlow ? Roots : [];
 
@@ -314,13 +352,47 @@ public sealed class ProjectViewModel : ObservableObject
 
     public void GoToCard(string key) => _navigation.GoToCard(key);
 
+    public PieceNodeViewModel? BoxOf(string key) => _navigation.BoxOf(key);
+
+    /// <summary>The box the view is to scroll to once it is laid out; null when there is none.</summary>
+    public object? ScrollTarget { get; private set; }
+
+    internal void ScrollTo(object box)
+    {
+        ScrollTarget = box;
+        Raise(nameof(ScrollTarget));
+    }
+
+    /// <summary>Takes what the view is to scroll to, so a later layout leaves where he scrolled alone.</summary>
+    public object? TakeScrollTarget()
+    {
+        object? target = ScrollTarget;
+        ScrollTarget = null;
+
+        return target;
+    }
+
     public void GoToPiece(string name) => _navigation.GoToPiece(name);
 
     public void GoTo(string? lens, string? selection) => _navigation.GoTo(lens, selection);
 
-    public void ShowSearch(Func<PieceNodeViewModel, bool>? matches, Func<string, bool>? cardMatches = null) => _filter.ShowSearch(matches, cardMatches);
+    public void ShowSearch(Func<PieceNodeViewModel, bool>? matches, Func<string, bool>? cardMatches = null, Func<PieceNodeViewModel, bool>? hides = null)
+    {
+        _filter.ShowSearch(matches, cardMatches);
+        _filter.Hide(hides);
+    }
+
+    /// <summary>"4 pieces hidden" while the board's filter hides some here; empty otherwise.</summary>
+    public string HiddenText => _filter.HiddenByBoard is > 0 and int hidden ? $"{hidden} {(hidden == 1 ? "piece" : "pieces")} hidden" : string.Empty;
 
     public void RevealSearch() => _navigation.RevealSearch();
+
+    /// <summary>The piece of work selected, or the piece of the stage selected; null for neither.</summary>
+    public PieceOfWork? SelectedPiece => _navigation.SelectedBox?.Piece;
+
+    public bool IsOnASearchHit => _navigation.IsOnASearchHit;
+
+    public void StepSearch(bool forward) => _navigation.StepSearch(forward);
 
     public void HighlightObjective(string? number) => _filter.Highlight(number);
 
@@ -334,6 +406,8 @@ public sealed class ProjectViewModel : ObservableObject
         List<WaitItem> asked = (concerned ?? throw new ArgumentNullException(nameof(concerned))).ToList();
         AllWaitsRequested?.Invoke(this, WaitsWindow(openLater: asked.Count > 0 && asked.All(item => item.LaterPhase is not null)));
     }
+
+    public void ShowTimes() => new ProjectViewTimes(this).Show(Actions.Times);
 
     public void Select(object? item) => _navigation.Select(item, reveal: true);
 
@@ -354,6 +428,11 @@ public sealed class ProjectViewModel : ObservableObject
 
     internal void Choose(bool chosen, ProjectViewGrouping grouping)
     {
+        if (chosen)
+        {
+            _isMeasures = false;
+        }
+
         if (chosen && grouping != _grouping)
         {
             _grouping = grouping;
@@ -368,10 +447,22 @@ public sealed class ProjectViewModel : ObservableObject
             }
         }
 
-        // Unticking the chosen grouping is not a choice of the other, so both are raised and it stays ticked.
-        RaiseEach(nameof(Grouping), nameof(IsGroupedByFlow), nameof(IsGroupedByObjectives), nameof(FlowRoots), nameof(ShownRounds),
-            nameof(ShownPhases), nameof(ShownUnlisted));
+        RaiseViews();
     }
+
+    internal void ShowWork()
+    {
+        if (_isMeasures)
+        {
+            _isMeasures = false;
+            RaiseViews();
+        }
+    }
+
+    // Unticking the chosen view is not a choice of another, so every one is raised and it stays ticked.
+    private void RaiseViews() =>
+        RaiseEach(nameof(Grouping), nameof(IsGroupedByFlow), nameof(IsGroupedByObjectives), nameof(IsMeasures), nameof(IsShowingWork), nameof(FlowRoots), nameof(ShownRounds),
+            nameof(ShownPhases), nameof(ShownUnlisted));
 
     internal void Selected(object? selection)
     {
@@ -395,7 +486,7 @@ public sealed class ProjectViewModel : ObservableObject
             Raise(nameof(Counts));
         }
 
-        RaiseEach(nameof(Filter), nameof(FilterText), nameof(IsFiltered), nameof(NoPieceWaits), nameof(HasNoPieceWaits));
+        RaiseEach(nameof(Filter), nameof(FilterText), nameof(IsFiltered), nameof(HiddenText), nameof(NoPieceWaits), nameof(HasNoPieceWaits));
     }
 
     internal void SetOverlay(bool open) => _pane.SetOverlay(open);
@@ -427,7 +518,17 @@ public sealed class ProjectViewModel : ObservableObject
             _navigation.Select(selection, reveal: false);
         }
 
+        ShowTimes();
         redraw.Tell();
+        ReadMeasures();
+    }
+
+    private void ReadMeasures()
+    {
+        if (IsMeasures && OverviewRequest is { } shown)
+        {
+            _ = Measures.ReadAsync(shown.Pieces, Actions.SentBack);
+        }
     }
 
     private ICommand CommandFor(ProjectCommand command, Action run) =>

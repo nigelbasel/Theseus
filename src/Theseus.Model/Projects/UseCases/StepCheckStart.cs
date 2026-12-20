@@ -14,14 +14,17 @@ public sealed class StepCheckStart
 {
     private readonly ICheckCards _cards;
     private readonly Func<string, StepCheckRecords> _records;
+    private readonly string _codingRules;
 
     /// <summary>Creates the use case.</summary>
     /// <param name="cards">The board.</param>
     /// <param name="records">A step's check records, by its folder.</param>
-    public StepCheckStart(ICheckCards cards, Func<string, StepCheckRecords> records)
+    /// <param name="codingRules">The coding rules of the method in use, which every review is given.</param>
+    public StepCheckStart(ICheckCards cards, Func<string, StepCheckRecords> records, string codingRules)
     {
         _cards = cards;
         _records = records;
+        _codingRules = codingRules;
     }
 
     /// <summary>
@@ -45,11 +48,19 @@ public sealed class StepCheckStart
             return $"{step.Title} has been checked already.";
         }
 
+        if (history.IsUntold)
+        {
+            return $"Pass {history.Passes.Count} of {step.Title} has just come in, and its result is told first.";
+        }
+
         bool resuming = history.IsUnderway;
         history = records.Begin();
         PassInProgress pass = history.Current!;
-        string reviewBrief = new ReviewBrief(step.Title, step.RecordsFolder, step.BaseBranch, pass.Pass, history.Open).Text;
-        string testsBrief = new TestsBrief(step.Title, step.Slug, step.RecordsFolder, ResultsFile(step, pass.Pass), pass.Pass).Text;
+        string reviewBrief = new ReviewBrief(step.Title, step.RecordsFolder, step.BaseBranch, pass.Pass, history.Open, _codingRules).Text;
+        string testsBrief = new TestsBrief(step.Title, step.Slug, step.RecordsFolder, step.BaseBranch, ResultsFile(step, pass.Pass), pass.Pass)
+        {
+            CopyOf = step.Scratch.Length == 0 ? string.Empty : step.Worktree,
+        }.Text;
         List<string> started = [];
 
         try
@@ -66,7 +77,14 @@ public sealed class StepCheckStart
 
             if (pass.Tests is null && !(resuming && _cards.IsRunning(tester)))
             {
-                Start(tester, testsBrief, "tests", started, refused);
+                if (step.NoScratchBecause is { } why)
+                {
+                    refused.Add($"its tests card was not started, since its scratch worktree could not be made: {why}");
+                }
+                else
+                {
+                    Start(tester, testsBrief, "tests", started, refused);
+                }
             }
 
             if (refused.Count > 0)

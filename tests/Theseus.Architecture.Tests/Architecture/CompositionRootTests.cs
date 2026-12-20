@@ -19,6 +19,17 @@ public sealed class CompositionRootTests
         Assert.That(built, Is.Empty, "App.xaml.cs builds objects; build them in a module under App/Composition");
     }
 
+    [TestCase("_runs.Wire(")]
+    [TestCase("_server.Serve(")]
+    public void NoDutyRuns_UntilASessionHasWhatItStartsWith(string needed)
+    {
+        CSharpCode root = new ProjectSources(_source.App).Files.Single(file => Path.GetFileName(file.Path) == "TheseusComposition.cs");
+        int duties = root.Code.IndexOf("_duties.Wire(", StringComparison.Ordinal);
+        int wired = root.Code.IndexOf(needed, StringComparison.Ordinal);
+
+        Assert.That(wired, Is.InRange(0, duties), "a refresh while Theseus starts would start a duty's card without it");
+    }
+
     [Test]
     public void TheApplicationClass_StaysAHandful_OfLines()
     {

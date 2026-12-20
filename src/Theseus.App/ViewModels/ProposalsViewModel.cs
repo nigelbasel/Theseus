@@ -51,7 +51,7 @@ public sealed class ProposalsViewModel : ObservableObject
             WorkstreamCardViewModel? requester = cards.FirstOrDefault(card => string.Equals(card.Key, proposal.RequesterKey, StringComparison.OrdinalIgnoreCase));
 
             Pending.Add(new ProposalRowViewModel(proposal, requester?.Title ?? proposal.RequesterKey, requester?.ColorHex ?? "#808080",
-                _review, Reject, ShowBrief));
+                _review, ShowBrief));
 
             if (_announced.Add(proposal.Id) && _seeded)
             {

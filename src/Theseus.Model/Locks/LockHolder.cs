@@ -33,4 +33,3 @@ public sealed record LockHolder(
     string? Command,
     int Overtaken,
     bool Told = false);
-

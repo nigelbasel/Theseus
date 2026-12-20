@@ -18,7 +18,7 @@ public sealed partial class ShellViewModel
     private WorktreeStarts? _worktreeStarts;
 
     /// <summary>Makes a start's worktrees; the app sets it to make them off the window's thread.</summary>
-    public WorktreeStarts WorktreeStarts => _worktreeStarts ??= new WorktreeStarts(() => Git, WorktreeRequestFor);
+    public WorktreeStarts WorktreeStarts => _worktreeStarts ??= new WorktreeStarts(() => Git, WorktreeRequestFor, (card, why) => { if (Board.Card(card.Key) is { IsLive: false }) { StartRefusals.HeldBack(card.Key, why); } }, StartRefusals.Refused) { IsUnderWay = IsUnderWay };
 
     /// <summary>The git every worktree is made and removed with; settable so a test can watch it.</summary>
     internal IGit Git
@@ -60,10 +60,7 @@ public sealed partial class ShellViewModel
 
         if (added.Count > 0)
         {
-            if (_plans.TryRead(workstream.Key) is { } plan)
-            {
-                _plans.Write(workstream.Key, plan with { AddDirs = [.. plan.AddDirs, .. added.Where(folder => !plan.AddDirs.Any(existing => SameFolder(existing, folder)))] });
-            }
+            _plans.Update(workstream.Key, plan => plan with { AddDirs = [.. plan.AddDirs, .. added.Where(folder => !plan.AddDirs.Any(existing => SameFolder(existing, folder)))] });
 
             if (Board.Card(workstream.Key) is { } card)
             {
@@ -78,14 +75,14 @@ public sealed partial class ShellViewModel
         return ready;
     }
 
-    private StartRefusals StartRefusals => _startRefusals ??= new StartRefusals(rows => Chains?.WaitingForYou.SetStartRefusals(rows),
+    private StartRefusals StartRefusals => _startRefusals ??= new StartRefusals((key, why) => Board.Card(key)?.Run.StartFailure = why, rows => Chains?.WaitingForYou.SetStartRefusals(rows),
         project => Readable(project)?.Folder is { } folder ? Path.Combine(folder, ProjectFile.FileName) : null, OpenFile,
-        key => StartMany(Board.Card(key) is { } card ? [card.Workstream] : []), key => ShowCard(Board.Card(key)));
+        key => StartMany(Board.Card(key) is { } card ? [card.Workstream] : [], byOwner: true), new CardJump(this).To, TellKey, IsUnderWay, () => _clock.UtcNow);
 
     /// <summary>What a start needs to prepare a card's worktrees, or null when it is in no readable project or has no row.</summary>
     private WorktreeRequest? WorktreeRequestFor(Workstream workstream)
     {
-        if (workstream is not { Project: { } project, Slug: { } slug } || Readable(project) is not { File: { } file } reading)
+        if (workstream is not { Role: not WorkstreamRole.Tester, Project: { } project, Slug: { } slug } || Readable(project) is not { File: { } file } reading)
         {
             return null;
         }
@@ -99,7 +96,7 @@ public sealed partial class ShellViewModel
 
         TheseusSettings settings = _settings.Read();
 
-        return new WorktreeRequest(row.Slug, row.Branch, row.Repos, reading.Text ?? ProjectText(reading.Folder), project,
+        return new WorktreeRequest(row.Slug, row.Branch, row.Repos, reading.Text, project,
             file.PrimaryBranch, settings.ClonesFolder, settings.WorktreesFolder);
     }
 
@@ -121,18 +118,6 @@ public sealed partial class ShellViewModel
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return false;
-        }
-    }
-
-    private static string? ProjectText(string? folder)
-    {
-        try
-        {
-            return folder is not null && File.Exists(Path.Combine(folder, "project.md")) ? File.ReadAllText(Path.Combine(folder, "project.md")) : null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return null;
         }
     }
 

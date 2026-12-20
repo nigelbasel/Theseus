@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Theseus.Model.Board;
 using Theseus.Model.Projects;
 using Theseus.Model.Questions;
 
@@ -26,6 +27,7 @@ internal sealed class ProjectViewNavigation
     /// <summary>Follows a link to an objective: highlights it and selects its heading or first box. A jump.</summary>
     public void GoToObjective(string number)
     {
+        _view.ShowWork();
         _filter.Highlight(number);
 
         if (_view.IsGroupedByObjectives && _view.AllObjectives.FirstOrDefault(objective => objective.Objective?.Number == number) is { } heading)
@@ -98,8 +100,7 @@ internal sealed class ProjectViewNavigation
     {
         if (_view.AllNodes.FirstOrDefault(node => node.Name == name) is { } node)
         {
-            _folds.Reveal(node);
-            Select(node, reveal: true);
+            Show(node);
             _view.Actions.Jumped(name);
         }
     }
@@ -139,9 +140,31 @@ internal sealed class ProjectViewNavigation
     /// <summary>Opens what hides the search's matching boxes, as following a link does.</summary>
     public void RevealSearch()
     {
+        if (_position.SearchHits.Count > 0)
+        {
+            _view.ShowWork();
+        }
+
         foreach (PieceNodeViewModel node in _position.SearchHits)
         {
             _folds.Reveal(node);
+        }
+    }
+
+    /// <summary>The box selected, or the box of the stage selected; null for neither.</summary>
+    public PieceNodeViewModel? SelectedBox => _position.Selection as PieceNodeViewModel ?? (_position.Selection as StageNodeViewModel)?.Piece;
+
+    /// <summary>Whether the box selected is one the search finds.</summary>
+    public bool IsOnASearchHit => SelectedBox is { } selected && _position.SearchHits.Contains(selected);
+
+    /// <summary>Selects and scrolls to the next or previous box the search finds and the board's filter shows, wrapping at either end.</summary>
+    public void StepSearch(bool forward)
+    {
+        List<PieceNodeViewModel> hits = [.. _view.AllNodes.Where(node => _position.SearchHits.Contains(node) && !_filter.IsHiddenByBoard(node))];
+
+        if (MatchCursor.Step(hits.Count, SelectedBox is { } selected ? hits.IndexOf(selected) : -1, forward) is var next and >= 0)
+        {
+            Show(hits[next]);
         }
     }
 
@@ -162,11 +185,17 @@ internal sealed class ProjectViewNavigation
     /// </summary>
     public void Select(object? item, bool reveal)
     {
-        SetSelected(_position.Selection, false);
+        object? before = _position.Selection;
+        SetSelected(before, false);
         _position.Selection = Find(item);
 
+        if (reveal && _position.Selection is not null)
+        {
+            _view.ShowWork();
+        }
+
         // A box he selects is never hidden under a folded heading of its state.
-        if (reveal && (_position.Selection as PieceNodeViewModel ?? (_position.Selection as StageNodeViewModel)?.Piece) is { } box
+        if (reveal && SelectedBox is { } box
             && _view.WorkGroups.FirstOrDefault(group => !group.IsOpen && group.Boxes.Contains(box)) is { } folded)
         {
             _folds.Toggle(folded);
@@ -174,6 +203,11 @@ internal sealed class ProjectViewNavigation
 
         SetSelected(_position.Selection, true);
         _view.Selected(_position.Selection);
+
+        if (!ReferenceEquals(before, _position.Selection))
+        {
+            _view.Actions.SelectionMoved();
+        }
     }
 
     /// <summary>Esc: closes the overlay, else clears the filter when nothing is selected, else the selection.</summary>
@@ -205,14 +239,31 @@ internal sealed class ProjectViewNavigation
         _ => null,
     };
 
-    // The box a card works now, or else one it worked; selected and shown, or the card opened when it works none here.
+    /// <summary>The box a card works now, else one it worked, else the box of the step it checks; null when it has none here.</summary>
+    public PieceNodeViewModel? BoxOf(string key) =>
+        _view.AllNodes.Where(node => string.Equals(node.Piece.CardKey, key, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(node => node.Piece.IsCurrentPiece).FirstOrDefault()
+        ?? _view.AllNodes.FirstOrDefault(node => node.Piece.CheckCards.Any(check => string.Equals(check.Key, key, StringComparison.OrdinalIgnoreCase)));
+
+    // Selected, with nothing folded or filtered over it, and scrolled to.
+    private void Show(PieceNodeViewModel node)
+    {
+        if (!node.IsShown)
+        {
+            _filter.Clear();
+        }
+
+        _folds.Reveal(node);
+        Select(node, reveal: true);
+        _view.ScrollTo(node);
+    }
+
+    // A card's box selected and shown, or the card opened elsewhere when it has none here.
     private PieceNodeViewModel? RevealCard(string key)
     {
-        if (_view.AllNodes.Where(node => string.Equals(node.Piece.CardKey, key, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(node => node.Piece.IsCurrentPiece).FirstOrDefault() is { } node)
+        if (BoxOf(key) is { } node)
         {
-            _folds.Reveal(node);
-            Select(node, reveal: true);
+            Show(node);
 
             return node;
         }

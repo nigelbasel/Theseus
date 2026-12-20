@@ -4,7 +4,9 @@ namespace Theseus.Model.Projects.UseCases;
 /// <param name="Ticked">The criteria ticked now, with the report as their evidence.</param>
 /// <param name="AlreadyTicked">The criteria it named that were ticked already, left as they were.</param>
 /// <param name="NotFound">The criteria it named that project.md does not have, never ticked.</param>
+/// <param name="Changed">The criteria it named that read otherwise now than when it was filed, never ticked.</param>
 public sealed record DeliveredTicks(
     IReadOnlyList<DeliveredCriterion> Ticked,
     IReadOnlyList<DeliveredCriterion> AlreadyTicked,
-    IReadOnlyList<DeliveredCriterion> NotFound);
+    IReadOnlyList<DeliveredCriterion> NotFound,
+    IReadOnlyList<ChangedCriterion> Changed);

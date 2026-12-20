@@ -17,11 +17,14 @@ namespace Theseus.Tests.Windows;
 ///
 /// MainWindow's StaticResources resolve only through the Application, and a process holds one Application, owned by the
 /// thread that made it. So every window is built on one dispatcher thread kept for the purpose, and the Application
-/// holds App.xaml's resources only while a test runs here, leaving every other test as it would be without it.
+/// holds App.xaml's resources for as long as the tests run.
 /// </summary>
 internal static class MainWindowFixture
 {
     private static readonly Lazy<Dispatcher> Host = new(Start, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>Starts the Application, whose resources every view a test draws resolves through, if it is not running.</summary>
+    public static void StartApplication() => _ = Host.Value;
 
     /// <summary>Builds the window over the fake shell and board given, lays it out, and runs the test on its thread.</summary>
     /// <param name="test">The test, given the window and its shell.</param>

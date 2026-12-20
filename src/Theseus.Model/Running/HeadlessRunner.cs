@@ -4,6 +4,7 @@ using Theseus.Model.Budgets;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Launching;
+using Theseus.Model.Persistence;
 using Theseus.Model.Settings;
 
 namespace Theseus.Model.Running;
@@ -22,6 +23,7 @@ public sealed class HeadlessRunner
     private readonly IClock _clock;
     private readonly Func<ProcessStartRequest, Action<string>, Action<int>, IHeadlessProcess> _start;
     private readonly string _logFolder;
+    private readonly RunsCutShort _cutShort;
     private readonly TimeZoneInfo _zone;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Active> _active = new(StringComparer.OrdinalIgnoreCase);
@@ -31,7 +33,7 @@ public sealed class HeadlessRunner
 
     // Cards between leaving the queue (or ending a run that is resumed for its handoff) and their process starting: a
     // stop or an Open in a tab in that window cancels the start instead of being lost.
-    private readonly HashSet<string> _starting = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, bool> _startingIsHandoff = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _cancelled = new(StringComparer.OrdinalIgnoreCase);
     private readonly HeadlessQueue _queue;
 
@@ -55,6 +57,19 @@ public sealed class HeadlessRunner
         _clock = clock;
         _start = start;
         _logFolder = logFolder;
+        _cutShort = new RunsCutShort(ledger, new JsonLinesLog<RunUnderWay>(Path.Combine(logFolder, "begun.jsonl")), OutputOf,
+            process => StartOf(process), process => EndLeftBehind(process),
+            (failed, said) =>
+            {
+                if (failed is null)
+                {
+                    TheseusLog.Warning("{Said}", said);
+                }
+                else
+                {
+                    TheseusLog.Warning(failed, "{Said}", said);
+                }
+            });
         _zone = zone ?? TimeZoneInfo.Local;
         _queue = new HeadlessQueue(settings().MaxHeadlessRuns);
 
@@ -76,8 +91,15 @@ public sealed class HeadlessRunner
     /// <summary>Told a queued card's key and why it could not start when its turn came.</summary>
     public Action<string, string>? Refused { get; set; }
 
+    /// <summary>Told the key of a card whose run was stopped or opened in a tab before its process began, on the thread that did it, before that returns.</summary>
+    public Action<string>? NeverBegan { get; set; }
+
     /// <summary>Reads a card's repositories' HEAD commits, before and after a run, to see whether it committed.</summary>
     public Func<IEnumerable<string>, IReadOnlyDictionary<string, string>> Heads { get; set; } = RunProgress.Heads;
+
+    public Func<int, string?> StartOf { get; init; } = _ => null;
+
+    public Func<int, bool> EndLeftBehind { get; init; } = _ => true;
 
     /// <summary>
     /// Runs a run's process start and each write to its stdin away from the caller, so a child slow to start or to read
@@ -138,7 +160,7 @@ public sealed class HeadlessRunner
             }
             else
             {
-                _starting.Add(key);
+                _startingIsHandoff[key] = false;
             }
         }
 
@@ -202,31 +224,28 @@ public sealed class HeadlessRunner
     {
         lock (_gate)
         {
-            if (_waiting.Remove(workstream))
+            if (!HasYetToBegin(workstream))
             {
-                _queue.Leave(workstream);
-                Raise();
+                if (!_active.TryGetValue(workstream, out Active? active))
+                {
+                    return false;
+                }
 
+                lock (active)
+                {
+                    return active.Run.AskToStop();
+                }
+            }
+
+            if (!Cancel(workstream))
+            {
                 return true;
-            }
-
-            if (_starting.Contains(workstream))
-            {
-                _cancelled.Add(workstream);
-
-                return true;
-            }
-
-            if (!_active.TryGetValue(workstream, out Active? active))
-            {
-                return false;
-            }
-
-            lock (active)
-            {
-                return active.Run.AskToStop();
             }
         }
+
+        NeverBegan?.Invoke(workstream);
+
+        return true;
     }
 
     /// <summary>Ends a card's run at once for Open in a tab, and completes when its process has exited.</summary>
@@ -234,34 +253,47 @@ public sealed class HeadlessRunner
     {
         lock (_gate)
         {
-            if (_waiting.Remove(workstream))
+            if (!HasYetToBegin(workstream))
             {
-                _queue.Leave(workstream);
-                Raise();
+                if (!_active.TryGetValue(workstream, out Active? active))
+                {
+                    return Task.CompletedTask;
+                }
 
+                lock (active)
+                {
+                    active.Run.Interrupt(RunOutcome.Interrupted, _clock.UtcNow);
+                    active.OwnerTookOver = true;
+                }
+
+                return active.Exited.Task;
+            }
+
+            if (!Cancel(workstream))
+            {
                 return Task.CompletedTask;
             }
-
-            if (_starting.Contains(workstream))
-            {
-                _cancelled.Add(workstream);
-
-                return Task.CompletedTask;
-            }
-
-            if (!_active.TryGetValue(workstream, out Active? active))
-            {
-                return Task.CompletedTask;
-            }
-
-            lock (active)
-            {
-                active.Run.Interrupt(RunOutcome.Interrupted, _clock.UtcNow);
-                active.OwnerTookOver = true;
-            }
-
-            return active.Exited.Task;
         }
+
+        NeverBegan?.Invoke(workstream);
+
+        return Task.CompletedTask;
+    }
+
+    private bool HasYetToBegin(string workstream) => _waiting.ContainsKey(workstream) || _startingIsHandoff.ContainsKey(workstream);
+
+    // Whether the card's work never began: a run resumed only to write its handoff has already done some.
+    private bool Cancel(string workstream)
+    {
+        if (_waiting.Remove(workstream))
+        {
+            _queue.Leave(workstream);
+            Raise();
+
+            return true;
+        }
+
+        return _cancelled.Add(workstream) && !_startingIsHandoff[workstream];
     }
 
     /// <summary>Told every Theseus tool call, so a run that writes a record counts as making progress.</summary>
@@ -326,6 +358,33 @@ public sealed class HeadlessRunner
         }
     }
 
+    public void RecordRunsCutShort() => _cutShort.RecordEach(record =>
+    {
+        lock (_gate)
+        {
+            _lastLogs[record.Workstream] = LogOf(record.RunId);
+
+            if (!record.IsHandoffRun)
+            {
+                _last[record.Workstream] = record;
+            }
+        }
+
+        TheseusLog.Information("Recorded the headless run of {Workstream} that was going when Theseus closed: cost {Cost}, {Tokens} tokens",
+            record.Workstream, record.CostUsd is { } cost ? Money.Usd(cost) : "not reported", record.Tokens.Counted);
+        Ended?.Invoke(record);
+        Raise();
+    });
+
+    private RunOutput OutputOf(Guid runId)
+    {
+        string log = LogOf(runId);
+
+        return File.Exists(log) ? new RunOutput(File.ReadLines(log, Utf8), File.GetLastWriteTimeUtc(log)) : new RunOutput([], null);
+    }
+
+    private string LogOf(Guid runId) => Path.Combine(_logFolder, $"{runId:N}.jsonl");
+
     private BudgetVerdict Budget(Workstream workstream) =>
         DayBudget.Check(_settings().BudgetsFor(workstream.Project), _ledger.Read(), workstream.Key, workstream.Project,
             _clock.UtcNow, _zone);
@@ -336,7 +395,7 @@ public sealed class HeadlessRunner
 
         lock (_gate)
         {
-            _starting.Add(key);
+            _startingIsHandoff[key] = isHandoffRun;
         }
 
         Active? active;
@@ -344,12 +403,19 @@ public sealed class HeadlessRunner
 
         try
         {
+            RecordRunsCutShort();
+
+            if (_cutShort.ProcessStillGoingFor(key) is { } left)
+            {
+                throw new InvalidOperationException($"the run Theseus left going when it closed has not ended (process {left})");
+            }
+
             (active, request) = Prepare(submission, isHandoffRun, handoffPrompt);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
             TheseusLog.Warning(exception, "The headless run of {Workstream} could not be prepared", key);
-            Refused?.Invoke(key, $"{submission.Workstream.Title} could not start headless: {exception.Message}");
+            Refused?.Invoke(key, $"its headless run could not be prepared: {exception.Message}");
             (active, request) = (null, null);
         }
 
@@ -357,7 +423,7 @@ public sealed class HeadlessRunner
 
         lock (_gate)
         {
-            _starting.Remove(key);
+            _startingIsHandoff.Remove(key);
             cancelled = _cancelled.Remove(key);
 
             if (active is not null && !cancelled)
@@ -384,6 +450,7 @@ public sealed class HeadlessRunner
             IHeadlessProcess process = _start(request, line => Line(active, line), code => Exited(active, code));
             active.Process = process;
             active.Input.Attach(process);
+            _cutShort.Began(active.Run, process.ProcessId);
 
             TheseusLog.Information(
                 "Started {Workstream} headless as {Mode}: run {Run}, session {Session}, process {Process}, cost cap {Cap}, log {Log}",
@@ -450,7 +517,7 @@ public sealed class HeadlessRunner
         Directory.CreateDirectory(_logFolder);
         List<string> folders = new[] { workstream.WorkingDirectory }.Concat(workstream.AddDirectories).ToList();
         BufferedInput input = new BufferedInput(InBackground);
-        Active active = new Active(submission, Path.Combine(_logFolder, $"{start.RunId:N}.jsonl"), Heads(folders), folders,
+        Active active = new Active(submission, LogOf(start.RunId), Heads(folders), folders,
             new HeadlessRun(start, input, _clock.UtcNow), input, spec.Prompt, spec.Mode);
 
         ProcessStartRequest request = new ProcessStartRequest(spec.ClaudeExecutablePath, ClaudeArgumentBuilder.Build(spec), spec.WorkingDirectory)
@@ -521,7 +588,7 @@ public sealed class HeadlessRunner
 
                 if (handoff)
                 {
-                    _starting.Add(key);
+                    _startingIsHandoff[key] = true;
                 }
             }
 
@@ -539,7 +606,7 @@ public sealed class HeadlessRunner
             lock (_gate)
             {
                 _active.Remove(key);
-                _starting.Remove(key);
+                _startingIsHandoff.Remove(key);
             }
 
             handoff = false;
@@ -598,7 +665,7 @@ public sealed class HeadlessRunner
             {
                 if (_waiting.Remove(next, out submission))
                 {
-                    _starting.Add(next);
+                    _startingIsHandoff[next] = false;
                 }
             }
 

@@ -87,16 +87,31 @@ public class BoardCheckCardsTests
     }
 
     [Test]
-    public void ACheckCard_RunsWhereTheStepsBranchIsCheckedOut_NotInItsBuildersFolder()
+    public void TheReview_ReadsWhereTheStepsBranchIsCheckedOut_NotInItsBuildersFolder()
     {
         BoardFixture fixture = OverRealPlans().With("builder", folder: @"C:\repos\app");
         fixture.Board.Refresh();
         CheckStepFacts step = Step with { Worktree = @"C:\work\login\app" };
 
-        string key = Cards(fixture, fixture.Board.Refresh).CardFor(step, WorkstreamRole.Tester, [], Brief);
+        string key = Cards(fixture, fixture.Board.Refresh).CardFor(step, WorkstreamRole.Reviewer, [], Brief);
 
         Assert.That(new PlanStore(_plans!.FullName).TryRead(key), Has.Property(nameof(SessionPlan.Cwd)).EqualTo(@"C:\work\login\app")
             .And.Property(nameof(SessionPlan.AddDirs)).Contains(@"C:\repos\app"));
+    }
+
+    [Test]
+    public void ATestsCardThatWorkedInTheStepsWorktree_IsMovedToItsCopy_WithTheWorktreeOutOfReach()
+    {
+        BoardFixture fixture = OverRealPlans().With("builder", folder: @"C:\work\login\app");
+        fixture.Board.Refresh();
+        BoardCheckCards cards = Cards(fixture, fixture.Board.Refresh);
+        CheckStepFacts step = Step with { Worktree = @"C:\work\login\app" };
+        string key = cards.CardFor(step, WorkstreamRole.Tester, [], Brief);
+
+        Assert.That(cards.CardFor(step with { Scratch = @"C:\scratch\builder" }, WorkstreamRole.Tester, [], Brief), Is.EqualTo(key));
+
+        Assert.That(new PlanStore(_plans!.FullName).TryRead(key), Has.Property(nameof(SessionPlan.Cwd)).EqualTo(@"C:\scratch\builder")
+            .And.Property(nameof(SessionPlan.AddDirs)).EqualTo(new[] { Step.RecordsFolder }));
     }
 
     [Test]
@@ -127,7 +142,7 @@ public class BoardCheckCardsTests
 
         try
         {
-            new StepCheckStart(Cards(fixture, fixture.Board.Refresh, started), folder => new StepCheckRecords(folder))
+            new StepCheckStart(Cards(fixture, fixture.Board.Refresh, started), folder => new StepCheckRecords(folder), "The coding rules.")
                 .Run(Step with { RecordsFolder = records });
 
             Assert.Multiple(() =>
@@ -150,11 +165,38 @@ public class BoardCheckCardsTests
         BoardFixture fixture = OverRealPlans().With("builder");
         fixture.Board.Refresh();
         BoardCheckCards cards = new BoardCheckCards(fixture.Board, fixture.Plans, () => [], fixture.Board.Refresh, _ => false, _ => { },
-            () => "Windows Terminal is not installed", (_, _, _) => { }, (_, _) => { }, () => DateTimeOffset.UnixEpoch);
+            _ => "Windows Terminal is not installed", (_, _, _) => { }, _ => null, (_, _) => { }, (_, _) => { }, (card, saved) => card.Workstream = saved, () => DateTimeOffset.UnixEpoch);
 
         string key = cards.CardFor(Step, WorkstreamRole.Reviewer, [], Brief);
 
         Assert.That(cards.Start(key, Brief), Is.EqualTo("Windows Terminal is not installed"));
+    }
+
+    [Test]
+    public void TheLead_OfTheStepsProject_IsGivenWhatItIsTold()
+    {
+        BoardFixture fixture = new BoardFixture().With("builder");
+        List<(string Card, string Text)> given = [];
+        BoardCheckCards cards = new BoardCheckCards(fixture.Board, fixture.Plans, () => [], fixture.Board.Refresh, _ => false, _ => { },
+            _ => null, (_, _, _) => { }, builder => builder == "builder" ? "lead" : null, (card, text) => given.Add((card, text)), (_, _) => { }, (card, saved) => card.Workstream = saved, () => DateTimeOffset.UnixEpoch);
+
+        Assert.That(cards.TellLead("builder", "A defect for the project."), Is.True);
+        Assert.That(cards.TellLead("in no project", "A defect for the project."), Is.False);
+        Assert.That(given.Single(), Is.EqualTo(("lead", "A defect for the project.")));
+    }
+
+    [TestCase(BoardCheckCards.Pauser, false)]
+    [TestCase("the owner", true)]
+    public void LiftingThePause_LiftsOnlyTheOneReviewAndTestsPut(string pauser, bool staysPaused)
+    {
+        BoardFixture fixture = new BoardFixture().With("builder");
+        fixture.Board.Refresh();
+        WorkstreamCardViewModel card = fixture.Board.Card("builder")!;
+        card.Workstream = card.Workstream.Pause(pauser, "It did not converge.");
+
+        Cards(fixture, fixture.Board.Refresh).LiftPause("builder");
+
+        Assert.That(card.Workstream.IsPaused, Is.EqualTo(staysPaused));
     }
 
     [Test]
@@ -183,8 +225,8 @@ public class BoardCheckCardsTests
     }
 
     private static BoardCheckCards Cards(BoardFixture fixture, Action refresh, List<Workstream> started) =>
-        new(fixture.Board, fixture.Plans, () => [], refresh, key => started.Any(workstream => workstream.Key == key), started.Add, () => null,
-            (_, _, _) => { }, (_, _) => { }, () => DateTimeOffset.UnixEpoch);
+        new(fixture.Board, fixture.Plans, () => [], refresh, key => started.Any(workstream => workstream.Key == key), started.Add, _ => null,
+            (_, _, _) => { }, _ => null, (_, _) => { }, (_, _) => { }, (card, saved) => card.Workstream = saved, () => DateTimeOffset.UnixEpoch);
 
     private static BoardCheckCards Cards(BoardFixture fixture, Action refresh) => Cards(fixture, refresh, []);
 }

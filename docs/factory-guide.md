@@ -390,7 +390,10 @@ on every tool call.
 - **Guards**, as PreToolUse hooks on every tool call. The **trunk guard** refuses pushing to `main`, `master` or
   `trunk` and merging, approving, voting on, completing or abandoning a pull request, and asks before a branch is
   deleted or force-pushed. The **holdout guard** keeps a session out of the holdout scenarios unless its role allows.
-  Both are Node scripts: if Node is missing, every tool call is refused rather than run unguarded.
+  The **null-device guard** refuses a Bash command that redirects to `nul`, which in Git Bash makes a file Windows
+  cannot delete. The **secrets guard**, on every shell call, holds a push that carries a key, token or connection
+  string, `.env`, `.mcp.json` and `.claude/` files included, naming each file and line; the owner can answer to push
+  anyway. All four are Node scripts: if Node is missing, every tool call is refused rather than run unguarded.
 - **Diagrams**: `plugin/scripts/diagrams.js <file>` draws every Mermaid diagram in a Markdown file the way Theseus does,
   and names any that does not draw. It draws in Microsoft Edge, found through the Windows registry, so it runs on
   Windows only; elsewhere it exits saying the diagrams cannot be drawn.
@@ -452,7 +455,7 @@ Every stage in a pipeline file has the same fields:
 | `inputs` | What it reads |
 | `outputs` | The records and commits it writes, under `work/<slug>/` |
 | `produces` | What the record must say, in prose |
-| `gate` | `kind` (human, evidence or none), `who`, `passes_when`, and whether it `blocks` |
+| `gate` | `kind` (human, evidence or none), `who`, `passes_when`, whether it `blocks`, and `rejected_to`: the stage work goes back to when it does not pass |
 | `skip` | When the stage may be skipped. A stage with no `skip` may not be skipped |
 
 ```mermaid
@@ -461,10 +464,18 @@ flowchart LR
   ST --> OUT[("Outputs:<br/>a record in work/slug/,<br/>commits")]
   OUT --> G{"Gate<br/>kind, who,<br/>passes_when"}
   G -->|passes| NX["Next stage"]
-  G -->|does not pass| ST
+  G -.->|does not pass| BK["The stage rejected_to names,<br/>or this one"]
 ```
 
-Figure 10. One stage. The record is written before the gate is judged, so the gate always has something to judge.
+Figure 10. One stage. The record is written before the gate is judged, so the gate always has something to judge. A
+rejected spec goes back to research, because a spec is rejected when the understanding under it is wrong; a failed
+verify or an open review finding goes back to implement. The Method screen draws each rejection as a dashed edge.
+
+A team may add its own pipelines in the same shape. The kit ships two examples in `method/pipelines/examples/`:
+`migration`, for moving something whole from one place to another in batches with a cut-over the owner passes, and
+`duty`, for a recurring duty that looks for work, triages it and hands each finding to the pipeline that fits it.
+Theseus runs only the pipelines in `method/pipelines/` itself, so the examples are a pattern to follow, not pipelines
+a project can name.
 
 ## The freeform pipeline
 
@@ -580,8 +591,8 @@ Home folders sit side by side in one **projects folder**, outside every code rep
 a merge or a pull request, and every session sees the same copy at once. Keep the projects folder in a local git
 repository with no remote, so every version of every spec is kept.
 
-`project.md` is prose with a fixed shape: people read it, agents read it, and Theseus reads the lines that have a fixed
-form. A file that does not follow the shape is shown as unreadable, with the line and the reason, never guessed at.
+`project.md` is prose with a fixed shape: people read it and agents read it. With Theseus, Theseus keeps the plan and
+writes the file; it reads the file once, when the project is new to it. A file that does not follow the shape is shown as unreadable, with the line and the reason, never guessed at.
 Without Theseus, the shape is kept by hand, and `/agentic-factory:check <home>` checks its main lines.
 
 ```mermaid
@@ -700,9 +711,9 @@ Figure 16. A criterion's life. With Theseus, a Waiting line on the owner puts it
 
 ### Who writes which lines
 
-**Needs Theseus.** With Theseus, **Theseus writes the structured lines; sessions write the prose.** Every line Theseus
-reads is written through its tools, never by hand, so a session cannot leave the file unreadable. Each tool is refused,
-with its reason, when the file changed since Theseus read it, or when the edit would not read. Without Theseus, a
+**Needs Theseus.** With Theseus, **Theseus writes the file.** The plan is changed through its tools, never by hand: a file
+changed by hand is kept aside and written over. Each tool is refused, with its reason, when what it changes is not as the
+session says. Without Theseus, a
 session edits these lines by hand, keeping the shape `method/project.md` gives.
 
 ```mermaid
@@ -713,13 +724,14 @@ flowchart LR
   S -->|tick_criterion| T
   S -->|set_waiting| T
   S -->|record_decision| T
+  S -->|"move_objective, move_criterion,<br/>merge_criterion, remove_criterion,<br/>merge_objectives, remove_objective"| T
   S -->|propose_workstream<br/>in a project| T
   O(["Owner accepts<br/>a report"]) -->|"Delivers line"| T
-  T -->|"checks the file has not<br/>changed since it read it"| F[("project.md")]
-  S -.prose by hand:<br/>descriptions, notes.-> F
+  T --> P[("the plan")]
+  P -->|"written out"| F["project.md"]
 ```
 
-Figure 17. Structured lines go through Theseus's tools; prose is written by hand.
+Figure 17. The plan is changed through Theseus's tools and written out as `project.md`.
 
 | Tool | Writes |
 |---|---|
@@ -729,6 +741,16 @@ Figure 17. Structured lines go through Theseus's tools; prose is written by hand
 | `tick_criterion(objective, criterion, text, ticked, evidence)` | A tick with its Evidence line; unticking removes the Evidence line |
 | `set_waiting(objective, criterion, text, who, what)` | A criterion's Waiting line, or removes it |
 | `record_decision(decision, by)` | A dated row of the Decisions table |
+| `move_objective(objective, title, phase, after)` | Moves an objective to the start of a phase, after one of its objectives, or to its end. The rest of both phases is renumbered, numbers in Waiting, Evidence and Round lines follow their objective, and its criteria, ticks and cards go with it. Asks the owner first |
+| `move_criterion(objective, criterion, text, into)` | Moves a criterion, with its tick and Evidence, to the end of another objective. Asks the owner first |
+| `merge_criterion(objective, criterion, text, into, into_criterion, into_text)` | Folds a criterion into another that says the same; the one kept takes the other's tick when it has none. Asks the owner first |
+| `remove_criterion(objective, criterion, text, why)` | Removes a criterion, keeping why in the decision row. Asks the owner first |
+| `merge_objectives(objective, title, into, into_title)` | Merges an objective with no cards into another: its criteria, ticks and prose go to the other, and its place closes up. Asks the owner first |
+| `remove_objective(objective, title, why)` | Removes an empty objective, one with no cards and no criteria, and closes up its place. Asks the owner first |
+
+Each change to the plan's shape is also recorded as a dated decision row that names the places by title, so it still
+reads right after later renumbering. Rows already in the Decisions table are history and are never renumbered. The
+owner makes the same changes from an objective's menu in the project view, through the same rules.
 
 Theseus also writes a workstream's row when a session in the project creates its card with `propose_workstream`, and
 the ticks an accepted report delivers (see "Reports", below).
@@ -775,8 +797,9 @@ objective is accepted by Theseus itself, once its diagrams draw and, for a codin
 tests agree. An objective's finished report is the owner's to accept, on the board. Accepting it ticks exactly the
 criteria its `Delivers:` line names, each with the report as its evidence, and marks the objective Done once every one
 of its criteria is ticked. A criterion already ticked keeps its own evidence, and a number the file does not have is
-reported, never guessed at. Without Theseus, the owner reads the report and ticks the criteria by hand, with the report
-as their evidence.
+reported, never guessed at. Theseus keeps each criterion's wording as the report is filed: if the plan is reshaped before
+the report is accepted, a criterion that moved or was reworded is shown to the owner instead of ticked. Without Theseus, the owner
+reads the report and ticks the criteria by hand, with the report as their evidence.
 
 ```mermaid
 flowchart TB
@@ -949,7 +972,7 @@ details in the holdout's `results` folder, and reports only the verdicts. A diff
 change is ready (it calls `now_at` for verify or review, or reports back with no check yet): a **Review** card, which
 reads the diff against the brief, the spec, the repo's rubric and the coding rules, and always checks readability; and
 a **Tests** card, which runs the full suite and the holdout scenarios that name the step, in its own throwaway
-worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix and every test passes, and pauses
+worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix and no test counts against it, and pauses
 the step after five passes that do not settle. Part 3 describes the loop.
 
 ```mermaid
@@ -1261,7 +1284,7 @@ passing evidence block or once the step's review and tests have settled, and rev
 other stage passes once a later one is reached. A card that writes past an unaccepted spec stays shown at the spec,
 marked "ahead of your gate".
 
-**The overview report.** **Overview report** (Alt+O) writes one document a reader new to the project can follow, made
+**The overview report.** **Make the overview report** (Alt+P, K) writes one document a reader new to the project can follow, made
 from its records and the board as they stand: what it is for, how it fits in, the plan at a glance as two diagrams,
 every phase and objective with its criteria and each workstream's report, the design decisions, the diagrams the
 workstreams drew, what blocks it, and what is next. It is written as `overview\OVERVIEW.md` in the project's home
@@ -1387,6 +1410,7 @@ asking; tools that act on other cards ask for permission unless the session runs
 | Other cards | `workstreams`, `start_workstream`, `stop_workstream`, `pause_workstream`, `resume_workstream` | List and act on the cards this session may reach |
 | Gates and asking | `gates`, `accept_spec`, `ask_owner` | The spec gate's state; report an acceptance said in the tab; show a question on the board |
 | Project file | `now_at`, `record_round`, `add_objective`, `set_criteria`, `tick_criterion`, `set_waiting`, `record_decision` | Say which stage it is in; write the structured lines of `project.md` |
+| Plan shape | `move_objective`, `move_criterion`, `merge_criterion`, `remove_criterion`, `merge_objectives`, `remove_objective` | Move, merge or remove an objective or a criterion, never by editing `project.md` |
 | Checks | `record_review`, `record_tests` | A Review or Tests card records its half of a pass |
 | Reporting | `standup_note` | Tell the owner's morning standup something the records cannot show |
 | Duties | `set_duty`, `duties`, `pause_duty`, `end_duty` | Recurring instructions, kept by Theseus |
@@ -1422,8 +1446,16 @@ sequenceDiagram
   T->>R: makes or starts it, pass n
   T->>X: makes or starts it in a throwaway worktree
   R->>T: record_review: findings by kind, fixed ids
-  X->>T: record_tests: run, failed, scenario verdicts
-  alt Nothing to fix and every test passed
+  X->>X: each failing test again, on the base commit
+  opt The step has landed, or a test fails on the base commit too
+    R->>R: each finding again, on the primary as it now stands
+    X->>X: each failing test again, on the primary as it now stands
+  end
+  X->>T: record_tests: run, failed, failing on base, verdicts
+  opt A test fails on the base commit too, or the step has landed
+    T->>T: told to the project's lead
+  end
+  alt Nothing to fix and no test counts against it
     T->>B: checks passed: merge, report, report_back
   else Findings or failures
     T->>B: each finding and failure to fix
@@ -1445,8 +1477,15 @@ scenarios.
   scenarios as a verifier does, writes its details to the holdout's `results` folder, and reports only each scenario's
   name, pass or fail, and one line. It works in a throwaway worktree of the step's own worktree, where it may break the
   change in a copy to show the tests catch it; the worktree is removed when the pass is in.
-- When a pass finds nothing and every test passes, the step finishes by itself: it merges, reports, and its report
+- A failing test counts against the step only if it passes on the step's base commit, the primary branch it last merged. The
+  Tests card runs each one there first. One that fails there too is recorded as "fails on the primary too, not this step's",
+  does not send the step round again, and is told to the project's lead as a defect of the project.
+- When a pass finds nothing and every test counted passes, the step finishes by itself: it merges, reports, and its report
   carries the checks, such as "Review: 3 passes, 7 findings, all fixed · Tests: 4,612 run, 0 failed".
+- Once a step has landed or reported back as done, its checks pause nothing and ask you nothing. A running pass finishes, and
+  what it finds in landed work goes to the project's lead, if it still holds on the primary as it now stands. What has been
+  fixed since is kept with the commit that fixed it, and nobody is told. One that cannot settle is closed, and you are asked to accept the
+  step's report, which says its review was not settled and what was last found.
 - After five passes that do not settle, the step is paused and one line in Waits for you names what it cannot get past.
 
 The passes are kept in `checks.jsonl` in the step's records folder, and the **Checks** section of its Properties lists

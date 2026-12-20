@@ -4,17 +4,26 @@ using Theseus.Model.Diagnostics;
 namespace Theseus.App.Services;
 
 /// <summary>Puts text on the clipboard, or says it could not.</summary>
-public static class ClipboardText
+public sealed class ClipboardText
 {
+    public const string CouldNot = "Not copied: another program has the clipboard open. Try again.";
+
+    private readonly Action<string> _put;
+
+    public ClipboardText(Action<string> put) => _put = put;
+
+    /// <summary>The desktop's own clipboard, shared with every other application.</summary>
+    public static ClipboardText Desktop { get; } = new(Clipboard.SetText);
+
     /// <summary>
-    /// Copies text, reporting failure rather than throwing. The clipboard is shared with every other
-    /// application on the desktop and any of them can be holding it open at the moment we ask.
+    /// Copies text, reporting failure rather than throwing. The clipboard is shared with every other application on the
+    /// desktop and any of them can be holding it open at the moment we ask.
     /// </summary>
-    public static bool TryCopy(string text)
+    public bool TryCopy(string text)
     {
         try
         {
-            Clipboard.SetText(text);
+            _put(text);
 
             return true;
         }

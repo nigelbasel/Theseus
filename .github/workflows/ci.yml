@@ -38,6 +38,10 @@ jobs:
         # Each failing test also becomes an annotation, which can be read without signing in to GitHub.
         run: dotnet test Theseus.slnx --nologo --logger "console;verbosity=normal" --logger GitHubActions
 
+      - name: Test the drawn views on their own
+        # In the whole suite another test may have loaded what these need.
+        run: dotnet test tests/Theseus.App.Tests --no-build --nologo --filter "FullyQualifiedName~Theseus.Tests.Repository" --logger GitHubActions
+
       - name: Install WiX
         run: |
           dotnet tool install --global wix --version $env:WIX_VERSION

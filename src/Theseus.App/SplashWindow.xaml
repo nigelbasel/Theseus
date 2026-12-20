@@ -25,6 +25,8 @@
         </StackPanel>
         <TextBlock Style="{x:Null}" x:Name="DoingText" Margin="0,20,0,0" FontSize="14" TextWrapping="Wrap"
                    Foreground="{x:Static SystemColors.WindowTextBrush}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Style="{x:Null}" x:Name="PlaceText" Margin="0,4,0,0" FontSize="12"
+                   Foreground="{x:Static SystemColors.GrayTextBrush}" />
         <TextBlock Style="{x:Null}" x:Name="WaitingText" Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap"
                    Foreground="{x:Static SystemColors.GrayTextBrush}" AutomationProperties.LiveSetting="Polite" />
     </StackPanel>

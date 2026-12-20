@@ -115,7 +115,7 @@ public class CorruptThenSaveTests
         string path = Corrupt("resources.json");
         ResourceTableStore store = new(path, _health);
 
-        Assert.That(store.Load().Rules.Select(rule => rule.Name), Is.EqualTo(ResourceTable.SeedRules.Select(rule => rule.Name)));
+        Assert.That(store.Load().Rules.Select(rule => rule.Name), Is.EqualTo(ResourceTable.Seeded().Rules.Select(rule => rule.Name)));
         store.Save(ResourceTable.Seeded());
 
         AssertKept(path);
@@ -187,6 +187,18 @@ public class CorruptThenSaveTests
         store.Leave("card", Nine);
 
         AssertKept(path);
+    }
+
+    [Test]
+    public void TheAnswersOnTheirWay_AreNotSavedOver()
+    {
+        string path = Corrupt("carried-answers.json");
+        CarriedAnswerStore store = new(path, _health);
+
+        store.Keep("card", new CarriedAnswer("Card", "Yes.", "session", Nine));
+
+        AssertKept(path);
+        Assert.That(store.Of("card")?.Text, Is.EqualTo("Yes."), "it is still kept while Theseus runs");
     }
 
     [Test]

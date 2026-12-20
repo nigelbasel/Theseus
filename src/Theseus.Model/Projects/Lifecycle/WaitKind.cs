@@ -52,8 +52,8 @@ public enum WaitKind
     RaiseBudget,
 
     /// <summary>
-    /// A coding step whose review and tests did not converge in five passes: Theseus paused it, and the line names what it
-    /// cannot get past. The owner resumes it to try again.
+    /// A coding step whose review and tests did not settle in five passes, so Theseus paused it: the line names what was
+    /// last found, and the owner chooses what happens next.
     /// </summary>
     ChecksStuck,
 

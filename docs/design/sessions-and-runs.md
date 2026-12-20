@@ -71,6 +71,7 @@ hook are separate programs that reference only Model and Contracts.
 | [Carrying on after a network error](#carrying-on-after-a-network-error) | an unattended card told to go on, with back-off |
 | [Handing work to a running session](#handing-work-to-a-running-session) | a tell queued and the session woken |
 | [A headless run](#a-headless-run) | start, stream, record |
+| [A headless run cut short when Theseus closes](#a-headless-run-cut-short-when-theseus-closes) | recorded at the next start |
 | [A headless run waits in the queue](#a-headless-run-waits-in-the-queue) | all slots taken |
 | [A headless run is refused](#a-headless-run-is-refused) | budget spent or breaker tripped |
 | [A headless run reaches its cost limit](#a-headless-run-reaches-its-cost-limit) | asked to stop, then a hand-off run |
@@ -257,6 +258,34 @@ classDiagram
         +Expect(ticket, workstreamKey, runId)
         +Action StartLost
     }
+    class HeadlessStarts {
+        +Refused(card, why)
+        +Ended(run)
+    }
+    class LostStart {
+        +Say(card, why, isCertain, now)
+    }
+    class CarriedAnswers {
+        +Launched(start, session)
+        +Refused(start)
+        +Lost(card, isCertain)
+        +Take(card)
+        +StartedOtherwise(card, session)
+        +Replaced(card, previous, next)
+        +NeverBegan(card)
+        +Ended(run)
+        +Recheck(card, liveSince)
+    }
+    class CarriedAnswerStore {
+        +Keep(card, CarriedAnswer)
+        +Forget(card)
+        +IsInherited(card) bool
+    }
+    class StartRefusals {
+        +AskedBy(workstream, session's card)
+        +Refused(workstream, why)
+        +TellWhoAsked(card, why)
+    }
     class ShimProtocol {
         Serialise(kind, payload)
         PayloadAs(envelope)
@@ -286,6 +315,11 @@ classDiagram
     }
     LaunchPipeServer --> ILaunchEventSink
     ILaunchEventSink <|.. BoardLaunchEventSink
+    BoardLaunchEventSink ..> LostStart : through the shell's StartLost
+    HeadlessStarts ..> LostStart : through the shell's StartLost
+    LostStart --> StartRefusals
+    LostStart ..> CarriedAnswers : what the start took waits again
+    CarriedAnswers --> CarriedAnswerStore
     LaunchPipeServer ..> ShimProtocol
     LauncherPipeClient ..> ShimProtocol
     ShimProtocol --> ShimMessageKind
@@ -361,7 +395,8 @@ classDiagram
 Theseus does not ask a session what it is doing; it reads the files Claude Code keeps. The registry has one entry per
 live session, and `SessionRegistryReader` counts an entry only if its process is running. A watcher on that folder asks
 the shell to refresh. On each refresh the lifecycles step settles the run log with `RunEndings` and groups it by card
-with `CardRuns`, off the window's thread; back on it, it asks `CardLifecycle` for each card's state from that card's
+with `CardRuns`, and reads each session's question, prompt and stop request and how each idle session's turn ended, with `SessionFiles`, off the window's thread;
+back on it, it asks `CardLifecycle` for each card's state from that card's
 own runs, using `SessionActivity` to map the registry's `busy`, `idle` and `waiting`. No card's state scans every run.
 `LostSessions` finds live sessions that belong to a card but are not followed by it.
 
@@ -543,8 +578,20 @@ classDiagram
         +InterruptAsync(workstream)
         +ToolCalled(sessionId, tool)
         +Tick()
+        +RecordRunsCutShort()
         +Action Tripped
         +Action Ended
+    }
+    class RunsCutShort {
+        +Began(HeadlessRun, processId)
+        +RecordEach(recorded)
+        +ProcessStillGoingFor(workstream) processId
+    }
+    class RunUnderWay {
+        HeadlessRunStart Start
+        StartedUtc
+        ProcessId
+        ProcessStart
     }
     class HeadlessQueue {
         +Cap
@@ -565,6 +612,7 @@ classDiagram
         +AskToStop() bool
         +Interrupt(outcome, now)
         +Ended(exitCode, now, madeProgress) RunRecord
+        +CutShort(lastHeard) RunRecord
         +bool HitCostCap
     }
     class HeadlessRunStart {
@@ -589,6 +637,10 @@ classDiagram
     class RunLedger
     HeadlessRunner --> HeadlessQueue
     HeadlessRunner --> IRunLedger
+    HeadlessRunner --> RunsCutShort
+    RunsCutShort --> IRunLedger
+    RunsCutShort o-- RunUnderWay : begun.jsonl
+    RunsCutShort ..> HeadlessRun : replays its output
     HeadlessRunner ..> HeadlessSubmission
     HeadlessRunner o-- HeadlessRun : one per active card
     HeadlessRun --> HeadlessRunStart
@@ -650,6 +702,7 @@ classDiagram
         Failed
         OverTime
         Interrupted
+        CutShort
     }
     class RunReason {
         <<enumeration>>
@@ -920,6 +973,9 @@ when it runs. Opening a card from any of them lifts whatever hides it (`BoardVie
 search's Hide the rest, Show, a folded row or column, and the folded project card that keeps it. The notice line says
 what was lifted, as "Active only, the folded Build column hid <card>, so they were lifted."
 
+A question its session asked with ask_owner is the exception: it stays in Waiting for you's Questions, with a button per
+answer, because the session refuses instructions until it is answered; a held card's answer is kept until it next runs.
+
 ### A launch ticket
 
 ```mermaid
@@ -971,7 +1027,7 @@ stateDiagram-v2
     [*] --> Queued: no free slot
     [*] --> Starting: a free slot
     Queued --> Starting: a slot frees
-    Starting --> Refused: budget spent or cannot prepare
+    Starting --> Refused: budget spent, cannot prepare, or the run cut short is still going
     Starting --> Running: process started, prompt written
     Starting --> Ended: process would not start
     Running --> StopAsked: past the stop share, or the user stops it
@@ -981,6 +1037,8 @@ stateDiagram-v2
     Interrupting --> Ended: exits, or ended
     Ending --> Ended
     Running --> Ended: exits by itself
+    Running --> CutShort: Theseus closes
+    CutShort --> [*]: recorded at the next start, its process ended
     Ended --> HandoffRun: stopped at its cost cap
     HandoffRun --> Judged: exits
     Ended --> Judged
@@ -1109,13 +1167,15 @@ sequenceDiagram
         Pipe->>Pipe: SweepLapsed() every 15 s
         Pipe->>Sink: TicketLapsed(ticket, card)
         Sink->>Sink: card shows Ghost
-        Sink->>Shell: StartLost(card, the start never reached its tab)
+        Sink->>Shell: StartLost(card, why)
     else the launcher presents a ticket the server does not hold
         L->>Pipe: Hello(ticket)
         Pipe-->>L: Error, unknown or already used
         L->>L: Hold, tab kept open to read
-    else the ticket has expired
+    else the ticket has expired and no sweep has seen it
         L->>Pipe: Hello(ticket)
+        Pipe->>Sink: TicketLapsed(ticket, card)
+        Sink->>Shell: StartLost(card, why)
         Pipe-->>L: Error, expired
         L->>L: Hold, tab kept open to read
     end
@@ -1124,6 +1184,60 @@ sequenceDiagram
 A ticket nobody redeems within two minutes lapses, and the card says the start never reached its tab. A launcher that
 is refused keeps its tab open, for a limited time, so the user can read why; the log says whether the ticket was
 redeemed by another launcher or belongs to a Theseus that has since restarted.
+
+### A launched start opens no session
+
+```mermaid
+sequenceDiagram
+    participant Ctl as BoardWorkstreamControl
+    participant Ref as StartRefusals
+    participant From as BoardLaunchEventSink or HeadlessStarts
+    participant Shell as ShellViewModel
+    participant Lost as LostStart
+    Ctl->>Ref: AskedBy(card, the session that asked)
+    Ctl-->>Ctl: the call answers "started"
+    alt Claude Code ends with an error within two minutes, or the ticket lapses
+        From->>Shell: StartLost(card, why, certain)
+    else the tab closes, or Claude Code fails later
+        From->>Shell: StartLost(card, why, certain only if it never ran)
+    else a headless run is refused, or ends before it could work
+        From->>Shell: StartLost(card, why, certain)
+    end
+    Shell->>Lost: Say(card, why, certain)
+    Lost->>Lost: what the start took to tell the session waits again, if it was not read (CarriedAnswers)
+    opt certain, or its session was never seen to open
+        Lost->>Lost: status bar, card History (DidNotStart)
+        Lost->>Ref: Refused(card, why)
+        Ref->>Ref: the card's face and Waiting for you
+        Ref->>Shell: tell the session that asked
+    end
+```
+
+A start asked for by a session is answered as soon as its tab is launched or its headless run is queued, before anyone
+can know whether a session will open. `StartRefusals` therefore remembers who asked until the card's next start, and
+tells them when the start comes to nothing, however late. A start refused because an earlier one is still under way
+changes neither who is remembered nor the card, and a session seen running later ends the failure. A proposal started as it is made is remembered before its
+launch, since its worktrees are made after the call is answered. A tab closed after Claude Code ran may have held a
+session or only a question asked before one, such as folder trust, so it counts only when no session was seen to open.
+
+What the start took from the board to tell its session, such as the user's answer to a question, waits again for the
+card's next start (`CarriedAnswers`) when the start is known to have failed, when its session was never seen to open, when
+the session ended within two minutes of opening, or when a headless run was stopped or opened in a tab before its process
+began. A headless run that answered, finished or ran for longer has read it. One that ends as it opens may be told twice, which is better than
+never. When the launcher opens a session that died as it resumed again under a new id, what waits for it follows
+(`Replaced`). What comes for a card that is still opening is not taken by a second start of it, and follows it to
+the session it opens.
+
+What a start carries is kept on disk (`CarriedAnswerStore`, `carried-answers.json`) from before it is taken until its session
+has run for two minutes, so a restart of Theseus loses none of it. After a restart nothing says how such a start ended, so
+once two minutes have passed it waits again, unless the session is running or wrote to its transcript later than that. A start
+made sooner takes it at once.
+
+When the session opened in place of one that died comes to nothing too, and wrote no transcript, the card goes back to the
+one before it, so the next start resumes that conversation.
+
+Who asked is kept in memory: when Theseus closes between a start and its failure, nobody is told, and the card shows an
+ordinary ended run.
 
 ### A resume dies at once
 
@@ -1140,6 +1254,7 @@ sequenceDiagram
     L->>L: new session id, FirstRun, PromptIfReminted
     L->>Pipe: Reminted(old, new, why)
     Pipe->>Sink: Reminted
+    Sink->>Sink: ResumePoint.Remember(card, new id), in its plan file
     Sink->>Board: RememberSession(card, new id)
     L->>CC: claude with the full opening
     L->>Pipe: Started(new session, pid)
@@ -1147,7 +1262,8 @@ sequenceDiagram
 
 A resume carries one short line, because the conversation already holds the rest; it also carries the full opening,
 for this case. When a resume dies within five seconds (its conversation could not be loaded), the launcher starts a
-fresh session with the full opening, and the card follows the new id.
+fresh session with the full opening, and the card follows the new id, in its plan file too, which wins when the board is
+read again.
 
 ### A session ends in its tab
 
@@ -1493,6 +1609,39 @@ sequenceDiagram
 A headless run is planned exactly as a tab's launch, so it keeps the Theseus tools, its folders, its resume and its
 handoff; only the process differs. Progress is judged by whether the folders' git heads moved or the session recorded
 anything, so a run that spent money and changed nothing counts towards the breaker.
+
+### A headless run cut short when Theseus closes
+
+```mermaid
+sequenceDiagram
+    participant HR as HeadlessRunner
+    participant Cut as RunsCutShort
+    participant Begun as begun.jsonl
+    participant Ledger as RunLedger
+    participant OS as Windows
+    Note over HR,Begun: while a run goes
+    HR->>Cut: Began(run, processId)
+    Cut->>Begun: Append(RunUnderWay), its process and when that started
+    Note over HR,OS: Theseus closes, then starts again
+    HR->>Cut: RecordEach, at start-up and before a run begins
+    Cut->>Ledger: Read, every run ended
+    Cut->>Begun: Read, every run begun
+    loop each begun run the ledger has no end for
+        Cut->>OS: end its process, if it is still that one, and wait up to 5 s
+        alt it has ended
+            Cut->>Cut: replay its kept output for its cost and tokens
+            Cut->>Ledger: Append(RunRecord), outcome CutShort
+            Cut->>HR: recorded
+        else it has not
+            Cut->>Cut: not recorded, so tried again next time
+            Note over HR,Cut: its card is refused a run meanwhile
+        end
+    end
+```
+
+A run cut short is dealt with before any new run starts, and its card is refused one while its process is still going, so
+one card never has two processes in one session. A begun run that cannot be read or recorded holds up no other run. The
+breakers do not count a run cut short: how it would have ended is not known.
 
 ### A headless run waits in the queue
 

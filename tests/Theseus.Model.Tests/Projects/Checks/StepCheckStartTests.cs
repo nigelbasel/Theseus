@@ -26,7 +26,7 @@ public class StepCheckStartTests
         new("builder", "Build the login", "login", _folder, "nigel/theseus", holdout, new DateTimeOffset(2026, 12, 4, 9, 30, 0, TimeSpan.Zero));
 
     private string Run(CheckStepFacts step, bool onlyIfNeverChecked = false) =>
-        new StepCheckStart(_cards, folder => new StepCheckRecords(folder)).Run(step, onlyIfNeverChecked);
+        new StepCheckStart(_cards, folder => new StepCheckRecords(folder), "The coding rules.").Run(step, onlyIfNeverChecked);
 
     [Test]
     public void AStepReady_StartsItsReviewAndItsTests_AsPassOne()
@@ -50,6 +50,20 @@ public class StepCheckStartTests
         }).Using<(WorkstreamRole Role, IReadOnlyList<string> Reach)>((left, right) => left.Role == right.Role && left.Reach.SequenceEqual(right.Reach)));
         Assert.That(_cards.Started[0].Brief, Does.Not.Contain(@"C:\holdouts"));
         Assert.That(_cards.Started[1].Brief, Does.Contain(@"C:\holdouts\p\results\login-pass1-20261204-093000.md"));
+    }
+
+    [Test]
+    public void APassWhoseResultNobodyHasBeenTold_IsNotFollowedByAnother()
+    {
+        StepCheckRecords records = new StepCheckRecords(_folder);
+        records.Begin();
+        records.Review(Review([Finding("1.1")]));
+        records.Tests(TestRun());
+
+        Run(Step());
+
+        Assert.That(_cards.Started, Is.Empty);
+        Assert.That((new StepCheckRecords(_folder).Read().IsUntold, new StepCheckRecords(_folder).Read().IsUnderway), Is.EqualTo((true, false)));
     }
 
     [Test]
@@ -82,6 +96,7 @@ public class StepCheckStartTests
         records.Begin();
         records.Review(Review([Finding("1.1", FindingKind.CommentDrift, "The comment says it retries; it does not.")]));
         records.Tests(TestRun());
+        records.Told();
 
         Run(Step());
 

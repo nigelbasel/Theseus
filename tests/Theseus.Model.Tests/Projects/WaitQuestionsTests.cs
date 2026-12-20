@@ -128,12 +128,15 @@ public class WaitQuestionsTests
     }
 
     [Test]
-    public void AStepWhoseChecksDidNotSettle_OffersToLetItRunAgain_OrToOpenItsCard()
+    public void AStepWhoseChecksDidNotSettle_IsRunAgain_Accepted_SentBack_OrStopped()
     {
         WaitQuestion question = WaitQuestions.For(new WaitItem(WaitKind.ChecksStuck, "x", []) { Subject = "Auth", CardKey = "auth" })!;
 
-        Assert.That(question.Question, Does.Contain("went round five times without settling"));
-        Assert.That(question.Answers.Select(answer => answer.Action), Is.EqualTo(new[] { WaitAnswerAction.LetItRun, WaitAnswerAction.OpenCard }));
+        Assert.That(question.Question, Is.EqualTo("Review and tests of Auth did not settle. What should happen next?"));
+        Assert.That(question.Answers.Select(answer => answer.Action), Is.EqualTo(new[]
+        {
+            WaitAnswerAction.RunChecksAgain, WaitAnswerAction.AcceptAsItStands, WaitAnswerAction.SendBack, WaitAnswerAction.StopCard,
+        }));
     }
 
     [Test]

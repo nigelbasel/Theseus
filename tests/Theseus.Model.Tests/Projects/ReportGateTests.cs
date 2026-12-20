@@ -48,6 +48,15 @@ public class ReportGateTests
     }
 
     [Test]
+    public void AStepBeforeTheLast_WhoseChecksWereClosedUnsettled_IsTheUsersToAccept()
+    {
+        Link first = Report("first");
+
+        Assert.That(_gate.Of(first, Objective("first", "second"), [first], isCodingStep: true, checksConverged: false, checksClosed: true),
+            Is.EqualTo(ReportGateKind.Owner));
+    }
+
+    [Test]
     public void AStepWithNoChecks_BetweenSteps_IsAcceptedByTheseusAsItArrives()
     {
         Link first = Report("first");

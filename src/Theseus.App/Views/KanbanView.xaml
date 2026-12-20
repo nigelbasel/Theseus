@@ -198,8 +198,13 @@
                 <Setter Property="Command" Value="{Binding Command}" />
                 <Setter Property="ToolTip" Value="{Binding ToolTip}" />
                 <Setter Property="AutomationProperties.Name" Value="{Binding SpokenLabel}" />
-                <Setter Property="AutomationProperties.HelpText" Value="{Binding Note}" />
+                <Setter Property="AutomationProperties.HelpText" Value="{Binding Note, TargetNullValue=''}" />
                 <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                </Style.Triggers>
             </Style>
 
             <!-- A link on a card: opens its one row, or lists its rows when it has several (AC 17). -->
@@ -333,6 +338,9 @@
                                     </Style>
                                 </TextBox.Style>
                             </TextBox>
+                            <TextBox x:Name="CardTime" Text="{Binding Box.Time.Text, Mode=OneWay}" Style="{StaticResource ReadText}" ToolTip="{Binding Box.Time.ToolTip}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Visibility="{Binding Box.Time.Text, Converter={StaticResource NotEmpty}}" />
                             <TextBlock Text="{Binding VerifierText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
                                        Visibility="{Binding HasVerifier, Converter={StaticResource Visible}}" />
                             <TextBlock Text="{Binding Box.ReportBackText}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"

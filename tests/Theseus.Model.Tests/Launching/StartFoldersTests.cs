@@ -46,6 +46,14 @@ public class StartFoldersTests
     }
 
     [Test]
+    public void ATestsCard_StaysInItsOwnFolder_SinceTheWorkstreamFolderHoldsWhatItsBuilderBuildsIn()
+    {
+        Workstream tests = Card(_records, Worktree("feature", "repo")) with { Role = WorkstreamRole.Tester };
+
+        Assert.That(StartFolders.Arrange(tests, _work, null, _projects).Workstream, Is.SameAs(tests));
+    }
+
+    [Test]
     public void ACardWithSeveralRepositories_StartsInTheOneFolderHoldingThemAll()
     {
         string first = Worktree("feature", "one");
@@ -165,6 +173,28 @@ public class StartFoldersTests
         Workstream card = Card(string.Empty, Worktree("feature", "repo"));
 
         Assert.That(StartFolders.Arrange(card, _work, null, _projects).Workstream, Is.SameAs(card));
+    }
+
+    [Test]
+    public void ACardInAProject_StartsInItsWorkstreamFolderUnderTheProjectsBranches()
+    {
+        string first = Worktree(Path.Combine("project", "branches", "feature"), "one");
+        string second = Worktree(Path.Combine("project", "branches", "feature"), "two");
+
+        Workstream arranged = StartFolders.Arrange(Card(_records, first, second), _work, null, _projects).Workstream;
+
+        Assert.That(arranged.WorkingDirectory, Is.EqualTo(Path.Combine(_work, "project", "branches", "feature")));
+    }
+
+    [Test]
+    public void AResumeOfAProjectCard_RecordedUnderItsWorkstreamFolder_StartsThere()
+    {
+        string folder = Path.Combine(_work, "project", "branches", "feature");
+        string worktree = Worktree(Path.Combine("project", "branches", "feature"), "repo");
+
+        StartArrangement arranged = StartFolders.Arrange(Card(_records, worktree), _work, StartFolders.ProjectFolderName(folder), _projects);
+
+        Assert.That(arranged.Workstream.WorkingDirectory, Is.EqualTo(folder), "Claude Code finds a session by the folder it started in");
     }
 
     [Test]

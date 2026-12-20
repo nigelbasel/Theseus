@@ -26,7 +26,7 @@ public sealed class SessionsModule(StartupState startup)
             new ConsoleTitleReader()));
         services.AddSingleton(provider => new RunLog(startup.Files.Claim("runs.jsonl")));
         services.AddSingleton(provider => new BoardLaunchEventSink(provider.GetRequiredService<BoardViewModel>(),
-            startup.Dispatcher, provider.GetRequiredService<RunLog>()));
+            startup.Dispatcher, provider.GetRequiredService<RunLog>(), new ResumePoint(provider.GetRequiredService<PlanStore>())));
         services.AddSingleton(provider =>
         {
             BoardLaunchEventSink sink = provider.GetRequiredService<BoardLaunchEventSink>();
@@ -46,14 +46,17 @@ public sealed class SessionsModule(StartupState startup)
         });
     }
 
-    /// <summary>Copies the launcher into the data folder and clears away copies no tab still runs.</summary>
-    public void ClearUpLauncher()
+    /// <summary>Copies the launcher into the data folder; copies no tab still runs are cleared away once the board is interactive.</summary>
+    public void PrepareLauncher()
     {
         startup.LauncherPath = LauncherKit.Prepare(
             Path.Combine(AppContext.BaseDirectory, "Theseus.Launcher.exe"),
-            Path.Combine(startup.DataDirectory, "launcher"));
-        LauncherClearUp.Run(Path.Combine(startup.DataDirectory, "launcher"), startup.LauncherPath, DateTimeOffset.UtcNow);
-        startup.Steps.Mark("launcher clear-up", StartupState.StartUp);
+            Path.Combine(startup.DataDirectory, "launcher"),
+            clearUp: OnceInteractive);
+        OnceInteractive(() => LauncherClearUp.Run(Path.Combine(startup.DataDirectory, "launcher"), startup.LauncherPath, DateTimeOffset.UtcNow));
+        startup.Steps.Mark("launcher", StartupState.StartUp);
+
+        void OnceInteractive(Action work) => startup.WhenInteractive.Add(() => _ = Task.Run(work));
     }
 
     /// <summary>What the launcher and its events need from the shell, the links and the chains.</summary>
@@ -66,6 +69,7 @@ public sealed class SessionsModule(StartupState startup)
         LaunchCoordinator launcher = services.GetRequiredService<LaunchCoordinator>();
 
         sink.StartLost = shell.StartLost;
+        sink.SessionReplaced = shell.CarriedAnswers.Replaced;
         shell.RunsChecksItself = true;
         shell.AskChecklist = model =>
             new ChecklistWindow(model) { Owner = startup.ActiveWindow }

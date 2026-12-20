@@ -5,10 +5,10 @@
 The project view shows where your projects are without asking any of their sessions. It fills the main area in place of
 the board; the side panels and the status bar stay.
 
-The toolbar starts with the views you are not in: **All projects** on the board, **Board** on All projects, and both on
-a project's view. **Ctrl+0** or **View > All projects view** opens All projects; **Ctrl+B** or **View > Back to the
-board** goes back to the board. To open one project, double-click its card on the board, press **Enter** on it, choose
-**Open** on its menu, choose it in **View > Open project**, or click its name on All projects.
+The toolbar starts with **Back** and **Forward**, then **Board** and **All projects**, the one shown pressed.
+**Ctrl+0** or **Go > All projects** opens All projects; **Ctrl+B** or **Go > Board** goes back to the board. To open
+one project, double-click its card on the board, press **Enter** on it, choose **Open** on its menu, choose it in
+**Go > Open project**, or click its name on All projects.
 
 ## The tabs
 
@@ -20,14 +20,17 @@ says how many ("3 waiting for you"). Closed and archived projects have no tab.
 |---|---|
 | Open a project's tab | Click it, or press **Ctrl+1** to **Ctrl+8** for that tab's number, **Ctrl+9** for the last tab |
 | Go to the next or previous project | **Ctrl+Tab**, **Ctrl+Shift+Tab** |
-| Go back to where you were, or forward again | **Back** and **Forward** at the left of the tabs, **Alt+Left** and **Alt+Right**, or the mouse's back and forward buttons |
+| Go back to where you were, or forward again | **Back** and **Forward** at the left of the toolbar, **Alt+Left** and **Alt+Right**, or the mouse's back and forward buttons |
 | Act on a project | Right-click its tab: **Start the project**, **Stop the project**, **Close project**, **Archive project** |
 
 When the tabs do not fit, **‹** and **›** at either end scroll them.
 
-On a project's tab, the toolbar and the **Project** menu act on that project: **Start the project**, **Stop the
-project…**, and under **More**, **Close project…**, **Archive project…** and **Properties**. **Fold all** and **Unfold
-all** fold and open every piece of work and every heading. On All projects these commands are greyed, and say to
+On a project's tab, the **Project** menu and the toolbar act on that project: **Start project** and **Stop project…** on the toolbar,
+**Focus lead session**, and under **More**, **Make the overview report**, **Ask the lead to write its
+prose**, **Close project…**, **Archive project…** and **Properties**. **Fold all** and **Unfold
+all** fold and open every piece of work and every heading. **Start card** and **Stop card**, beside them, act on the
+selected piece of work's card instead, never on the project: in a stopped project, **Start card** starts that card and
+leaves the rest stopped. **Start project** then starts the rest. On All projects these commands are greyed, and say to
 open a project's tab. See [Cards](cards.md#projects) for what starting, stopping, closing and archiving a project do.
 
 ## All projects
@@ -72,11 +75,15 @@ details**, as the Cards buttons do. Reset columns leaves card sizes alone. The a
 
 A project's tab starts with its mark in its colour, its title and the word Project, as on its card on the board. Then:
 
-- **The lead line**: "Lead: <card> · <state>", with **Focus** (**Alt+S**) to bring the lead session's terminal forward.
-  **Focus lead session** on the **Workstream** and **Project** menus, and **Ctrl+L**, do the same. Each is greyed,
-  saying why, while the lead has no session.
-- **Overview report** (**Alt+O**) and **Ask the lead to write its prose**: see
-  [The overview report](#the-overview-report).
+- **Time**: yours and the sessions' on the whole project, then how much of it is **Not on any piece**. Each box,
+  objective and phase shows its own. See [Time](time.md#time-on-the-cards-and-in-projects).
+- **The lead line**: "Lead: <card> · <state>". **Focus lead session**, on the toolbar and the **Project** menu, and
+  **Ctrl+L**, bring the lead session's terminal forward. Each is greyed, saying why, while the lead has no session.
+- **A stopped project** says so, with **Let it run**. **Start project** for a project that is not stopped is on
+  the toolbar. Until each of its cards has stopped, each is listed with why, such as still working on its turn or
+  waiting for an answer, and **Stop now**, which asks it again and cuts its turn or its wait short. While the project
+  is stopped, none of its cards starts unless you start it, with **Let it run** or the card's own **Start**: a session,
+  a duty, the overnight queue, and a Review, Tests or verifier card all wait, and say so.
 - **One sentence** saying where the project is: how many pieces of work it has across how many objectives, how many
   are done, busy, waiting on you, being checked, stuck or still to do, which session is working on what, and what
   comes next.
@@ -107,6 +114,7 @@ with what it does, and its tooltip says what happens next. For example:
 | A session's question, with the options it gave | **Answer: <option>** for each, and **Answer in my own words…** as a last resort |
 | … is paused by you, and a session asks to start it. Let it start? | **Let it start**, **Keep it paused** |
 | … was paused after several runs in a row with no progress. Let it run again? | **Let it run again**, **Leave it paused** |
+| Review and tests of … did not settle. What should happen next? | **Run review and tests again**, **Accept as it stands…**, **Send back with a note…**, **Stop the card** |
 | … stopped at its spending limit. Raise the limit? | **Change the limit…** |
 | A decision a criterion of project.md waits on you for | One button per option, your own words, and **Not now: ask me when phase n starts** |
 
@@ -126,7 +134,7 @@ A phase that has not started holds its asks under its own heading in **Objective
 
 ## The overview report
 
-**Overview report** (Alt+O), above the sentence, writes one document a reader new to the project can follow, made from
+**Make the overview report**, under the toolbar's **More** and on the **Project** menu, writes one document a reader new to the project can follow, made from
 its records and the board as they stand: what it is for, how it fits in, where the code is, the plan at a glance as two
 diagrams, every phase and objective with its criteria and each workstream's report, the design decisions, the diagrams
 the workstreams wrote, what blocks it, what was built and learnt, what is next, the words it uses, and every file it read.
@@ -160,6 +168,15 @@ mark for what it means.
 A stage is stuck only because of its records or the card's **Blocked** mark, never because time has passed. Busy and a
 session waiting on you come from the session itself.
 
+## Filtering
+
+The filter at the top of the window applies here as it does on the board (see [Finding cards](board.md#finding-cards)):
+on a project's tab, **Enter** or **F3** selects the next piece of work it finds and scrolls to it, **Shift+F3** the one
+before, and **Ctrl+Enter** opens its card's details.
+What the search, the tags or **Worked on** matches is highlighted, **Hide the rest** hides the other boxes, and **Active
+only** hides every box whose card has no session and nothing waiting on you. A heading left with no box goes too, and
+"4 pieces hidden" says how many are hidden.
+
 ## Filtering by state
 
 Under the two view tabs is a row of chips, one per state, each with its count: done, busy, waiting on you, being
@@ -181,10 +198,12 @@ row in project.md begins **Added &lt;date&gt;** shows an **Added** tag with the 
 - **Folded** (▸, the first time you open a project), a box shows a strip of its stages, each with the first three
   letters of its name and the gate mark after its spec; hover over one for its state. While its session runs, **Focus**
   brings the terminal forward.
-- **Open** (▾), a box shows its stages by name, joined by ▶, then its actions as icons, each named in its tooltip:
-  **View spec** and **Accept spec…** while a spec waits on you, **Independent check…**, **Focus**, **Start** or
-  **Stop**, and **Open records**. An action that cannot run now is greyed, and a line under the row says why. Start,
-  Stop, Focus and Independent check act on the workstream's current piece of work only.
+- **Open** (▾), a box shows its stages by name, joined by ▶, then its one main action, as folded.
+- **Selected**, a piece of work's actions are on the main toolbar: **View spec** and **Accept spec…** while a spec
+  waits on you, **Independent check…**, **Focus** and **Open records**, with **Start card** and **Stop card** before them. An action that cannot
+  run now is greyed, saying why on hover, and Properties says why too. Right-click a stage for its own actions.
+  Focus and Independent check act on the workstream's current piece of work only. Start card and Stop card act on the card
+  itself, whichever of its pieces is selected.
 
 When another card of the project gives a card work, by starting or resuming it with an instruction, its box says so:
 **← <that card>: <the instruction's first line>, <time>**. While the session that start opened is open, the box reopens
@@ -194,13 +213,21 @@ Properties shows the whole instruction under **Handed in**. A report the card fi
 is noted on the box, with **Open report**.
 
 A proposal a session raised shows as a dashed box under the piece that raised it, **◆ Proposed: waiting for you**,
-with **Review…** and **Reject…**. See [Chains and proposals](chains.md#proposals).
+with **Review…**, which opens the proposal to approve or reject. See [Chains and proposals](chains.md#proposals).
+
+Right-click a piece of work, or press **Shift+F10** or the Menu key on it, for its card's commands: **Properties**,
+**Start**, **Resume the last conversation**, **Start fresh from the handoff**, **Stop**, **Pause**, **Exit session**, **Block**,
+**Duties…**, **Spawn follow-on…** and **Rename handover**, then what the box offers besides, such as **Archive** and **Open
+records**. Each is described under [the card's menu](cards.md#the-cards-menu). One that does not apply is greyed, with the reason
+under it. **Reopen tomorrow**, **Headless**, **Tags** and **Delete** for the selected card are in the **Workstream** menu.
+
+Double-click a piece of work, or select it and press **Alt+Enter**, to open its card's details.
 
 Right-click a stage, or press **Shift+F10** or the Menu key on it, for **Properties** and that stage's own actions.
 
-Over the boxes, beside the chips, are two icons: **Focus lead session** and **Open what needs attention**, which opens
+Over the boxes, beside the chips, is **Open what needs attention**, which opens
 what is busy, waiting on you, stuck or being checked, and the headings on the way to it, and folds the rest. **Fold
-all** and **Unfold all** are on the main toolbar. Each project keeps its boxes and headings as you leave them, across
+all** and **Unfold all** are on the main toolbar and the View menu; **What needs attention** is on the Project menu too. Each project keeps its boxes and headings as you leave them, across
 restarts. Nothing opens or folds by itself: a folded box that starts waiting on you stays folded and says so in its
 status line and strip.
 
@@ -211,15 +238,16 @@ card's row is written too, under the checked card's objective, its records folde
 
 ## Rounds and work, or Objectives only
 
-The two tabs over the page, **Rounds and work | Objectives only** (the arrow keys move between them), or
-**View > Group by > Project by rounds and work** and **Project by objectives only**, choose how the boxes are laid out.
+The first two of the tabs over the page, **Rounds and work | Objectives only | Measures** (the arrow keys move between
+them), or **View > Group by > Project by rounds and work** and **Project by objectives only**, choose how the boxes are
+laid out. [**Measures**](#measures) shows no boxes.
 Each project keeps its own choice, across restarts.
 
 - **Rounds and work** runs down the page in time. A **round** begins each time the requirements change: its heading
   gives its dates and state, and a banner before it says "⟲ The requirements changed", when, by whom and why, and which
   objectives it added or reopened. **Set out to meet** lists the objectives the round set out to meet, one line folded
   and a table open. In each round the pieces of work follow the plan: phase by phase, and
-  under each phase a heading for each objective, such as **3.5 The layers exist · Under way**. An objective project.md marks Done starts folded,
+  under each phase a heading for each objective, such as **3.5 The layers exist · Under way**. An objective that is Done starts folded,
   naming what it holds; the rest start open. A piece another handed work to sits under its own objective, not beneath
   the piece that handed it on.
 - **Objectives only** shows every phase of the project's file as a heading, in file order, such as **Phase 3: Sound
@@ -230,20 +258,63 @@ Each project keeps its own choice, across restarts.
   boxes. Pieces linked into the project but listed in no project file come last, under **Not in project.md**; each of
   their boxes, and its Properties, offers **Add to project…**, which opens the board's window with this project chosen.
 
-The state of a phase or an objective is the one project.md writes at the end of its heading: **Done**, **Under way**,
-**Next** or **Later**. Theseus never works one out. Where the file and the work disagree, the heading says so in
-words: an objective marked Later that a session is working on, or one marked Done with criteria not ticked.
+Theseus works out the state of each objective. It is **Done** when every criterion is ticked; **Under way** when a
+session is working on it or a criterion is ticked; **Later** when it, or its phase, is put off; otherwise **Next**. A
+phase is Done when every objective not put off is Done, and Under way when any is Done or Under way.
 
-Headings fold and open with their chevron, **Enter** or **Space**; a phase or objective project.md marks Done starts
+Headings fold and open with their chevron, **Enter** or **Space**; a phase or objective that is Done starts
 folded, and the view opens at the first phase that is not Done. Click an objective heading to show it in Properties: its
 pieces of work, its criteria, and **Rename objective…**, which changes its title. Click a phase heading to see its exit
-gate and objectives, with **Add objective…**, which adds one at the end of that phase. An objective heading's menu also
-has **Run its cards headless**, as do its Properties (a box, ticked while it is on) and the Project menu, which acts on
-the selected objective heading: every card of the objective then runs with no tab from its next start, unless a card has
-a run mode of its own. The switch is kept by the objective's title, so a renamed objective's cards go back to their
-project's mode. Sessions add work where it belongs instead: after the objective it follows, with the rest of the phase
-renumbered and the move recorded in the Decisions table. Right-click a heading, or press **Shift+F10** or the Menu key
-on it, for the same.
+gate and objectives, with **Add objective…**, which adds one at the end of that phase. Sessions add work where it
+belongs instead: after the objective it follows, with the rest of the phase renumbered and the move recorded in the
+Decisions table. An objective heading's menu also has **Run its cards headless**, as do its Properties (a box, ticked
+while it is on) and the Project menu, which acts on the selected objective heading: every card of the objective then
+runs with no tab from its next start, unless a card has a run mode of its own. The switch is kept by the objective's
+title, so a renamed objective's cards go back to their project's mode.
+
+An objective heading's menu also changes the plan's shape. Each asks with a list, offers only what can be done, and
+records the change as a dated row of the Decisions table naming the places by title:
+
+- **Move objective…** moves it to the start of a phase, or after another objective. The objectives around both places
+  are renumbered, and their numbers in Waiting, Evidence and Round lines follow them. Rows already in the Decisions
+  table are not changed.
+- **Merge into objective…**, for an objective with no cards: its criteria, ticks and prose go to the one chosen.
+- **Remove objective…**, for an objective with no cards and no criteria.
+- **Move a criterion…**, **Merge a criterion…** and **Remove a criterion…**: a criterion goes to another objective with
+  its tick, is folded into another that says the same, or is removed, with the reason you give.
+- A criterion's wording is still edited in project.md.
+
+The morning standup tells each of these in its Summary as your decision, with the project and the time. It tells your
+answers to a criterion's ask the same way.
+
+Right-click a heading, or press **Shift+F10** or the Menu key on it, for the same.
+
+## Measures
+
+The **Measures** tab, or **View > Group by > Project measures**, shows how well the work goes: whether steps come right
+sooner, and what keeps going wrong. Its figures come from what Theseus recorded of each step's review and tests, and
+of what you sent back. They are worked out in the background while the tab is open.
+
+| Figure | Means |
+|---|---|
+| **Passes to come right** | Which pass of review and tests was the first to find nothing to fix, with nothing failing. "not yet, after 2" means two passes so far, neither clean |
+| **Findings by kind** | What the reviews found to change, such as "7: correctness 4, tests 3" |
+| **Failures in each pass** | How many tests and hidden scenarios failed in each pass, in order, such as "3, 1, 0" |
+| **Sent back, and why** | How many times you sent the step's spec or report back, with your reasons |
+
+**By week** gives the figures for each week, starting on Monday, so you can see them change. **By step** has a row for
+each step Theseus has reviewed and tested or you have sent back. The line above says how many steps are left out
+because neither has happened. Before this tab existed Theseus kept only your latest reason, and only until the step was
+reported again: of the send-backs from then, only those still unanswered are counted. A spec sent back before any card
+works on its step is not counted.
+
+The summary line counts a step as come right out of the steps checked at least once, so a step only sent back, such as a
+spec sent back before any code, does not count against it.
+
+**Export CSV…** saves a line for each pass and for each time a step was sent back, to open in a spreadsheet.
+
+Following a link to a piece of work or an objective leaves the tab for the work. Theseus opens on the work again after a
+restart.
 
 ## The links
 
@@ -269,7 +340,7 @@ to a box's name or a stage and press **Enter** or **Space**. The pane on the rig
   editor**, **Open folder**);
 - its **Links** and their state;
 - its **Checks**: its review and its tests, pass by pass, with what each found and the reviewer's comments in full;
-- what you can do;
+- why an action cannot run now, for any that cannot (the actions themselves are on the main toolbar);
 - for a piece of work in an objective, the objective's criteria, ☑ met and ☐ not yet, and **Rename objective…**
   (**Alt+N**).
 
@@ -354,9 +425,9 @@ so is the text of every banner.
 | Alt+Left, Alt+Right | Back and forward through the places you have been |
 | Ctrl+0, Ctrl+1 to Ctrl+9 | All projects, or the project tab of that number (Ctrl+9 the last) |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next and previous project tab |
-| Ctrl+B | Back to the board |
-| Ctrl+L, Alt+S | Focus the lead session |
-| Alt+O | Makes the project's overview report and opens it |
+| Ctrl+B | The board |
+| Ctrl+L | Focus the lead session |
+| Alt+P, K | Makes the project's overview report and opens it |
 | Esc | Clears selected text; otherwise closes Properties when it is open over the view; otherwise clears the selection, or with nothing selected the state filter |
 | Ctrl+A, Ctrl+C | Select all of the part last clicked, and copy it |
 | Ctrl+Z | Undo a clear-up, while its line shows |

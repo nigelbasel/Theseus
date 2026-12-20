@@ -11,4 +11,13 @@ public sealed record PassInProgress(int Pass, ReviewHalf? Review = null, TestsHa
 
     /// <summary>Why a card of the pass could not be made or started, so nothing runs it until it is started again; null while it can run.</summary>
     public string? Stalled { get; init; }
+
+    /// <summary>While none is under way: how many finished passes the owner let the step go on past, when he ran its checks again or sent it back.</summary>
+    public int LetRunOnAfter { get; init; }
+
+    /// <summary>While none is under way: why the step's review and tests were closed before they settled, beside any half the last pass had; null when they were not.</summary>
+    public string? Closed { get; init; }
+
+    /// <summary>Whether the last finished pass has not been acted on, so its building card has not been told its result.</summary>
+    public bool IsUntold { get; init; }
 }

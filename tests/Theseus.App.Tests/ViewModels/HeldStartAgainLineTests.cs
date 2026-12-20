@@ -13,7 +13,7 @@ namespace Theseus.Tests.ViewModels;
 [Apartment(ApartmentState.STA)]
 public class HeldStartAgainLineTests
 {
-    private const string Held = "Bug fixing is stopped: let it run by starting it, then Start again.";
+    private const string Held = "Bug fixing is stopped: let it run by starting it, then try again.";
 
     private TestProjectsFolder _folder = null!;
     private ProjectViews _views = null!;

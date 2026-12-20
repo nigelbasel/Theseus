@@ -2,11 +2,12 @@
 
 # Projects
 
-A project is a folder with a `project.md` in it. The file holds the plan: phases, objectives, their criteria and the
-workstreams that serve each one. Theseus reads the file, adds what the board knows, and shows the result as the project
-view. Sessions change the file's structured lines through Theseus's project tools; the user changes them from the view.
+A project is a plan and a home folder. Theseus keeps the plan in its own data folder: phases, objectives, their criteria
+and the workstreams that serve each one. It adds what the board knows, and shows the result as the project view.
+Sessions change the plan through Theseus's project tools; the user changes it from the view. Theseus writes the plan out
+as `project.md` in the home folder, for people and sessions to read, and never reads it back.
 
-The goal is that a plan written as text drives real work: each workstream row of the file is a piece of work done by
+The goal is that the plan drives real work: each workstream of the plan is a piece of work done by
 one card, which moves through the stages of its pipeline; the user keeps the gates that matter (accepting a spec,
 accepting the finished report); Theseus keeps the rest (checks on each coding step, accepting reports between steps,
 telling and starting the right card). Everything the user must decide gathers in one place, the project's Waits for
@@ -23,18 +24,19 @@ flowchart TD
         Svc["StepChecks, BoardCheckCards"]
     end
     subgraph Model["Theseus.Model/Projects"]
-        File["File: ProjectFile, reader, editor, ports"]
-        Agg["Project, ProjectSet"]
+        File["File: ProjectFile, reader, IProjectReadings"]
+        Plan["Plan: Project, ProjectStates, ports"]
+        Agg["BoardProject, ProjectSet"]
         Changes["Changes: ProjectDecision, ProjectRefusal,<br/>CriterionTick, ObjectiveAddition, ..."]
         Pieces["Pieces: PieceOfWork, StageNode, PieceTree"]
         Gates["Gates: SpecGates, ReportGate, stores"]
         Life["Lifecycle: overview, waits, start requests"]
-        Uses["UseCases: AcceptFinishedReport,<br/>ProjectRun, StepCheckStart, StepCheckEnd"]
+        Uses["UseCases: AcceptReport,<br/>ProjectRun, StepCheckStart, StepCheckEnd,<br/>MoveObjective, MergeObjectives, ..."]
         Checks["Checks: CheckHistory, StepCheckRecords"]
     end
-    Mcp["Model/Mcp: ProjectTools, CheckTools"]
+    Mcp["Model/Mcp: ProjectTools, PlanShapeTools, CheckTools"]
     Kanban["Model/Kanban"]
-    Infra["Theseus.Infrastructure<br/>ProjectFileRepository, ProjectFolderWatcher,<br/>OverviewRecordFiles, Edge"]
+    Infra["Theseus.Infrastructure<br/>StoredProjects, ProjectDocumentRepository,<br/>ProjectMarkdown, ProjectFolderWatcher,<br/>OverviewRecordFiles, Edge"]
     Views --> VMs
     VMs --> Agg
     VMs --> Uses
@@ -63,10 +65,12 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | Scenario | What it shows |
 |---|---|
 | [A change on disk reaches the board](#a-change-on-disk-reaches-the-board) | the folder watcher, background reads, the view rebuilt |
-| [The user edits the plan from the view](#the-user-edits-the-plan-from-the-view) | one write path, refused when the file changed |
-| [A session ticks a criterion](#a-session-ticks-a-criterion) | a project tool's write, run on the UI thread |
+| [The user edits the plan from the view](#the-user-edits-the-plan-from-the-view) | one write path, refused when the plan changed |
+| [A session ticks a criterion](#a-session-ticks-a-criterion) | a project tool's write, run on the tool's thread |
 | [A session says which stage it is at](#a-session-says-which-stage-it-is-at) | `now_at`, a skip, and a refused skip |
 | [A project file does not read](#a-project-file-does-not-read) | the dimmed card, and an updater card to fix it |
+| [A stored plan does not read](#a-stored-plan-does-not-read) | the ways back |
+| [The projects move into the store](#the-projects-move-into-the-store) | the one-time import, checked |
 | [Creating a project](#creating-a-project) | the folder, the file, and a lead card started |
 | [Starting and stopping a project](#starting-and-stopping-a-project) | the start plan, and the cards it skips |
 | [Closing a project and reopening it](#closing-a-project-and-reopening-it) | cards stopped, duties paused, archived cards restored |
@@ -75,30 +79,33 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | [Sending a spec back](#sending-a-spec-back) | the card told why |
 | [Checking a coding step](#checking-a-coding-step) | review and tests cards, passes, and giving up |
 | [A report between steps is accepted by Theseus](#a-report-between-steps-is-accepted-by-theseus) | after checks converge and diagrams draw |
-| [Accepting the finished report](#accepting-the-finished-report) | delivered criteria ticked, the objective marked Done |
+| [Accepting a report](#accepting-a-report) | delivered criteria ticked, the objective marked Done |
 | [Sending a report back](#sending-a-report-back) | the link reopened and the card told |
 | [A session asks to start a paused card](#a-session-asks-to-start-a-paused-card) | the user allows, refuses, or the request lapses |
 | [A card is named by two projects](#a-card-is-named-by-two-projects) | the clash and keeping it in one |
+| [Showing the measures](#showing-the-measures) | figures worked out in the background |
 | [Making the overview report](#making-the-overview-report) | Markdown, then a PDF printed offline |
 
 ## Code folders
 
 | Folder | What is there |
 |---|---|
-| `src/Theseus.Model/Projects` | `Project` and `ProjectSet`, the aggregate and the set of every readable project |
-| `src/Theseus.Model/Projects/File` | the file's model, its reader, its editor, the repository and folder-watch ports, background reads |
+| `src/Theseus.Model/Projects` | `Project`, the plan and its rules; `BoardProject` and `ProjectSet`, each project joined to the board |
+| `src/Theseus.Model/Projects/File` | a project as the board reads it, its reader, how it is read and changed, the folder-watch port, background reads |
 | `src/Theseus.Model/Projects/Pieces` | pieces of work, stage nodes, pipelines, the piece tree, rollups, the piece event log |
 | `src/Theseus.Model/Projects/Gates` | spec gates, acceptances and their stores, report gates, things sent back, telling sessions |
-| `src/Theseus.Model/Projects/Checks` | review and tests passes on a coding step, verifier cards |
+| `src/Theseus.Model/Projects/Checks` | review and tests passes on a coding step, verifier cards, and the measures drawn from them |
 | `src/Theseus.Model/Projects/Lifecycle` | the project overview and its waits, start requests, start, stop and close |
 | `src/Theseus.Model/Projects/Changes` | the changes a project makes to itself, what it decided about each, and its typed refusals in words |
-| `src/Theseus.Model/Projects/UseCases` | accepting a finished report, ticking delivered criteria, starting and stopping a project, step checks |
+| `src/Theseus.Model/Projects/UseCases` | accepting a report, ticking delivered criteria, starting and stopping a project, step checks |
 | `src/Theseus.Model/Projects/OverviewReports` | the overview report, in Markdown and PDF |
+| `src/Theseus.Model/Projects/Plan` | the plan as Theseus keeps it: phases, objectives, criteria, cards, rounds, decisions and history |
 | `src/Theseus.Model/Projects/Holdouts` | which cards may write to a holdout folder |
 | `src/Theseus.Model/Duties/UseCases/ProjectClosing.cs` | closing and reopening a project, which pauses and resumes its duties |
 | `src/Theseus.Model/Kanban` | the columns and filter of the All projects view |
 | `src/Theseus.Model/Mcp/ProjectTools.cs`, `CheckTools.cs` | the MCP tools sessions use to write the file's structured lines and record checks |
-| `src/Theseus.Infrastructure/Persistence/Projects` | the file repository, the folder watcher, a workstream's records folder, the overview's file access |
+| `src/Theseus.Infrastructure/Persistence/Projects` | the stored plans, the import, the written-out file, the folder watcher, a workstream's records folder, the overview's file access |
+| `src/Theseus.Infrastructure/Formats/Projects` | the plan as Markdown, the one-time import, and its check |
 | `src/Theseus.Infrastructure/Platform/Edge` | drawing diagrams and printing PDF with headless Edge |
 | `src/Theseus.App/ViewModels` | `ShellViewModel.Projects.cs`, `Project*`, `Phase*`, `Objective*`, `Round*`, `Piece*`, `Stage*`, `Kanban*`, `ReportDesk`, `OverviewDesk`, `Spec*` and `Report*` view models |
 | `src/Theseus.App/Services` | `StepChecks`, which runs the checks of a coding step off the UI thread |
@@ -189,69 +196,179 @@ classDiagram
     ProjectObjective --> "many" PipelineKind
 ```
 
-A reading is what came out of one `project.md`: readable with a `ProjectFile`, pinned to an older method kit and not
-read further, or unreadable with a reason. A file has phases, and each phase has objectives. An objective has criteria
+A reading is a project as the board sees it: readable with a `ProjectFile`, pinned to an older method kit and not
+read further, or unreadable with a reason. Its text is the stored plan written as Markdown in memory, read by the same
+reader the import uses, so what the board shows and what `project.md` says are one thing. A file has phases, and each phase has objectives. An objective has criteria
 to tick, the pipelines it uses, and a table of the workstreams that serve it. An objective is done when it has criteria
-and every one is ticked; a written state such as "(Done)" on its heading takes precedence. A criterion can carry its
+and every one is ticked. A criterion can carry its
 evidence and a note of what it waits on. A phase's exit gate is plain text, shown and not checked. Rounds come from the
 file's rounds table; a file with none has one implicit first round. A reading also carries each workstream's
 artefacts, the record files found in its records folder.
 
-### Reading and writing the file
+### The plan and its store
 
 ```mermaid
 classDiagram
+    class Project {
+        +ProjectState State
+        +Begin(by, at)
+        +MadeBy(card)
+        +TickCriterion(...) ProjectDecision
+        +AddObjective(...) ProjectDecision
+        +SetCriteria(...) ProjectDecision
+        +RecordRound(...) ProjectDecision
+        +SetWaiting(...) ProjectDecision
+        +RecordDecision(...)
+        +AddMember(...)
+    }
+    class ProjectState {
+        +ProjectId Id
+        +string Name
+        +string Title
+        +Sections
+        +History
+    }
+    class PlanSection {
+        <<abstract>>
+    }
+    class Phase
+    class Objective
+    class Criterion
+    class Member
+    class HistoryEntry {
+        +At
+        +By
+        +ProjectChangeKind Kind
+        +string Subject
+    }
+    class ProjectStates {
+        +Of(objective, phase) PlanState
+        +Of(phase) PlanState
+    }
     class IProjectRepository {
         <<interface>>
+        +Problem
+        +List() ListedProjects
+        +Load(id) Project
+        +Save(project) bool
+        +RestoreBackup(id) bool
+        +SetAside(id) bool
+    }
+    class ObjectiveMembers {
+        cards and their duties
+    }
+    class CriterionAsks {
+        what criteria wait on
+    }
+    class PlanRecords {
+        rounds and decisions
+    }
+    class ProjectDocumentRepository {
+        projects.json, projects/id.json
+    }
+    Project --> ProjectState
+    Project ..> ObjectiveMembers : passes calls to
+    Project ..> CriterionAsks : passes calls to
+    Project ..> PlanRecords : passes calls to
+    ProjectState *-- "many" PlanSection
+    ProjectState *-- "many" HistoryEntry
+    PlanSection <|-- Phase
+    Phase *-- "many" Objective
+    Objective *-- "many" Criterion
+    Objective *-- "many" Member
+    ProjectStates ..> Objective : works out its state
+    IProjectRepository <|.. ProjectDocumentRepository
+    IProjectRepository --> Project
+```
+
+`Project` is the plan and its rules; its state is never changed in place. Each project has its own document, and
+`projects.json` lists every project's id and home folder. Whether an objective is Done, Under way or Next is never kept:
+`ProjectStates` works it out from its criteria and the cards at work. Only Later is kept. `Project` is the one way in;
+it passes the changes to its cards, to what its criteria wait on, and to its rounds and decisions on to the class that
+keeps each. Each kind of section renumbers its own objectives when the plan is reshaped.
+
+### Reading and changing a project
+
+```mermaid
+classDiagram
+    class IProjectReadings {
+        <<interface>>
+        +ActiveCards
         +ReadAll(projectsFolder) readings
         +Read(projectsFolder, name) ProjectFileReading
-        +IsCurrent(reading) bool
-        +Apply(reading, edit) string
+        +Change(reading, change) ProjectFileReading
+        +RestoreBackup(reading)
+        +ImportAgain(reading)
+    }
+    class StoredProjects
+    class ProjectIntake {
+        +Take(home) ListedProject
+        +TakeAgain(listed)
+    }
+    class IProjectImport {
+        <<interface>>
+    }
+    class IProjectExport {
+        <<interface>>
+        +Write(id, home, text) ProjectExportOutcome
+    }
+    class ProjectFileImport
+    class ProjectFileExport
+    class ImportCheck {
+        +Problem
+    }
+    class ProjectMarkdown {
+        +Render(state) string
+    }
+    class ProjectMarkdownImport {
+        +As(id) Project
     }
     class IProjectFolderEvents {
         <<interface>>
         +event Changed
         +Watch(folder) ProjectFolderWatch
     }
-    class ProjectFileRepository
     class ProjectFolderWatcher {
         quiet 500 ms, longest 1.5 s
     }
     class BackgroundProjectReads {
         +Current readings
         +Members
-        +History
         +MarkStale(change)
+        +CardsAtWork(cards)
         +Request(folder)
-        +Replace(reading)
         +event Changed
     }
-    class ProjectFileReader {
-        +Read(name, text) ProjectFileReading
-    }
-    class ProjectFileEditor {
-        +SetCriterion(...) string
-        +SetCriterionNote(...) string
-        +AddRow(...) string
-        +AddRound(...) string
-    }
     class ProjectEditRefusedException
-    IProjectRepository <|.. ProjectFileRepository
+    IProjectReadings <|.. StoredProjects
+    StoredProjects --> IProjectRepository
+    StoredProjects --> ProjectIntake
+    StoredProjects --> IProjectExport
+    StoredProjects ..> ProjectMarkdown
+    StoredProjects ..> ProjectEditRefusedException : refused, or not saved
+    ProjectIntake --> IProjectImport
+    ProjectIntake --> IProjectRepository
+    IProjectImport <|.. ProjectFileImport
+    IProjectExport <|.. ProjectFileExport
+    ProjectFileImport ..> ProjectMarkdownImport
+    ProjectFileImport ..> ImportCheck
     IProjectFolderEvents <|.. ProjectFolderWatcher
-    BackgroundProjectReads --> IProjectRepository
+    BackgroundProjectReads --> IProjectReadings
     BackgroundProjectReads --> IProjectFolderEvents
-    ProjectFileRepository ..> ProjectFileReader
-    ProjectFileRepository ..> ProjectEditRefusedException : throws when the file changed
-    ProjectFileEditor ..> ProjectFileReader : edits by line
 ```
 
-Every edit is a function from the file's text to new text, built by `ProjectFileEditor`. The repository applies it only
-if the file on disk still has the exact text that was read, and writes atomically; otherwise it throws
-`ProjectEditRefusedException`, so a session's hand edit is never overwritten. `BackgroundProjectReads` keeps the
-current readings and which cards each project names, reads off the UI thread, and remembers members while a file is
-broken so its cards do not fall out of their project.
+Every change is an action on `Project`, made and saved whole or refused with `ProjectEditRefusedException`; a change that
+cannot be saved is undone. The written `project.md` ends with a line that says Theseus wrote it and carries a fingerprint
+of its text. A file that no longer matches its fingerprint was changed outside Theseus: a copy is kept in the data folder
+(the last ten), the file is written again, and the project's history says so. A home folder whose `project.md` names no
+stored project is imported when it is read.
 
-### The Project aggregate
+`BackgroundProjectReads` keeps the current readings and which cards each project names, reads off the UI thread, and
+remembers members while a project cannot be read so its cards do not fall out of it. When a card starts or stops work,
+its project is read again, since the states of its objectives may change. The piece ids and the remembered members are
+saved on the read's worker thread, so a read lands on the UI thread without touching the disk.
+
+### A project on the board
 
 ```mermaid
 classDiagram
@@ -261,7 +378,7 @@ classDiagram
         +Clashes
         +Named(name) Project
     }
-    class Project {
+    class BoardProject {
         +ProjectFileReading Reading
         +ProjectFile File
         +Pieces
@@ -272,12 +389,6 @@ classDiagram
         +Overview(facts) ProjectOverview
         +GateOf(slug) OwnerGate
         +Owns(cardKey) bool
-        +Project(name, text)
-        +TickCriterion(...) ProjectDecision
-        +AddObjective(...) ProjectDecision
-        +SetCriteria(...) ProjectDecision
-        +RecordRound(round) ProjectDecision
-        +SetWaiting(...) ProjectDecision
     }
     class ProjectBoardFacts {
         +Acceptances
@@ -313,18 +424,18 @@ classDiagram
         +bool IsPassed
     }
     class PieceOfWork
-    ProjectSet *-- "many" Project
+    ProjectSet *-- "many" BoardProject
     ProjectSet *-- CardPlaces
-    Project --> ProjectBoardFacts : reads once
-    Project --> CardPlaces
-    Project *-- "many" PieceOfWork
-    Project --> "many" ProjectClash
-    Project ..> ProjectOverview : builds
-    Project ..> OwnerGate : works out
+    BoardProject --> ProjectBoardFacts : reads once
+    BoardProject --> CardPlaces
+    BoardProject *-- "many" PieceOfWork
+    BoardProject --> "many" ProjectClash
+    BoardProject ..> ProjectOverview : builds
+    BoardProject ..> OwnerGate : works out
     ProjectOverview *-- "many" WaitItem
 ```
 
-`Project` joins one readable file with what the board knows: cards, links, spec acceptances, reported acceptances and
+`BoardProject` joins one readable file with what the board knows: cards, links, spec acceptances, reported acceptances and
 what sessions said about their stages. It builds its pieces of work once, on construction, so every question about the
 project is answered from one consistent picture. `ProjectSet` builds every readable project and `CardPlaces`, which
 knows which project each card belongs to. `Overview` gathers everything that waits for the user into `WaitItem`s, each
@@ -371,9 +482,6 @@ classDiagram
     class ProjectRefusalWords {
         +Text string
     }
-    class ProjectFileChanges {
-        +Write(change)
-    }
     class ProjectEditRefusedException {
         +ProjectRefusal Refusal
     }
@@ -382,19 +490,14 @@ classDiagram
     ProjectRefusal --> ProjectRefusalKind
     ProjectRefusalWords ..> ProjectRefusal : words
     ProjectEditRefusedException --> "0..1" ProjectRefusal
-    ProjectFileChanges ..> ProjectFileEditor : writes the change as text
 ```
 
 Ticking a criterion, adding an objective, recording a round, setting criteria and setting what a criterion waits on are
-methods on `Project`. Each checks its rule and returns a `ProjectDecision`: the change to make (`CriterionTick`,
+methods on `Project`. Each checks its rule and returns a `ProjectDecision`: the change made (`CriterionTick`,
 `ObjectiveAddition`, `RoundRecord`, `CriteriaAddition`, `WaitingChange`), or a `ProjectRefusal`: a `ProjectRefusalKind` with the
-facts it concerns, never a sentence. Nothing is half made. The rules need only the file, so `new Project(name, text)` builds one
-from the text about to be edited, inside the repository's edit, and the rule is checked against exactly what is
-written. `ProjectFileChanges` turns a change into text, inside the edit each caller passes to `IProjectRepository`, which saves
-it with its conflict check. That is the file store's part; the callers still compose that edit, so a store that
-replaces the file also replaces those few lines in each caller. `OrRefuse` carries a refusal out
-of the edit in `ProjectEditRefusedException`, and `ProjectRefusalWords` words it once, so a session's tool and the
-user's button say the same thing.
+facts it concerns, never a sentence. Nothing is half made. `IProjectReadings` loads the project, lets the caller change
+it, and saves it. `OrRefuse` carries a refusal out of the change in `ProjectEditRefusedException`, and
+`ProjectRefusalWords` words it once, so a session's tool and the user's button say the same thing.
 
 ```mermaid
 flowchart LR
@@ -403,11 +506,94 @@ flowchart LR
     U["TickDeliveredCriteria<br/>accepting a report"] --> P
     P -->|ProjectRefusal| T
     P -->|ProjectRefusal| B
-    T --> W["ProjectFileChanges"]
-    B --> W
-    U --> W
-    W --> R["IProjectRepository<br/>save + conflict check"]
-    R --> F[("project.md")]
+    P --> R["IProjectReadings<br/>load, change, save"]
+    R --> S[("the project's document")]
+    R --> F["project.md, written out"]
+```
+
+### Reshaping the plan
+
+```mermaid
+classDiagram
+    class IPlanReshaping {
+        <<interface>>
+        +Decide(Project) ProjectDecision~PlanReshape~
+    }
+    class Project {
+        +Reshape(IPlanReshaping, date) ProjectDecision~PlanReshape~
+    }
+    class PlanReshape {
+        +Sections
+        +ProjectChangeKind Kind
+        +string Subject
+        +string Decision
+    }
+    class ReshapedPlan {
+        +Take(objective)
+        +Put(objective, phase, index)
+        +Replace(objective)
+        +Merged(gone, into)
+        +Sections
+        +Renumbered
+    }
+    class ShownPlan {
+        +TryObjective(number, shownTitle) bool
+        +TryCriterion(objective, index, shown) bool
+        +Named(objective)
+    }
+    IPlanReshaping <|.. MoveObjective
+    IPlanReshaping <|.. MoveCriterion
+    IPlanReshaping <|.. MergeCriterion
+    IPlanReshaping <|.. RemoveCriterion
+    IPlanReshaping <|.. MergeObjectives
+    IPlanReshaping <|.. RemoveObjective
+    Project ..> IPlanReshaping : asks it to decide
+    MoveObjective ..> ShownPlan : finds as shown
+    MoveObjective ..> ReshapedPlan : renumbers
+    ReshapedPlan ..> ObjectiveMoves : moves references
+    IPlanReshaping ..> PlanReshape : returns
+```
+
+Moving an objective, and moving, merging or removing a criterion or an empty objective, are use cases in
+`Projects/UseCases`, one record each. Each finds what it changes as the caller saw it (`ShownPlan`), refuses with a
+`ProjectRefusal` when it is not there or reads otherwise, and builds the plan as it would be with `ReshapedPlan`: an
+objective taken out closes its gap, one put in opens a place, gaps the plan already had are kept, and `ObjectiveMoves`
+carries every renumbered number in Waiting, Evidence and Round lines and the Rounds table with its objective. A merged
+objective's number maps to the one it went into. Decisions rows are history and are never renumbered.
+
+`Project.Reshape` is the one way in: it applies the plan the use case built, records the change in the history, and adds
+a dated decision row naming the places by title. The six tools (`PlanShapeTools`, read by `ProjectTools`) and the
+objective's menu in the project view (`PlanShapeMenu`) both make these records, so a change and its decision row are
+the same whoever makes it. Both also write the decision to `piece-events.jsonl` once the change is written. A session's
+is told under its card in the standup. The owner's (`PieceEvents.OwnerDecided`) is on no card, so `StandupBuilder` tells
+it in the summary, naming its project. Any other edit in the project view that records a decision, such as an answer to a
+criterion's ask, goes the same way.
+
+```mermaid
+flowchart LR
+    S[Session] -->|move_objective etc.| T["ProjectTools,<br/>PlanShapeTools"]
+    B["Board: objective menu,<br/>PlanShapeMenu"] --> U
+    T --> U["Use case:<br/>MoveObjective, ..."]
+    U --> P["Project.Reshape"]
+    P --> R["IProjectReadings:<br/>the store, then project.md"]
+    P --> D["Decision row naming<br/>both places by title"]
+    P -->|once written| E["PieceEvents:<br/>a Decision event"]
+    E --> St["StandupBuilder"]
+```
+
+```mermaid
+sequenceDiagram
+    participant Lead as Lead session
+    participant Tool as move_objective
+    participant Plan as Project
+    participant Case as MoveObjective
+    Lead->>Tool: move "Plain words" after 4.26
+    Tool->>Plan: Reshape(MoveObjective, today)
+    Plan->>Case: Decide(project)
+    Case-->>Plan: sections renumbered, decision text
+    Plan->>Plan: apply, history, decision row
+    Plan-->>Tool: PlanReshape
+    Tool-->>Lead: moved, with its decision row
 ```
 
 ### Pieces of work and stage nodes
@@ -571,6 +757,7 @@ classDiagram
         +Of(cardKey) SentBack
         +Add(sent)
         +Answered(cardKey) bool
+        +History() everything sent back
     }
     class SessionTells {
         +Tell(...) bool
@@ -586,7 +773,7 @@ There are two gates. The spec gate is the user's: an acceptance records the proj
 text and who accepted it and how, and the gate has passed only while the spec on disk still has that hash. The report
 gate decides who accepts a report: Theseus for a report between two steps of one objective (for a coding step, only
 after its checks converge), and the user for the objective's finished report. Work sent back is kept in `SentBackBook`
-until the card answers, and the card is told through `SessionTells`, on its next turn or in its next opening.
+until the card answers, and every send-back stays in its history, `sent-back.history.jsonl`, for the Measures tab; the card is told through `SessionTells`, on its next turn or in its next opening.
 
 ### Running a project
 
@@ -664,13 +851,16 @@ classDiagram
     class StepChecks {
         +Asked(builder, onlyIfNeverChecked) Task
         +PassFinished(builder) Task
+        +CloseIfFinished(builder) Task
+        +IsFinished(builder) bool
         +RemoveEndedScratch(worktrees) Task
     }
     class StepCheckStart {
         +Run(step, onlyIfNeverChecked) string
     }
     class StepCheckEnd {
-        +Run(step) CheckHistory
+        +Run(step, finished) CheckHistory
+        +CloseIfIdle(step, finished, isRunning) bool
     }
     class ICheckCards {
         <<interface>>
@@ -678,7 +868,9 @@ classDiagram
         IsRunning(key) bool
         Start(key, brief) string?
         Tell(builder, text, start)
+        TellLead(builder, text)
         Pause(builder, reason)
+        LiftPause(builder)
     }
     class BoardCheckCards
     class StepCheckRecords {
@@ -686,6 +878,8 @@ classDiagram
         +Begin() CheckHistory
         +Stall(why)
         +Clear()
+        +Told()
+        +Close(why)
         +Review(half) CheckPass
         +Tests(half) CheckPass
     }
@@ -695,6 +889,24 @@ classDiagram
         +bool HasGivenUp
         +Open findings
     }
+    class FinishedSteps {
+        +Of(step) FinishedStep?
+    }
+    class FinishedStep {
+        +string Why
+        +bool HasLanded
+        +bool GoesOn
+        +DateTimeOffset? ReportedUtc
+    }
+    class StuckChecks {
+        +RunAgain(builder)
+        +Accept(builder, reason)
+        +SendBack(builder, note)
+        +Stop(builder)
+    }
+    class CommitsSinceCheck {
+        +Of(builder, commit) int?
+    }
     class CheckTools {
         record_review
         record_tests
@@ -702,6 +914,9 @@ classDiagram
     }
     StepChecks ..> StepCheckStart
     StepChecks ..> StepCheckEnd
+    StepChecks ..> FinishedSteps
+    FinishedSteps ..> FinishedStep
+    StepCheckEnd ..> FinishedStep
     StepCheckStart --> ICheckCards
     StepCheckEnd --> ICheckCards
     ICheckCards <|.. BoardCheckCards
@@ -710,25 +925,81 @@ classDiagram
     StepChecks --> RefreshBatch
     StepChecks ..> ChecksHold
     StalledChecks ..> ChecksHold
+    StuckChecks --> StepCheckRecords
+    StepChecks ..> CommitsSinceCheck
     StepCheckRecords ..> CheckHistory
     CheckTools --> StepCheckRecords
 ```
 
-A coding step is checked by two other cards, a reviewer and a tester, each in its own scratch worktree. A pass has two
-halves, recorded by the two cards through `record_review` and `record_tests`; when both are in, the pass is complete.
+A coding step is checked by two other cards: a reviewer, which reads the step's worktree and builds nothing, and a tester,
+which builds in a scratch worktree, a copy at the step's commit (`CheckStepFacts.Scratch`), so its builds never lock the
+builder's files. The copy is made afresh whenever the tests start, a resumed pass too. Nothing puts a tester near the
+step's worktrees: its folders leave out all its builder's, a start adds none of the row's, and `StartFolders` does not
+move it to the workstream folder that holds them. A pass has two halves, recorded by the two cards through `record_review` and `record_tests`; when both are in, the pass is complete.
 `StepCheckEnd` then tells the builder to finish if the pass is clean, to fix the findings and go round again if not, or,
 after five passes that never converge, pauses the builder and asks the user. The use cases reach the board only through
 `ICheckCards`, implemented over the shell by `BoardCheckCards`.
 
-A check card's plan is written once and whole: its brief as the prompt and the step's own worktree as its folder,
-falling back to the building card's folder only when the step has none. The plan store ignores a plan with no prompt,
+A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
+there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one
+tested, nor why it could not be run. What fails there too is a `BaseFailure` of the `TestsHalf`, left out of `Failed`, so the
+pass can settle; `StepCheckEnd` tells the project's lead of each such test the first time a pass of the step finds it.
+
+What a pass finds in work that has landed, and each test that fails on the base commit, reaches the lead only if it
+still holds on the primary as it now stands, since the commit checked may be days behind it. The briefs have the
+reviewer and the tester check each there before recording it, and `CheckTools` refuses one recorded without that commit
+(`PrimaryCommit`), or, for tests, why it could not be run there. What is fixed there is a `FixedSince` of its half, with
+the commit that fixed it: it counts for nothing and nobody is told of it. What was not checked there, such as a half
+recorded before the work landed, is told to the lead as not checked again.
+
+A step whose work is over never pauses its builder nor asks the owner about its checks. `FinishedSteps` says it is over when
+its branch has landed in the primary, or its latest report said done and no session was started and no work handed to it
+since. `StepChecks` looks as each pass ends, as a report arrives and every minute, taking one thing at a time for each step.
+A pass still running finishes; what it finds in landed work goes to the project's lead, unless the card's session goes on
+without having reported (`FinishedStep.GoesOn`): having landed a part, it is given the findings to fix, however many passes
+it has had, and is told when a stalled pass is closed. Checks that gave up,
+stalled, or were left unsettled by a report are closed by `StepCheckRecords.Close`, which keeps why in `checks-pass.json`,
+with any half already in, and takes no late half. Meanwhile `PieceCard.IsWorkOver` keeps their wait from showing. Closed checks never count as converged, so `ReportGate` gives the step's report
+to the owner, and its wait and Report window say that they were not settled and what was last found.
+
+A finished pass is marked untold in `checks-pass.json` until `StepCheckEnd` has acted on it, once:
+when telling fails it stays untold, and the minute's look tries again, up to three times in a run of Theseus,
+after which a step whose work is over has its checks closed, so its report reaches the owner. Whatever takes the step's
+next turn, the pass's end, a request for another pass or the minute's look, acts on an untold pass first, so no result is
+skipped, even across a restart. Its scratch worktree is removed after, so one that is held keeps nobody from being told.
+The tester's session holds it open until it ends, so while that runs the worktree is left for a later look, and a next pass
+waits up to a minute for it. When it cannot be made, `StepCheckStart` starts the review, not the tests, and stalls the pass with why.
+
+While the board shows its archive it holds no current card, so none can be told anything and every one reads as not
+running. `StepChecks` then tells no result and closes nothing (`IsArchiveShown`), and the first look after acts on both.
+
+A check card's plan is written once and whole: its brief as the prompt and, as its folder, the step's own worktree for a reviewer and its scratch
+worktree for a tester, falling back to the building card's folder only when the step has none. The plan store ignores a plan with no prompt,
 so a card planned first and briefed later disappears from the board at the next refresh. A plan left unreadable under a
 check card's own key is planned again under that key. When a card cannot be made or started, `StepCheckStart` marks the
-pass stalled in `checks-pass.json` with the reason and throws, and `StepChecks` logs every failure. A pass under way is
+pass stalled in `checks-pass.json` with the reason and throws, and `StepChecks` logs every failure. The reason is that start's
+own: `StartRefusals` forgets the card's earlier refusal as the start is asked, and is read after it. A tab refused after the pass
+has gone on gives the same reason through `PieceCard.StartFailure`. A pass under way is
 also stalled when a half that has not reported has no card, or a card neither running nor starting
 (`PieceOfWork.ChecksStalledBecause`). A stalled pass is a "checks stalled" wait with Start again, which asks for the pass
 again and keeps its number, and Clear the pass, which drops it; `StalledChecks` runs both, and gives the step's box
 their buttons and Independent check….
+
+A step that gives up is paused by its checks, and that pause is the one fact: `PieceOfWork.AsksAboutStuckChecks`, its
+Verify stage and its "checks stuck" wait all read the card's hold (`PieceCard.IsPausedByChecks`), never the records, so
+however the pause ends, the wait ends with it. `UnsettledChecks` is what the wait says: what was last found, whether it has
+been fixed since, from the commits the worktree has had since the last pass, and what to do. `StepChecks` counts those
+commits (`CommitsSinceCheck`) as the pass ends and at each look.
+
+`StuckChecks` runs the owner's four answers, and each ends the pause. Run review and tests again asks for another pass at
+once. Accept as it stands closes the checks with his reason and tells the builder to finish. Send back with a note gives
+the builder his note. Those two put the pause back when no session got the instruction, so the question is never lost.
+They wait for a session that is still closing to end, since it would never read them. All three are off, with the reason,
+while something else holds the card (`CheckHolds.OnceLifted`). Stop the card replaces
+the pause with the owner's own, which a session can lift only by asking him; no session can replace the checks' pause
+with its own. Run again and Send back also record in `checks-pass.json` how many
+passes the step was let past (`PassInProgress.LetRunOnAfter`), so `CheckHistory.HasGivenUp` stays false until a later pass
+finishes unsettled.
 
 What keeps Theseus from starting a step's checks is a `ChecksHold`, read by `CheckHolds` from the board, the settings and
 the launcher: its `Reason` names the card or its project in plain words and, where the owner can lift it (the card
@@ -803,6 +1074,53 @@ of stage boxes, and each box offers the actions that fit its state. `ProjectView
 when it rebuilds, so folds and selection survive a refresh. The actions are delegates gathered in one `IProjectCommands`
 built by the shell, so a stage box can accept a spec or start a card without knowing the shell.
 
+### Measures
+
+```mermaid
+classDiagram
+    class MeasuresViewModel {
+        +Summary
+        +Weeks
+        +Steps
+        +ExportCommand
+        +ReadAsync(pieces, sentBack) Task
+    }
+    class ProjectMeasures {
+        +Steps
+        +Weeks
+        +int LeftOut
+        +AveragePasses
+    }
+    class StepMeasures {
+        +Passes
+        +SentBack
+        +CameRight
+        +Findings
+    }
+    class WeekMeasures
+    class FindingCounts {
+        +Of(kind) int
+        +string Words
+    }
+    class MeasuresCsv {
+        +string Text
+    }
+    ProjectViewModel *-- MeasuresViewModel
+    MeasuresViewModel --> ProjectMeasures
+    MeasuresViewModel ..> MeasuresCsv : exports
+    MeasuresCsv --> ProjectMeasures
+    ProjectMeasures *-- "many" StepMeasures
+    ProjectMeasures *-- "many" WeekMeasures
+    StepMeasures --> FindingCounts
+    StepMeasures --> "many" CheckPass
+    StepMeasures --> "many" SentBack
+```
+
+The Measures tab reads nothing of its own: the passes are on each `PieceOfWork`, read with the project, and the
+send-backs are in `SentBackBook`'s history. `ProjectMeasures` turns them into figures per step and per week. A send-back
+names its project and step, so it stays with the step after its card moves on; one that names no step counts for its
+card's current piece. A step has come right at its first clean pass, whatever later passes found.
+
 ### The All projects view
 
 ```mermaid
@@ -866,7 +1184,7 @@ classDiagram
 The All projects view is a kanban: one row per project, one column per stage. Each card is a piece of work, and it
 reuses the piece's view model from that project's view, so its actions are the same. `KanbanPlacement` in the model
 puts a piece in the column of its current stage; the implement stage shows as Build and the compound stage as Lessons.
-A row's header adds `ObjectiveTally`, where its objectives stand as project.md writes them. A card names the session
+A row's header adds `ObjectiveTally`, where its objectives stand. A card names the session
 doing its stage, `PieceOfWork.StageSession`, offers Focus for it, and is Collapsed, Expanded or All details
 (`KanbanCardSize`), the last showing its objective, stages, what its session is doing and who acts next; each card's
 size is kept in `KanbanLayout` per project. A collapsed column is a strip with its icon, name and count, and
@@ -928,10 +1246,10 @@ stateDiagram-v2
     [*] --> Readable: parses, method kit current
     [*] --> Pinned: Kit names an older method
     [*] --> Unreadable: missing parts, cannot parse
-    Readable --> Unreadable: an edit by hand breaks it
-    Unreadable --> Readable: fixed by hand or by its updater card
+    Readable --> Unreadable: the stored plan is damaged
+    Unreadable --> Readable: the file fixed and imported, or the plan restored
     Pinned --> Readable: Kit line updated
-    Readable --> Readable: written through the repository
+    Readable --> Readable: changed
 ```
 
 Only a readable project has pieces, gates and a view. A pinned or unreadable one shows as a dimmed card with its
@@ -1026,7 +1344,7 @@ sequenceDiagram
     participant Disk as project folder
     participant Watch as ProjectFolderWatcher
     participant Reads as BackgroundProjectReads
-    participant Repo as ProjectFileRepository
+    participant Repo as StoredProjects
     participant Reader as ProjectFileReader
     participant Shell as ShellViewModel
     participant Set as ProjectSet
@@ -1034,9 +1352,11 @@ sequenceDiagram
     Watch->>Reads: Changed(change), after half a second of quiet
     Reads->>Reads: MarkStale(change), Request(folder)
     Reads->>Repo: ReadAll(folder), on a worker thread
-    Repo->>Reader: Read(name, text)
+    Repo->>Repo: import a home it does not know, and write project.md back if it was changed
+    Repo->>Reader: Read(name, the stored plan as Markdown)
     Reader-->>Repo: ProjectFileReading
     Repo-->>Reads: readings, with each workstream's records
+    Reads->>Reads: Kept: piece ids and remembered members saved, on the worker thread
     Reads->>Shell: Changed, posted to the UI thread
     Shell->>Shell: RefreshInBackground, projects step
     Shell->>Set: new ProjectSet(readings, members, board facts)
@@ -1045,6 +1365,7 @@ sequenceDiagram
 
 The watcher waits for half a second of quiet, and at most one and a half seconds, so a burst of writes is one read.
 Reads run off the UI thread; only the projects step of the refresh, on the UI thread, joins them to the board.
+A project changed while a read is under way keeps the change, as the read may have begun before it, and is read again.
 
 ### The user edits the plan from the view
 
@@ -1053,30 +1374,38 @@ sequenceDiagram
     actor User
     participant View as ProjectViewModel
     participant Shell as ShellViewModel
-    participant Editor as ProjectFileEditor
-    participant Repo as ProjectFileRepository
+    participant Bg as ProjectChangesInBackground
+    participant Writes as ProjectFileWrites
+    participant Repo as StoredProjects
+    participant Proj as Project
     participant Reads as BackgroundProjectReads
     User->>View: tick a criterion, add an objective or a row
-    View->>Shell: EditProject(project, edit, done)
-    Shell->>Repo: Apply(reading, edit)
-    Repo->>Repo: re-read the file, compare with the text read
-    alt unchanged since read
-        Repo->>Editor: edit(text)
-        Repo->>Repo: compare again, write atomically
-        Repo-->>Shell: text written
-        Shell->>Reads: MarkStale, Replace(reading of the written text)
-        Shell->>User: Notice(done)
-    else changed since read
-        Repo-->>Shell: ProjectEditRefusedException
-        Shell->>User: Warn(project, why)
+    View->>Shell: EditProject(project, change, done)
+    Shell->>Bg: Change(project, change, changed, failed)
+    Bg-->>User: the window is free again, the busy line says Saving
+    Bg->>Writes: Write(reading, change), on a worker thread
+    Writes->>Repo: Change(latest reading, change)
+    Repo->>Proj: change
+    alt made and saved
+        Repo->>Repo: write project.md out
+        Bg->>Shell: on the window's thread: show the reading as written
+        Shell->>Reads: Replace(reading)
+        Shell->>User: Notice(done), then what follows the change
+    else refused, or not saved
+        Repo-->>Bg: ProjectEditRefusedException
+        Bg->>Shell: on the window's thread: failed(why)
+        Shell->>User: Warn(project, why), and the view drawn again
     end
 ```
 
-Every write, from the user or from a session, goes through one writer, `ProjectFileWrites`, which makes them one at a
-time. Until the board's reading shows a write, the writer gives the reading as written, so a second edit is checked
-against the file as just written and a tool's next call sees it. The user's edits run on the window's thread and replace
-the reading at once. A session's edits run on the tool's own thread, so a slow disk holds the tool and not the window,
-and the window replaces the reading once it is free.
+Every write, from the user or from a session, goes through one writer, `ProjectFileWrites`, which makes each project's
+writes one at a time; writes to two projects never wait for each other. Until the board's reading shows a write, the
+writer gives the reading as written, so a second edit is checked against the plan as just changed and a tool's next
+call sees it. Neither kind of edit runs on the window's thread. The user's edits run on a worker thread, and what
+follows (the notice, a card put in the project, the cleared-up cards put back) runs on the window's thread once the
+change is saved. A session's edits run on the tool's own thread, so a slow disk holds the tool and not the window, and
+the window replaces the reading once it is free. Starting a project and Convert to project add their first row the same
+way, and so does accepting a report, which ticks what it delivered.
 
 ### A session ticks a criterion
 
@@ -1087,7 +1416,7 @@ sequenceDiagram
     participant Tools as ProjectTools
     participant Shell as ShellViewModel
     participant Writes as ProjectFileWrites
-    participant Repo as ProjectFileRepository
+    participant Repo as StoredProjects
     participant Disp as Dispatcher
     participant Proj as Project
     participant Events as PieceEvents
@@ -1097,17 +1426,17 @@ sequenceDiagram
     alt not a member of a readable project
         Tools-->>CC: refused, nothing to record against
     else
-        Tools->>Shell: WriteProjectFileFromTool(project, edit), on the tool's thread
-        Shell->>Writes: Write(reading, edit), one at a time
-        Writes->>Repo: Apply(latest reading, edit)
-        Repo->>Proj: new Project(project, text).TickCriterion(...)
+        Tools->>Shell: ChangeProjectFromTool(project, change), on the tool's thread
+        Shell->>Writes: Write(reading, change), one at a time
+        Writes->>Repo: Change(latest reading, change)
+        Repo->>Proj: TickCriterion(...)
         alt refused: no evidence, or the criterion no longer reads as shown
             Proj-->>Tools: ProjectRefusal
             Tools-->>CC: refused, in ProjectRefusalWords
-        else file changed or not writable
+        else not saved
             Repo-->>Tools: refused, and why
             Tools-->>CC: refused, and why
-        else written by ProjectFileChanges
+        else saved
             Shell->>Disp: Post(show the reading as written)
             Tools->>Events: Criterion(project, objective, index, ticked, card)
             Tools-->>CC: ticked
@@ -1115,10 +1444,10 @@ sequenceDiagram
     end
 ```
 
-Sessions never write the structured lines by hand: they call a tool, and the tool writes through the same path as the
-user, one write at a time. The writes wait for each other and never for a reader: `Latest` takes only the short lock
-over the readings as written, so the window's thread never waits for a write on a slow disk. A criterion's text must match the file's, so a session cannot tick the wrong line after the
-file has moved.
+Sessions never write the plan by hand: they call a tool, and the tool writes through the same path as the
+user, one write at a time for each project. The writes wait for each other and never for a reader: `Latest` takes only the short lock
+over the readings as written, so the window's thread never waits for a write on a slow disk. A criterion's text must match the plan's, so a session cannot tick the wrong
+one after it has moved.
 
 ### A session says which stage it is at
 
@@ -1177,9 +1506,65 @@ sequenceDiagram
     end
 ```
 
-A broken file is never guessed at. Theseus offers an updater card, a session briefed with the file's problem that
+A file that cannot be imported is never guessed at. Theseus offers an updater card, a session briefed with the file's problem that
 works in the project's folder, and refuses while any card of the project is running, so nothing works from a half
 fixed plan.
+
+### A stored plan does not read
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Reads as BackgroundProjectReads
+    participant Shell as ShellViewModel
+    participant Recovery as ProjectRecovery
+    participant Repo as StoredProjects
+    Reads-->>Shell: reading Unreadable, its condition Unreadable
+    Shell->>Recovery: Offer(card, reading)
+    User->>Recovery: Retry, Restore backup or Import again
+    alt Restore backup
+        Recovery->>Repo: RestoreBackup(reading), off the UI thread
+    else Import again
+        Recovery->>Repo: ImportAgain(reading), off the UI thread
+    end
+    Recovery->>Reads: MarkStale(project), Request(folder)
+```
+
+While a stored plan does not read, nothing writes its `project.md`, so the file is there to import again. The damaged
+plan is kept aside once, not at every read, and is read again only once its file has changed. Restore backup and Import
+again are refused on a plan that reads. Import again moves the damaged plan aside before saving, so the last good backup
+stays as it was.
+
+### The projects move into the store
+
+```mermaid
+sequenceDiagram
+    participant Start as the numbered migrations
+    participant Move as ProjectsIntoStore
+    participant Intake as ProjectIntake
+    participant Import as ProjectFileImport
+    participant Check as ImportCheck
+    participant Store as ProjectDocumentRepository
+    Start->>Move: Move(projects folder)
+    loop each home folder with a project.md
+        Move->>Intake: Take(home)
+        Intake->>Store: list it as being brought in
+        Intake->>Import: read project.md
+        Import->>Check: every fact and line is still there
+        alt it is
+            Import->>Import: keep a copy of project.md as it was
+            Intake->>Store: Save(project), then list it as moved
+        else it is not, or the file does not read or cannot be opened
+            Intake->>Store: list it as not moved, with the reason
+        end
+    end
+```
+
+A home is listed before it is brought in and marked when it has been, so a start that dies part way carries on at the
+next under the same id, and one already in is left alone. A project that was not moved
+is tried again when it is read after its `project.md` has changed, and the file is left as it is. A file that cannot be
+opened at the first start is passed over, so it never stops Theseus starting. `project.md` is first written out when the
+board reads the project, not by the migration.
 
 ### Creating a project
 
@@ -1376,6 +1761,9 @@ sequenceDiagram
     participant Ending as StepCheckEnd
     Builder->>Tools: now_at(verify)
     Tools->>Checks: Asked(builder)
+    opt the last finished pass is still untold
+        Checks->>Ending: Run(step, finished), and no new pass begins
+    end
     Checks->>Start: Run(step), on the UI thread
     Start->>Cards: CardFor(reviewer, brief), CardFor(tester, brief)
     Start->>Cards: Start(each, its brief for pass n)
@@ -1383,22 +1771,38 @@ sequenceDiagram
         Start->>Start: Stall(why), throw
         Checks->>Checks: log the failure
     end
-    Rev->>CT: record_review, record_tests
+    opt the step has landed, or a test fails on the base too
+        Rev->>Rev: check it again on the primary as it now stands
+    end
+    Rev->>CT: record_review, record_tests, with what is fixed since
     CT->>CT: the second half completes the pass
     CT->>Checks: PassFinished(builder)
-    Checks->>Ending: Run(step)
+    Checks->>Ending: Run(step, finished)
+    opt a test fails on the base too, or the step has landed
+        Ending->>Cards: TellLead(builder, the project's defects that still hold)
+    end
     alt clean
         Ending->>Cards: Tell(builder, finish, merge, report back)
     else findings, under five passes
         Ending->>Cards: Tell(builder, fix these, then now_at review)
+    else findings, and the step has landed, or has reported back and gave up
+        Ending->>Cards: Tell(builder, nothing here is yours to fix)
+        Ending->>Cards: LiftPause(builder), its checks closed
     else five passes, not converged
         Ending->>Cards: Tell(builder, wait for the user)
         Ending->>Cards: Pause(builder, reason)
     end
+    loop every minute, and as a report arrives
+        Checks->>Ending: CloseIfIdle(step, finished, is each card running)
+        opt its work is over and nothing will settle its checks
+            Ending->>Cards: LiftPause(builder), TellLead(what was last found, when it landed)
+            Ending->>Cards: Tell(builder, its pass was closed), when its session goes on
+        end
+    end
 ```
 
-The builder never checks its own work. Its reviewer and tester are separate cards, started with their briefs in
-scratch worktrees, and each records its half with a commit, so a pass is tied to exactly what was checked. Five passes
+The builder never checks its own work. Its reviewer and tester are separate cards, started with their briefs, the
+tester in a scratch worktree, and each records its half with a commit, so a pass is tied to exactly what was checked. Five passes
 without converging stop the loop and put the question to the user as a "checks stuck" wait.
 
 ### A report between steps is accepted by Theseus
@@ -1432,7 +1836,7 @@ Theseus accepts a report on the user's behalf only between two steps of one obje
 checks have converged, and never with a diagram that does not draw. When the checks converge later, `ChecksPassed`
 runs the same path.
 
-### Accepting the finished report
+### Accepting a report
 
 ```mermaid
 sequenceDiagram
@@ -1440,31 +1844,48 @@ sequenceDiagram
     participant Window as ReportWindowViewModel
     participant Desk as ReportDesk
     participant Shell as ShellViewModel
-    participant Accept as AcceptFinishedReport
+    participant Accept as AcceptReport
     participant Ticks as TickDeliveredCriteria
-    participant Repo as ProjectFileRepository
+    participant Repo as StoredProjects
     User->>Window: Accept
     Window->>Shell: Confirm(link)
     Shell->>Desk: Confirmed(link)
-    Desk->>Desk: ReportGate.IsFinished(link, objective)
+    Desk->>Desk: accepted by the user, not between steps
     Desk->>Accept: Accepted(project, objective, report, text, day)
     Accept->>Ticks: tick what the Delivers line names
-    Ticks->>Shell: WriteProjectFile, tick each, the report as evidence
-    Accept->>Shell: WriteProjectFile, mark Done if all are ticked
-    Shell->>Repo: Apply each edit
-    Accept-->>Desk: FinishedReportOutcome
+    Ticks->>Ticks: CriteriaAsReported, compare each wording
+    Ticks->>Shell: ChangeProject, tick each, the report as evidence
+    Accept->>Shell: ChangeProject, count what is still open
+    Shell->>Repo: Change(reading, change) each time
+    Accept-->>Desk: AcceptedReportOutcome
     alt Done
         Desk->>User: Notice, objective Done, criteria ticked
     else some not ticked
         Desk->>User: Notice, how many still open
-    else the file refused
-        Desk->>User: Notice, accepted but not marked Done
+    else refused
+        Desk->>User: Notice, accepted but not ticked
+    end
+    opt the Delivers line cannot be read
+        Desk->>User: Notice, nothing was ticked
+    end
+    opt it names a criterion the plan does not have
+        Desk->>User: Notice, which one
+    end
+    opt a criterion reads otherwise than when the report was filed
+        Desk->>User: Notice, not ticked, and its number now
     end
 ```
 
-The finished report's first line names what it delivered, as `Delivers:` followed by criteria numbers. Accepting it
-ticks exactly those, each with the report as its evidence. A criterion already ticked keeps its own evidence, a number
-the file does not have is reported, never guessed, and the objective is marked Done only when every criterion is ticked.
+The report's opening names what it delivered, as `Delivers:` followed by criteria numbers. The user's acceptance of a
+report ticks exactly those, each with the report as its evidence. A criterion already ticked keeps its own evidence. A
+number the plan does not have is reported, never guessed, and a line that cannot be read is said on the board.
+
+A number can come to mean another criterion when the plan is reshaped. `report_back` therefore keeps how each named
+criterion read when the report was filed (`CriteriaNamed`, `LinkReport.Delivered`) and reads them back to the session. On
+acceptance `CriteriaAsReported` compares that wording with the plan: its objective's title tells it from a criterion worded the
+same elsewhere. A criterion that moved, was reworded, or was added to the document after filing is not ticked. The Report window says so before Accept, and the notice says so after, with the
+number the wording has now. A report filed without its wording goes by number, and the notice says that too. The
+objective is Done once every criterion is ticked.
 
 ### Sending a report back
 
@@ -1547,6 +1968,34 @@ sequenceDiagram
 
 A card belongs to one project. When two files both name it, each project shows the clash as a wait, and keeping it in
 one removes its row from the others through the normal write path.
+
+### Showing the measures
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant View as ProjectViewModel
+    participant Tab as MeasuresViewModel
+    participant Pool as Worker thread
+    participant Sent as SentBackBook
+    User->>View: chooses the Measures tab, or the board refreshes while it is open
+    View->>Tab: ReadAsync(pieces, SentBack)
+    Tab->>Pool: work out the figures
+    Pool->>Sent: History()
+    Sent-->>Pool: everything sent back
+    Pool-->>Tab: ProjectMeasures and its rows
+    alt a later reading has begun
+        Tab->>Tab: drop this one
+    else
+        Tab->>Tab: show it, keeping a list that has not changed
+    end
+    User->>Tab: Export CSV…
+    Tab->>Pool: write the file
+    Pool-->>Tab: saved, or why not
+```
+
+Nothing is read until the tab is first opened. The open tab is not kept in the settings, so Theseus always opens on
+the work.
 
 ### Making the overview report
 

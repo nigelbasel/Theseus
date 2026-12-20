@@ -23,6 +23,8 @@ public sealed class PipelineReading
             throw new MethodFormatException(top.Line, "it has no stages under 'stages:'");
         }
 
+        RejectionsNameAStage(stages);
+
         return new MethodPipeline(name, top.Text("description") ?? OpeningComment(file.Text), top.Text("mode"), stages, new MethodSource(file.Path));
     }
 
@@ -46,9 +48,22 @@ public sealed class PipelineReading
     {
         null => StageGate.None,
         YamlMap map => new StageGate(map.Text("kind") ?? throw new MethodFormatException(map.Line, "a gate with no 'kind:'"),
-            map.Text("who"), map.Text("passes_when")),
+            map.Text("who"), map.Text("passes_when"), map.Text("rejected_to")),
         _ => throw new MethodFormatException(line, "a gate that is not a list of names and values"),
     };
+
+    private static void RejectionsNameAStage(List<PipelineStageText> stages)
+    {
+        HashSet<string> ids = [.. stages.Select(stage => stage.Id)];
+
+        foreach (PipelineStageText stage in stages)
+        {
+            if (stage.Gate.RejectedTo is { } target && !ids.Contains(target))
+            {
+                throw new MethodFormatException(stage.Source.Line, $"the gate of '{stage.Id}' sends a rejection to '{target}', which is not a stage of this pipeline");
+            }
+        }
+    }
 
     private static string OpeningComment(string text) => string.Join(' ', text.ReplaceLineEndings("\n").Split('\n')
         .TakeWhile(line => line.StartsWith('#'))

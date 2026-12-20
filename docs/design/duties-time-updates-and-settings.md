@@ -27,6 +27,7 @@ drawn as its object model first, then as one event trace per scenario, named wit
 | Time | A session marks the issue it works on, and a forgotten start is stopped | [S15](#s15-a-session-marks-its-issue-and-a-forgotten-start-is-stopped) |
 | Time | A session asks `time_for` for a worklog | [S16](#s16-a-session-asks-time_for-for-a-worklog) |
 | Time | The Time window is refreshed and exported | [S17](#s17-the-time-window-is-refreshed-and-exported) |
+| Time | The cards and project views show their time | [S28](#s28-the-cards-and-project-views-show-their-time) |
 | Updates | The timed check finds a new version, or fails quietly | [S18](#s18-the-timed-check-for-a-new-version) |
 | Updates | The user asks Check for updates | [S19](#s19-the-user-asks-check-for-updates) |
 | Updates | The user presses Update and the install succeeds | [S20](#s20-an-update-is-downloaded-verified-and-installed) |
@@ -43,7 +44,7 @@ drawn as its object model first, then as one event trace per scenario, named wit
 | Part | Folders and files |
 |---|---|
 | Duties | `src/Theseus.Model/Duties`, `src/Theseus.Model/Duties/UseCases`, `src/Theseus.Model/Settings/DutySettings.cs`, `src/Theseus.Model/Mcp/DutyTools.cs`, `src/Theseus.App/ViewModels/ShellViewModel.Duties.cs`, `Duties*.cs` and `Duty*.cs` in `src/Theseus.App/ViewModels`, `src/Theseus.App/Composition/DutiesModule.cs` |
-| Time | `src/Theseus.Model/Attention`, `src/Theseus.Model/Reporting/Time`, `src/Theseus.Model/Running/RunLedger.cs`, `src/Theseus.App/Services/AttentionSampler.cs`, `src/Theseus.App/ViewModels/TimeViewModel.cs` and `ShellViewModel.Time.cs`, `src/Theseus.App/TimeWindow.xaml`, `src/Theseus.App/Composition/TimeModule.cs` |
+| Time | `src/Theseus.Model/Attention`, `src/Theseus.Model/Reporting/Time`, `src/Theseus.Model/Running/RunLedger.cs`, `src/Theseus.App/Services/AttentionSampler.cs`, `src/Theseus.App/ViewModels/TimeViewModel.cs`, `TimeFigures.cs`, `ProjectViewTimes.cs` and `ShellViewModel.Time.cs`, `src/Theseus.App/TimeWindow.xaml`, `src/Theseus.App/Composition/TimeModule.cs` |
 | Updates | `src/Theseus.Model/Updates`, `src/Theseus.App/Services/UpdateInstaller.cs`, `src/Theseus.App/ViewModels/UpdateViewModel.cs`, `src/Theseus.App/Composition/UpdatesModule.cs` |
 | Settings | `src/Theseus.Model/Settings`, `src/Theseus.App/ViewModels/SettingsViewModel.cs` and its option view models, `src/Theseus.App/SettingsWindow.xaml`, `src/Theseus.App/Composition/FrameModule.cs` and `SettingsModule.cs` |
 | Reporting | `src/Theseus.Model/Reporting`, `src/Theseus.App/Services/Standup*.cs` and `DayReportFile.cs`, `src/Theseus.App/ViewModels/Standup*.cs`, `ShellViewModel.Standup.cs` and `DayReportViewModel.cs` |
@@ -91,7 +92,7 @@ How this differs from the placement rules in [Architecture](../architecture.md):
 
 - The view models are in `src/Theseus.App/ViewModels`, and `ObservableObject` with them, not in `Theseus.ViewModels`.
 - Time has no `Model/Time` folder: recording is in `Model/Attention`, the Time window's model in `Model/Reporting/Time`.
-- The duty timer, delivery and the mirror into `project.md` are in `ShellViewModel.Duties.cs`, not in a Model use case.
+- The duty timer, delivery and the mirror into the project are in `ShellViewModel.Duties.cs`, not in a Model use case.
 - The MCP tools are in `Model/Mcp`; `Theseus.Server` holds no code.
 - Stores (`DutyStore`, `SettingsDocument`, `AttentionLog`, `WorkLog`) are in Model and write files themselves;
   `GitHubReleaseFeed` and `UpdateDownloader` make web calls and write the installer from Model.
@@ -353,7 +354,7 @@ classDiagram
     ShellViewModel *-- QueueReasons
     ShellViewModel ..> DutyCard : builds from each board card
     ShellViewModel ..> DutyPrompt : words the run
-    ShellViewModel ..> ProjectDutyLines : mirrors into project.md
+    ShellViewModel ..> ProjectDutyLines : mirrors into the project
     ShellViewModel ..> DutyDelivery : returns from Deliver
     DutyScheduler ..> DutyDecision : returns
     DutyScheduler ..> DutySettings : reads
@@ -801,7 +802,7 @@ sequenceDiagram
     participant Sched as DutyScheduler
     participant Reads as BackgroundProjectReads
     participant Book as DutyBook
-    participant File as project.md via WriteProjectFile
+    participant File as the project, via ChangeProject
     Shell->>Sched: Decide(live, cards, settings, now, zone, CriterionTicked)
     opt duty ends on a criterion
         Sched->>Shell: CriterionTicked(duty)
@@ -880,6 +881,11 @@ sequenceDiagram
         end
         Stop->>Settings: Write, ProjectStops.Stop with the paused duty ids
     end
+    loop each refresh while it is stopped or stopping
+        Shell->>Stop: AskDue(name), a covered session that registered since is asked once, in the background
+        Shell->>Shell: ProjectUnstoppedCards lists each card not yet stopped, why, Stop now
+    end
+    Shell->>Shell: a start of a member card not by the owner, StartsHeldBack refuses it
     User->>Shell: Start on the project later
     Shell->>Stop: Resume(name)
     Stop->>Book: Resume(id) for each duty still paused by theseus
@@ -887,6 +893,19 @@ sequenceDiagram
 
 `ProjectClosing` does the same for Close and Archive, and Reopen resumes exactly the duties the close paused. Because
 the pause is by `theseus`, a session's `set_duty` cannot lift it.
+
+The stop reaches every member and holds every start but the owner's. Its own stop, and the project's run-state stop, cut
+short a session waiting on its user (`StopRouting` with `cutShortAWait`), since the answer it waits for may never come;
+a working session still ends its turn first. The stop records the member sessions it covers (`StillToAsk`), and on each
+refresh `ProjectShutdown.AskDue` hands back any of them that has registered since, such as one still opening when the
+stop was pressed, and the shell asks each once, in the background, unless a stop was already handed to the run the
+session is in (one handed to an earlier run of it does not count). Every launch passes `StartsHeldBack`, which refuses a
+card of a closed project, and of a stopped or stopping one unless the owner started it himself, with Start the project
+or one of his own gestures on the card; it is passed again once the card's worktrees are made; a session's start or
+resume of a live card is refused by the same rule in `BoardWorkstreamControl`, before any work is handed in.
+`ProjectUnstoppedCards` lists each card not yet stopped, with why and Stop now, from what the refresh already knows. A
+card a session makes to start at once in a stopped project is not started, and joins the run state (`ProjectRun.Join`),
+so Start the project starts it.
 
 ### S11. Theseus restarts with duties due
 
@@ -1119,8 +1138,8 @@ Sessions say what they work on and never how long. `now_at` records the stage of
 `stop_work` append work marks to `work.jsonl`: each mark is a moment, never a length. Headless runs have no window to
 sample, so their machine time comes from the run ledger and `MachineTime.Merge` folds it into the sampled intervals
 with overlaps removed. `TimeModule` is where these are joined: it builds the sampler with a stamp function over the
-projects and the stage reports, starts the stale-start timer, and gives the shell the `TimeSource` the Time window
-reads.
+projects and the stage reports, starts the stale-start timer, and gives the Time window its reading
+(`TimeViewModel.Records`) and the cards' adding up (`TimeFigures.AddUp`), both over the same `TimeFactBuilder`.
 
 ### Time: the Time window's model
 
@@ -1143,7 +1162,7 @@ classDiagram
         +CopyWorklogAttendedCommand
         +ExportSelectedCommand
         +AskSavePath Func
-        +SetClipboard Action
+        +SetClipboard Func
         +Refresh()
         +DrillInto(row)
     }
@@ -1216,7 +1235,7 @@ classDiagram
         <<static>>
         +For(data, table)$
     }
-    TimeViewModel ..> TimeData : loads through the shell's TimeSource
+    TimeViewModel ..> TimeData : loads through its Records, set by TimeModule
     TimeData *-- TimeFact
     TimeFactBuilder ..> TimeFact : makes
     TimeViewModel ..> TimeQuery : builds from its filter bar
@@ -1234,6 +1253,53 @@ The Time window reads every record again and writes nothing back. One query, mad
 and the chosen measures, produces one table, and the screen, the CSV file, the Excel workbook and the copies are all
 written from that table, so they always agree. The view model asks the window for a save path and for the clipboard
 through two delegates the `TimeWindow` sets, and writes the chosen file itself.
+
+### Time: the figures on cards and in projects
+
+```mermaid
+classDiagram
+    class TimeSpent {
+        <<record>>
+        +AttendedHours
+        +MachineHours
+        +AttendedIsPartlyMeasured
+        +Text
+        +Plus(other) TimeSpent
+    }
+    class TimeTotals {
+        +ForCard(key) TimeSpent
+        +ForProject(project) TimeSpent
+        +ForPiece(project, piece) TimeSpent
+        +NotOnAnyOf(project, pieces) TimeSpent
+    }
+    class TimeFigures {
+        +AddUp Func
+        +OffThread Func
+        +Totals
+        +Changed event
+        +ReadAsync()
+        +Show(board)
+    }
+    class ProjectViewTimes {
+        +Show(totals)
+    }
+    class TimeQuery {
+        <<record>>
+    }
+    class TimeModule
+    class PieceIdEntry {
+        <<record>>
+    }
+    TimeModule ..> TimeFigures : wires, reads once a minute
+    TimeFigures *-- TimeTotals
+    TimeTotals *-- TimeSpent : one per card, and per piece of each project
+    TimeTotals ..> PieceIdEntry : a fact's piece id gives its piece
+    TimeQuery ..> TimeSpent : the same sum
+    ProjectViewTimes ..> TimeTotals : boxes, headings, summary
+```
+
+`TimeSpent` is the one place hours are added up: the Time window's attended and machine columns and every figure on a
+card come from it. `TimeTotals` takes a project's and its pieces' names and reads no project file.
 
 ### S12. Attended and machine time are sampled
 
@@ -1402,7 +1468,7 @@ sequenceDiagram
     actor User
     participant Main as MainWindow
     participant VM as TimeViewModel
-    participant Shell as ShellViewModel TimeSource
+    participant Shell as TimeViewModel Records
     participant Builder as TimeFactBuilder
     participant Query as TimeQuery
     participant Win as TimeWindow
@@ -1411,12 +1477,13 @@ sequenceDiagram
     VM-->>Main: IsOpen changed
     Main->>Win: new TimeWindow with DataContext VM, Show()
     User->>VM: RefreshCommand, or a filter change
-    VM->>Shell: load(range)
+    VM->>VM: Status, Reading the time records, then OffThread
+    VM->>Shell: load(range), off the window's thread
     Shell->>Builder: Build(measured, work marks, lock waits, cards, memberOf, zone, now)
     Shell-->>VM: TimeData facts, runs, open time, gaps, breaks
     VM->>Query: Run(data)
     Query-->>VM: TimeTable
-    VM->>VM: Rows, Details, Status from TimeCaveats
+    VM->>VM: Rows, Details, Status from TimeCaveats, on the window's thread
     alt a record file cannot be read
         VM-->>User: Notice, the time records could not be read
     end
@@ -1431,7 +1498,40 @@ sequenceDiagram
 ```
 
 The data is loaded again only when the range changes or Refresh is pressed; changing a grouping or a measure re-runs
-the query over what is loaded. Copy as worklog uses `WorklogText` over the ticked rows' facts.
+the query over what is loaded. Both run off the window's thread, and a
+reading a newer one has overtaken is not shown. Copy as worklog uses `WorklogText` over the ticked rows' facts.
+
+### S28. The cards and project views show their time
+
+```mermaid
+sequenceDiagram
+    participant Timer as DispatcherTimer, first after 5 s, then each minute
+    participant Figures as TimeFigures
+    participant Pool as Background thread
+    participant Board as BoardViewModel
+    participant View as ProjectViewModel, open or on All projects
+    participant Step as Refresh step "time"
+    alt the machine is under pressure
+        Timer->>Timer: nothing, until the next minute
+    else
+        Timer->>Figures: ReadAsync()
+        alt a reading is under way
+            Figures-->>Timer: nothing
+        else
+            Figures->>Pool: AddUp, the records and the board's published snapshot
+            Pool-->>Figures: TimeTotals
+            Figures->>Board: each card's and project card's Time, on the window's thread
+            Figures->>View: ShowTimes()
+        end
+    end
+    opt the reading fails
+        Timer->>Timer: logged, the last figures stay
+    end
+    Step->>Figures: Show(board), for cards new since the last reading
+    View->>View: ShowTimes() at the end of each update
+```
+
+Nothing but setting the finished figures runs on the window's thread.
 
 ## Updates
 
@@ -2019,6 +2119,11 @@ sequenceDiagram
     User->>VM: CopyCommand
     VM->>VM: StandupText.Of, OfProject or OfSummary, by the tab shown
     VM->>Desk: Copy(text), to the clipboard
+    alt the clipboard took it
+        VM-->>User: Status, Copied as text
+    else another program has it open
+        VM-->>User: Status, Not copied, try again
+    end
     User->>VM: ExportCommand
     VM->>Desk: ChooseFile(StandupMarkdown.FileName(day))
     alt cancelled

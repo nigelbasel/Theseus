@@ -223,6 +223,8 @@ classDiagram
         +PathFor(key) string
         +TryRead(key) SessionPlan
         +Write(key, plan)
+        +Update(key, change)
+        +UpdateOrKeep(key, change) Exception
         +Delete(key)
         +NextOrder() int
     }
@@ -242,7 +244,14 @@ classDiagram
         +PlanStore(directory)
     }
     class BoardStore {
-        +BoardStore(path, health)
+        +BoardStore(path, health, durability)
+    }
+    class BoardWrittenAtOnce {
+        +BoardWrittenAtOnce(board)
+    }
+    class IDeferredWrite {
+        <<interface>>
+        +Flush()
     }
     class WorkItemBook {
         +WorkItemBook(path, health)
@@ -286,6 +295,9 @@ classDiagram
     }
     PlanStore ..|> ISessionPlanFiles
     BoardStore ..|> IBoardRepository
+    BoardStore ..|> IDeferredWrite
+    BoardWrittenAtOnce ..|> IBoardRepository
+    BoardWrittenAtOnce --> BoardStore : writes, then flushes
     WorkItemBook ..|> IWorkItemBook
     BoardStore *-- JsonDocumentStore~T~ : board.json
     WorkItemBook *-- JsonDocumentStore~T~ : work-items.json
@@ -431,10 +443,14 @@ classDiagram
         +SearchQuery Query
         +ObservableCollection~string~ TickedTags
         +TagMatch Match
+        +WorkedOn WorkedOn
+        +bool ActiveOnly
+        +bool HideRest
         +CardFilter Filter
         +ObservableCollection~string~ History
         +Remember()
         +FilterByTag(tag)
+        +ClearTagsCommand
         +Clear()
     }
     class SearchQuery {
@@ -449,9 +465,60 @@ classDiagram
         +SearchQuery Query
         +IReadOnlyList~string~ TickedTags
         +TagMatch Match
+        +WorkedOn WorkedOn
+        +bool ActiveOnly
+        +bool HideRest
         +bool IsOn
         +Admits(card) bool
+        +Showing(card) CardShowing
+        +Showing(project) CardShowing
+        +ShowingTab(project, isOpen) CardShowing
         +Describe(matching, total) string
+    }
+    class WorkedOn {
+        <<record>>
+        +string Label
+        +TimeSpan? Period
+        +Admits(sinceWorkedOn) bool
+    }
+    class FilterableCard {
+        <<record>>
+        +SearchableCard Text
+        +bool IsLive
+        +bool WaitsOnOwner
+        +TimeSpan? SinceLastSession
+        +bool IsActive
+    }
+    class FilterableProject {
+        <<record>>
+        +FilterableCard Own
+        +IReadOnlyList~FilterableCard~ Cards
+    }
+    class CardShowing {
+        <<enumeration>>
+        Shown
+        Dimmed
+        Hidden
+    }
+    class BoardFiltering {
+        +ReadOffThread
+        +Busy
+        +LastOpen
+        +ShowingTab(project, isOpen) CardShowing
+        +Filterable(card) FilterableCard
+    }
+    class BoardFilterReading {
+        +IsMatch(item) bool
+        +Hides(item) bool
+        +ShowingTab(project, isOpen) CardShowing
+    }
+    class ProjectTabFilterViewModel {
+        +Shown
+        +HiddenText
+    }
+    class SearchCarry {
+        +Highlights
+        +Hides
     }
     class SearchableCard {
         <<record>>
@@ -506,7 +573,18 @@ classDiagram
     BoardSearchViewModel ..> SearchHistory
     CardFilter --> SearchQuery
     CardFilter --> TagMatch
-    CardFilter ..> SearchableCard : Admits
+    CardFilter --> WorkedOn
+    CardFilter ..> FilterableCard : Showing
+    CardFilter ..> FilterableProject : Showing
+    CardFilter ..> CardShowing
+    FilterableProject --> FilterableCard
+    FilterableCard --> SearchableCard
+    BoardFiltering --> BoardFilterReading : the one shown
+    BoardFiltering ..> BoardSearchViewModel : Filter
+    BoardFilterReading --> CardFilter : the board
+    ProjectTabFilterViewModel ..> BoardFiltering : ShowingTab, for the project tabs
+    ProjectTabFilterViewModel ..> BoardSearchViewModel : follows Filter
+    SearchCarry --> CardFilter : the project view
     CardFilter ..> CardSearch
     BoardTags ..> TagNames
     BoardTags ..> TagLists
@@ -515,7 +593,8 @@ classDiagram
 
 Search text is parsed into words and `#tags`. A card matches when every word is found in one of its fields, and the
 fields include its branches and repo names, so a card can be found by the code it works on. Ticked tags filter by any
-or all. Everything except the two screen classes is in `Model/Board`, so the same filter could answer an MCP call. Tags
+or all. `CardFilter` is the one filter: the board, the project tabs and the project view each ask it what to show, dim
+or hide, and none decides for itself. Everything except the screen classes is in `Model/Board`, so the same filter could answer an MCP call. Tags
 belong to the user: they are kept in each card's board entry, cleaned by `TagNames`, and renamed or deleted across every
 card by `BoardTags`. A project card's tags and every tag's colour are kept in the settings.
 
@@ -820,15 +899,18 @@ the window's thread, so the board answers while it runs, and the cards are hande
 A card whose worktrees are still being made is not started again meanwhile: such a card is said and left out of the
 start, and a start that asks only for such cards launches nothing. Once git is done each card is asked again whether it can still start (`WhyNotNow`, which
 `StartRecheck` in `Model/Launching` answers with the start's own checks): a card taken off the board, already running,
-archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched.
+archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched. Such a card says
+why on its own face and nowhere else, since the owner held it back (`StartRefusals.HeldBack`); a card whose git failed is also listed
+under "Waiting for you" (`Refused`).
 `WorktreePreparation.Ready` turns each remaining card and its preparation into the card that opens in its worktrees. A
 start a session asks for is counted as soon as it returns, so it makes them in place.
 
 `CardStarts` then opens the cards one after another. On the window's thread the shell takes what each launch reads from
 the board (`LaunchCoordinator.Gather`: the related cards, a snapshot of the links, the branch rules, the projects, the
 run mode). The launch itself (`Open`: the transcript, the handoff, the run log, the folders trusted, the terminal
-started, the run recorded) runs on the thread pool. Each card's outcome comes back to the window's thread, which records
-its session or its refusal. The busy line says "Starting 2 of 5: <title>…" meanwhile. A headless card's run is opened
+started, the run recorded, the plan's resume point written by `ResumePoint`) runs on the thread pool. Each card's outcome comes back to the window's thread, which records
+its session or its refusal. A resume point whose plan file cannot be written is kept by `PlanStore`, which gives it with
+every read of that plan and tries again to write it, so the card goes on following the session that was started. The busy line says "Starting 2 of 5: <title>…" meanwhile. A headless card's run is opened
 on the window's thread. A start counted as soon as it returns opens every card in place. A card still waiting to
 open is not started again by a second press, which says it is already starting.
 
@@ -1052,7 +1134,7 @@ sequenceDiagram
     participant File as GuardedFile
     participant Health as StoreHealth
     participant Board as BoardViewModel
-    Mod->>Store: new BoardStore(board.json, health)
+    Mod->>Store: new BoardStore(board.json, health, Deferred)
     Board->>Store: Read()
     Store->>Doc: Load()
     Doc->>File: Open(parse)
@@ -1332,29 +1414,35 @@ sequenceDiagram
     actor User as The user
     participant Search as BoardSearchViewModel
     participant Q as SearchQuery
+    participant Filtering as BoardFiltering
     participant Board as BoardViewModel
     participant F as CardFilter
     participant CS as CardSearch
     User->>Search: types in the box, or ticks a tag
     Search->>Q: Parse(text)
     Q-->>Search: words and #tags
-    Search->>Board: OnSearchChanged()
-    Board->>Board: Place()
-    Board->>Search: Filter
-    Search-->>Board: CardFilter(query, ticked tags, match)
-    loop each card and project card
-        Board->>F: Admits(card.Searchable)
+    Search->>Filtering: OnFilterChanged(onceShown)
+    Filtering->>Search: Filter
+    Search-->>Filtering: CardFilter
+    Note over Filtering: the same filter as the one shown: nothing more happens
+    Filtering->>Board: gather what the filter reads of each card
+    loop each card and project card, off the window's thread, under "Filtering the board…"
+        Filtering->>F: Showing(card)
         F->>F: AdmitsTags(tags) by Any or All
         F->>CS: Matches(words, card)
         CS-->>F: every word found in some field
     end
-    Board->>Board: mark matches, count per cell, row and stage
+    Filtering->>Board: Place(reading): hide, dim, count per cell, row and stage, and hide what is left empty
+    Filtering->>Search: onceShown: Filter has changed
+    Note over Search: the project tabs and the open project view follow
     User->>Search: Enter
     Search->>Search: Remember() into SearchHistory, eight at most
 ```
 
-A search never hides the board's structure: matching cards are marked and counted in each cell, row and stage header, and
-`HideRest` is a separate choice. A project card matches when it matches itself or holds a matching card. Branch and repo
+Matching cards are marked and counted in each cell, row and stage header. A search alone never hides the board's
+structure; `HideRest` is a separate choice, and hides the rows and stages it leaves empty. A filter changed again while
+one is being worked out wins: the older reading is dropped. Only a change of filter is worked out off the window's
+thread: a refresh, a regroup or a reveal places the cards with the filter worked out in place, as it places them. A project card matches when it matches itself or holds a matching card. Branch and repo
 names are searched once `S15`'s reading has set them on the cards. Recent searches are kept in memory only.
 
 ### S14. The user tags cards and renames a tag
@@ -1514,6 +1602,7 @@ sequenceDiagram
     participant Prep as WorktreePreparer
     participant Git as GitProcess
     participant Refusals as StartRefusals
+    participant Card as CardRunFace
     participant Wait as WaitingForYouViewModel
     Shell->>Prep: Prepare(request)
     Prep->>Git: worktree add for the second repo
@@ -1521,13 +1610,15 @@ sequenceDiagram
     Prep-->>Shell: Refused(reason, the worktrees already made)
     Shell->>Shell: refusals.Add(title did not start: reason)
     Shell->>Refusals: Refused(workstream, reason)
+    Refusals->>Card: StartFailure = reason
     Refusals->>Wait: SetStartRefusals(rows)
     Note over Shell: the card does not start, the plan file is unchanged
 ```
 
 The checks before any `git worktree add` refuse most problems with nothing made. A failure during the adds can leave the
 worktrees made before it; they stay, and are adopted as they are on the next start. A timed-out add says the worktree may
-be half made and how to remove it. The refusal is listed under "Waiting for you" with a way to start again.
+be half made and how to remove it. The refusal is listed under "Waiting for you" with a way to start again, and the card's own
+face gives the same reason: `StartRefusals` tells both.
 
 ### S20. Theseus restarts and migrates the data folder
 
@@ -1555,7 +1646,7 @@ sequenceDiagram
     Comp->>Frame: BuildShell(services)
     Frame->>Board: constructed over PlanStore, BoardStore, SettingsStore
     Comp->>Frame: FirstDraw(services)
-    Frame->>Frame: shell.Refresh(), the board is read as in S1
+    Frame->>Frame: Reconcile.RunInBackground(), the board is read as in S1
     Frame->>Snaps: TakeInTime("start-up"), once the window is interactive
 ```
 

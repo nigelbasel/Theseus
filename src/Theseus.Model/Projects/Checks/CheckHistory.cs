@@ -10,8 +10,8 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
     /// <summary>How many passes run before an unconverged loop stops and asks.</summary>
     public const int PassLimit = 5;
 
-    /// <summary>Whether any pass has run or is running.</summary>
-    public bool HasAny => Passes.Count > 0 || Current is not null;
+    /// <summary>Whether any pass has run, is running or was closed.</summary>
+    public bool HasAny => Passes.Count > 0 || Current is not null || ClosedBecause is not null;
 
     /// <summary>Whether a pass is under way.</summary>
     public bool IsUnderway => Current is not null;
@@ -19,11 +19,28 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
     /// <summary>Why the pass under way could not start a card of it, so it waits to be started again; null when it is not stalled.</summary>
     public string? StalledBecause => Current?.Stalled;
 
-    /// <summary>Whether the last pass found nothing to fix and every test passed.</summary>
-    public bool IsConverged => Passes.Count > 0 && Passes[^1].IsClean && Current is null;
+    /// <summary>Whether the last pass found nothing to fix and nothing that counts against the step failed.</summary>
+    public bool IsConverged => Passes.Count > 0 && Passes[^1].IsClean && Current is null && ClosedBecause is null;
 
-    /// <summary>Whether the loop has run its five passes without converging, so it stops and asks.</summary>
-    public bool HasGivenUp => Passes.Count >= PassLimit && !IsConverged && Current is null;
+    /// <summary>Whether the loop has run its five passes without converging, and the owner has not let it go on, so it stops and asks.</summary>
+    public bool HasGivenUp => Passes.Count >= PassLimit && Passes.Count > LetRunOnAfter && !IsConverged && Current is null && ClosedBecause is null;
+
+    /// <summary>Why they were closed before they settled, since the step's work is over; null when they were not.</summary>
+    public string? ClosedBecause { get; init; }
+
+    /// <summary>Whether the last finished pass has not been acted on yet.</summary>
+    public bool IsUntold { get; init; }
+
+    /// <summary>The pass closed before both its halves were in, with any it had; null when none was closed.</summary>
+    public PassInProgress? Unfinished { get; init; }
+
+    /// <summary>What the owner is told when he is asked to accept a step whose checks were closed; null when they were not.</summary>
+    public string? Unsettled => ClosedBecause is null
+        ? null
+        : $"Its review and tests were not settled. {(Sticking is { } sticking ? $"Last found: {sticking.TrimEnd('.')}." : Passes.Count == 0 ? "No pass of them finished." : "The last pass that finished found nothing to fix, but a later one did not finish.")}";
+
+    /// <summary>How many finished passes the owner let it go on past: it gives up again only once a later pass has not settled.</summary>
+    public int LetRunOnAfter { get; init; }
 
     /// <summary>The number the next pass takes.</summary>
     public int NextPass => (Current?.Pass ?? Passes.Count) + 1;
@@ -46,33 +63,19 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
             .Any(later => later.Review.Findings.Count == 0 || later.Review.Fixed.Contains(finding.Id, StringComparer.OrdinalIgnoreCase));
     }
 
-    /// <summary>What the last pass could not get past: its first finding, else its first failure; null when it passed.</summary>
-    public string? Sticking
-    {
-        get
-        {
-            if (Passes.Count == 0 || Passes[^1].IsClean)
-            {
-                return null;
-            }
+    /// <summary>
+    /// What was last found that is not settled: in a half of a pass closed before it finished, else by the last finished
+    /// pass, its first finding, else its first failure; null when neither found anything.
+    /// </summary>
+    public string? Sticking =>
+        Sticks(Unfinished?.Review, Unfinished?.Tests) ?? (Passes.Count > 0 && !Passes[^1].IsClean ? Sticks(Passes[^1].Review, Passes[^1].Tests) : null);
 
-            CheckPass last = Passes[^1];
-
-            if (last.Review.Findings.Count > 0)
-            {
-                return last.Review.Findings[0].Text;
-            }
-
-            if (last.Tests.Scenarios.FirstOrDefault(scenario => !scenario.Passed) is { } scenario)
-            {
-                return $"the hidden scenario {scenario.Name} fails: {scenario.Reason}";
-            }
-
-            return string.IsNullOrWhiteSpace(last.Tests.Failures)
-                ? $"{Count(last.Tests.Failed, "test")} still fail"
-                : $"{Count(last.Tests.Failed, "test")} still fail: {FirstLine(last.Tests.Failures)}";
-        }
-    }
+    private static string? Sticks(ReviewHalf? review, TestsHalf? tests) =>
+        review?.Findings.Count > 0 ? review.Findings[0].Text
+        : tests?.Scenarios.FirstOrDefault(scenario => !scenario.Passed) is { } scenario ? $"the hidden scenario {scenario.Name} fails: {scenario.Reason}"
+        : tests is not { Failed: > 0 } ? null
+        : string.IsNullOrWhiteSpace(tests.Failures) ? $"{Count(tests.Failed, "test")} still fail"
+        : $"{Count(tests.Failed, "test")} still fail: {FirstLine(tests.Failures)}";
 
     /// <summary>The line the step's card shows, such as "Review: 3 passes, 7 findings, all fixed · Tests: 4,612 run, 0 failed".</summary>
     public string Summary
@@ -93,12 +96,18 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
                 string fixedWords = findings == 0 ? string.Empty : open == 0 ? ", all fixed" : $", {open} open";
                 TestsHalf tests = Passes[^1].Tests;
                 parts.Add($"Review: {Count(Passes.Count, "pass")}, {Count(findings, "finding")}{fixedWords}");
-                parts.Add($"Tests: {Number(tests.Run)} run, {Number(tests.Failed)} failed");
+                string onPrimary = tests.FailingOnBase.Count == 0 ? string.Empty : $", {Number(tests.FailingOnBase.Count)} failing on the primary too";
+                parts.Add($"Tests: {Number(tests.Run)} run, {Number(tests.Failed)} failed{onPrimary}");
             }
 
             if (Current is { } current)
             {
                 parts.Add($"pass {current.Pass} under way");
+            }
+
+            if (ClosedBecause is { } closed)
+            {
+                parts.Add($"closed, since {closed}");
             }
 
             return string.Join(" · ", parts);

@@ -270,8 +270,25 @@ public class HeadlessRunnerTests
     {
         _runner.Submit(Submission("a"));
         _runner.Submit(Submission("b"));
+        List<string> neverBegan = [];
+        _runner.NeverBegan = neverBegan.Add;
 
         Assert.That(_runner.AskToStop("b"), Is.True);
+        Assert.That(_runner.Queued, Is.EqualTo(0));
+        Assert.That(neverBegan, Is.EqualTo(new[] { "b" }));
+    }
+
+    [Test]
+    public void OpeningAQueuedCardInATab_SaysItNeverBegan_BeforeTheTabOpens()
+    {
+        _runner.Submit(Submission("a"));
+        _runner.Submit(Submission("b"));
+        List<string> neverBegan = [];
+        _runner.NeverBegan = neverBegan.Add;
+
+        Assert.That(_runner.InterruptAsync("b").IsCompleted, Is.True);
+
+        Assert.That(neverBegan, Is.EqualTo(new[] { "b" }));
         Assert.That(_runner.Queued, Is.EqualTo(0));
     }
 
@@ -302,6 +319,39 @@ public class HeadlessRunnerTests
         Assert.That(_ledger.Read().Single().MadeProgress, Is.True);
     }
 
+    [TestCase("record_review")]
+    [TestCase("record_tests")]
+    public void ARecordedReviewOrTestRun_CountsAsProgress(string tool)
+    {
+        _runner.Submit(Submission());
+        _runner.ToolCalled("session-card", tool);
+        _processes[0].Completes(0.1m);
+
+        Assert.That(_ledger.Read().Single().MadeProgress, Is.True);
+    }
+
+    [Test]
+    public void ThreeRunsThatOnlyWriteNotes_PauseTheCard_ForMakingNoProgress()
+    {
+        _runner.Heads = _ => new Dictionary<string, string> { [@"C:\work"] = "unmoved" };
+
+        for (int run = 0; run < 3; run++)
+        {
+            _runner.Submit(Submission());
+
+            foreach (string tool in new[] { "now_at", "standup_note", "related", "events", "whoami" })
+            {
+                _runner.ToolCalled("session-card", tool);
+            }
+
+            _processes[^1].Completes(0.1m);
+            _clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.That(_ledger.Read().Select(record => record.MadeProgress), Is.All.False);
+        Assert.That(_trips.Select(trip => (trip.Key, trip.Trip.Kind)), Is.EqualTo(new[] { ("card", BreakerKind.NoProgress) }));
+    }
+
     [Test]
     public void ACallToAnotherTool_IsNotProgress()
     {
@@ -328,6 +378,8 @@ public class HeadlessRunnerTests
         _runner.Submit(Submission("a"));
         _runner.Submit(Submission("b"));
         bool stopped = false;
+        List<string> neverBegan = [];
+        _runner.NeverBegan = neverBegan.Add;
         _runner.Heads = folders =>
         {
             // Prepare reads the repositories' HEADs before the process starts: the stop lands then.
@@ -344,6 +396,7 @@ public class HeadlessRunnerTests
         Assert.That(stopped, Is.True);
         Assert.That(_processes, Has.Count.EqualTo(1));
         Assert.That((_runner.Running, _runner.Queued), Is.EqualTo((0, 0)));
+        Assert.That(neverBegan, Is.EqualTo(new[] { "b" }));
     }
 
     [Test]
@@ -365,6 +418,29 @@ public class HeadlessRunnerTests
         Assert.That(opened!.IsCompleted, Is.True);
         Assert.That(_processes, Has.Count.EqualTo(1));
         Assert.That(_runner.Holds("card"), Is.False);
+    }
+
+    [Test]
+    public void AStopWhileOnlyTheHandoffIsStarting_DoesNotSayTheRunNeverBegan()
+    {
+        _runner.Submit(Submission());
+        _processes[0].Writes(StreamLines.Init);
+        _processes[0].Writes(StreamLines.BudgetResult);
+        List<string> neverBegan = [];
+        _runner.NeverBegan = neverBegan.Add;
+        bool stopped = false;
+        _runner.Ended = _ => _runner.Heads = folders =>
+        {
+            stopped = _runner.AskToStop("card");
+
+            return new Dictionary<string, string>();
+        };
+
+        _processes[0].Exits(1);
+
+        Assert.That(stopped, Is.True);
+        Assert.That(_processes, Has.Count.EqualTo(1), "its handoff was cancelled");
+        Assert.That(neverBegan, Is.Empty, "its work was done");
     }
 
     [Test]

@@ -88,6 +88,25 @@ public class SessionProposalInAProjectTests
         Assert.That(_fixture.Shell.Board.Card("lead")?.Workstream.Project, Is.EqualTo(Project));
     }
 
+    [Test]
+    public void ACardStartedAsItWasProposed_ThatOpensNoSession_IsToldToTheLeadThatProposedIt()
+    {
+        _fixture.Shell.CreateForSession(Propose(), startNow: true);
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return _fixture.Runs.Count == 1;
+        }, TimeSpan.FromSeconds(10)), Is.True, "the new card was never launched");
+
+        _fixture.Shell.StartLost("follow-on", "its tab closed before a session opened in it");
+
+        Assert.That(_fixture.Stores.OwnerEvents.All().Where(told => told.CardKey == "lead").Select(told => told.Text), Is.EqualTo(new[]
+        {
+            "Follow on, which you asked to start, did not start after all: its tab closed before a session opened in it.",
+        }));
+    }
+
     private WorkstreamProposal Propose() =>
         _proposals.Propose("lead", "lead-session",
             new ProposalRequest("Follow on", _brief, false, null, "Done.", [], null) { Objective = "0.1", Slug = "follow-on" },

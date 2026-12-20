@@ -95,6 +95,34 @@ public class ProjectViewGroupingLayoutTests
             Is.EqualTo("✓ 1 done"), "W0 reported back and you accepted it");
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void GoingToACard_ScrollsItsBoxIntoSight(bool byObjectives)
+    {
+        ProjectViewModel view = _views.BuildYourMarket();
+        view.IsGroupedByObjectives = byObjectives;
+        ProjectView control = LaidOut(view, height: 420);
+        Settle();
+        ScrollViewer flow = (ScrollViewer)control.FindName("Flow");
+        PieceNodeViewModel last = view.AllNodes.Where(node => node.Piece.Card is not null && BoxesOf(control, node).Any())
+            .MaxBy(node => TopOf(BoxesOf(control, node).First(), flow))!;
+        Assert.That(TopOf(BoxesOf(control, last).First(), flow), Is.GreaterThan(flow.ViewportHeight), "it starts out of sight");
+
+        view.GoToCard(last.Piece.CardKey);
+        Settle();
+
+        Border box = BoxesOf(control, (PieceNodeViewModel)view.Selection!).First();
+        Assert.That(TopOf(box, flow), Is.InRange(-1, flow.ViewportHeight - 1));
+    }
+
+    private static void Settle() =>
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+
+    private static IEnumerable<Border> BoxesOf(DependencyObject root, PieceNodeViewModel node) =>
+        AllNamed<Border>(root, "Box").Where(box => ReferenceEquals(box.DataContext, node));
+
+    private static double TopOf(Border box, ScrollViewer flow) => box.TransformToAncestor(flow).Transform(new Point(0, 0)).Y;
+
     [Test]
     public void InTheFlow_TheMarksAreShown_SinceNoLineIsDrawn()
     {
