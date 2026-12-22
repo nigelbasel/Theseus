@@ -41,6 +41,20 @@ public sealed class StepTestChanges(IGit git)
             return new TestComparison($"its work is in {step.BaseBranch} already, or it has no commit of its own");
         }
 
+        TestComparison compared = Between(step, from);
+
+        // The base moves on when the branch lands or takes the primary in, and an earlier weakening then lies before it.
+        List<TestComparison> earlier = [.. step.ComparedFrom.Where(commit => commit != from).Select(commit => Between(step, commit))];
+
+        return earlier.Append(compared).FirstOrDefault(each => each.NotMadeBecause is not null) ?? compared with
+        {
+            From = [from, .. step.ComparedFrom.Where(commit => commit != from)],
+            StillWeakened = [.. earlier.SelectMany(each => each.Weakenings).Select(weakening => weakening.Text)],
+        };
+    }
+
+    private TestComparison Between(CheckStepFacts step, string from)
+    {
         GitResult diff = git.Run(step.Worktree, "-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
             "--src-prefix=a/", "--dst-prefix=b/", "--unified=1000000", from, "HEAD");
 

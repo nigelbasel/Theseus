@@ -152,6 +152,44 @@ public class SeededWeakenedTestsTests
     }
 
     [Test]
+    public void ACommitMadeAfterTheWorkLanded_SettlesOnlyWhatItPutsBack()
+    {
+        StepCheckRecordBook book = new();
+        CheckHistory found = NextPass(book);
+        _repos.Must(_step, "push", "origin", "HEAD:main");
+        NextPass(book);
+        File.WriteAllText(Path.Combine(_step, "Other.cs"), "public class Other;\n");
+        _repos.Commit(_step, "something else");
+
+        CheckHistory goneOn = NextPass(book);
+
+        Assert.That(Weakened(goneOn), Is.EquivalentTo(Weakened(found)));
+
+        File.WriteAllText(Path.Combine(_step, TestFile), Before);
+        _repos.Commit(_step, "put the tests back");
+
+        Assert.That(Weakened(NextPass(book)), Is.Empty);
+    }
+
+    private static IReadOnlyList<string> Weakened(CheckHistory history) => [.. history.Open.Select(finding => finding.Text).Distinct()];
+
+    private CheckHistory NextPass(StepCheckRecordBook book)
+    {
+        CheckStepFacts step = new("builder", "Basket", "basket", _records, "main", string.Empty, DateTimeOffset.UnixEpoch);
+        new StepChecks(_ => step, _ => null, _ => string.Empty, book, new Cards(), _ => _step, new NoScratch(), new Log(), new Window(),
+            new RefreshBatch(() => { }), () => "The coding rules.")
+        {
+            TestChangesOf = new StepTestChanges(_repos.Git).Of,
+        }.Asked("builder", onlyIfNeverChecked: false).Wait();
+        StepCheckRecords records = book.Of(_records);
+        records.Review(new ReviewHalf("review", "abc1234", [], [], "All good.", DateTimeOffset.UnixEpoch));
+        records.Tests(new TestsHalf("tests", "abc1234", 4, 0, string.Empty, [], DateTimeOffset.UnixEpoch));
+        records.Told();
+
+        return records.Read();
+    }
+
+    [Test]
     public void AComparisonGitCannotMake_IsSaid_NotPassedOver()
     {
         TestComparison compared = new StepTestChanges(_repos.Git).Of(

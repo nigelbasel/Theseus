@@ -255,20 +255,32 @@ public sealed class ReportDesk
     public IEnumerable<SentBack> SpecsSentBack(string cardKey) =>
         _sentBack.History().Where(sent => sent.What != "report" && string.Equals(sent.CardKey, cardKey, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Sends a report back without its window, with the notes already made on its present version; what was done.</summary>
-    public SendBackOutcome SendBackUnread(string linkId, string typed)
+    /// <summary>Sends a report back without its window, with the notes already made on its present version, and says what was done.</summary>
+    public Task SendBackUnread(string linkId, string typed) => _shell.InBackground("Sending the report back…", () =>
     {
         string? text = _shell.Links().FirstOrDefault(link => link.Id == linkId)?.LatestReport is { } report ? Read(report.Document) : null;
-        string version = SpecIdentity.Hash(text ?? string.Empty);
-        IReadOnlyList<PassageNote> made = Notes?.Unsent(linkId, version) ?? [];
+
+        return () => _shell.Notice(SendBackWithNotes(linkId, typed, text is null ? null : SpecIdentity.Hash(text)));
+    });
+
+    private string SendBackWithNotes(string linkId, string typed, string? version)
+    {
+        IReadOnlyList<PassageNote> made = version is null ? [] : Notes?.Unsent(linkId, version) ?? [];
         SendBackOutcome outcome = SendBack(linkId, new SendBackReason(typed, made).Text);
 
-        if (outcome.Refusal is null)
+        if (outcome.Refusal is { } refusal)
+        {
+            return $"The report was not sent back: {refusal}";
+        }
+
+        if (version is not null)
         {
             Notes?.Sent(linkId, version, made);
         }
 
-        return outcome;
+        return version is null && Notes?.HasUnsent(linkId) == true
+            ? $"Sent back, without the notes you made on the report, since it could not be read. The notes are kept. {outcome.Told}"
+            : $"Sent back. {outcome.Told}";
     }
 
     /// <summary>The reason a spec goes back with without its window: what was typed and the notes already made on this version, which are then sent.</summary>

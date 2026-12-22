@@ -112,10 +112,23 @@ public class ReportDeskTests
         _links = [Report("first") with { LatestReport = new LinkReport(Nine, "session", document, "Done.", "done") }];
         PassageNoteBook notes = Noted("lk-first");
 
-        Desk(notes).SendBackUnread("lk-first", "Again.");
+        Desk(notes).SendBackUnread("lk-first", "Again.").Wait();
 
         Assert.That(_delivered.Single().Text.Contains("Whose?", StringComparison.Ordinal), Is.EqualTo(hasTheNote));
         Assert.That(notes.Unsent("lk-first", SpecIdentity.Hash("# First")), Is.Empty);
+    }
+
+    [Test]
+    public void AReportThatCannotBeRead_GoesBackWithoutTheNotes_WhichAreKept_AndSaysSo()
+    {
+        _links = [Report("first") with { LatestReport = new LinkReport(Nine, "session", Path.Combine(_folder, "GONE.md"), "Done.", "done") }];
+        PassageNoteBook notes = Noted("lk-first");
+
+        Desk(notes).SendBackUnread("lk-first", "Again.").Wait();
+
+        Assert.That(_delivered.Single().Text, Does.Contain("Again.").And.Not.Contain("Whose?"));
+        Assert.That(notes.Unsent("lk-first", SpecIdentity.Hash("# First")), Has.Count.EqualTo(1));
+        Assert.That(_notices.Single(), Does.StartWith("Sent back, without the notes you made on the report, since it could not be read. The notes are kept."));
     }
 
     [TestCase("# First", true)]

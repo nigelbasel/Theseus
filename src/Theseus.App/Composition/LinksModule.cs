@@ -78,23 +78,18 @@ public sealed class LinksModule(StartupState startup)
         {
             AskReason = asked => reports.AskReason(asked),
             AskForReport = new AskForReport(shell).Of,
-            SendBack = (id, reason) => SentBackFromItsRow(shell, reports.SendBackUnread(id, reason)),
+            SendBack = (id, reason) =>
+            {
+                _ = reports.SendBackUnread(id, reason);
+
+                return null;
+            },
         };
         chains.IsOwnersToAccept = reports.IsOwnersToAccept;
         chains.SentBackOf = reports.SentBackLine;
         chains.ProjectTitle = shell.ProjectTitle;
         chains.StartAsked = key => shell.StartRequests.Pending.Any(request => string.Equals(request.CardKey, key, StringComparison.OrdinalIgnoreCase));
         chains.Settings = services.GetRequiredService<SettingsStore>();
-    }
-
-    private static string? SentBackFromItsRow(ShellViewModel shell, SendBackOutcome outcome)
-    {
-        if (outcome.Refusal is null)
-        {
-            shell.Say($"Sent back. {outcome.Told}");
-        }
-
-        return outcome.Refusal;
     }
 
     private OverviewDesk OverviewDeskFor(IServiceProvider services, ShellViewModel shell)

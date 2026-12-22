@@ -19,6 +19,9 @@ public sealed class PassageNoteBook(string path, StoreHealth? health = null)
     public IReadOnlyList<PassageNote> Unsent(string document, string version) =>
         Of(document).Unsent is { } unsent && unsent.Version == version ? unsent.Notes : [];
 
+    /// <summary>Whether any version of a document has notes not sent yet.</summary>
+    public bool HasUnsent(string document) => Of(document).Unsent is not null;
+
     /// <summary>The notes an earlier version of a document was sent back with, when this one is the next.</summary>
     public IReadOnlyList<PassageNote> SentOnEarlier(string document, string version) =>
         Of(document).Sent is { } sent && sent.Version != version ? sent.Notes : [];

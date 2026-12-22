@@ -31,6 +31,9 @@ public sealed record CheckStepFacts(
     /// <summary>What the step's change did to the tests that were there before it; null when it was not looked at for this pass.</summary>
     public TestComparison? TestChanges { get; init; }
 
+    /// <summary>The commits an earlier pass compared the tests from, when it found one weakened that is not settled.</summary>
+    public IReadOnlyList<string> ComparedFrom { get; init; } = [];
+
     /// <summary>The spec the owner accepted, which the reviewer compares the change with.</summary>
     public SpecForReview Spec { get; init; } = SpecForReview.None;
 

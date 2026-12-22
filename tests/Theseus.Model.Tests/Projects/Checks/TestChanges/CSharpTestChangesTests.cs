@@ -48,6 +48,7 @@ public class CSharpTestChangesTests
 
     [TestCase("Assert.That(total, Is.EqualTo(5));", "Assert.That(name, Is.EqualTo(\"x\"));")]
     [TestCase("Assert.Equal(5, total);", "Assert.Equal(5, name);")]
+    [TestCase("Assert.Equal(new Dictionary<string, int>(), rows);", "Assert.Equal(new Dictionary<string, int>(), names);")]
     public void AnAssertionReplacedByOneAboutSomethingElse_WasDeleted(string before, string after)
     {
         TestComparison compared = Compare(Test(before), Test(after));

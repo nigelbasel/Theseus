@@ -148,7 +148,7 @@ public sealed class StepChecks
 
         if (newPass || reviewIsMissing)
         {
-            facts = facts with { TestChanges = TestChangesOf is { } changesOf ? await ComparedTests(facts, changesOf) : null, Spec = SpecOf?.Invoke(facts) ?? SpecForReview.None };
+            facts = facts with { TestChanges = TestChangesOf is { } changesOf ? await ComparedTests(facts with { ComparedFrom = before.WeakenedFrom }, changesOf) : null, Spec = SpecOf?.Invoke(facts) ?? SpecForReview.None };
         }
 
         // With the archive shown its card is out of sight, not held, and dropping the pass here would leave nothing to ask for it again.

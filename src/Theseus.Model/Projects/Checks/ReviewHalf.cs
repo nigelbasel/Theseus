@@ -24,6 +24,9 @@ public sealed record ReviewHalf(
     /// <summary>The builder's notes on weakened tests that it accepted.</summary>
     public IReadOnlyList<AcceptedTestNote> AcceptedTestNotes { get; init; } = [];
 
+    /// <summary>The commits Theseus compared the step's tests from; empty when it could not.</summary>
+    public IReadOnlyList<string> ComparedFrom { get; init; } = [];
+
     /// <summary>What was found that is fixed there.</summary>
     public IReadOnlyList<FixedSince> FixedSince { get; init; } = [];
 }

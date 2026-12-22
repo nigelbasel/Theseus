@@ -11,6 +11,9 @@ public sealed partial class TestAssertion
     private const int PartOfAValue = 2;
     private const int WholeValue = 3;
 
+    // One argument of a call: a comma within quotes, brackets or type arguments is part of it.
+    private const string Argument = @"(?:""(?:[^""\\]|\\.)*""|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|(?<=\w)<[\w\s.,?<>\[\]]*>(?=\s*[({])|[^(),""'`{}\[\]]|\{(?:[^{}]|\{[^{}]*\})*\}|\[(?:[^\[\]]|\[[^\[\]]*\])*\]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*";
+
     /// <summary>Reads an assertion from its source.</summary>
     /// <param name="source">Its code, with any comment taken out.</param>
     public TestAssertion(string source)
@@ -91,22 +94,22 @@ public sealed partial class TestAssertion
     [GeneratedRegex(@"\s+")]
     private static partial Regex Space();
 
-    [GeneratedRegex(@"^(?:await\s+)?(?:\w*Assert(?:\.\w+)?\s*(?:<[^(]*>)?\s*\((?<subject>(?:[^(),]|\((?:[^()]|\([^()]*\))*\))*)|expect\s*\((?<subject>(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)|(?<subject>.+?)\.(?:Should|Verify))")]
+    [GeneratedRegex(@"^(?:await\s+)?(?:(?:\w*Assert|assert)(?:\s*\.\s*\w+)?\s*(?:<[^(]*>)?\s*\((?<subject>" + Argument + @")|expect\s*\((?<subject>(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)|(?<subject>.+?)\.(?:Should|Verify))")]
     private static partial Regex SubjectOf();
 
-    [GeneratedRegex(@"^(?:await\s+)?(?:\w*Assert\.(?:Are)?(?:Not)?(?:Strict)?(?:Equal|Same|Equivalent)|Assert\.(?:Contains|DoesNotContain|StartsWith|EndsWith|Matches|DoesNotMatch))\s*(?:<[^(]*>)?\s*\((?:""(?:[^""\\]|\\.)*""|[^(),""{}\[\]]|\{[^{}]*\}|\[[^\[\]]*\]|\((?:[^()]|\([^()]*\))*\))*,(?<subject>(?:""(?:[^""\\]|\\.)*""|[^(),""{}\[\]]|\{[^{}]*\}|\[[^\[\]]*\]|\((?:[^()]|\([^()]*\))*\))*)")]
+    [GeneratedRegex(@"^(?:await\s+)?(?:\w*Assert\.(?:Are)?(?:Not)?(?:Strict)?(?:Equal|Same|Equivalent)|Assert\.(?:Contains|DoesNotContain|StartsWith|EndsWith|Matches|DoesNotMatch))\s*(?:<[^(]*>)?\s*\(" + Argument + @",(?<subject>" + Argument + @")")]
     private static partial Regex ExpectedFirst();
 
-    [GeneratedRegex(@"\b(?:Assert\.Pass\s*\(|Assert\.(?:That|IsTrue|True)\s*\(\s*true\b|expect\s*\(\s*(?<same>true|1)\s*\)\.to(?:Be|Equal)\s*\(\s*\k<same>\s*\))")]
+    [GeneratedRegex(@"\b(?:Assert\.Pass\s*\(|Assert\.(?:That|IsTrue|True)\s*\(\s*true\b|expect\s*\(\s*(?<same>true|1)\s*\)\.to(?:Be|Equal)\s*\(\s*\k<same>\s*\)|assert(?:\.(?:ok|isOk|isTrue))?\s*\(\s*true\b)")]
     private static partial Regex AlwaysPasses();
 
-    [GeneratedRegex(@"\b(?:Is|Does|Has|Contains|Throws)\.(?:Not?|Nothing)\b|\bAssert\.(?:\w*Not\w*|Exists|DoesNotThrow\w*)\s*[(<]|\.Should(?:Not\w*|\(\)\.Not\w*)\s*[(<]|\.not\.|\.to(?:BeDefined|BeTruthy|BeFalsy)\s*\(|\bassert\.not\w*\s*\(|\bassert\.ok\s*\(")]
+    [GeneratedRegex(@"\b(?:Is|Does|Has|Contains|Throws)\.(?:Not?|Nothing)\b|\bAssert\.(?:\w*Not\w*|Exists|DoesNotThrow\w*)\s*[(<]|\.Should(?:Not\w*|\(\)\.Not\w*)\s*[(<]|\.not\.|\.to(?:BeDefined|BeTruthy|BeFalsy)\s*\(|\bassert\.(?:not\w*|isNot\w*|doesNot\w*|ok|isOk|exists|isDefined)\s*\(|\bassert\s*\(\s*!?[\w.$]+\s*[,)]")]
     private static partial Regex IsNot();
 
-    [GeneratedRegex(@"\b(?:Is\.(?:GreaterThan|LessThan|AtLeast|AtMost|InRange|InstanceOf|AssignableTo|SubsetOf|SupersetOf|Positive|Negative|AnyOf)|Does\.(?:Contain|StartWith|EndWith|Match|Exist)|Has\.(?:Some|Member|Count\.(?:GreaterThan|LessThan|AtLeast|AtMost))|Contains\.|Throws\.(?:InstanceOf|Exception\b))|\.Within\s*\(|\bAssert\.(?:Contains|StartsWith|EndsWith|Matches|InRange|IsAssignableFrom|IsInstanceOf\w*|Greater\w*|Less\w*|ThrowsAny\w*|Catch\w*)\s*[(<]|\w+Assert\.(?:Contains|StartsWith|EndsWith|IsMatch|IsSubsetOf|Matches)\s*\(|\.Should(?:\(\)\.(?:\w*Contain\w*|StartWith|EndWith|Match\w*|BeGreater\w*|BeLess\w*|BeInRange|BeAssignable\w*|BeCloseTo|BeApproximately|HaveCount(?:Greater|Less)\w*)|(?:\w*Contain\w*|StartWith|EndWith|Match\w*|BeGreater\w*|BeLess\w*|BeInRange|BeAssignable\w*))\s*[(<]|Times\.(?:AtLeast|AtMost|Between)|\.to(?:Contain\w*|Match\w*|BeGreater\w*|BeLess\w*|BeCloseTo|BeInstanceOf|HaveProperty|HaveBeenCalled)\s*\(|\.toThrow\w*\s*\(\s*\)|\b(?:objectContaining|arrayContaining|stringContaining|anything|any)\s*\(")]
+    [GeneratedRegex(@"\b(?:Is\.(?:GreaterThan|LessThan|AtLeast|AtMost|InRange|InstanceOf|AssignableTo|SubsetOf|SupersetOf|Positive|Negative|AnyOf)|Does\.(?:Contain|StartWith|EndWith|Match|Exist)|Has\.(?:Some|Member|Count\.(?:GreaterThan|LessThan|AtLeast|AtMost))|Contains\.|Throws\.(?:InstanceOf|Exception\b))|\.Within\s*\(|\bAssert\.(?:Contains|StartsWith|EndsWith|Matches|InRange|IsAssignableFrom|IsInstanceOf\w*|Greater\w*|Less\w*|ThrowsAny\w*|Catch\w*)\s*[(<]|\w+Assert\.(?:Contains|StartsWith|EndsWith|IsMatch|IsSubsetOf|Matches)\s*\(|\.Should(?:\(\)\.(?:\w*Contain\w*|StartWith|EndWith|Match\w*|BeGreater\w*|BeLess\w*|BeInRange|BeAssignable\w*|BeCloseTo|BeApproximately|HaveCount(?:Greater|Less)\w*)|(?:\w*Contain\w*|StartWith|EndWith|Match\w*|BeGreater\w*|BeLess\w*|BeInRange|BeAssignable\w*))\s*[(<]|Times\.(?:AtLeast|AtMost|Between)|\.to(?:Contain\w*|Match\w*|BeGreater\w*|BeLess\w*|BeCloseTo|BeInstanceOf|HaveProperty|HaveBeenCalled)\s*\(|\.toThrow\w*\s*\(\s*\)|\b(?:objectContaining|arrayContaining|stringContaining|anything|any)\s*\(|\bassert\.(?:isAbove|isBelow|isAtLeast|isAtMost|include\w*|match|typeOf|instanceOf|property|closeTo|approximately|oneOf)\s*\(")]
     private static partial Regex IsPart();
 
-    [GeneratedRegex(@"\bIs\.(?:True|False)\b|\bAssert\.(?:Is)?(?:True|False)\s*\(|^(?:await\s+)?Assert\.That\s*\((?!.*\b(?:Is|Does|Has|Throws|Contains)\.)|\bBe(?:True|False)\s*\(|\.toBe\s*\(\s*(?:true|false)\s*\)|\bassert\s*\(")]
+    [GeneratedRegex(@"\bIs\.(?:True|False)\b|\bAssert\.(?:Is)?(?:True|False)\s*\(|^(?:await\s+)?Assert\.That\s*\((?!.*\b(?:Is|Does|Has|Throws|Contains)\.)|\bBe(?:True|False)\s*\(|\.toBe\s*\(\s*(?:true|false)\s*\)|\bassert(?:\.is(?:True|False))?\s*\(")]
     private static partial Regex IsCondition();
 
     [GeneratedRegex(@"!=|(?<![=<>\w])[<>]=?(?![>\w])|\.(?:Contains|StartsWith|EndsWith|Any|includes|some|startsWith|endsWith)\s*\(")]
@@ -118,10 +121,10 @@ public sealed partial class TestAssertion
     [GeneratedRegex(@"\.Or\b|\.or\b|\|\|")]
     private static partial Regex Or();
 
-    [GeneratedRegex(@"(?:GreaterThan(?:OrEqualTo?)?|AtLeast|BeGreater\w*|Greater\w*)\s*\((?:[^()]*,)?\s*(?<number>-?[\d_.]+)")]
+    [GeneratedRegex(@"(?:GreaterThan(?:OrEqualTo?)?|AtLeast|isAbove|BeGreater\w*|Greater\w*)\s*\((?:[^()]*,)?\s*(?<number>-?[\d_.]+)")]
     private static partial Regex LowerBound();
 
-    [GeneratedRegex(@"(?:LessThan(?:OrEqualTo?)?|AtMost|Within|BeLess\w*)\s*\((?:[^()]*,)?\s*(?<number>-?[\d_.]+)")]
+    [GeneratedRegex(@"(?:LessThan(?:OrEqualTo?)?|AtMost|isBelow|Within|BeLess\w*)\s*\((?:[^()]*,)?\s*(?<number>-?[\d_.]+)")]
     private static partial Regex UpperBound();
 
     [GeneratedRegex(@"[""'](?<text>[^""']*)[""']\s*\)[^""']*$")]

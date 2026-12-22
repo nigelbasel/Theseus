@@ -13,6 +13,12 @@ public sealed record TestComparison(IReadOnlyList<TestWeakening> Weakenings, IRe
     /// <summary>Why nothing at all was compared, or null when the change was.</summary>
     public string? NotMadeBecause { get; }
 
+    /// <summary>The commits the tests were compared from: where the branch leaves the primary, then those of earlier passes.</summary>
+    public IReadOnlyList<string> From { get; init; } = [];
+
+    /// <summary>What is weakened when compared from an earlier pass's commit, by which that pass's findings still stand.</summary>
+    public IReadOnlyList<string> StillWeakened { get; init; } = [];
+
     /// <summary>The comparison as a pass has it: what a reviewer accepted before is not raised again, and when none could be made, what stood still stands.</summary>
     public ComparedTests In(int pass, CheckHistory before)
     {
@@ -21,7 +27,7 @@ public sealed record TestComparison(IReadOnlyList<TestWeakening> Weakenings, IRe
         List<CheckFinding> open = [.. before.Open.Where(finding => finding.Kind == FindingKind.TestWeakened)];
         HashSet<string> accepted = [.. before.Passes.SelectMany(each => each.Review.AcceptedTestNotes).Select(note => note.Weakening)];
         IEnumerable<string> found = NotMadeBecause is null
-            ? Weakenings.Select(weakening => weakening.Text)
+            ? Weakenings.Select(weakening => weakening.Text).Concat(open.Select(finding => finding.Text).Where(StillWeakened.Contains))
             : open.Select(finding => finding.Text);
         List<string> standing = [.. found.Where(text => !accepted.Contains(text)).Distinct()];
 
@@ -31,6 +37,7 @@ public sealed record TestComparison(IReadOnlyList<TestWeakening> Weakenings, IRe
             [.. open.Where(finding => !standing.Contains(finding.Text)).Select(finding => finding.Id)])
         {
             IsCarriedOver = NotMadeBecause is not null,
+            From = From,
         };
     }
 }

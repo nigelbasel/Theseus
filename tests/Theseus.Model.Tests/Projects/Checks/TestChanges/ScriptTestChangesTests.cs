@@ -12,6 +12,13 @@ public class ScriptTestChangesTests
     [TestCase("expect(total).toEqual({ sum: 5 });", "expect(total).toBeDefined();")]
     [TestCase("expect(total).toBe(5);", "expect(total).toBeTruthy();")]
     [TestCase("expect(send).toHaveBeenCalledWith(5);", "expect(send).toHaveBeenCalled();")]
+    [TestCase("assert.equal(total, 5);", "assert.isAbove(total, 0);")]
+    [TestCase("assert.equal(total, 5);", "assert.isOk(total);")]
+    [TestCase("assert.equal(total, 5);", "assert(total);")]
+    [TestCase("assert.strictEqual(total, 5);", "assert.isTrue(total > 0);")]
+    [TestCase("assert.equal(text, 'a, (b');", "assert.include(text, 'a');")]
+    [TestCase("assert.isAbove(total, 4);", "assert.isAbove(total, 0);")]
+    [TestCase("assert.equal(total, 5);", "assert(true);")]
     public void AnAssertionThatDemandsLess_WasLoosened(string before, string after)
     {
         TestWeakening found = Compare(Test(before), Test(after)).Weakenings.Single();
@@ -20,10 +27,18 @@ public class ScriptTestChangesTests
         Assert.That(found.Test, Is.EqualTo("basket > adds up"));
     }
 
-    [Test]
-    public void AnAssertionThatExpectsSomethingElse_IsListed_AndIsNoWeakening()
+    [TestCase("expect(total).toBe(5);", "expect(name).toBe('x');")]
+    [TestCase("assert.equal(total, 5);", "assert.equal(name, 'x');")]
+    public void AnAssertionReplacedByOneAboutSomethingElse_WasDeleted(string before, string after)
     {
-        TestComparison compared = Compare(Test("expect(total).toBe(5);"), Test("expect(total).toBe(6);"));
+        Assert.That(Compare(Test(before), Test(after)).Weakenings.Single().What, Does.StartWith("an assertion was deleted"));
+    }
+
+    [TestCase("expect(total).toBe(5);", "expect(total).toBe(6);")]
+    [TestCase("assert.equal(total, 5);", "assert.equal(total, 6);")]
+    public void AnAssertionThatExpectsSomethingElse_IsListed_AndIsNoWeakening(string before, string after)
+    {
+        TestComparison compared = Compare(Test(before), Test(after));
 
         Assert.That(compared.Weakenings, Is.Empty);
         Assert.That(compared.ChangedExpectations, Has.Count.EqualTo(1));

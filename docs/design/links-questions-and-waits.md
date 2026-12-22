@@ -385,7 +385,7 @@ classDiagram
     class PassageNoteBook {
         +Unsent(document, version)
         +SentOnEarlier(document, version)
-        +LastMade(document)
+        +HasUnsent(document) bool
         +Keep(document, version, notes)
         +Sent(document, version, notes)
         +Accepted(document)
@@ -409,7 +409,7 @@ classDiagram
         +ChecksPassed(cardKey)
         +Confirmed(link)
         +SentBackLine(cardKey) string
-        +SendBackUnread(linkId, typed)
+        +SendBackUnread(linkId, typed) Task
         +WithNotes(spec, typed) string
         +AskReason
     }

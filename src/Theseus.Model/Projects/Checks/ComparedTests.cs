@@ -11,6 +11,9 @@ public sealed record ComparedTests(IReadOnlyList<CheckFinding> Weakened, IReadOn
     /// <summary>Whether the comparison could not be made, so what is weakened is what an earlier pass found.</summary>
     public bool IsCarriedOver { get; init; }
 
+    /// <summary>The commits they were compared from.</summary>
+    public IReadOnlyList<string> From { get; init; } = [];
+
     /// <summary>The reviewer's half with what Theseus found in it: every weakening but those whose note the reviewer accepted, or saw put back once the work had landed.</summary>
     /// <param name="review">The reviewer's half.</param>
     /// <param name="before">The passes before this one.</param>
@@ -29,6 +32,7 @@ public sealed record ComparedTests(IReadOnlyList<CheckFinding> Weakened, IReadOn
             Findings = [.. review.Findings, .. Weakened.Where(finding => !settledNow.Contains(finding.Text))],
             Fixed = [.. review.Fixed.Except(StillStanding(settledNow, before)).Concat(Restored).Concat(settled).Distinct()],
             FixedSince = [.. review.FixedSince.Select(each => putBack.FirstOrDefault(finding => IsOf(each, finding)) is { } finding ? each with { What = finding.Text } : each)],
+            ComparedFrom = From,
             Comments = string.Join(Environment.NewLine, Lines(review).Append(review.Comments)),
         };
     }
