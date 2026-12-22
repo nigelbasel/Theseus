@@ -25,7 +25,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             provider.GetRequiredService<Theseus.Model.Mcp.McpHandler>(),
             Theseus.Model.Sessions.TheseusMcp.DefaultPort,
             new Theseus.Model.Mcp.LocalRequestGate(),
-            new LockHttpApi(provider.GetRequiredService<LockBook>(), () => DateTimeOffset.UtcNow),
+            new LockHttpApi(provider.GetRequiredService<LockBook>(), () => DateTimeOffset.UtcNow, provider.GetRequiredService<TestRunRecorder>()),
             provider.GetRequiredService<Theseus.Model.Mcp.CallTimes>()));
     }
 
@@ -142,6 +142,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             () => DateTimeOffset.UtcNow)
         {
             HasLanded = step => checks.FinishedOf(step) is { HasLanded: true },
+            RunsOf = provider.GetRequiredService<TestRunBook>().Of,
         };
         checkTools.PassFinished += key =>
         {

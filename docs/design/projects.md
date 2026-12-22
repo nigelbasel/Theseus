@@ -912,6 +912,23 @@ classDiagram
         record_tests
         +Call(name, session, arguments)
     }
+    class TestsClaim {
+        +Disagreement string?
+        +Kept TestsHalf
+    }
+    class RecordedRuns {
+        +On(commit) RecordedSuite
+        +ScenariosOn(commit, primary) list
+    }
+    class RecordedSuite {
+        +Tests RecordedTests?
+        +BrokenOff TestRun?
+        +AlwaysPassed(test) bool?
+    }
+    CheckTools ..> TestsClaim
+    TestsClaim --> RecordedRuns
+    RecordedRuns ..> RecordedSuite
+    RecordedRuns ..> RecordedScenario
     StepChecks ..> StepCheckStart
     StepChecks ..> StepCheckEnd
     StepChecks ..> FinishedSteps
@@ -939,6 +956,14 @@ move it to the workstream folder that holds them. A pass has two halves, recorde
 `StepCheckEnd` then tells the builder to finish if the pass is clean, to fix the findings and go round again if not, or,
 after five passes that never converge, pauses the builder and asks the user. The use cases reach the board only through
 `ICheckCards`, implemented over the shell by `BoardCheckCards`.
+
+A Tests card's result is held against what Theseus recorded it running ([Locks](locks-guards-and-tool-server.md#recorded-runs)).
+`CheckTools` makes a `TestsClaim` of the result and the card's `RecordedRuns` since the pass before, and refuses it with its
+`Disagreement`. `RecordedSuite` counts the latest run of each command on the tested commit with no file changed, and counts a
+test that two commands ran once; a run that broke off stands until a later run covers its tests. What is kept is the half with
+its `RecordedTests` beside it, null when nothing was recorded, and `CheckHistory.RecordedBesideReported` puts the two side by
+side for the report window once the review has passed. A hidden scenario is a `RecordedScenario`, from the exit codes of its
+commands; the verdict may be worse than the record and never better.
 
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
 there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one

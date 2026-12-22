@@ -118,6 +118,7 @@ flowchart LR
         Book["LockBook"]
     end
     Files[("locks.json<br/>locks-history.jsonl<br/>resources.json")]
+    Runs[("test-runs.jsonl")]
     StatusFile[("status.json")]
     Tools -->|"POST /mcp/session id"| Listener
     Script -->|"POST /locks/verb"| Listener
@@ -126,6 +127,8 @@ flowchart LR
     Listener --> LockApi
     Handler --> Book
     LockApi --> Book
+    LockApi --> Recorder["TestRunRecorder"]
+    Recorder --> Runs
     Strip --> Book
     Sweep --> Book
     Book --> Files
@@ -178,6 +181,8 @@ classDiagram
         +int Overtaken
         +bool HeldAlone
         +bool HeldUntilReleased
+        +bool NoLock
+        +Scenario
         +IsHolder bool
         +Claims
         +GrantClaims
@@ -195,6 +200,8 @@ classDiagram
         +Scope
         +Card, Command, Commit
         +bool Again
+        +bool NoLock
+        +Scenario
         +Root
         +Since
     }
@@ -265,6 +272,62 @@ goes through it. A ticket is a record, so a change replaces it. Its token is the
 given it, and `PublicView` leaves it out of every listing, so only the requester can attach, finish or release. A
 ticket is a holder once `GrantedUtc` is set. `RequesterKey` is who asked and for what, so asking again finds the same
 ticket and keeps its place.
+
+### Recorded runs
+
+```mermaid
+classDiagram
+    class TestRunRecorder {
+        +MayRunScenarios(card) bool
+        +Started(ticket, RunStart)
+        +Ended(ticket, exitCode, resultFiles) TestRun?
+    }
+    class TestRunBook {
+        +Record(TestRun) bool
+        +Find(id) TestRun?
+        +Of(card) list of TestRun
+        +Load()
+    }
+    class TestRun {
+        <<record>>
+        +Id, Card, Label
+        +Commit, HasUncommittedChanges
+        +Command, CommandKey, Scenario
+        +StartedUtc, EndedUtc, ExitCode
+        +ResultFiles
+        +bool Passed
+        +bool BrokeOff
+    }
+    class SuiteResult {
+        <<record>>
+        +Assembly
+        +Executed, Skipped, Failed
+        +FailedTests, Tests
+    }
+    class TestResultFile {
+        +Suites
+    }
+    class ITestResultFiles {
+        <<interface>>
+        Read(path) string?
+    }
+    LockHttpApi --> TestRunRecorder
+    TestRunRecorder --> TestRunBook
+    TestRunRecorder --> ITestResultFiles
+    TestRunRecorder ..> TestResultFile : reads trx or JUnit
+    TestRunBook "1" *-- "*" TestRun : test-runs.jsonl
+    TestRun "1" *-- "*" SuiteResult
+    ITestResultFiles <|.. TestResultFiles
+```
+
+`LockHttpApi` has every run recorded, with a lock or without. A run is written when it starts and again when it ends, and
+the last line of an id stands, so a run that never ends stays as not finished. A run's id comes from its ticket's token,
+never the token itself. For a hidden scenario `LockRequest.Shown` leaves the command and label out before the book sees
+them, and only the counts are taken from its result file. Which tests ran is kept, as short keys, only for checking cards,
+whose reports are held against it ([Projects](projects.md)).
+
+A ticket with `NoLock` claims nothing, so it is granted at once. `LockBook` refuses it when the command's least scope
+holds anything besides memory.
 
 ### Resources, scopes and the granting rules
 
@@ -692,6 +755,7 @@ sequenceDiagram
     participant A as LockHttpApi
     participant B as LockBook
     participant L as ILockLiveness
+    participant R as TestRunRecorder
     Sh->>Sc: run "who" "label" -- dotnet test ...
     Sc->>H: POST /locks/request (lock, who, purpose, cwd, card, commit, command)
     H->>A: Handle("POST", "request", body)
@@ -705,24 +769,28 @@ sequenceDiagram
         A->>B: Check(token)
         B-->>Sc: waiting, or granted with reservedUntil
     end
-    Sc->>H: POST /locks/attach (token, pid)
+    Sc->>H: POST /locks/attach (token, pid, command, commit, dirty)
     A->>B: Attach(token, pid)
     B->>L: StartOf(pid)
     L-->>B: start time
+    A->>R: Started(ticket, RunStart)
     B-->>Sc: granted, scope
-    Sc->>Sh: runs the command
-    Sh-->>Sc: exit code
-    Sc->>H: POST /locks/finish (token, exit)
+    Sc->>Sh: runs the command, with a trx logger on a dotnet test
+    Sh-->>Sc: exit code, result files
+    Sc->>H: POST /locks/finish (token, exit, results)
+    A->>R: Ended(ticket, exit, files)
+    R-->>A: TestRun, counts read from the files
     A->>B: Finish(token, exit)
     B->>B: record RunResult, End, Promote the next
-    B-->>Sc: ended
+    A-->>Sc: ended, recorded figures
     Note over Sc,B: On Ctrl-C or TERM the script's trap calls release instead of finish
 ```
 
 This is the main path. The script is the only way a command takes a process hold. The book never waits: every call
 returns the ticket's standing at once, and the script does the waiting. Each `check` also counts as the requester being
 there. `finish` records the exit code against the card, commit and command, which `status` shows and which refuses the
-same run being started twice (S6).
+same run being started twice (S6). With `--no-lock` the calls are the same and the ticket claims nothing. The script tries
+`finish` for two minutes, so a run that ends while Theseus restarts is still recorded.
 
 ### S2. The lock is busy and the script has no wait budget
 
@@ -893,6 +961,8 @@ sequenceDiagram
     A->>B: Request(LockRequest)
     alt unknown lock name, no who or purpose, no scope
         B-->>A: Refused, with the reason
+    else no lock asked for, and the command needs something shared
+        B-->>A: Refused, to be run with its lock
     else same card family, commit and command already queued or running
         B-->>A: Refused, with how that run stands
     else the new ticket would close a wait cycle

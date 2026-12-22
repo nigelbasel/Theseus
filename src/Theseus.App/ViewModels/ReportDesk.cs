@@ -294,19 +294,39 @@ public sealed class ReportDesk
                                      && _gate.IsFinished(link, objective, _shell.Links())
             ? objective
             : null;
+        IReadOnlyList<string> steps = finished is null
+            ? [link.From]
+            : [.. finished.Workstreams.Select(row => row.Workstream).Distinct(StringComparer.OrdinalIgnoreCase)];
         IReadOnlyList<string> checks = finished is null
-            ? _shell.ChecksUnsettled(link.From) is { } unsettled ? [unsettled] : []
-            : [.. finished.Workstreams.Select(row => row.Workstream).Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(step => _shell.ChecksSummaryOf(step) is { } summary ? $"{_shell.TitleOf(step)}: {summary}. {_shell.ChecksUnsettled(step)}".TrimEnd() : null)
+            ? [.. new[] { _shell.ChecksUnsettled(link.From), _shell.ChecksRecorded(link.From) }.OfType<string>()]
+            : [.. steps
+                .Select(step => _shell.ChecksSummaryOf(step) is { } summary
+                    ? $"{_shell.TitleOf(step)}: {summary}. {_shell.ChecksUnsettled(step)}".TrimEnd() + $" {_shell.ChecksRecorded(step)}".TrimEnd()
+                    : null)
                 .OfType<string>()];
 
-        return new ReportToRead(link.Id, title, report.Document, gate, checks)
+        return new ReportToRead(link.Id, title, report.Document, gate, [.. checks, .. steps.SelectMany(ScenariosRecorded)])
         {
             TicksCriteria = finished is not null,
             CriteriaWarning = gate is null && link.Kind == LinkKind.ReportsBack && _shell.MemberOf(link.From) is { } member && _shell.ReadingOf(member.Project) is { File: { } plan }
                 ? text => WarningOf(report, plan, text)
                 : null,
         };
+    }
+
+    private IReadOnlyList<string> ScenariosRecorded(string card)
+    {
+        if (_shell.RoleOf(card) != WorkstreamRole.Verifier)
+        {
+            return [];
+        }
+
+        IReadOnlyList<RecordedScenario> recorded = new RecordedRuns(_shell.RunsOf(card)).Scenarios;
+
+        return recorded.Count == 0
+            ? ["Theseus recorded no run of a hidden scenario, so every verdict in this report is the session's word."]
+            : [.. recorded.Select(scenario => $"Theseus recorded the hidden scenario {scenario.Name}: {scenario.Words}."),
+                "A scenario in this report that is not named here is the session's word."];
     }
 
     private static string? WarningOf(LinkReport report, ProjectFile plan, string text)

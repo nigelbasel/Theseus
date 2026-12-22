@@ -24,7 +24,8 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
         $"You test the change made by {Step}, pass {Pass}. You did not write it, and you change nothing in its repos.",
         string.Empty,
         .. FolderLines(),
-        "Build it and run the full test suite as the repo's AGENTS.md says, from this folder. Count the tests run and failed.",
+        "Build it and run the full test suite as the repo's AGENTS.md says, from this folder.",
+        .. RecordedLines(),
         .. BaseLines(),
         .. ScenarioLines(),
         string.Empty,
@@ -41,6 +42,15 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
             + "worktree: its builder builds there, and your builds would lock its files.",
             "The copy holds only what git holds, so restore its packages first. If the build needs a file git does not hold, copy that file here.",
         ];
+
+    private static IEnumerable<string> RecordedLines() =>
+    [
+        $"Start every test run through {RunRecording.Script}, which has Theseus record it:",
+        $"- {RunRecording.Run} for a suite that needs no lock, and the same without --no-lock for one that does.",
+        "- Commit nothing and change nothing before the full suite: a run with files changed or added is not counted. Take a scratch test out again first.",
+        "- For a runner other than dotnet test, name the trx or JUnit XML file it writes with --results <file> before the --.",
+        "- It prints what Theseus recorded. Give those counts to record_tests: tests that ran, without those skipped. Counts that differ are refused.",
+    ];
 
     private IEnumerable<string> BaseLines() => CopyOf.Length == 0
         ? ["Check no other commit out in this folder, which is not yours alone. For failing tests, say in base_not_run, and for failing tests and "
@@ -75,6 +85,7 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
         [
             $"Then run the hidden scenarios in the holdout {VerifierBrief.ChecksMarker} {StepName}; the step's spec is in {RecordsFolder}.",
             "Read the scenarios with the file tools; run builds and tests from this folder, never from inside the holdout.",
+            .. new RunRecording().ScenarioLines,
             "If no scenario names the step, say so in place of the verdicts.",
             $"Write the details, steps and observations to {ResultsFile}.",
         ];

@@ -1506,6 +1506,8 @@
                                             <StackPanel Margin="0,8,0,0">
                                                 <TextBox Style="{StaticResource ReadText}" Text="{Binding Heading, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
                                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                <TextBox Style="{StaticResource ReadText}" Text="{Binding Recorded, Mode=OneWay}" FontSize="14" TextWrapping="Wrap" Margin="8,4,0,0"
+                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                                 <ItemsControl ItemsSource="{Binding Findings}" Focusable="False" Margin="8,4,0,0" AutomationProperties.Name="Findings"
                                                               ItemContainerStyle="{StaticResource ItemNamedBySelf}">
                                                     <ItemsControl.ItemTemplate>

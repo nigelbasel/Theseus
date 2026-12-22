@@ -29,6 +29,7 @@ public static class VerifierBrief
                 : $"The scenarios to run are those in the holdout {ChecksMarker} {checkedName}; the checked change's spec is in {recordsFolder}.",
             "Read the scenarios with the file tools; run builds and tests from the checked card's folder, never from inside the holdout.",
             "Run each named scenario.",
+            .. new RunRecording().ScenarioLines,
             "Ask the owner in this tab for any step only a person can do, quoting the scenario's step.",
             $"Write the details, steps and observations to {reportPath}.",
             "Report back with a summary that gives only, for each scenario, its name, pass or fail, and one line of reason.",

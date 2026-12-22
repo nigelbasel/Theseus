@@ -34,6 +34,8 @@ namespace Theseus.Model.Locks;
 /// <param name="Told">Queued by a session that is told when it is granted, so no process waits for it.</param>
 /// <param name="ExpectedBytes">For a run granted by memory, the memory it was expected to take.</param>
 /// <param name="LowestFreeBytes">The least free memory seen while it held.</param>
+/// <param name="NoLock">Holds nothing: it is here only so its run is recorded and a repeat of it is seen.</param>
+/// <param name="Scenario">The hidden scenario it runs, or null.</param>
 public sealed record LockTicket(
     string Token,
     string Lock,
@@ -62,7 +64,9 @@ public sealed record LockTicket(
     bool Told = false,
     long? ExpectedBytes = null,
     long? FreeAtGrantBytes = null,
-    long? LowestFreeBytes = null)
+    long? LowestFreeBytes = null,
+    bool NoLock = false,
+    string? Scenario = null)
 {
     private const string AloneKind = "held-alone:";
 

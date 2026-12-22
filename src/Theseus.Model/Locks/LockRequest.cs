@@ -17,6 +17,8 @@ namespace Theseus.Model.Locks;
 /// <param name="Root">The repository's top folder, which a build's tree is named by; the working directory when absent.</param>
 /// <param name="Since">For a later step of a sequence, when the sequence first asked, so the step keeps its place.</param>
 /// <param name="Told">Queued without a waiting process: <paramref name="Owner"/>'s session is told when it is granted.</param>
+/// <param name="NoLock">Runs without taking a lock, only to be recorded; refused for a command that needs something shared.</param>
+/// <param name="Scenario">The hidden scenario the command runs, so nothing but its name is kept or shown.</param>
 public sealed record LockRequest(
     string Lock,
     string Who,
@@ -33,4 +35,12 @@ public sealed record LockRequest(
     bool Again = false,
     string? Root = null,
     DateTimeOffset? Since = null,
-    bool Told = false);
+    bool Told = false,
+    bool NoLock = false,
+    string? Scenario = null)
+{
+    /// <summary>The request as it may be kept and listed: a hidden scenario's says only which scenario it is.</summary>
+    public LockRequest Shown => string.IsNullOrWhiteSpace(Scenario)
+        ? this
+        : this with { Purpose = $"hidden scenario {Scenario.Trim()}", Command = $"hidden scenario {Scenario.Trim()}", Reason = null };
+}

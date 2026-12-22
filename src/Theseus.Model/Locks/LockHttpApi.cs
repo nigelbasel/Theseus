@@ -18,10 +18,15 @@ public sealed class LockHttpApi
 {
     private readonly LockBook _book;
     private readonly Func<DateTimeOffset> _clock;
+    private readonly TestRunRecorder? _runs;
 
     /// <summary>Creates the API over a lock book.</summary>
-    public LockHttpApi(LockBook book, Func<DateTimeOffset> clock)
+    /// <param name="book">The locks.</param>
+    /// <param name="clock">The time now.</param>
+    /// <param name="runs">Records what runs through the script; without it nothing is recorded.</param>
+    public LockHttpApi(LockBook book, Func<DateTimeOffset> clock, TestRunRecorder? runs = null)
     {
+        _runs = runs;
         _book = book;
         _clock = clock;
     }
@@ -52,20 +57,62 @@ public sealed class LockHttpApi
 
         return verb switch
         {
-            "request" => Answer(_book.Request(Asked(request))),
-            "queue" => Answer(_book.Request(Asked(request) with { Mode = HoldMode.Process, Told = true })),
+            "request" => Requested(Asked(request)),
+            "queue" => Requested(Asked(request) with { Mode = HoldMode.Process, Told = true }),
             "leave" => Answer(_book.Leave(Asked(request) with { Mode = HoldMode.Process })),
             "finish" => request["exit"] is JsonValue exit && exit.TryGetValue<int>(out int exitCode)
-                ? WithToken(request, token => _book.Finish(token, exitCode))
+                ? Finish(request, exitCode)
                 : Json(400, Problem("finish needs the command's exit code as exit.")),
             "check" => WithToken(request, _book.Check),
             "release" => WithToken(request, _book.Release),
             "attach" => request["pid"] is JsonValue pid && pid.TryGetValue<int>(out int processId)
-                ? WithToken(request, token => _book.Attach(token, processId))
+                ? WithToken(request, token => Attach(token, processId, request))
                 : Json(400, Problem("attach needs the Windows process id as pid.")),
             _ => Json(404, Problem($"Unknown lock call '{verb}'. Use request, queue, check, attach, finish, release or leave.")),
         };
     }
+
+    private McpResponse Requested(LockRequest request) =>
+        request.Scenario is not null && _runs?.MayRunScenarios(request.Card) != true
+            ? Answer(new LockAnswer(LockStatus.Refused, "Only a Tests or verifier card runs hidden scenarios."))
+            : Answer(_book.Request(request));
+
+    private LockAnswer Attach(string token, int processId, JsonObject request)
+    {
+        if (TicketOf(token) is { } waiting && !string.Equals(waiting.Scenario, Text(request, "scenario"), StringComparison.Ordinal))
+        {
+            return new LockAnswer(LockStatus.Refused, "Give --scenario the same name here as when the run was asked for, or leave it out of both.", token);
+        }
+
+        LockAnswer answer = _book.Attach(token, processId);
+
+        if (answer.Status == LockStatus.Granted && TicketOf(token) is { } ticket)
+        {
+            _runs?.Started(ticket, new RunStart(Text(request, "command"), Text(request, "commit"), Flag(request, "dirty")));
+        }
+
+        return answer;
+    }
+
+    private McpResponse Finish(JsonObject request, int exitCode)
+    {
+        if (Text(request, "token") is not { } token)
+        {
+            return WithToken(request, _book.Check);
+        }
+
+        LockTicket? ticket = TicketOf(token);
+        LockAnswer answer = _book.Finish(token, exitCode);
+        string[] files = (Text(request, "results") ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        TestRun? run = ticket is { IsHolder: true } ? _runs?.Ended(ticket, exitCode, files) : null;
+
+        return Answer(answer, run?.Figures);
+    }
+
+    private LockTicket? TicketOf(string token) => _book.Snapshot().FirstOrDefault(ticket => string.Equals(ticket.Token, token, StringComparison.Ordinal));
+
+    private static bool Flag(JsonObject request, string name) =>
+        request[name] is JsonValue value && (value.TryGetValue(out bool flag) ? flag : string.Equals(Text(request, name), "true", StringComparison.OrdinalIgnoreCase));
 
     private static LockRequest Asked(JsonObject request) => new(
         Text(request, "lock") ?? string.Empty,
@@ -80,16 +127,18 @@ public sealed class LockHttpApi
         Card: Text(request, "card"),
         Command: Text(request, "command"),
         Commit: Text(request, "commit"),
-        Again: request["again"] is JsonValue again && (again.TryGetValue<bool>(out bool flag) ? flag : string.Equals(Text(request, "again"), "true", StringComparison.OrdinalIgnoreCase)),
+        Again: Flag(request, "again"),
         Root: Text(request, "root"),
-        Since: DateTimeOffset.TryParse(Text(request, "since"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset since) ? since : null);
+        Since: DateTimeOffset.TryParse(Text(request, "since"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset since) ? since : null,
+        NoLock: Flag(request, "noLock"),
+        Scenario: Text(request, "scenario"));
 
     private McpResponse WithToken(JsonObject request, Func<string, LockAnswer> call) =>
         Text(request, "token") is { } token
             ? Answer(call(token))
             : Json(400, Problem("This call needs the token the request returned."));
 
-    private McpResponse Answer(LockAnswer answer)
+    private McpResponse Answer(LockAnswer answer, string? recorded = null)
     {
         JsonObject json = new JsonObject
         {
@@ -101,6 +150,7 @@ public sealed class LockHttpApi
             ["reservedUntil"] = answer.ReservedUntilUtc?.ToString("o", CultureInfo.InvariantCulture),
             ["holder"] = answer.Holder is { } holder ? Public(holder) : null,
             ["scope"] = answer.Scope is { } scope ? Names(scope) : null,
+            ["recorded"] = recorded,
         };
 
         return Json(answer.Status == LockStatus.Refused ? 400 : 200, json);

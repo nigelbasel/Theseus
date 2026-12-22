@@ -1491,6 +1491,30 @@ scenarios.
 The passes are kept in `checks.jsonl` in the step's records folder, and the **Checks** section of its Properties lists
 every one. [Verifying with holdouts](holdouts.md) has the details.
 
+### What Theseus records, and what is a session's word
+
+A session can misread its own test output, or report a run it never made. So Theseus records each command run through the
+lock script itself, and holds the checks against its records.
+
+| Result | Where it comes from |
+|---|---|
+| A command's card, commit, exit code, and whether files differed from the commit | **Recorded by Theseus**, when it runs through the lock script, with a lock or with `--no-lock` |
+| Tests run and failed | **Recorded by Theseus** from the runner's trx or JUnit file. With no result file they are the session's word |
+| The Tests card's `record_tests` | Refused when it disagrees with the runs recorded on that commit in that pass. With none recorded it is **the session's word**, and says so |
+| A failing test's result on the base commit or the primary | Refused when a recorded run there says otherwise; otherwise the session's word |
+| A hidden scenario | **Recorded by Theseus** from the exit code of its command, run with `--scenario`. A scenario no command decides, and one judged failed though its command passed, is the session's word |
+| A builder's own test counts, in `evidence.md` or its report | The session's word. Its runs are recorded, and nothing compares them |
+| Review findings, and which of them are fixed | The reviewer's word |
+| A ticked criterion, a report's summary, "done" | The session's word, until you accept the report |
+
+Once a step's review has passed, its report shows the recorded figures beside the Tests card's: "Theseus recorded 4,612
+run, 0 failed on 1a2b3c4. The Tests card reported 4,612 run, 0 failed." When a command failed first and passed when run
+again on the same commit, the line names the tests that failed.
+
+Only runs on the commit as it is count: a run with files changed proves nothing about the commit. This is a check on
+mistakes, not a wall. A session could still run the wrong tests, or a command that proves little, so the command is
+kept with each run.
+
 ## Verifiers and scenario writers
 
 **Independent check…** on a card's menu makes a **verifier card** for that card on demand, mostly for cards in no

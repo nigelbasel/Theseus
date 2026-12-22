@@ -102,7 +102,7 @@ public sealed class LockBook
 
         _tickets = store.Load()
             .Select(ticket => WithScope(ticket, _table))
-            .Where(ticket => ticket.Claims.Count > 0)
+            .Where(ticket => ticket.Claims.Count > 0 || ticket.NoLock)
             .Select(ticket => Resumed(ticket, now))
             .ToList();
 
@@ -116,6 +116,9 @@ public sealed class LockBook
 
     /// <summary>Who holds every lock while the lock state cannot be read.</summary>
     public const string Unknown = "unknown";
+
+    /// <summary>What a ticket that takes no lock is listed as.</summary>
+    public const string NoLockLabel = "none";
 
     /// <summary>
     /// One hold per named resource, each clashing with every other request, so nothing is granted until the owner has
@@ -276,9 +279,11 @@ public sealed class LockBook
     /// Joins a queue, or, when the same requester asks again, finds its existing ticket so it keeps its
     /// place. Returns at once with the ticket's standing; it never waits.
     /// </summary>
-    public LockAnswer Request(LockRequest request)
+    public LockAnswer Request(LockRequest asked)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(asked);
+
+        LockRequest request = asked.Shown;
 
         string? name = LockNames.Find(request.Lock);
 
@@ -305,14 +310,14 @@ public sealed class LockBook
 
         return Change(now =>
         {
-            IReadOnlyList<ResourceClaim> scope = ScopeOf(name, request.Scope, request.Command, Trimmed(request.Root) ?? Trimmed(request.WorkingDirectory), Trimmed(request.WorkingDirectory));
+            (IReadOnlyList<ResourceClaim> scope, string? refusal) = Wanted(asked, name);
 
-            if (scope.Count == 0)
+            if (refusal is not null)
             {
-                return (new LockAnswer(LockStatus.Refused, "A lock request needs a lock, a scope or a command."), false);
+                return (new LockAnswer(LockStatus.Refused, refusal), false);
             }
 
-            string label = name ?? string.Join(" + ", scope);
+            string label = asked.NoLock ? NoLockLabel : name ?? string.Join(" + ", scope);
             string key = KeyFor(label, request);
             int index = _tickets.FindIndex(ticket => string.Equals(ticket.RequesterKey, key, StringComparison.Ordinal));
             bool changed = false;
@@ -346,15 +351,16 @@ public sealed class LockBook
             else
             {
                 token = Guid.NewGuid().ToString("N");
-                DateTimeOffset asked = SequencePlace(request, now);
+                DateTimeOffset placed = SequencePlace(request, now);
                 LockTicket ticket = new LockTicket(
                     token, label, request.Who.Trim(), request.Purpose.Trim(), request.Mode, key, now, now,
                     Trimmed(request.WorkingDirectory), Trimmed(request.SessionId), Trimmed(request.Reason),
                     Scope: scope, Owner: OwnerOf(request),
                     Card: Trimmed(request.Card), Command: Trimmed(request.Command), Commit: Trimmed(request.Commit),
-                    HeldAlone: scope.Any(claim => !_table.IsKnown(claim.Resource)), Told: request.Told && request.Mode == HoldMode.Process);
+                    HeldAlone: scope.Any(claim => !_table.IsKnown(claim.Resource)), Told: request.Told && request.Mode == HoldMode.Process,
+                    NoLock: request.NoLock, Scenario: Trimmed(request.Scenario));
 
-                int place = _tickets.FindIndex(other => !other.IsHolder && other.RequestedUtc > asked);
+                int place = _tickets.FindIndex(other => !other.IsHolder && other.RequestedUtc > placed);
                 _tickets.Insert(place < 0 ? _tickets.Count : place, ticket);
 
                 if (Deadlock(ticket, now) is { } stopped)
@@ -1034,6 +1040,32 @@ public sealed class LockBook
 
     private bool Clash(LockTicket one, LockTicket other) =>
         !_table.Fits(one.GrantClaims, [other.GrantClaims]);
+
+    /// <summary>What a request would hold, or why it is refused.</summary>
+    private (IReadOnlyList<ResourceClaim> Scope, string? Refusal) Wanted(LockRequest request, string? name)
+    {
+        string? folder = Trimmed(request.WorkingDirectory);
+        string? root = Trimmed(request.Root) ?? folder;
+
+        if (!request.NoLock)
+        {
+            IReadOnlyList<ResourceClaim> scope = ScopeOf(name, request.Scope, request.Command, root, folder);
+
+            return (scope, scope.Count == 0 ? "A lock request needs a lock, a scope or a command." : null);
+        }
+
+        if (Trimmed(request.Command) is not { } command)
+        {
+            return ([], "A run without a lock needs its command.");
+        }
+
+        IReadOnlyList<ResourceClaim> least = ResourceClaim.Normalise(
+            [.. PredefinedScopes.Find(name, _table) ?? [], .. request.Scope ?? [], .. CommandClasses.Shipped.LeastScope(command, root, folder)]);
+
+        return least.All(claim => claim.Resource == ResourceTable.Memory)
+            ? (least, null)
+            : ([], $"This command needs {string.Join(" + ", least)}, which other sessions share, so it cannot run without the lock. Run it again without --no-lock.");
+    }
 
     /// <summary>
     /// What a request is held for: its predefined scope, what it declared, and the least its command needs; a command

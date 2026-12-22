@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace Theseus.Model.Projects;
@@ -33,6 +34,37 @@ public sealed record TestsHalf(
 
     /// <summary>What was found that is fixed there.</summary>
     public IReadOnlyList<FixedSince> FixedSince { get; init; } = [];
+
+    /// <summary>What Theseus recorded of it, or null when it recorded no run, so the result is the session's word.</summary>
+    public RecordedTests? Recorded { get; init; }
+
+    /// <summary>How many failed, those not counted against the step among them.</summary>
+    [JsonIgnore]
+    public int AllFailed => Failed + FailingOnBase.Count + FixedSince.Count;
+
+    /// <summary>The recorded figures beside the reported ones, or that there are none.</summary>
+    [JsonIgnore]
+    public string RecordedBesideReported
+    {
+        get
+        {
+            string notCounted = AllFailed == Failed ? string.Empty : $", {Number(AllFailed - Failed)} of them not counted against the step";
+            string reported = $"The Tests card reported {Number(Run)} run, {Number(AllFailed)} failed{notCounted}";
+            string commit = Commit.Length > 7 ? Commit[..7] : Commit;
+
+            return Recorded switch
+            {
+                null => $"{reported}: the session's word. Theseus recorded no run of it.",
+                { HasCounts: false } uncounted => $"{reported}: the session's word. Theseus recorded {uncounted.Figures}.{Earlier(uncounted)}",
+                { } recorded => $"Theseus recorded {recorded.Figures} on {commit}. {reported}.{Earlier(recorded)}",
+            };
+        }
+    }
+
+    private static string Earlier(RecordedTests recorded) =>
+        recorded.EarlierFailures.Count == 0 ? string.Empty : $" On the same commit {string.Join("; ", recorded.EarlierFailures)}.";
+
+    private static string Number(int count) => count.ToString("N0", CultureInfo.InvariantCulture);
 
     /// <summary>Whether every scenario passed, and every test but those that fail on the base commit too.</summary>
     public bool Passed => Failed == 0 && Scenarios.All(scenario => scenario.Passed);

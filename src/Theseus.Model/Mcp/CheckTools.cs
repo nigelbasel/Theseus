@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Theseus.Model.Domain;
+using Theseus.Model.Locks;
 using Theseus.Model.Projects;
 
 namespace Theseus.Model.Mcp;
@@ -38,6 +39,9 @@ public sealed class CheckTools
 
     /// <summary>Whether a step's work is in the primary, so what is found in it must still hold there. Runs git. Unset, no step's is.</summary>
     public Func<CheckStepFacts, bool>? HasLanded { get; init; }
+
+    /// <summary>What Theseus recorded a card running, by its key, which its result is held against. Unset, nothing was.</summary>
+    public Func<string, IReadOnlyList<TestRun>>? RunsOf { get; init; }
 
     /// <summary>The tools' names.</summary>
     public IReadOnlyList<string> Names { get; } = [RecordReview, RecordTests];
@@ -83,9 +87,25 @@ public sealed class CheckTools
         }
 
         int pass = records.Read().Current?.Pass ?? records.Read().NextPass;
-        CheckPass? finished = name == RecordReview
-            ? records.Review(Review(card.Key, commit, pass, arguments) with { IsRechecked = IsRechecked(step, arguments) })
-            : records.Tests(Tests(card.Key, commit, arguments) with { IsRechecked = IsRechecked(step, arguments) });
+        CheckPass? finished;
+
+        if (name == RecordReview)
+        {
+            finished = records.Review(Review(card.Key, commit, pass, arguments) with { IsRechecked = IsRechecked(step, arguments) });
+        }
+        else
+        {
+            DateTimeOffset? passBefore = records.Read().Passes.LastOrDefault()?.Tests.AtUtc;
+            TestsClaim claim = new(Tests(card.Key, commit, arguments) with { IsRechecked = IsRechecked(step, arguments) },
+                new RecordedRuns(RunsOf?.Invoke(card.Key) ?? [], passBefore));
+
+            if (claim.Disagreement is { } disagreement)
+            {
+                return ProjectToolOutcome.Refused(disagreement);
+            }
+
+            finished = records.Tests(claim.Kept);
+        }
 
         if (finished is null)
         {

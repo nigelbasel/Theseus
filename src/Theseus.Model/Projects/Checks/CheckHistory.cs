@@ -77,6 +77,15 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
         : string.IsNullOrWhiteSpace(tests.Failures) ? $"{Count(tests.Failed, "test")} still fail"
         : $"{Count(tests.Failed, "test")} still fail: {FirstLine(tests.Failures)}";
 
+    /// <summary>
+    /// Once its review has passed, each result of its last pass as Theseus recorded it beside what the Tests card reported;
+    /// null before.
+    /// </summary>
+    public string? RecordedBesideReported => !IsConverged
+        ? null
+        : string.Join(" ", Passes[^1].Tests.Scenarios.Select(scenario => $"Hidden scenario {scenario.Name}: passed, {scenario.Source}.")
+            .Prepend(Passes[^1].Tests.RecordedBesideReported));
+
     /// <summary>The line the step's card shows, such as "Review: 3 passes, 7 findings, all fixed · Tests: 4,612 run, 0 failed".</summary>
     public string Summary
     {

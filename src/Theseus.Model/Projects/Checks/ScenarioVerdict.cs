@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Theseus.Model.Projects;
 
 /// <summary>
@@ -7,4 +9,17 @@ namespace Theseus.Model.Projects;
 /// <param name="Name">The scenario's name.</param>
 /// <param name="Passed">Whether it passed.</param>
 /// <param name="Reason">One line of reason.</param>
-public sealed record ScenarioVerdict(string Name, bool Passed, string Reason);
+public sealed record ScenarioVerdict(string Name, bool Passed, string Reason)
+{
+    /// <summary>Whether its recorded run passed, or null when Theseus recorded none, so the verdict is the session's word.</summary>
+    public bool? RecordedPassed { get; init; }
+
+    /// <summary>What to add beside the verdict of where it comes from.</summary>
+    [JsonIgnore]
+    public string Source => RecordedPassed switch
+    {
+        null => "the session's word",
+        true when !Passed => "the session's word: its recorded run passed",
+        _ => "recorded by Theseus",
+    };
+}

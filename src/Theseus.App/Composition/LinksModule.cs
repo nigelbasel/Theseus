@@ -4,6 +4,7 @@ using Theseus.App.ViewModels;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Locks;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Model.Settings;
@@ -62,7 +63,7 @@ public sealed class LinksModule(StartupState startup)
         chains.WaitingForYou.Actions = new WaitingQuestionActions((key, given) => shell.AnswerQuestion(key, given),
             key => shell.FocusCardCommand.Execute(shell.Board.Card(key)), key => NotAQuestion(shell, key), new CardJump(shell).To);
         chains.ReportConfirmed = shell.ReportConfirmed;
-        ReportDesk reports = new(DeskShell(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>()),
+        ReportDesk reports = new(DeskShell(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>(), services.GetRequiredService<TestRunBook>()),
             new SentBackBook(startup.Files.Claim("sent-back.json"), startup.Files.Claim("sent-back.history.jsonl"), services.GetRequiredService<StoreHealth>()));
         reports.Show = model => new ReportWindow(model) { Owner = startup.MainWindow }.Show();
         reports.Overviews = OverviewDeskFor(services, shell);
@@ -93,7 +94,7 @@ public sealed class LinksModule(StartupState startup)
         return desk;
     }
 
-    private static ReportDeskShell DeskShell(ShellViewModel shell, ChainsViewModel chains, Theseus.Model.Markdown.DiagramCheck diagrams) => new()
+    private static ReportDeskShell DeskShell(ShellViewModel shell, ChainsViewModel chains, Theseus.Model.Markdown.DiagramCheck diagrams, TestRunBook runs) => new()
     {
         DiagramFaultsIn = async text =>
         {
@@ -122,6 +123,9 @@ public sealed class LinksModule(StartupState startup)
                                  && shell.CheckRecords.Of(step.RecordsFolder).Read().IsConverged,
         ChecksUnsettled = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
             ? shell.CheckRecords.Of(step.RecordsFolder).Read().Unsettled : null,
+        ChecksRecorded = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
+            ? shell.CheckRecords.Of(step.RecordsFolder).Read().RecordedBesideReported : null,
+        RunsOf = runs.Of,
         MemberOf = shell.MemberOf,
         ReadingOf = shell.ProjectReadingOf,
         IsRunning = key => shell.Started(key) && shell.Board.Card(key)?.Run.IsStopping != true,

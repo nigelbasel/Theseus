@@ -10,11 +10,18 @@
 # Theseus installer. Edit it there, not in ~/.claude/bin.
 #
 # Usage:
-#   ndc-test-lock.sh run "<who>" "<label>" [--scope <r>[=<n>],...] [--lock <name>] [--again] -- <command...>
+# Theseus records every run: its card, commit, command, exit code, and the tests run and failed as the runner's own
+# result file gives them. "dotnet test" gets a result file by itself; for another runner name it with --results.
+#
+#   ndc-test-lock.sh run "<who>" "<label>" [--scope <r>[=<n>],...] [--lock <name>] [--again] [--no-lock]
+#                        [--results <file>] [--scenario <name>] -- <command...>
 #       Take what the command needs, run it, release when it exits however it exits. Refuses at once if
 #       that is busy, unless NDC_TEST_LOCK_WAIT=<seconds> lets it queue that long. --scope adds resources
 #       to what the command needs (never fewer); --lock asks for a predefined scope (tests, dev-stack,
 #       llama); --again runs a command already running on the same commit for the same card, on purpose.
+#       --no-lock takes no lock and is there so the run is recorded; it is refused for a command that needs
+#       something shared. --results names a trx or JUnit XML file the command writes. --scenario, for a Tests
+#       or verifier card, names the hidden scenario the command decides: exit 0 means it passed.
 #   ndc-test-lock.sh wait "<who>" "<label>" [--scope ...] [--lock <name>] [--wait <seconds>] [-- <command...>]
 #       Queue until granted, then print a token. Give the command you will run so Theseus can hold just
 #       what it needs; without it, or a scope, the wait is for the old tests lock. Waiting is separate
@@ -164,17 +171,18 @@ queue() {
   if [ -z "$lock" ] && [ -z "$scope_option" ] && [ -z "$command_text" ]; then
     lock="tests"
   fi
-  if [ "$lock" != "dev-stack" ] && [ "$lock" != "llama" ]; then
+  if [ "$lock" != "dev-stack" ] && [ "$lock" != "llama" ] && [ -z "$no_lock" ]; then
     wait_for_legacy_holder "$budget" || return 1
   fi
   body=$(json lock="$lock" who="$who" purpose="$label" mode=process cwd="$(pwd -W 2>/dev/null || pwd)" \
     reason="${NDC_TEST_LOCK_REASON:-}" scope="$scope_option" command="$command_text" again="$again" since="$since" \
+    noLock="$no_lock" scenario="$scenario" \
     root="$(git rev-parse --show-toplevel 2>/dev/null)" commit="$(git rev-parse HEAD 2>/dev/null)" \
     owner="${THESEUS_SESSION_ID:-}" card="${THESEUS_CARD:-}")
   WAIT_LEFT="$budget"
   call_waiting request "$body" "$WAIT_LEFT" || return 1
   TOKEN=$(field token)
-  kept=$(token_file "$lock|$scope_option|$command_text|$who|$label|$(pwd -W 2>/dev/null || pwd)")
+  kept=$(token_file "$lock|$scope_option|$command_text|$who|$label|$(pwd -W 2>/dev/null || pwd)|$no_lock|$scenario")
   if [ -n "$TOKEN" ]; then
     printf '%s' "$TOKEN" > "$kept" 2>/dev/null
   elif [ -r "$kept" ]; then
@@ -214,24 +222,106 @@ queue() {
   done
 }
 
-# Runs the command under the granted ticket and records its exit code against the commit and command, so a
-# repeat of the same run can be told what happened. Returns the command's code; 5 if the grant has gone.
+# Whether "dotnet test" here is VSTest, which knows --logger. Microsoft.Testing.Platform refuses it.
+tests_with_vstest() {
+  local root
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || root="."
+  ! grep -qs 'Microsoft.Testing.Platform' "$root/global.json" ./global.json
+}
+
+# Sets RUN to the command, with a trx result file added to a "dotnet test" beside whatever loggers it has, and
+# RESULTS_DIR to where that file goes: the command's own results folder when it names one, else this run's.
+with_result_file() {
+  local index own="" logs="" word previous=""
+  RUN=("$@")
+  RESULTS_DIR="$RUN_DIR"
+  tests_with_vstest || return 0
+  for ((index = 1; index < ${#RUN[@]}; index++)); do
+    case "${RUN[index - 1]}" in
+      dotnet|dotnet.exe|*/dotnet|*/dotnet.exe|*\\dotnet.exe) [ "${RUN[index]}" = "test" ] && break ;;
+    esac
+  done
+  [ "$index" -lt "${#RUN[@]}" ] || return 0
+  for word in "${RUN[@]:index + 1}"; do
+    [ "$word" = "--" ] && break
+    case "$word" in
+      --results-directory=*|--results-directory:*) own="${word#--results-directory?}" ;;
+      --logger=trx*|--logger:trx*|-l:trx*|-l=trx*) logs="trx" ;;
+    esac
+    case "$previous" in
+      --results-directory) own="$word" ;;
+      --logger|-l) case "$word" in trx*) logs="trx" ;; esac ;;
+    esac
+    previous="$word"
+  done
+  local added=()
+  [ -n "$logs" ] || added+=(--logger trx)
+  if [ -n "$own" ]; then
+    RESULTS_DIR="$own"
+  else
+    added+=(--results-directory "$(cygpath -m "$RUN_DIR")")
+  fi
+  RUN=("${RUN[@]:0:index + 1}" "${added[@]}" "${RUN[@]:index + 1}")
+}
+
+# The result files written since the run started, one Windows path a line. An older one is some other run's.
+result_files() {
+  local file
+  {
+    find "$RESULTS_DIR" -maxdepth 1 -name '*.trx' -newer "$RUN_DIR/started" 2>/dev/null
+    for file in "${results[@]}"; do
+      find "$file" -maxdepth 0 -type f -newer "$RUN_DIR/started" 2>/dev/null
+    done
+  } | sort -u | while IFS= read -r file; do cygpath -am "$file"; done
+}
+
+# Tells Theseus how the run ended, for two minutes if it is restarting, since the record is all that shows what ran.
+record_end() {
+  local code="$1" body left="${NDC_TEST_LOCK_FINISH_WAIT:-120}"
+  body=$(json token="$TOKEN" results="$(result_files)")
+  body="${body%\}},\"exit\":$code}"
+  while ! call finish "$body"; do
+    if [ "$left" -le 0 ]; then
+      echo "NOT RECORDED: Theseus did not answer, so nothing but your word shows how this run ended (exit $code)." >&2
+      return 1
+    fi
+    sleep 5
+    left=$((left - 5))
+  done
+  [ -n "$(field recorded)" ] && echo "Recorded by Theseus: $(field recorded)."
+  return 0
+}
+
+# Runs the command under the granted ticket and records how it ended against the commit and command, so a report of
+# it can be checked and a repeat of it told what happened. Returns the command's code; 5 if the grant has gone.
 attach_run_and_finish() {
-  local winpid code scope
+  local winpid code scope body dirty=""
   winpid=$(cat "/proc/$$/winpid" 2>/dev/null)
-  if ! call attach "{\"token\":\"$TOKEN\",\"pid\":${winpid:-0}}" || [ "$(field status)" != "granted" ]; then
+  RUN_DIR=$(mktemp -d "${TMPDIR:-/tmp}/theseus-run-XXXXXXXX")
+  [ -n "$(git status --porcelain 2>/dev/null | head -1)" ] && dirty="true"
+  body=$(json token="$TOKEN" command="$*" commit="$(git rev-parse HEAD 2>/dev/null)" dirty="$dirty" scenario="$scenario")
+  if ! call attach "${body%\}},\"pid\":${winpid:-0}}" || [ "$(field status)" != "granted" ]; then
     echo "LOCK NOT TAKEN UP: $(field detail)" >&2
+    rm -rf "$RUN_DIR"
     return 5
   fi
   scope=$(printf '%s' "$RESPONSE" | node -e 'let s = ""; process.stdin.on("data", c => s += c).on("end", () => { try { process.stdout.write((JSON.parse(s).scope || []).join(" + ")); } catch { } })' 2>/dev/null)
-  trap 'call release "$(json token="$TOKEN")" >/dev/null' EXIT
+  # A hidden scenario's results name its tests, so they do not outlive the run.
+  trap 'call release "$(json token="$TOKEN")" >/dev/null; [ -z "$scenario" ] || rm -rf "$RUN_DIR"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  echo "LOCK HELD (${scope:-$(field lock)}) for this command; it is released when the command exits."
-  stray_container_report
-  "$@"
+  if [ "$(field lock)" = "none" ]; then
+    echo "NO LOCK TAKEN: Theseus records this run."
+  else
+    echo "LOCK HELD (${scope:-$(field lock)}) for this command; it is released when the command exits."
+    stray_container_report
+  fi
+  with_result_file "$@"
+  touch "$RUN_DIR/started"
+  "${RUN[@]}"
   code=$?
-  call finish "{\"token\":\"$TOKEN\",\"exit\":$code}" >/dev/null || call release "$(json token="$TOKEN")" >/dev/null
+  record_end "$code" || call release "$(json token="$TOKEN")" >/dev/null
+  [ -z "$scenario" ] || rm -rf "$RUN_DIR"
   trap - EXIT INT TERM
   return "$code"
 }
@@ -244,10 +334,13 @@ attach_and_run() {
 lock_name=""
 scope_option=""
 again=""
+no_lock=""
+scenario=""
+results=()
 command_text=""
 since=""
 
-# Reads --lock, --scope, --again and --wait; the command is what follows "--", or the first word that is not one of
+# Reads the options before the command; the command is what follows "--", or the first word that is not one of
 # them, so a command given without "--" runs whole, as it always has.
 take_options() {
   ARGS=()
@@ -256,6 +349,9 @@ take_options() {
       --lock) lock_name="${2:-tests}"; shift 2 ;;
       --scope) scope_option="${2:-}"; shift 2 ;;
       --again) again="true"; shift ;;
+      --no-lock) no_lock="true"; shift ;;
+      --scenario) scenario="${2:-}"; shift 2 ;;
+      --results) results+=("${2:-}"); shift 2 ;;
       --wait) budget="${2:-5400}"; shift 2 ;;
       --) shift; ARGS=("$@"); return 0 ;;
       *) ARGS=("$@"); return 0 ;;
@@ -271,6 +367,7 @@ queue_told() {
   fi
   body=$(json lock="$lock_name" who="$who" purpose="$label" cwd="$(pwd -W 2>/dev/null || pwd)" \
     reason="${NDC_TEST_LOCK_REASON:-}" scope="$scope_option" command="$command_text" again="$again" \
+    noLock="$no_lock" scenario="$scenario" \
     root="$(git rev-parse --show-toplevel 2>/dev/null)" commit="$(git rev-parse HEAD 2>/dev/null)" \
     owner="$THESEUS_SESSION_ID" card="$THESEUS_CARD")
   call_waiting queue "$body" 0 || return 1
@@ -284,7 +381,7 @@ queue_told() {
       echo "LOCK GRANTED at once. Token: $TOKEN"
       echo "$(field detail)"
       echo "Start it now, in a fresh background call:"
-      echo "  ndc-test-lock.sh run --token $TOKEN -- ${command_text:-<command...>}"
+      echo "  ndc-test-lock.sh run --token $TOKEN ${scenario:+--scenario \"$scenario\" }-- ${command_text:-<command...>}"
       ;;
     waiting)
       if [ -z "$TOKEN" ]; then
@@ -294,7 +391,7 @@ queue_told() {
       echo "QUEUED for the $(field lock) lock. Token: $TOKEN"
       echo "$(field detail)"
       echo "Nothing is left waiting: Theseus keeps your place and tells you, with your next turn, when it is granted."
-      echo "You then have 10 minutes to start: ndc-test-lock.sh run --token $TOKEN -- ${command_text:-<command...>}"
+      echo "You then have 10 minutes to start: ndc-test-lock.sh run --token $TOKEN ${scenario:+--scenario \"$scenario\" }-- ${command_text:-<command...>}"
       echo "Tell the user you are queued; never ask the holder to give way. To leave the queue: ndc-test-lock.sh release $TOKEN"
       ;;
     ended) echo "LOCK TICKET ENDED: $(field detail)" >&2; return 4 ;;
@@ -315,9 +412,10 @@ case "${1:-status}" in
     if [ "${1:-}" = "--token" ]; then
       TOKEN="${2:-}"
       shift 2 2>/dev/null || true
-      [ "${1:-}" = "--" ] && shift
+      take_options "$@"
+      set -- "${ARGS[@]}"
       if [ -z "$TOKEN" ] || [ "$#" -eq 0 ]; then
-        echo "usage: ndc-test-lock.sh run --token <token> -- <command...>" >&2
+        echo "usage: ndc-test-lock.sh run --token <token> [--results <file>] -- <command...>" >&2
         exit 2
       fi
       call_waiting check "$(json token="$TOKEN")" 0 || exit 1
@@ -332,7 +430,7 @@ case "${1:-status}" in
     take_options "$@"
     set -- "${ARGS[@]}"
     if [ "$#" -eq 0 ]; then
-      echo "usage: ndc-test-lock.sh run \"<who>\" \"<label>\" [--scope <r>[=<n>],...] [--lock <name>] [--again] -- <command...>" >&2
+      echo "usage: ndc-test-lock.sh run \"<who>\" \"<label>\" [--scope <r>[=<n>],...] [--lock <name>] [--again] [--no-lock] [--results <file>] -- <command...>" >&2
       exit 2
     fi
     command_text="$*"

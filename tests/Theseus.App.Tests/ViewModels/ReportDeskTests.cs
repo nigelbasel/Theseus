@@ -1,6 +1,7 @@
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Locks;
 using Theseus.Model.Markdown;
 using Theseus.Model.Projects;
 using Theseus.Tests.Projects;
@@ -23,6 +24,8 @@ public class ReportDeskTests
     private List<Link> _links = [];
     private bool _coding;
     private bool _converged;
+    private string? _recorded;
+    private readonly List<TestRun> _runs = [];
     private readonly HashSet<string> _running = [];
     private WorkstreamRole _role;
     private ProjectFileReading _reading = Reading();
@@ -41,6 +44,8 @@ public class ReportDeskTests
         _links = [];
         _coding = false;
         _converged = false;
+        _recorded = null;
+        _runs.Clear();
         _running.Clear();
         _role = WorkstreamRole.None;
         _reading = Reading();
@@ -95,6 +100,8 @@ public class ReportDeskTests
             return $"{card} is told with its next turn.";
         },
         ChecksSummaryOf = _ => null,
+        ChecksRecorded = _ => _recorded,
+        RunsOf = _ => _runs,
         CheckStepOf = key => _coding ? new CheckStepFacts(key, key, key, _folder, string.Empty, string.Empty, Nine) : null,
         ChecksConverged = _ => _converged,
         MemberOf = key => new ProjectMember("p", key),
@@ -143,6 +150,52 @@ public class ReportDeskTests
         await Task.Yield();
 
         Assert.That(_acceptedBetween, Is.EqualTo(new[] { "lk-first" }));
+    }
+
+    [Test]
+    public void AStepsReport_ShowsTheRecordedFiguresBesideTheTestsCards()
+    {
+        _recorded = "Theseus recorded 9 run, 0 failed on abc1234. The Tests card reported 9 run, 0 failed.";
+        _links = [Report("first")];
+
+        Assert.That(Shown("lk-first").Checks, Does.Contain(_recorded));
+    }
+
+    [Test]
+    public void AVerifiersReport_ShowsEachRecordedScenario_AndThatTheRestAreItsWord()
+    {
+        _role = WorkstreamRole.Verifier;
+        _links = [Report("first")];
+
+        Assert.That(Shown("lk-first").Checks.Single(), Does.Contain("the session's word"));
+
+        _runs.Add(new TestRun("r", "first", "scenario", "abc1234", false, null, "k", Nine) { Scenario = "sign-in", ExitCode = 1, EndedUtc = Nine });
+
+        Assert.That(Shown("lk-first").Checks, Is.EqualTo(new[]
+        {
+            "Theseus recorded the hidden scenario sign-in: failed (exit 1, with no result file to count tests from).",
+            "A scenario in this report that is not named here is the session's word.",
+        }));
+    }
+
+    [Test]
+    public void AnObjectivesFinishedReport_ShowsItsVerifiersScenariosToo()
+    {
+        _role = WorkstreamRole.Verifier;
+        _links = [Report("first") with { SatisfiedUtc = Nine }, Report("second")];
+        _runs.Add(new TestRun("r", "first", "scenario", "abc1234", false, null, "k", Nine) { Scenario = "sign-in", ExitCode = 0, EndedUtc = Nine });
+
+        Assert.That(Shown("lk-second").Checks, Does.Contain("Theseus recorded the hidden scenario sign-in: passed."));
+    }
+
+    private ReportToRead Shown(string linkId)
+    {
+        ReportDesk desk = Desk();
+        ReportToRead? shown = null;
+        desk.Show = window => shown = window.Report;
+        desk.Open(linkId);
+
+        return shown!;
     }
 
     private Link ReportWithDiagram(string from)
