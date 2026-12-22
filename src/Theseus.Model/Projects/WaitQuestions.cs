@@ -1,4 +1,5 @@
 using System.Globalization;
+using Theseus.Model.Questions;
 using Theseus.Model.Waits;
 
 namespace Theseus.Model.Projects;
@@ -116,6 +117,7 @@ public static class WaitQuestions
         {
             WaitKind.Decide or WaitKind.Outside => item.Holds is { } holds ? $"Holds up {holds}." : string.Empty,
             WaitKind.Answer when item.InTerminal => $"{PlainWords.Explain(item.Prompt ?? string.Empty)} It does nothing until you answer there.".TrimStart(),
+            WaitKind.Answer when item.StoppedBecause is { } stopped => $"{new StopReasonName(stopped).Sentence} It does nothing until you answer.",
             WaitKind.Answer => "It does nothing until you answer.",
             WaitKind.ConfirmReport => "Nothing it reports is ticked off until you accept or reject it.",
             _ => PlainWords.Explain(item.Text),

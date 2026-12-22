@@ -47,11 +47,43 @@ read and accept (**Needs you**), and the rest of what waits on you. See
 
 ## Reading a report
 
-**Read the report…** opens the report in its own window, drawn as formatted text, with its path and, for an objective's
-finished report, each step's review and test results above it. **Accept** stays disabled until you have scrolled to the
-end. **Send back…** asks for your reason, which is required: it becomes the card's next instruction, a running session is
+**Read the report…** opens the report in its own window at its **Summary**: the criteria it claims, in the plan's words,
+what was not done, skipped or worked around, what was decided without you, and its review and test figures. You can
+**Accept** from there, with nothing to scroll. **Full report** beside it is everything the card wrote.
+
+**Send back…** asks why, in a box with room for several paragraphs. Your words go to the card exactly as you typed them,
+followed by any [notes](#notes-on-a-passage) you made: together they become the card's next instruction, a running session is
 told with its next turn, a stopped card is started with it unless you paused or held it, the card shows
 **Sent back: <reason>** until it reports again, and the send-back is in `events`.
+
+### Notes on a passage
+
+In the report and spec windows, select some words and press **Add a note** (**Alt+T**), or right-click them; a right-click
+on a heading, or on a paragraph with nothing selected, takes the whole of it. Type what you mean in the note beside the
+document. **Send back…** puts each note, under the passage it quotes, below anything else you typed, and notes alone are
+enough. Notes you have not sent are kept when you close the window, until the card writes a new version.
+
+When the next version opens, each passage you noted is marked, and its note says **Still reads the same** or **Changed**;
+where the words are gone, the heading they were under is marked. **Show** goes to the place.
+
+### When no report comes
+
+When a card is done, archived or ended unexpectedly without handing in the document a link asks for, **Needs you** says
+so, and so does the **Links** tab of either card:
+
+- **Ask for the report** brings the card back to the board if need be and starts it, or tells it if it runs, to write
+  the document and hand it in, and nothing else.
+- **Accept without a report…** asks why, and lets the card that waited carry on. No criteria are ticked.
+- **Not needed…** asks why, and closes the link.
+
+**Open handoff**, under **More**, opens the card's notes to its next session, which are a record for agents rather than a
+report.
+
+A link still waiting for its document can also be marked satisfied by hand, or closed as not needed, and one whose report
+is in can be sent back, from the **Links** tab, each with a reason. Every reason you give is kept with the link and listed
+there under **What you decided, and why**, closed links included.
+
+### Who accepts
 
 In a project you are asked only at two gates: a step's spec, and an objective's finished report, the last of its steps
 to report. A report between an objective's steps is accepted by Theseus once that step's review and tests agree, and its

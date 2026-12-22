@@ -1,0 +1,155 @@
+using System.Text.RegularExpressions;
+
+namespace Theseus.Model.Projects;
+
+/// <summary>
+/// A step's test files, before its change and after it. An assertion or a test found unchanged in another place was moved, and
+/// is no weakening.
+/// </summary>
+public sealed partial class TestChanges
+{
+    private static readonly TestLanguage[] Languages = [new CSharpTests(), new ScriptTests()];
+
+    private readonly List<(string Path, WrittenTests Before, WrittenTests After)> _files = [];
+    private readonly List<string> _notCompared = [];
+
+    /// <summary>Reads the files.</summary>
+    /// <param name="changes">Every file of the step's change; one with no test in it is passed over.</param>
+    public TestChanges(IReadOnlyList<TestFileChange> changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+
+        foreach (TestFileChange change in changes)
+        {
+            if (Languages.FirstOrDefault(language => language.Writes(change.Path)) is { } language)
+            {
+                WrittenTests before = language.Read(change.Before);
+                WrittenTests after = language.Read(change.After);
+
+                if (before.Tests.Count > 0 || after.Tests.Count > 0 || IsAmongTests().IsMatch(change.Path))
+                {
+                    _files.Add((change.Path, before, after));
+                }
+            }
+            else if (change.Before.Length > 0 && IsTestInAnotherLanguage().IsMatch(change.Path))
+            {
+                _notCompared.Add($"{change.Path}: Theseus reads tests in C#, JavaScript and TypeScript only");
+            }
+        }
+    }
+
+    /// <summary>Compares them.</summary>
+    public TestComparison Compare()
+    {
+        List<TestWeakening> weakenings = [];
+        List<string> changed = [];
+        List<WrittenTest> newTests = [.. _files.SelectMany(file => file.After.Tests.Where(test => !test.IsSkipped && !Has(file.Before, test)))];
+        List<string> added = [.. _files.SelectMany(file => Added(file.Before, file.After)).Select(assertion => assertion.Key)];
+
+        foreach ((string path, WrittenTests before, WrittenTests after) in _files)
+        {
+            foreach (IGrouping<string, WrittenTest> named in before.Tests.GroupBy(test => test.Name))
+            {
+                WrittenTest was = Together(named);
+
+                if (Has(after, was))
+                {
+                    WrittenTest now = Together(after.Tests.Where(test => test.Name == was.Name));
+
+                    if (now.IsSkipped && !was.IsSkipped)
+                    {
+                        weakenings.Add(new TestWeakening(was.Name, "the test is now skipped", path));
+                    }
+
+                    CompareAssertions(path, was.Name, was.Assertions, now.Assertions, added, weakenings, changed);
+                }
+                else if (newTests.FirstOrDefault(test => test.IsMovedFrom(was)) is { } moved)
+                {
+                    newTests.Remove(moved);
+                }
+                else
+                {
+                    weakenings.Add(new TestWeakening(was.Name, "the test was deleted", path));
+                }
+            }
+
+            CompareAssertions(path, "code its tests share", before.Shared, after.Shared, added, weakenings, changed);
+        }
+
+        return new TestComparison(weakenings, changed, _notCompared);
+    }
+
+    private static void CompareAssertions(string path, string name, IReadOnlyList<TestAssertion> before, IReadOnlyList<TestAssertion> after,
+        List<string> added, List<TestWeakening> weakenings, List<string> changed)
+    {
+        List<TestAssertion> came = Without(after, before);
+
+        foreach (TestAssertion was in Without(before, after))
+        {
+            if (Replacement(was, came) is { } now)
+            {
+                came.Remove(now);
+                added.Remove(now.Key);
+
+                if (now.IsLooserThan(was))
+                {
+                    weakenings.Add(new TestWeakening(name, $"an assertion was loosened from `{was.Text}` to `{now.Text}`", path));
+                }
+                else
+                {
+                    changed.Add($"{path}, {name}: `{was.Text}` became `{now.Text}`");
+                }
+            }
+            else if (!added.Remove(was.Key))
+            {
+                weakenings.Add(new TestWeakening(name, $"an assertion was deleted: `{was.Text}`", path));
+            }
+        }
+    }
+
+    // One about the same thing replaces it; failing that, one that shares a name with it, or the only one that came.
+    private static TestAssertion? Replacement(TestAssertion was, List<TestAssertion> came) =>
+        came.FirstOrDefault(now => now.Subject == was.Subject) ?? came.FirstOrDefault(now => Shares(now, was)) ?? (came.Count == 1 ? came[0] : null);
+
+    private static bool Shares(TestAssertion one, TestAssertion other)
+    {
+        HashSet<string> words = [.. Word().Matches(one.Subject).Select(match => match.Value)];
+
+        return Word().Matches(other.Subject).Any(match => words.Contains(match.Value));
+    }
+
+    private static bool Has(WrittenTests file, WrittenTest named) => file.Tests.Any(test => test.Name == named.Name);
+
+    // What a skipped test asserts is never checked, so nothing can have been moved there.
+    private static IEnumerable<TestAssertion> Added(WrittenTests before, WrittenTests after) =>
+    [
+        .. after.Tests.Where(test => !test.IsSkipped).GroupBy(test => test.Name).SelectMany(named =>
+            Without([.. named.SelectMany(test => test.Assertions)], [.. before.Tests.Where(test => test.Name == named.Key).SelectMany(test => test.Assertions)])),
+        .. Without(after.Shared, before.Shared),
+    ];
+
+    private static WrittenTest Together(IEnumerable<WrittenTest> tests)
+    {
+        List<WrittenTest> all = [.. tests];
+
+        return new WrittenTest(all[0].Name, [.. all.SelectMany(test => test.Assertions)], all.Any(test => test.IsSkipped),
+            string.Concat(all.Select(test => test.Body)));
+    }
+
+    private static List<TestAssertion> Without(IReadOnlyList<TestAssertion> all, IReadOnlyList<TestAssertion> those)
+    {
+        List<string> left = [.. those.Select(assertion => assertion.Key)];
+
+        return [.. all.Where(assertion => !left.Remove(assertion.Key))];
+    }
+
+    // Code that tests share, such as a base class, has no test of its own; code under test may call something Verify.
+    [GeneratedRegex(@"(?:^|[/.])(?:\w*tests?|specs?|__tests__)(?:[/.]|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex IsAmongTests();
+
+    [GeneratedRegex(@"[A-Za-z_]\w{2,}")]
+    private static partial Regex Word();
+
+    [GeneratedRegex(@"(?:^|/)(?:test_[^/]*\.py|[^/]*_test\.(?:py|go|rb|dart|exs?)|[^/]*_spec\.rb|[^/]*Tests?\.(?:java|kt|kts|scala|swift|php|vb|fs|m|mm)|[^/]*Spec\.(?:scala|kt|groovy)|[^/]*\.(?:Tests\.ps1|bats))$|(?:^|/)tests?/(?:.*/)?[^/]*\.(?:py|go|rb|java|kt|rs|php|swift|scala|c|cc|cpp|ex|exs|fs|vb|sh)$", RegexOptions.IgnoreCase)]
+    private static partial Regex IsTestInAnotherLanguage();
+}

@@ -22,6 +22,9 @@ public sealed record ProjectViewEdits(
     /// <summary>Asks a line of text: title, label and starting value; null when cancelled.</summary>
     public Func<string, string, string, string?>? AskText { get; init; }
 
+    /// <summary>Asks for a reason, in a box with room for it; null when cancelled.</summary>
+    public Func<ReasonAsked, string?>? AskReason { get; init; }
+
     public Func<ProjectObjective, bool>? RunsHeadless { get; init; }
 
     public Action<ProjectObjective>? ToggleHeadless { get; init; }

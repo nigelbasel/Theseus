@@ -1,3 +1,5 @@
+using Theseus.Model.Links;
+
 namespace Theseus.Model.Projects;
 
 /// <summary>
@@ -13,12 +15,17 @@ namespace Theseus.Model.Projects;
 public sealed record SentBack(string CardKey, string What, string Reason, DateTimeOffset AtUtc, string? Project = null, string? Step = null)
 {
     /// <summary>What the card shows until it reports again.</summary>
-    public string CardLine => $"Sent back: {Reason}";
+    public string CardLine => $"Sent back: {new OwnersWords(Reason).InOneLine}";
 
     /// <summary>The card's next instruction.</summary>
     public string Instruction => What == "report"
-        ? $"The user sent your report back: {Reason}. Rework the step as they say, then write the report again and call report_back."
-        : $"The user sent your {What} back: {Reason}. Rework it as they say, then ask them to accept it again.";
+        ? $"The user sent your report back{Words}Rework the step as they say, then write the report again and call report_back."
+        : $"The user sent your {What} back{Words}Rework it as they say, then ask them to accept it again.";
+
+    // Words with line breaks of their own are set apart, so that theirs and Theseus's are not run together.
+    private string Words => Reason.Contains('\n', StringComparison.Ordinal)
+        ? $". Their words:{Environment.NewLine}{Environment.NewLine}{Reason}{Environment.NewLine}{Environment.NewLine}"
+        : $": {Reason}. ";
 
     /// <summary>What another card concerned with it, such as the lead, reads in events().</summary>
     public string Notice(string cardTitle) => $"The user sent {cardTitle}'s {What} back: {Reason}";

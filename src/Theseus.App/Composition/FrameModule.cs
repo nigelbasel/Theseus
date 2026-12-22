@@ -40,18 +40,17 @@ public sealed class FrameModule(StartupState startup)
         services.AddSingleton(provider => new SettingsDocument(
             startup.Files.Claim("settings.json"), provider.GetRequiredService<StoreHealth>()));
         services.AddSingleton(provider => new SettingsStore(provider.GetRequiredService<SettingsDocument>()));
+        services.AddSingleton(provider => new ShellStores(startup.Folders, startup.Files, new SystemClock(), provider.GetRequiredService<StoreHealth>(),
+            provider.GetRequiredService<IProjectReadings>(), provider.GetRequiredService<IProjectFolderEvents>(),
+            provider.GetRequiredService<Theseus.Model.Method.MethodInUse>(), provider.GetRequiredService<IToolRunner>()));
         services.AddSingleton(provider =>
         {
-            SystemClock shellClock = new();
-
             return new ShellViewModel(provider.GetRequiredService<BoardViewModel>(), provider.GetRequiredService<SessionsViewModel>(),
                 provider.GetRequiredService<SettingsStore>(), provider.GetRequiredService<LaunchCoordinator>(),
                 provider.GetRequiredService<PlanStore>(), provider.GetRequiredService<RunLog>(),
                 new SessionTodoReader(SessionTodoReader.DefaultDirectory), new TabColourAllocator(),
                 new RunEndings(DateTimeOffset.UtcNow),
-                startup.Folders, new ShellStores(startup.Folders, startup.Files, shellClock, provider.GetRequiredService<StoreHealth>(),
-                    provider.GetRequiredService<IProjectReadings>(), provider.GetRequiredService<IProjectFolderEvents>(),
-                    provider.GetRequiredService<Theseus.Model.Method.MethodInUse>(), provider.GetRequiredService<IToolRunner>()), shellClock,
+                startup.Folders, provider.GetRequiredService<ShellStores>(), new SystemClock(),
                 new Theseus.App.Platform.Dispatching.WpfUiDispatcher(startup.Dispatcher))
             {
                 Steps = startup.Steps,
@@ -182,8 +181,7 @@ public sealed class FrameModule(StartupState startup)
         shell.AskProjectProperties = properties =>
             new ProjectPropertiesWindow(properties) { Owner = startup.ActiveWindow }.ShowDialog() == true;
         // Owned by the window it was asked from, so a spec window is blocked behind its question (review of PR 5, 13).
-        shell.ConfirmAcceptSpec = question =>
-            new QuestionWindow("Accept spec?", question, "_Accept spec") { Owner = startup.ActiveWindow }.Ask() == true;
+        shell.ConfirmAcceptSpec = (spec, question) => new AcceptSpecQuestion(shell, () => startup.ActiveWindow).Ask(spec, question);
         // Stays modal: a refusal only in the status line read as "nothing happens".
         shell.ExplainRefusal = (title, text) =>
         {
@@ -238,7 +236,10 @@ public sealed class FrameModule(StartupState startup)
             AddObjectiveWindow window = new AddObjectiveWindow { Owner = startup.MainWindow };
 
             return window.ShowDialog() == true ? window.Objective : null;
-        }, (title, label, items) => new ChoiceWindow(title, label, items) { Owner = startup.ActiveWindow }.Ask());
+        }, (title, label, items) => new ChoiceWindow(title, label, items) { Owner = startup.ActiveWindow }.Ask())
+        {
+            Reason = asked => new ReasonWindow(asked) { Owner = startup.ActiveWindow }.Ask(),
+        };
         shell.AskAddToProject = (projects, slug, chosen) =>
         {
             AddToProjectWindow window = new AddToProjectWindow(projects, slug, chosen) { Owner = startup.MainWindow };

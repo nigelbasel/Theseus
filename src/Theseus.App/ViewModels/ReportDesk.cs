@@ -32,6 +32,15 @@ public sealed class ReportDesk
     /// <summary>Shows a Report window. Set by the app; null leaves the report opened in its editor.</summary>
     public Action<ReportWindowViewModel>? Show { get; set; }
 
+    /// <summary>Asks for the user's reason; null when cancelled. Set by the app.</summary>
+    public Func<ReasonAsked, string?>? AskReason { get; set; }
+
+    /// <summary>The user's notes on passages, or null to keep none.</summary>
+    public PassageNoteBook? Notes { get; init; }
+
+    /// <summary>The user's notes on a spec or rule.</summary>
+    public PassageNotesViewModel NotesOn(SpecAtGate spec) => new(Notes, NameOf(spec));
+
     /// <summary>Where projects' overview reports are made and shown; set by the app.</summary>
     public OverviewDesk? Overviews { get; set; }
 
@@ -56,7 +65,7 @@ public sealed class ReportDesk
             return;
         }
 
-        ReportWindowViewModel model = new(ToRead(link, report), Accept, SendBack, _shell.OpenFile);
+        ReportWindowViewModel model = new(ToRead(link, report), Accept, SendBack, _shell.OpenFile) { Notes = new PassageNotesViewModel(Notes, link.Id) };
         show(model);
         _ = model.LoadAsync(Read);
     }
@@ -242,6 +251,37 @@ public sealed class ReportDesk
         return SendBackTo(_shell.CardOfPiece(spec.Project, spec.Slug), spec.IsRule ? "rule" : "spec", reason, null, (spec.Project, spec.Slug));
     }
 
+    /// <summary>Sends a report back without its window, with the notes already made on it; what was done.</summary>
+    public SendBackOutcome SendBackUnread(string linkId, string typed)
+    {
+        NotedVersion? made = Notes?.LastMade(linkId);
+        SendBackOutcome outcome = SendBack(linkId, new SendBackReason(typed, made?.Notes ?? []).Text);
+
+        if (outcome.Refusal is null && made is not null)
+        {
+            Notes!.Sent(linkId, made.Version, made.Notes);
+        }
+
+        return outcome;
+    }
+
+    /// <summary>The reason a spec goes back with without its window: what was typed and the notes already made on it, which are then sent.</summary>
+    public string WithNotes(SpecAtGate spec, string typed)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+
+        if (Notes?.LastMade(NameOf(spec)) is not { } made)
+        {
+            return typed;
+        }
+
+        Notes.Sent(NameOf(spec), made.Version, made.Notes);
+
+        return new SendBackReason(typed, made.Notes).Text;
+    }
+
+    private static string NameOf(SpecAtGate spec) => $"{spec.Project}/{spec.Slug}";
+
     private string? Accept(string linkId) => _shell.Confirm(linkId);
 
     private SendBackOutcome SendBack(string linkId, string reason)
@@ -300,9 +340,16 @@ public sealed class ReportDesk
                 .Select(step => _shell.ChecksSummaryOf(step) is { } summary ? $"{_shell.TitleOf(step)}: {summary}. {_shell.ChecksUnsettled(step)}".TrimEnd() : null)
                 .OfType<string>()];
 
+        IReadOnlyList<string> figures = finished is null
+            ? [.. new[] { _shell.ChecksSummaryOf(link.From) }.OfType<string>(), .. checks]
+            : checks;
+        IReadOnlyList<ReportedCriterion> criteria = report.Delivered
+            ?? (_shell.MemberOf(link.From) is { } writer && _shell.ReadingOf(writer.Project) is { File: { } file } ? new PlanCriteria(file).All : []);
+
         return new ReportToRead(link.Id, title, report.Document, gate, checks)
         {
             TicksCriteria = finished is not null,
+            Summary = text => new ReportSummary(text, criteria, figures),
             CriteriaWarning = gate is null && link.Kind == LinkKind.ReportsBack && _shell.MemberOf(link.From) is { } member && _shell.ReadingOf(member.Project) is { File: { } plan }
                 ? text => WarningOf(report, plan, text)
                 : null,

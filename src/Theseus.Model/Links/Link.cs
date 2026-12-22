@@ -42,6 +42,9 @@ public sealed record Link(
     /// <summary>The owner's rejection of a report, or of every report on the link, or null.</summary>
     public LinkRejection? Rejection { get; init; }
 
+    /// <summary>Every decision the owner gave a reason for, oldest first.</summary>
+    public LinkHistory History { get; init; } = new();
+
     /// <summary>
     /// Whether the latest report, or any report on the link, is rejected: it never satisfies the link and cannot be
     /// confirmed.

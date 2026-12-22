@@ -373,8 +373,8 @@ board accepts it. **Properties** shows the record: the version, when, by
 whom, and how ("on the board", or "said in <card>'s tab, confirmed on the board").
 
 The window follows its file: a spec changed on disk is drawn again and says so, and one changed since it was drawn is
-drawn again before it can be accepted. **Send back…** (**Alt+B**) beside Accept asks for your reason, which is
-required; **Send this version back** (**Alt+S**) sends the version on screen back with it. The reason is the card's next
+drawn again before it can be accepted. **Send back…** (**Alt+B**) beside Accept, and in the question
+Accept spec… asks, asks why: in words, as [notes on passages](chains.md#notes-on-a-passage) (**Add a note**, **Alt+T**), or both; **Send this version back** (**Alt+S**) sends the version on screen back with it. The reason is the card's next
 instruction: a running session is told with its next turn, and a stopped card is started with it unless you paused or
 held it. The card shows **Sent back: <reason>** until it reports again. The gate waits for its next version. **Don't
 send it back** (**Alt+N**) puts the reason away. A bug's rule has the same window and buttons. **Open in editor** opens
@@ -392,8 +392,7 @@ Mermaid** copies it.
 A diagram that does not draw shows its code, a line saying where and why in plain words, and Mermaid's own message.
 A session that reports a document with one is told which, and why, when it reports; Theseus does not accept a report
 between an objective's steps while one of its diagrams does not draw; and a session asking about its spec's gate is told
-of any diagram in the spec that does not draw, though you can still accept the spec. A report's **Accept** waits until
-every diagram in it is drawn or shown as code, and you have scrolled to its end. Without Edge, diagrams are shown as
+of any diagram in the spec that does not draw, though you can still accept the spec. Without Edge, diagrams are shown as
 code and say so.
 
 ## Writing prompts

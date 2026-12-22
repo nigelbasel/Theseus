@@ -1,18 +1,18 @@
 using System.ComponentModel;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Media;
-using System.Windows.Threading;
 using Theseus.App.Markdown;
 using Theseus.App.ViewModels;
 
 namespace Theseus.App;
 
-/// <summary>The Report window: a report drawn, with Accept once its end has been on screen.</summary>
+/// <summary>The Report window: a report's summary, drawn, with the whole report one press away and the user's notes beside it.</summary>
 public partial class ReportWindow : Window
 {
     private readonly ReportWindowViewModel _model;
+    private readonly NotedDocumentView _noted;
+    private FlowDocument? _summary;
+    private FlowDocument? _whole;
 
     /// <summary>Creates the window on its model.</summary>
     public ReportWindow(ReportWindowViewModel model)
@@ -20,6 +20,7 @@ public partial class ReportWindow : Window
         InitializeComponent();
         _model = model ?? throw new ArgumentNullException(nameof(model));
         DataContext = model;
+        _noted = new NotedDocumentView(ReportView, model.Notes, () => model.WholeCommand.Execute(null));
         ReportView.AddHandler(Hyperlink.RequestNavigateEvent, new RoutedEventHandler((_, e) =>
         {
             if (e is System.Windows.Navigation.RequestNavigateEventArgs navigate)
@@ -28,8 +29,8 @@ public partial class ReportWindow : Window
                 e.Handled = true;
             }
         }));
-        AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnScrolled));
         model.PropertyChanged += OnModelChanged;
+        Closing += (_, _) => model.Notes.Keep();
         Loaded += (_, _) =>
         {
             Draw();
@@ -46,56 +47,30 @@ public partial class ReportWindow : Window
         {
             Draw();
         }
+        else if (e.PropertyName == nameof(ReportWindowViewModel.IsWhole))
+        {
+            ShowPart();
+        }
     }
 
     private void Draw()
     {
-        if (_model.IsLoaded)
+        if (!_model.IsLoaded)
         {
-            FlowDocument document = MarkdownRenderer.Render(_model.Blocks, MarkdownRenderer.WindowWidth);
-            List<DiagramView> diagrams = DiagramsIn(document);
-            _model.DiagramsWaiting = diagrams.Count(diagram => !diagram.IsResolved);
-
-            foreach (DiagramView diagram in diagrams)
-            {
-                diagram.Resolved += (_, _) =>
-                {
-                    _model.DiagramsWaiting--;
-                    Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(CheckTheEnd));
-                };
-            }
-
-            ReportView.Document = document;
+            return;
         }
+
+        _summary = MarkdownRenderer.Render(_model.Summary, MarkdownRenderer.WindowWidth);
+        _whole = MarkdownRenderer.Render(_model.Blocks, MarkdownRenderer.WindowWidth);
+        _noted.Mark(_whole);
+        ShowPart();
     }
 
-    private static List<DiagramView> DiagramsIn(FlowDocument document) =>
-        [.. document.Blocks.OfType<BlockUIContainer>().Select(container => container.Child).OfType<DiagramView>()];
-
-    // The report's end has been in view; a report that fits reaches here as soon as it is laid out. A diagram drawn moves
-    // the end, so the end counts only once every diagram is drawn or shown as code; drawing one lays the report out again.
-    private void OnScrolled(object sender, ScrollChangedEventArgs e)
+    private void ShowPart()
     {
-        if (e.OriginalSource is ScrollViewer scroller && scroller.IsDescendantOf(ReportView))
+        if ((_model.IsWhole ? _whole : _summary) is { } document)
         {
-            CheckTheEnd(scroller);
-        }
-    }
-
-    private void CheckTheEnd()
-    {
-        if (ReportView.Template?.FindName("PART_ContentHost", ReportView) is ScrollViewer scroller)
-        {
-            CheckTheEnd(scroller);
-        }
-    }
-
-    private void CheckTheEnd(ScrollViewer scroller)
-    {
-        if (_model.IsLoaded && _model.DiagramsWaiting == 0 && scroller.ExtentHeight > 0
-            && scroller.VerticalOffset + scroller.ViewportHeight >= scroller.ExtentHeight - 1)
-        {
-            _model.HasReadToEnd = true;
+            _noted.Show(document);
         }
     }
 

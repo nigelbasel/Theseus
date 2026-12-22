@@ -21,6 +21,9 @@ public sealed class SpecAcceptanceStore
     /// <summary>Where the acceptances are kept.</summary>
     public string FilePath { get; }
 
+    /// <summary>Where each accepted spec's text is kept; null keeps none.</summary>
+    public AcceptedSpecTexts? Texts { get; init; }
+
     /// <summary>Every acceptance in the file, oldest first.</summary>
     public IReadOnlyList<SpecAcceptance> Load() =>
         _store.Load() ?? [];
@@ -64,6 +67,7 @@ public sealed class SpecAcceptanceStore
         }
 
         Accept(spec.Accept(now) with { By = by, How = how ?? SpecAcceptance.OnTheBoard });
+        Texts?.Keep(spec);
 
         return true;
     }

@@ -28,6 +28,15 @@ public sealed record CheckStepFacts(
     /// <summary>Why <see cref="Scratch"/> could not be made, so its tests cannot start, or null.</summary>
     public string? NoScratchBecause { get; init; }
 
+    /// <summary>What the step's change did to the tests that were there before it; null when it was not looked at for this pass.</summary>
+    public TestComparison? TestChanges { get; init; }
+
+    /// <summary>The spec the owner accepted, which the reviewer compares the change with.</summary>
+    public SpecForReview Spec { get; init; } = SpecForReview.None;
+
+    /// <summary>The project's name.</summary>
+    public string Project { get; init; } = string.Empty;
+
     /// <summary>The step's own branch, as its row names it, or null.</summary>
     public string? Branch { get; init; }
 }

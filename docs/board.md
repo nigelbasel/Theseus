@@ -178,8 +178,9 @@ something in them:
 **Open card** goes to the card itself: on the board, or, for a project's card, its box in that project's view, selected
 and scrolled into sight, where a right-click offers its actions.
 - **Proposed**: new workstreams sessions have proposed, with **Review…**, which opens the proposal to approve or reject it, and **Open brief**.
-- **Needs you**: reports and hand-overs waiting for you, with **Read the report…**, **Not yet**, **Open handoff** and
-  **Mark satisfied…**.
+- **Needs you**: reports and hand-overs waiting for you, with **Read the report…** and **Not yet**; and cards
+  that ended without handing in their document, with **Ask for the report**, **Accept without a report…**,
+  **Not needed…** and, under **More**, **Open handoff**.
 - **In projects**: each project with something waiting, with **Open**, which opens the project at what waits.
 
 See [Chains and proposals](chains.md) for reports and proposals, and

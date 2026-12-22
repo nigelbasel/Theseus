@@ -1153,7 +1153,7 @@ public sealed partial class ShellViewModel
     private ProjectViewEdits EditsOf(string project) =>
         ProjectViewFileEdits.For(project, (name, edit, done, then, refused) => EditProject(name, edit, done, then, refused), () => PlanAsks?.Objective(), (title, prompt, current) => AskText?.Invoke(title, prompt, current),
             () => WireProjectChoices(), _launcher.RunModes, PlanAsks?.Choose, () => Readable(project)?.File,
-            () => DateOnly.FromDateTime(_clock.UtcNow.ToLocalTime().DateTime), decision => PieceEvents?.OwnerDecided(project, decision));
+            () => DateOnly.FromDateTime(_clock.UtcNow.ToLocalTime().DateTime), decision => PieceEvents?.OwnerDecided(project, decision)) with { AskReason = asked => PlanAsks?.Reason?.Invoke(asked) };
 
     /// <summary>
     /// Reads the projects in the projects folder; the cards they name are put in them when the read lands. With no folder
@@ -1857,7 +1857,7 @@ public sealed partial class ShellViewModel
     public bool HasSpecChoices => _openSpecChoices.Count > 0;
 
     /// <summary>Asks the owner to accept a spec; true to accept. Set by the App to a message box.</summary>
-    public Func<string, bool>? ConfirmAcceptSpec { get; set; }
+    public Func<SpecAtGate, string, bool>? ConfirmAcceptSpec { get; set; }
 
     /// <summary>
     /// Accepts a spec on the board after a confirmation naming the slug and the commit, recording it in Theseus's own
@@ -1883,7 +1883,7 @@ public sealed partial class ShellViewModel
             : null;
         string how = report is null ? SpecAcceptance.OnTheBoard : SpecAcceptance.SaidIn(report.CardTitle);
 
-        if (!_stores.Acceptances.AcceptIfConfirmed(spec, ConfirmAcceptSpec, _clock.UtcNow, spec.QuestionFor(card?.Title, report, card?.IsLive ?? true),
+        if (!_stores.Acceptances.AcceptIfConfirmed(spec, question => ConfirmAcceptSpec?.Invoke(spec, question) == true, _clock.UtcNow, spec.QuestionFor(card?.Title, report, card?.IsLive ?? true),
                 Environment.UserName, how))
         {
             return false;
@@ -2016,10 +2016,10 @@ public sealed partial class ShellViewModel
             {
                 OpenFile(path);
             }
-        }, RejectSpec);
+        }, RejectSpec) { Notes = Reports?.NotesOn(spec) ?? new PassageNotesViewModel(null, string.Empty) };
 
     /// <summary>Send back… in the spec window: the gate still waits, and the card is given the reason as its next instruction.</summary>
-    private string RejectSpec(SpecAtGate spec, string reason)
+    internal string RejectSpec(SpecAtGate spec, string reason)
     {
         TheseusLog.Information("Sent back the {Noun} of {Slug} in {Project}, version {Version}", spec.IsRule ? "rule" : "spec", spec.Slug,
             spec.Project, spec.ContentHash);

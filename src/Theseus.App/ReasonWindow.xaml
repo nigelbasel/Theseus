@@ -1,0 +1,24 @@
+<Window x:Class="Theseus.App.ReasonWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="640" Height="400" MinWidth="480" MinHeight="320"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        ResizeMode="CanResizeWithGrip"
+        Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}">
+    <Grid Margin="{DynamicResource DialogGutter}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="QuestionText" Style="{DynamicResource BodyStrongText}" TextWrapping="Wrap" />
+        <TextBox x:Name="ReasonBox" Grid.Row="1" Margin="0,8,0,0" AcceptsReturn="True" TextWrapping="Wrap" SpellCheck.IsEnabled="True"
+                 VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" TextChanged="OnChanged"
+                 AutomationProperties.LabeledBy="{Binding ElementName=QuestionText}" />
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+            <Button x:Name="ActionButton" Style="{DynamicResource AccentButton}" Click="OnAction" ToolTipService.ShowOnDisabled="True" />
+            <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Style="{DynamicResource DialogButton}" Margin="8,0,0,0" />
+        </StackPanel>
+    </Grid>
+</Window>

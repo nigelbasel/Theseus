@@ -40,7 +40,7 @@ public class StuckChecksTests
         _fixture.Settings.Settings = _fixture.Settings.Settings with { ProjectsFolder = _projects.Folder };
         FailFivePasses();
 
-        Shell.AskText = (_, _, _) => _answers.Count > 0 ? _answers.Dequeue() : null;
+        Shell.PlanAsks = new PlanAsks(() => null, (_, _, _) => null) { Reason = _ => _answers.Count > 0 ? _answers.Dequeue() : null };
         Shell.RunsChecksItself = true;
         Shell.CommitsSinceChecked = _ => _commitsSince;
         Shell.StuckChecks = Shell.StuckChecksAsking(_asked.Add);

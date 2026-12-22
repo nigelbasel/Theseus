@@ -55,8 +55,18 @@ public sealed class StepCheckStart
 
         bool resuming = history.IsUnderway;
         history = records.Begin();
+
+        if (step.TestChanges is { } compared && history.Current!.Review is null)
+        {
+            history = records.Compared(compared);
+        }
+
         PassInProgress pass = history.Current!;
-        string reviewBrief = new ReviewBrief(step.Title, step.RecordsFolder, step.BaseBranch, pass.Pass, history.Open, _codingRules).Text;
+        string reviewBrief = new ReviewBrief(step.Title, step.RecordsFolder, step.BaseBranch, pass.Pass, history.Open, _codingRules)
+        {
+            Spec = step.Spec,
+            ComparedTests = pass.ComparedTests,
+        }.Text;
         string testsBrief = new TestsBrief(step.Title, step.Slug, step.RecordsFolder, step.BaseBranch, ResultsFile(step, pass.Pass), pass.Pass)
         {
             CopyOf = step.Scratch.Length == 0 ? string.Empty : step.Worktree,

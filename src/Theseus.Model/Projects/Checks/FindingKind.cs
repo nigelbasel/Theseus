@@ -41,4 +41,19 @@ public enum FindingKind
 
     /// <summary>A breach of a rule in the method's coding rules that no other kind names.</summary>
     CodingRule,
+
+    /// <summary>A test the change deleted, loosened or skipped. Only Theseus records it, from its own comparison of the test files.</summary>
+    TestWeakened,
+
+    /// <summary>A refactor the spec did not ask for.</summary>
+    UnaskedRefactor,
+
+    /// <summary>A test turned off, by whatever means.</summary>
+    DisabledTest,
+
+    /// <summary>A feature the spec did not ask for.</summary>
+    UnaskedFeature,
+
+    /// <summary>Code that repeats what the repo already has.</summary>
+    DuplicatedCode,
 }

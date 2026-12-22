@@ -46,7 +46,7 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
 
     public StuckChecks StuckChecksAsking(Action<string> ask) =>
         new(Board.Card, CheckStepOf, CheckRecords, key => CheckHolds.OnceLifted(key), SetFlags, ask,
-            () => Theseus.Model.Stopping.HookInstallation.IsInstalled(SettingsFile()), Deliver, StartWith, card => BeginStop(CardSteps(card)), this, Say);
+            () => Theseus.Model.Stopping.HookInstallation.IsInstalled(SettingsFile()), Deliver, (card, text) => StartWith(card, text), card => BeginStop(CardSteps(card)), this, Say);
 
     /// <summary>How many commits a step has had since its last pass, by its card's key, or null when not known; set by the app.</summary>
     public Func<string, int?> CommitsSinceChecked { get; set; } = _ => null;
@@ -70,7 +70,7 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
 
         return StageCalculator.PipelineFor(objective.Pipelines, artefacts.Files) is PipelineKind.Feature or PipelineKind.Bug
             ? new CheckStepFacts(builder.Key, builder.Title, member.Slug, Path.Combine(home, WorkstreamArtefacts.WorkFolder, member.Slug),
-                file.PrimaryBranch ?? string.Empty, string.Empty, _clock.UtcNow) { Branch = RowBranchOf(builder with { Project = member.Project, Slug = member.Slug }) }
+                file.PrimaryBranch ?? string.Empty, string.Empty, _clock.UtcNow) { Project = member.Project, Branch = RowBranchOf(builder with { Project = member.Project, Slug = member.Slug }) }
             : null;
     }
 

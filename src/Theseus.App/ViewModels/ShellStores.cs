@@ -45,7 +45,10 @@ public sealed class ShellStores
         Prompts = new PermissionPromptStore(folders.PermissionPrompts, inbox);
         ReportsOpened = new ReportsOpened(files.Claim("reports-opened.json"), health);
         RememberedProjects = new RememberedProjects(files.Claim("project-members.json"), health);
-        Acceptances = new SpecAcceptanceStore(files.Claim("spec-acceptances.json"), health);
+        Acceptances = new SpecAcceptanceStore(files.Claim("spec-acceptances.json"), health)
+        {
+            Texts = new AcceptedSpecTexts(files.Claim("accepted-spec-texts.json"), health),
+        };
         Reported = new ReportedAcceptanceStore(files.Claim("reported-acceptances.json"), health);
         PieceIds = new PieceIdBook(files.Claim("piece-ids.json"), health: health);
         LeftPaused = new LeftPaused(files.Claim("left-paused.json"), health);

@@ -907,6 +907,20 @@ classDiagram
     class CommitsSinceCheck {
         +Of(builder, commit) int?
     }
+    class StepTestChanges {
+        +Of(step) TestComparison
+    }
+    class TestChanges {
+        +Compare() TestComparison
+    }
+    class ComparedTests {
+        +Weakened findings
+        +Into(review, before) ReviewHalf
+    }
+    class SpecForReview {
+        +string Version
+        +string? Text
+    }
     class CheckTools {
         record_review
         record_tests
@@ -927,6 +941,10 @@ classDiagram
     StalledChecks ..> ChecksHold
     StuckChecks --> StepCheckRecords
     StepChecks ..> CommitsSinceCheck
+    StepChecks ..> StepTestChanges
+    StepTestChanges ..> TestChanges
+    StepCheckRecords --> ComparedTests
+    StepChecks ..> SpecForReview
     StepCheckRecords ..> CheckHistory
     CheckTools --> StepCheckRecords
 ```
@@ -939,6 +957,38 @@ move it to the workstream folder that holds them. A pass has two halves, recorde
 `StepCheckEnd` then tells the builder to finish if the pass is clean, to fix the findings and go round again if not, or,
 after five passes that never converge, pauses the builder and asks the user. The use cases reach the board only through
 `ICheckCards`, implemented over the shell by `BoardCheckCards`.
+
+Before a pass starts, `StepTestChanges` has git compare the step's commits with the commit its branch was made from, and
+`TestChanges` reads the tests on both sides: C# with NUnit, xUnit or MSTest (`CSharpTests`), and JavaScript or TypeScript with
+jest or vitest (`ScriptTests`). An assertion or a test deleted, an assertion loosened, and a test newly skipped are each a
+finding of the kind `TestWeakened`, which `CheckTools` refuses from a reviewer.
+
+```mermaid
+sequenceDiagram
+    participant SC as StepChecks
+    participant TC as StepTestChanges
+    participant SR as StepCheckRecords
+    participant R as Review card
+    participant CT as CheckTools
+    SC->>TC: Of(step), off the window's thread
+    TC-->>SC: weakened, expecting something else, not compared
+    SC->>SR: Begin, then Compared
+    SC->>R: brief: each weakened test by id, and the accepted spec
+    R->>CT: record_review, with accepted_test_notes
+    CT->>SR: Review
+    SR->>SR: ComparedTests.Into: each weakened test with no accepted note is a finding
+```
+
+A test found again elsewhere in the change, with the same name or the same code and everything it asserted, was moved. An
+assertion that expects something else and is as strict is only listed for the reviewer. The builder answers a weakened test by
+putting it back, or by a note in `implementation.md` that the test expected the wrong thing; the reviewer only accepts or
+refuses that note, and one accepted is not asked for again in later passes. What could not be compared, another language or a
+diff git could not make, is said in the review's comments, and settles nothing found before.
+
+The reviewer compares the change with the spec the owner accepted. `AcceptedSpecTexts` keeps each accepted spec's text beside
+its acceptance, so an edit to the file since changes nothing; where the text was not kept and the file has changed, the brief says
+it is not available. What the spec did not ask for has kinds of its own: a refactor, a test disabled, a feature, and
+duplicated code.
 
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
 there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one

@@ -81,6 +81,24 @@ public sealed class StepCheckRecords
         }
     }
 
+    /// <summary>Keeps what comparing the step's test files found with the pass under way, for the reviewer's half; the pass as it now stands.</summary>
+    public CheckHistory Compared(TestComparison compared)
+    {
+        ArgumentNullException.ThrowIfNull(compared);
+
+        lock (_gate)
+        {
+            CheckHistory before = new(_passes.Read());
+
+            if (Under() is { } under)
+            {
+                _current.Save(under with { ComparedTests = compared.In(under.Pass, before) });
+            }
+
+            return before with { Current = Under() };
+        }
+    }
+
     /// <summary>Marks the pass under way as stalled: a card of it could not be made or started, for this reason.</summary>
     public void Stall(string why)
     {
@@ -132,7 +150,10 @@ public sealed class StepCheckRecords
     {
         ArgumentNullException.ThrowIfNull(review);
 
-        return Take(current => current with { Review = review });
+        return Take(current => current with
+        {
+            Review = current.ComparedTests is { } compared ? compared.Into(review, new CheckHistory(_passes.Read())) : review,
+        });
     }
 
     /// <summary>Records the tester's half of the pass under way; the pass, once both halves are in, else null.</summary>

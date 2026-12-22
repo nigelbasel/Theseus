@@ -511,6 +511,11 @@
             apply is removed. The access keys follow W26 and are unique, removed items included (C9, B11). Properties keeps
             its r, as in the Edit menu, so Resume takes the l of "last".
         -->
+        <!-- A card that ended without handing in its document: the three ways on, with its handoff out of the way under More. -->
+        <DataTemplate DataType="{x:Type vm:LostReportViewModel}">
+            <views:LostReportActions />
+        </DataTemplate>
+
         <ContextMenu x:Key="CardMenu" x:Shared="False" Opened="OnCardMenuOpened"
                      FontFamily="{x:Static SystemFonts.MessageFontFamily}"
                      DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
@@ -3041,7 +3046,7 @@
                         </StackPanel>
 
                         <!--
-                            Reports waiting for the user, and reports lost. A report opens in the Report window,
+                            Reports waiting for the user, and cards that ended without one. A report opens in the Report window,
                             where it is accepted or sent back. Not yet moves the row to the bottom.
                         -->
                         <StackPanel Visibility="{Binding Chains.NeedsYou.Count, Converter={StaticResource CountToVisibility}}">
@@ -3060,11 +3065,12 @@
                                                     <Run Text="{Binding Heading, Mode=OneWay}" />
                                                 </TextBlock>
                                                 <TextBox Style="{StaticResource ReadText}" Text="{Binding Detail, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
-                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                <WrapPanel Margin="0,8,0,0"
-                                                           Visibility="{Binding IsAskingReason, Converter={StaticResource NotBoolToVisibility}}">
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           Visibility="{Binding Detail, Converter={StaticResource NotEmptyToVisibility}}" />
+                                                <ContentPresenter Content="{Binding Lost}" />
+                                                <WrapPanel Margin="0,8,0,0" Visibility="{Binding IsReported, Converter={StaticResource BoolToVisibility}}">
                                                     <Button Style="{StaticResource CommandButton}" Content="Read the report…" FontSize="12" Margin="0,0,8,0"
-                                                            ToolTip="Opens the report. Accept it once you have read to its end, or send it back with your reason."
+                                                            ToolTip="Opens the report at its summary, to accept it or send it back with your reason."
                                                             Command="{Binding OpenReportCommand}"
                                                             Visibility="{Binding IsReported, Converter={StaticResource BoolToVisibility}}" />
                                                     <Button Style="{StaticResource CommandButton}" Content="Not yet" FontSize="12" Margin="0,0,8,0"
@@ -3075,30 +3081,7 @@
                                                     <TextBox Style="{StaticResource ReadText}" TextWrapping="NoWrap" FontSize="12" Text="{Binding SetAsideText, Mode=OneWay}" Margin="0,0,8,0"
                                                                VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                Visibility="{Binding SetAsideText, Converter={StaticResource NotEmptyToVisibility}}" />
-                                                    <Button Style="{StaticResource CommandButton}" Content="Open handoff" FontSize="12" Margin="0,0,8,0"
-                                                            Command="{Binding OpenHandoffCommand}"
-                                                            Visibility="{Binding IsLost, Converter={StaticResource BoolToVisibility}}" />
-                                                    <Button Style="{StaticResource CommandButton}" Content="Mark satisfied…" FontSize="12" Margin="0,0,8,0"
-                                                            Command="{Binding AskReasonCommand}"
-                                                            Visibility="{Binding IsLost, Converter={StaticResource BoolToVisibility}}" />
                                                 </WrapPanel>
-                                                <StackPanel Margin="0,8,0,0"
-                                                            Visibility="{Binding IsAskingReason, Converter={StaticResource BoolToVisibility}}">
-                                                    <TextBlock x:Name="ReasonLabel" Text="{Binding ReasonQuestion}" Style="{StaticResource CaptionText}"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                    <TextBox Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}" FontSize="12"
-                                                             AutomationProperties.LabeledBy="{x:Reference ReasonLabel}"
-                                                             Margin="0,4,0,4" />
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Button Style="{StaticResource CommandButton}" Content="Mark satisfied" FontSize="12" Margin="0,0,8,0"
-                                                                Command="{Binding SatisfyCommand}" />
-                                                        <Button Style="{StaticResource CommandButton}" Content="Cancel" FontSize="12"
-                                                                Command="{Binding CancelReasonCommand}" />
-                                                    </StackPanel>
-                                                </StackPanel>
-                                                <TextBox Style="{StaticResource ReadText}" Text="{Binding Refusal, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource CautionTextBrush}"
-                                                           Visibility="{Binding Refusal, Converter={StaticResource NotEmptyToVisibility}}" />
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
@@ -4497,21 +4480,24 @@
                                                                    ToolTip="{Binding Document}" behaviors:TrimmedToolTip.IsEnabled="True"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                    Visibility="{Binding Document, Converter={StaticResource NotEmptyToVisibility}}" />
-                                                        <StackPanel Visibility="{Binding CanSatisfy, Converter={StaticResource BoolToVisibility}}"
-                                                                    Margin="0,4,0,0">
-                                                            <TextBox Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}" FontSize="12"
-                                                                     AutomationProperties.Name="Why the input is accepted"
-                                                                     ToolTip="Why the input is accepted. It is kept with the link." />
-                                                        </StackPanel>
-                                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                        <ContentPresenter Content="{Binding Lost}" />
+                                                        <WrapPanel Margin="0,4,0,0">
                                                             <Button Style="{StaticResource CommandButton}" Content="Read the report…" FontSize="12" Padding="8,0" Margin="0,0,8,0"
                                                                     Command="{Binding ConfirmReportCommand}"
-                                                                    ToolTip="Opens the report. Accept it once you have read to its end, or send it back with your reason."
+                                                                    ToolTip="Opens the report at its summary, to accept it or send it back with your reason."
                                                                     Visibility="{Binding CanConfirm, Converter={StaticResource BoolToVisibility}}" />
-                                                            <Button Style="{StaticResource CommandButton}" Content="Mark satisfied" FontSize="12" Padding="8,0" Margin="0,0,8,0"
+                                                            <Button Style="{StaticResource CommandButton}" Content="Mark satisfied…" FontSize="12" Padding="8,0" Margin="0,0,8,0"
                                                                     Command="{Binding SatisfyCommand}"
-                                                                    ToolTip="Accept this input by hand, for the reason given."
+                                                                    ToolTip="Accept this input by hand. Asks why."
                                                                     Visibility="{Binding CanSatisfy, Converter={StaticResource BoolToVisibility}}" />
+                                                            <Button Style="{StaticResource CommandButton}" Content="Send back…" FontSize="12" Padding="8,0" Margin="0,0,8,0"
+                                                                    Command="{Binding SendBackCommand}"
+                                                                    ToolTip="Send the report back to its card. Asks why, and the card is given your words."
+                                                                    Visibility="{Binding CanConfirm, Converter={StaticResource BoolToVisibility}}" />
+                                                            <Button Style="{StaticResource CommandButton}" Content="Not needed…" FontSize="12" Padding="8,0" Margin="0,0,8,0"
+                                                                    Command="{Binding NotNeededCommand}"
+                                                                    ToolTip="Nobody waits for the document any more. Asks why."
+                                                                    Visibility="{Binding CanCloseAsNotNeeded, Converter={StaticResource BoolToVisibility}}" />
                                                             <Button Style="{StaticResource CommandButton}" Content="Open document" FontSize="12" Padding="8,0" Margin="0,0,8,0"
                                                                     Command="{Binding OpenDocumentCommand}"
                                                                     Visibility="{Binding Document, Converter={StaticResource NotEmptyToVisibility}}" />
@@ -4524,7 +4510,7 @@
                                                             <Button Style="{StaticResource CommandButton}" Content="Keep" FontSize="12" Padding="8,0"
                                                                     Command="{Binding KeepCommand}"
                                                                     Visibility="{Binding IsConfirmingRemove, Converter={StaticResource BoolToVisibility}}" />
-                                                        </StackPanel>
+                                                        </WrapPanel>
                                                         <TextBox Style="{StaticResource ReadText}" Text="{Binding Refusal, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource CautionTextBrush}"
                                                                    Visibility="{Binding Refusal, Converter={StaticResource NotEmptyToVisibility}}" />
                                                     </StackPanel>
@@ -4559,6 +4545,20 @@
                                         <TextBlock Text="Reports back to" Style="{StaticResource ListSectionHeader}" Margin="0,8,0,4"
                                                    Visibility="{Binding Chains.Outputs.Count, Converter={StaticResource CountToVisibility}}" />
                                         <ItemsControl AutomationProperties.Name="Reports back to" ItemContainerStyle="{StaticResource ItemNamedByOtherTitle}" ItemsSource="{Binding Chains.Outputs}" ItemTemplate="{StaticResource LinkRowTemplate}" />
+
+                                        <StackPanel Margin="0,8,0,0" Visibility="{Binding Chains.Reasons.Count, Converter={StaticResource CountToVisibility}}">
+                                            <TextBlock Text="What you decided, and why" Style="{StaticResource ListSectionHeader}" Margin="0,0,0,4" />
+                                            <ItemsControl AutomationProperties.Name="What you decided, and why" ItemContainerStyle="{StaticResource ItemNamedByHeading}" ItemsSource="{Binding Chains.Reasons}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,0,0,8">
+                                                            <TextBlock Text="{Binding Heading}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                            <TextBox Style="{StaticResource ReadText}" Text="{Binding Words, Mode=OneWay}" FontSize="12" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
 
                                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
                                                     Visibility="{Binding Chains.IsAddingLink, Converter={StaticResource NotBoolToVisibility}}">

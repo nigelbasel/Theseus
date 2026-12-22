@@ -1,3 +1,5 @@
+using Theseus.Model.Questions;
+
 namespace Theseus.Model.Projects;
 
 /// <summary>
@@ -65,6 +67,9 @@ public sealed record WaitItem(WaitKind Kind, string Text, IReadOnlyList<string> 
 
     /// <summary>For a card stopped at a prompt in its terminal, what holds it, as a sentence: "It needs your permission to use Bash."</summary>
     public string? Prompt { get; init; }
+
+    /// <summary>For a session's question, why it stopped, where the reason has a name of its own; null otherwise.</summary>
+    public StopReason? StoppedBecause { get; init; }
 
     /// <summary>When it began waiting, where Theseus knows: a question's asking, a pause's trip.</summary>
     public DateTimeOffset? Since { get; init; }

@@ -217,6 +217,12 @@ public sealed class StepCheckEnd
 
         lines.AddRange((review?.Findings ?? []).Select(finding => $"- {finding.Id} ({finding.Kind}): {finding.Text}"));
 
+        if (review?.Findings.Any(finding => finding.Kind == FindingKind.TestWeakened) == true)
+        {
+            lines.Add("Put each weakened test back as it was. Only when the test expected the wrong thing, say in implementation.md what it asserted and why that "
+                + "was wrong, for the reviewer to accept. When the spec and the test disagree, change neither, and ask.");
+        }
+
         if (tests is { Failed: > 0 })
         {
             lines.Add($"- {tests.Failed.ToString(CultureInfo.InvariantCulture)} of {tests.Run.ToString(CultureInfo.InvariantCulture)} tests failed: {tests.Failures}");

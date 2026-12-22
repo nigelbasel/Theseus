@@ -107,6 +107,7 @@ classDiagram
         +DateTimeOffset RemovedUtc
         +LinkReport LatestReport
         +LinkRejection Rejection
+        +LinkHistory History
         +string ParentPiece
         +bool IsActive
         +bool ReportIsRejected
@@ -132,6 +133,23 @@ classDiagram
         +string Reason
         +DateTimeOffset ReportAtUtc
     }
+    class LinkHistory {
+        +With(reason) LinkHistory
+    }
+    class LinkReason {
+        <<record>>
+        +DateTimeOffset AtUtc
+        +LinkReasonKind Kind
+        +string Reason
+        +Decided
+    }
+    class LinkReasonKind {
+        <<enumeration>>
+        SentBack
+        AcceptedWithoutReport
+        NotNeeded
+        MarkedSatisfied
+    }
     class LinkBook {
         +All
         +Active
@@ -143,6 +161,8 @@ classDiagram
         +Confirm(id) LinkChange
         +AcceptBetweenSteps(id) LinkChange
         +Satisfy(id, reason) LinkChange
+        +AcceptWithoutReport(id, reason) LinkChange
+        +CloseAsNotNeeded(id, reason) LinkChange
         +Reject(id, reason) LinkChange
         +Retire(id, reason) LinkChange
         +Restore(before) LinkChange
@@ -180,6 +200,9 @@ classDiagram
     Link --> LinkKind
     Link --> "0..1" LinkReport : latest report
     Link --> "0..1" LinkRejection
+    Link *-- LinkHistory
+    LinkHistory o-- "*" LinkReason
+    LinkReason --> LinkReasonKind
     LinkBook "1" o-- "*" Link
     LinkBook --> LinkStateStore : links.json
     LinkBook --> IClock
@@ -197,7 +220,8 @@ writes it, its reader waits for it.
 refused, never an exception, so the board and the tool server can show the sentence as it is. Links are never deleted,
 only marked removed, so a removed card's key stays taken (`IsKeyTaken`). Sessions report on the tool server's threads
 while the board changes links on the window's thread, so every read and write takes the book's lock and `Changed` is
-raised after, outside the lock. `LinkStateStore` opens its file read-only when it is there but unreadable, so a broken
+raised after, outside the lock. Every decision that needs the user's reason adds it to the link's history, exactly as
+typed, and a later decision never removes it. `LinkStateStore` opens its file read-only when it is there but unreadable, so a broken
 file is never saved over with an empty list.
 
 ### Links: status, chains and what a card shows
@@ -326,8 +350,49 @@ classDiagram
         +Reject(id, reason) string
         +Retire(id, reason) string
         +Deleted(key)
+        +LinkDecisions Decisions
+        +Reasons
     }
     class NeedsYouRowViewModel
+    class RelatedLinkViewModel
+    class LostReportViewModel {
+        +AskForReportCommand
+        +AcceptWithoutReportCommand
+        +NotNeededCommand
+        +OpenHandoffCommand
+    }
+    class LinkDecisions {
+        <<record>>
+        +AskReason
+        +AskForReport
+        +AcceptWithoutReport
+        +CloseAsNotNeeded
+        +Satisfy
+        +SendBack
+        +With(asked, link, decide) string
+    }
+    class AskForReport {
+        +Of(link) string
+    }
+    class PassageNotesViewModel {
+        +Unsent
+        +Earlier
+        +Show(text, isOpen)
+        +Keep()
+        +Sent()
+        +Accepted()
+    }
+    class PassageNoteBook {
+        +Unsent(document, version)
+        +SentOnEarlier(document, version)
+        +LastMade(document)
+        +Keep(document, version, notes)
+        +Sent(document, version, notes)
+        +Accepted(document)
+    }
+    class ReportSummary {
+        +Text
+    }
     class ChainNodeViewModel
     class WaitingForYouViewModel {
         +Questions
@@ -344,6 +409,9 @@ classDiagram
         +ChecksPassed(cardKey)
         +Confirmed(link)
         +SentBackLine(cardKey) string
+        +SendBackUnread(linkId, typed)
+        +WithNotes(spec, typed) string
+        +AskReason
     }
     class ReportDeskShell {
         +Confirm
@@ -374,6 +442,17 @@ classDiagram
     ChainsViewModel *-- "*" ChainNodeViewModel
     ChainsViewModel *-- "*" NeedsYouRowViewModel
     ChainsViewModel *-- WaitingForYouViewModel
+    ChainsViewModel *-- "*" RelatedLinkViewModel
+    ChainsViewModel *-- LinkDecisions
+    NeedsYouRowViewModel *-- "0..1" LostReportViewModel
+    RelatedLinkViewModel *-- "0..1" LostReportViewModel
+    LostReportViewModel --> LinkDecisions
+    LinkDecisions ..> AskForReport
+    LinkDecisions ..> ReportDesk : SendBack
+    ReportWindowViewModel --> ReportSummary
+    ReportWindowViewModel *-- PassageNotesViewModel
+    PassageNotesViewModel --> PassageNoteBook : passage-notes.json
+    ReportDesk --> PassageNoteBook
     ReportDesk --> ReportDeskShell
     ReportDesk *-- ReportGate
     ReportDesk --> SentBackBook : sent-back.json, sent-back.history.jsonl
@@ -389,6 +468,11 @@ classDiagram
 either. The panel is the board's single route into the book for confirming, rejecting and retiring, so every accepted
 report raises `ReportConfirmed` in one place. `ReportGate` decides who accepts a report: the user, Theseus between an
 objective's steps, or Theseus once the step's review and tests converge.
+
+`LinkDecisions` is what a row can do about its link; `With` asks for the reason first, so no row decides without one. The
+same record serves the Needs you rows and the Links tab, and `LostReportViewModel` the three ways on in both.
+`PassageNotesViewModel` holds the notes beside a report or a spec, by document (a report's link, a spec's piece) and by the
+hash of the version they were made on, so a version that replaces it opens with the notes it was sent back with.
 
 ### Links: the state of a link
 
@@ -406,7 +490,9 @@ stateDiagram-v2
     NoReportYet --> Reported : Report
     ReportLost --> Reported : Report
     NoReportYet --> Satisfied : Satisfy with a reason
-    ReportLost --> Satisfied : Satisfy with a reason
+    ReportLost --> Satisfied : AcceptWithoutReport with a reason
+    Waiting --> [*] : CloseAsNotNeeded with a reason
+    ReportLost --> [*] : CloseAsNotNeeded with a reason
     Reported --> Satisfied : Confirm, or AcceptBetweenSteps
     Reported --> Rejected : Reject with a reason
     Rejected --> Reported : a newer report arrives
@@ -502,6 +588,8 @@ sequenceDiagram
     alt no document or summary, summary too long, bad verdict, no eligible link, more than one, or another path
         Book-->>H: ReportOutcome.Refused(sentence)
         H-->>S: error sentence
+    else a member's report with no "Not done, skipped or worked around" section, or nothing under it
+        H-->>S: error sentence naming what is missing
     else recorded
         Book-)Shell: Changed, off the window's thread, so RefreshInBackground
         Book-->>H: ReportOutcome(links)
@@ -531,7 +619,8 @@ sequenceDiagram
     participant Tells as SessionTells
     User->>Chains: Read on a Needs you row
     Chains->>Desk: Open(linkId)
-    Desk->>Win: new, then LoadAsync(document)
+    Desk->>Win: new, then LoadAsync(document), which makes the summary
+    Win-->>User: the summary, with the full report one press away
     User->>Win: Accept
     Win->>Desk: Accept(linkId)
     Desk->>Chains: Confirm(linkId)
@@ -574,7 +663,8 @@ sequenceDiagram
     participant Book as LinkBook
     participant Sent as SentBackBook
     participant Shell as ShellViewModel
-    User->>Win: Send back, with a reason
+    User->>Win: Send back, with words, notes on passages, or both
+    Win->>Win: SendBackReason, the words as typed and each note under the passage it quotes
     Win->>Desk: SendBack(linkId, reason)
     Desk->>Chains: Reject(linkId, reason)
     Chains->>Book: Reject(id, reason)
@@ -654,16 +744,23 @@ sequenceDiagram
         Status-->>Chains: NoReportYet, neutral
     else the card is done, archived, or its last run crashed
         Status-->>Chains: ReportLost
-        Chains->>User: a Needs you row "no report, and ..."
-        User->>Chains: Satisfy, with a reason
-        Chains->>Book: Satisfy(id, reason)
-        Book-->>Chains: SatisfiedBy "by hand: reason"
+        Chains->>User: a Needs you row "... ended without handing in its document"
+        alt Ask for the report
+            User->>Chains: Ask for the report
+            Chains->>Shell: AskForReport, back on the board, then told or started
+        else Accept without a report
+            User->>Chains: a reason
+            Chains->>Book: AcceptWithoutReport(id, reason)
+        else Not needed
+            User->>Chains: a reason
+            Chains->>Book: CloseAsNotNeeded(id, reason)
+        end
     end
 ```
 
 This is the lost-session path for links. Nothing is inferred from a handoff file: either a report arrives (the writer
-can still report later, from any state), or the user satisfies the link by hand and says why, and the reason is kept on
-the link.
+can still report later, from any state), or the user asks for one, accepts without one, or closes the link, and the reason
+is kept in the link's history.
 
 ### Verifiers and holdout scenarios: the object model
 
@@ -1060,6 +1157,7 @@ classDiagram
         +Answer
         +AnsweredUtc
         +IsOpen
+        +StopReason StoppedBecause
     }
     class IOwnerQuestionBook {
         <<interface>>
@@ -1242,7 +1340,7 @@ sequenceDiagram
     participant T as AskOwnerTool
     participant Q as OwnerQuestionStore
     participant Shell as ShellViewModel
-    S->>H: tools/call ask_owner(question, options, why)
+    S->>H: tools/call ask_owner(question, options, why, stopped_because)
     H->>T: Call(session, arguments, IsUnattended(session))
     alt answered true
         T->>Q: Clear(session)
@@ -1265,7 +1363,8 @@ sequenceDiagram
 ```
 
 A question gives the user listed actions to choose, two to four; answering in their own words is offered below as a
-last resort. An attended session asks in its tab too, so the user can answer where they are. An unattended card's
+last resort. A session that stops because the spec and the tests disagree says so with `stopped_because`, and the wait
+says it beside the question. An attended session asks in its tab too, so the user can answer where they are. An unattended card's
 question tool is refused by the hook, so it records the question here and carries on with other work.
 
 ### A turn ends asking in prose
@@ -1655,7 +1754,7 @@ flowchart TD
     PB["ProposalBook.Changed"] --> PVM["ProposalsViewModel.Update"]
     QS["OwnerQuestionStore and PermissionPromptStore,<br/>read on refresh"] --> SH["ShellViewModel.SyncLifecycles"]
     PVM --> CV
-    CV --> NY["Needs you rows:<br/>reports to read, reports lost"]
+    CV --> NY["Needs you rows:<br/>reports to read,<br/>cards that ended without one"]
     CV --> WFY["WaitingForYouViewModel:<br/>Count = reports, proposals, questions,<br/>project waits, refused starts"]
     SH --> WFY
     SH --> Face["the card's face: QuestionWords"]

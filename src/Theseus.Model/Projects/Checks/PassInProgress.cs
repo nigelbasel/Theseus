@@ -9,6 +9,9 @@ public sealed record PassInProgress(int Pass, ReviewHalf? Review = null, TestsHa
     /// <summary>The finished pass, once both halves are in; otherwise null.</summary>
     public CheckPass? Finished => Review is { } review && Tests is { } tests ? new CheckPass(Pass, review, tests) : null;
 
+    /// <summary>What Theseus found when it compared the step's test files, which goes into the reviewer's half; null in a pass begun without it.</summary>
+    public ComparedTests? ComparedTests { get; init; }
+
     /// <summary>Why a card of the pass could not be made or started, so nothing runs it until it is started again; null while it can run.</summary>
     public string? Stalled { get; init; }
 

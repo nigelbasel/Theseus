@@ -21,6 +21,9 @@ public sealed record ReviewHalf(
     /// <summary>Whether the work had landed and everything found in it was checked again there, so what is left still holds.</summary>
     public bool IsRechecked { get; init; }
 
+    /// <summary>The builder's notes on weakened tests that it accepted.</summary>
+    public IReadOnlyList<AcceptedTestNote> AcceptedTestNotes { get; init; } = [];
+
     /// <summary>What was found that is fixed there.</summary>
     public IReadOnlyList<FixedSince> FixedSince { get; init; } = [];
 }

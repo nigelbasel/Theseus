@@ -273,9 +273,9 @@ the underlined letter.
 | Spec | Ctrl+F | Find in the spec |
 | Spec | Enter or F3 | Next match |
 | Spec | Esc in its search box | Clear the search |
-| Spec | Alt+A, Alt+B | Accept spec…, Send back… |
+| Spec | Alt+A, Alt+B, Alt+T | Accept spec…, Send back…, Add a note |
 | Spec | Alt+S, Alt+N | While sending back: Send this version back, Don't send it back |
-| Report | Alt+A, Alt+B, Alt+P | Accept, Send back…, Save as PDF |
+| Report | Alt+A, Alt+B, Alt+T, Alt+P | Accept, Send back…, Add a note, Save as PDF |
 | Report | Alt+S, Alt+N | While sending back: Send it back, Don't send it back |
 | Proposal | Alt+A, Alt+R, Alt+P | Approve, Reject…, Reject the proposal |
 | Records | Alt+E, Alt+F | Open in editor, Open folder |

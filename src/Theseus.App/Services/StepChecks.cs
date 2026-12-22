@@ -69,6 +69,12 @@ public sealed class StepChecks
     /// <summary>Shows the work named as under way until disposed, on the window's thread. Unset, nothing is shown.</summary>
     public Func<string, IDisposable>? Busy { get; set; }
 
+    /// <summary>What a step's change did to its tests. Called off the window's thread. Unset, no pass is given it.</summary>
+    public Func<CheckStepFacts, TestComparison>? TestChangesOf { get; init; }
+
+    /// <summary>The spec the owner accepted for a step. Called off the window's thread. Unset, a review is told of none.</summary>
+    public Func<CheckStepFacts, SpecForReview>? SpecOf { get; init; }
+
     /// <summary>Why a step's work is over, or null while it goes on. Called off the window's thread. Unset, no step's is.</summary>
     public Func<CheckStepFacts, FinishedStep?>? FinishedOf { get; set; }
 
@@ -135,6 +141,14 @@ public sealed class StepChecks
         else if (code.Length > 0 && (newPass || testsAreMissing))
         {
             facts = facts with { NoScratchBecause = await MakeScratch(step, code) };
+        }
+
+        bool reviewIsMissing = before.Current is { Review: null } && !onlyIfNeverChecked
+            && !await _window.Run(() => IsBeingChecked?.Invoke(builder, WorkstreamRole.Reviewer) == true);
+
+        if (newPass || reviewIsMissing)
+        {
+            facts = facts with { TestChanges = TestChangesOf is null ? null : await ComparedTests(facts), Spec = SpecOf?.Invoke(facts) ?? SpecForReview.None };
         }
 
         // With the archive shown its card is out of sight, not held, and dropping the pass here would leave nothing to ask for it again.
@@ -390,6 +404,26 @@ public sealed class StepChecks
         });
 
         return isTesting;
+    }
+
+    // A comparison that fails is said in the review, never passed over.
+    private async Task<TestComparison?> ComparedTests(CheckStepFacts step)
+    {
+        TestComparison? compared = null;
+        await Shown($"Comparing the tests of {step.Title} with what they were…", () =>
+        {
+            try
+            {
+                compared = TestChangesOf!(step);
+            }
+            catch (Exception exception)
+            {
+                _log.Failed(step.Builder, exception);
+                compared = new TestComparison(exception.Message);
+            }
+        });
+
+        return compared;
     }
 
     private async Task<string?> MakeScratch(CheckStepFacts step, string code)

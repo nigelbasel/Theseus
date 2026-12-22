@@ -5,27 +5,26 @@ using Theseus.Model.Links;
 namespace Theseus.App.ViewModels;
 
 /// <summary>
-/// One link in the drawer's Related section: what it says, the document it names, and, for an input
-/// still waiting, Mark satisfied with a reason. Removing asks twice.
+/// One link in the drawer's Links tab: what it says, the document it names, and what the user can decide about it, each
+/// decision with a reason. Removing asks twice.
 /// </summary>
 public sealed class RelatedLinkViewModel : ObservableObject
 {
-    private readonly Func<string, string, string?> _satisfy;
     private readonly Func<string, string?> _remove;
-    private string _reason = "Satisfied by hand";
     private string _refusal = string.Empty;
     private bool _isConfirmingRemove;
 
     /// <summary>Creates the row for one link.</summary>
-    /// <param name="satisfy">Accepts the input by hand for a reason, returning why not if it was refused.</param>
+    /// <param name="decisions">What carries out each decision.</param>
     /// <param name="remove">Removes the link, returning why not if it was refused.</param>
     /// <param name="otherKey">The card at the other end of the link.</param>
     /// <param name="otherTitle">That card's title.</param>
     /// <param name="showOther">Opens that card's details.</param>
     /// <param name="read">Opens the link's report in the Report window, where it is accepted or sent back.</param>
+    /// <param name="lost">The ways on when the card ended without handing in its document, or null.</param>
     public RelatedLinkViewModel(Link link, string description, LinkState state,
-        Func<string, string, string?> satisfy, Func<string, string?> remove,
-        string otherKey, string otherTitle, System.Windows.Input.ICommand showOther, Action<string>? read = null)
+        LinkDecisions decisions, Func<string, string?> remove,
+        string otherKey, string otherTitle, System.Windows.Input.ICommand showOther, Action<string>? read = null, LostReportViewModel? lost = null)
     {
         Link = link;
         Description = description;
@@ -33,7 +32,7 @@ public sealed class RelatedLinkViewModel : ObservableObject
         OtherKey = otherKey;
         OtherTitle = otherTitle;
         ShowOtherCommand = showOther;
-        _satisfy = satisfy;
+        Lost = lost;
         _remove = remove;
 
         OpenDocumentCommand = new Command(_ =>
@@ -47,8 +46,10 @@ public sealed class RelatedLinkViewModel : ObservableObject
                 Open(Document);
             }
         }, _ => Document is { } path && File.Exists(path), this);
-        SatisfyCommand = new Command(_ => Refusal = _satisfy(link.Id, Reason) ?? string.Empty,
-            _ => CanSatisfy && !string.IsNullOrWhiteSpace(Reason), this);
+        SatisfyCommand = new Command(_ => Refusal = decisions.With(ReasonAsked.ToMarkSatisfied, link.Id, decisions.Satisfy), _ => CanSatisfy, this);
+        NotNeededCommand = new Command(_ => Refusal = decisions.With(ReasonAsked.ToCloseAsNotNeeded, link.Id, decisions.CloseAsNotNeeded),
+            _ => CanCloseAsNotNeeded, this);
+        SendBackCommand = new Command(_ => Refusal = decisions.With(ReasonAsked.ToSendBackAReport, link.Id, decisions.SendBack), _ => CanConfirm, this);
         AskRemoveCommand = new Command(_ => IsConfirmingRemove = true);
         ConfirmRemoveCommand = new Command(_ =>
         {
@@ -83,7 +84,7 @@ public sealed class RelatedLinkViewModel : ObservableObject
         LinkState.Waiting => "⧗ waiting",
         LinkState.Reported => $"? reported{(Link.LatestReport?.Verdict is { } verdict ? $", verdict {verdict}" : string.Empty)}, to confirm",
         LinkState.NoReportYet => "ran since, no report yet",
-        LinkState.ReportLost => "! report lost",
+        LinkState.ReportLost => "! ended without handing it in",
         LinkState.Satisfied => $"✓ {Link.SatisfiedBy}",
         LinkState.CardMissing => "card missing",
         LinkState.Rejected => $"✗ report rejected: {Link.Rejection?.Reason}",
@@ -94,7 +95,13 @@ public sealed class RelatedLinkViewModel : ObservableObject
     public string? Document => Link.Output;
 
     /// <summary>Whether the document is still waiting, so it can be accepted by hand.</summary>
-    public bool CanSatisfy => State is LinkState.Waiting or LinkState.Reported or LinkState.NoReportYet or LinkState.ReportLost or LinkState.Rejected;
+    public bool CanSatisfy => State is LinkState.Waiting or LinkState.Reported or LinkState.NoReportYet or LinkState.Rejected;
+
+    /// <summary>Whether a document not handed in yet can be done without.</summary>
+    public bool CanCloseAsNotNeeded => State is LinkState.Waiting or LinkState.NoReportYet or LinkState.Rejected;
+
+    /// <summary>The ways on when the card ended without handing in its document, or null.</summary>
+    public LostReportViewModel? Lost { get; }
 
     /// <summary>Whether the writer has reported and the report waits for Confirm.</summary>
     public bool CanConfirm => State == LinkState.Reported;
@@ -106,13 +113,6 @@ public sealed class RelatedLinkViewModel : ObservableObject
 
     /// <summary>Opens the report in the Report window, where it is read, then accepted or sent back.</summary>
     public Command ConfirmReportCommand { get; }
-
-    /// <summary>Why it is satisfied, kept with the link so a hand-satisfied link can be told apart later.</summary>
-    public string Reason
-    {
-        get => _reason;
-        set => Set(ref _reason, value);
-    }
 
     /// <summary>Why the last change was refused, or nothing.</summary>
     public string Refusal
@@ -140,8 +140,14 @@ public sealed class RelatedLinkViewModel : ObservableObject
     /// <summary>Opens the document the link names.</summary>
     public Command OpenDocumentCommand { get; }
 
-    /// <summary>Accepts the input by hand.</summary>
+    /// <summary>Accepts the input by hand, for a reason.</summary>
     public Command SatisfyCommand { get; }
+
+    /// <summary>Closes the link, for a reason.</summary>
+    public Command NotNeededCommand { get; }
+
+    /// <summary>Sends the report back to its card, for a reason.</summary>
+    public Command SendBackCommand { get; }
 
     /// <summary>Asks to remove the link.</summary>
     public Command AskRemoveCommand { get; }

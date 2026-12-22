@@ -18,6 +18,7 @@ public sealed class SpecWindowViewModel : ObservableObject
     private bool _isRejecting;
     private string _note = string.Empty;
     private string? _rejectedVersion;
+    private readonly PassageNotesViewModel _notes = new(null, string.Empty);
     private SpecAtGate _shown;
     private string _diagramsNotDrawing = string.Empty;
     private bool _isSource;
@@ -45,7 +46,7 @@ public sealed class SpecWindowViewModel : ObservableObject
         SourceCommand = new Command(_ => IsSource = true);
         AcceptCommand = new Command(_ => Accept(), _ => CanAccept && _hasReadToEnd && !_isRejecting, this);
         AskRejectCommand = new Command(_ => IsRejecting = true, _ => CanReject && !_isRejecting, this);
-        RejectCommand = new Command(_ => Reject(), _ => _isRejecting && CanReject && !string.IsNullOrWhiteSpace(_note), this);
+        RejectCommand = new Command(_ => Reject(), _ => _isRejecting && CanReject && !Reasoned.IsEmpty, this);
         CancelRejectCommand = new Command(_ =>
         {
             IsRejecting = false;
@@ -175,7 +176,7 @@ public sealed class SpecWindowViewModel : ObservableObject
         private set => Set(ref _isRejecting, value);
     }
 
-    /// <summary>Why the user sends it back, given to its card as its next instruction; required.</summary>
+    /// <summary>Why the user sends it back, given to its card with their notes, exactly as typed.</summary>
     public string Note
     {
         get => _note;
@@ -187,6 +188,19 @@ public sealed class SpecWindowViewModel : ObservableObject
         ?? (IsRejectedOnScreen
             ? $"Version {_shown.ShortVersion} was sent back; its card is told to write a new one"
             : $"Send the {Noun.ToLowerInvariant()} back to its card with your reason, which it is given as its next instruction");
+
+    /// <summary>The user's notes on its passages.</summary>
+    public PassageNotesViewModel Notes
+    {
+        get => _notes;
+        init
+        {
+            _notes = value;
+            _notes.Show(_shown.Text, CanReject);
+        }
+    }
+
+    private SendBackReason Reasoned => new(_note, _notes.Made);
 
     /// <summary>Raised when the text on screen has changed, so the window draws it again.</summary>
     public event EventHandler? Redrawn;
@@ -245,6 +259,7 @@ public sealed class SpecWindowViewModel : ObservableObject
 
         if (_accept(_shown))
         {
+            _notes.Accepted();
             Notice = $"Accepted version {_shown.ShortVersion}.";
         }
 
@@ -259,7 +274,8 @@ public sealed class SpecWindowViewModel : ObservableObject
             return;
         }
 
-        string told = _reject(_shown, _note.Trim());
+        string told = _reject(_shown, Reasoned.Text);
+        _notes.Sent();
         _rejectedVersion = _shown.ContentHash;
         IsRejecting = false;
         Note = string.Empty;
@@ -297,6 +313,7 @@ public sealed class SpecWindowViewModel : ObservableObject
     private void Draw(SpecAtGate spec)
     {
         _shown = spec;
+        _notes.Show(spec.Text, CanReject);
         _hasReadToEnd = false;
         Raise(nameof(HasReadToEnd));
         Raise(nameof(Shown));

@@ -65,6 +65,9 @@ public sealed class ChainsViewModel : ObservableObject
         _changed = changed;
         _showCard = showCard;
 
+        Decisions = new LinkDecisions(_ => null, _ => null, (id, reason) => Changed(_book.AcceptWithoutReport(id, reason)),
+            (id, reason) => Changed(_book.CloseAsNotNeeded(id, reason)), (id, reason) => Changed(_book.Satisfy(id, reason)), (_, _) => null);
+
         ToggleCommand = new Command(_ => IsOpen = !IsOpen);
         OpenCommand = new Command(_ => IsOpen = true);
         ShowChainsTabCommand = new Command(_ => ShowTab(waiting: false));
@@ -337,7 +340,7 @@ public sealed class ChainsViewModel : ObservableObject
     /// <summary>The cards whose every input has been accepted and which have not run since.</summary>
     public ObservableCollection<ChainNodeViewModel> Ready { get; } = [];
 
-    /// <summary>Reports waiting for the owner's Confirm, and reports lost; set-aside ones last.</summary>
+    /// <summary>Reports waiting for the owner's Confirm, and cards that ended without one; set-aside ones last.</summary>
     public ObservableCollection<NeedsYouRowViewModel> NeedsYou { get; } = [];
 
     /// <summary>Every link ever made, removed ones included, for what is read from links elsewhere, such as a verifier having ended.</summary>
@@ -417,6 +420,12 @@ public sealed class ChainsViewModel : ObservableObject
 
     /// <summary>The links of the card open in the drawer.</summary>
     public ObservableCollection<RelatedLinkViewModel> Related { get; } = [];
+
+    /// <summary>What the user decided about the card's links, with their reasons, closed links included.</summary>
+    public ObservableCollection<DecidedReasonViewModel> Reasons { get; } = [];
+
+    /// <summary>What the user can decide about a link from its row; the app adds what asks for a reason and what reaches a card.</summary>
+    public LinkDecisions Decisions { get; set; }
 
     /// <summary>The card the open card takes over from: one at most.</summary>
     public ObservableCollection<RelatedLinkViewModel> Parents { get; } = [];
@@ -693,32 +702,22 @@ public sealed class ChainsViewModel : ObservableObject
             WorkstreamCardViewModel? writer = cards.FirstOrDefault(card => Same(card.Key, link.From));
 
             NeedsYou.Add(new NeedsYouRowViewModel(link, state, $"{Title(link.From)} → {Title(link.To)}",
-                Detail(link, state, writer), writer?.ColorHex ?? "#808080",
-                writer is null ? null : Theseus.Model.Stopping.HandoffPath.For(writer.Workstream),
-                setAside, Read, Satisfy, SetAside));
+                Detail(link), writer?.ColorHex ?? "#808080", setAside, Read, SetAside, Lost(link, state)));
         }
 
         CountWaiting();
         RaiseButton();
     }
 
-    private static string Detail(Link link, LinkState state, WorkstreamCardViewModel? writer)
-    {
-        if (state == LinkState.Reported && link.LatestReport is { } report)
-        {
-            return $"reported {report.AtUtc.ToLocalTime():ddd HH:mm}"
-                   + (report.Verdict is { } verdict ? $" · verdict {verdict}" : " · no verdict")
-                   + $" · {System.IO.Path.GetFileName(report.Document)}";
-        }
+    private static string Detail(Link link) => link.LatestReport is { } report
+        ? $"reported {report.AtUtc.ToLocalTime():ddd HH:mm}"
+          + (report.Verdict is { } verdict ? $" · verdict {verdict}" : " · no verdict")
+          + $" · {System.IO.Path.GetFileName(report.Document)}"
+        : string.Empty;
 
-        return writer switch
-        {
-            { IsArchived: true } => "no report, and the card is archived",
-            { IsInLastStage: true } => "no report, and the card is in Done",
-            { LastRunCrashed: true } => "no report, and its last run ended unexpectedly",
-            _ => "no report",
-        };
-    }
+    private LostReportViewModel? Lost(Link link, LinkState state) => state != LinkState.ReportLost ? null
+        : new LostReportViewModel(link, Title(link.From),
+            _cards().FirstOrDefault(card => Same(card.Key, link.From)) is { } writer ? Theseus.Model.Stopping.HandoffPath.For(writer.Workstream) : null, Decisions);
 
     private void AnnounceReports()
     {
@@ -1025,6 +1024,7 @@ public sealed class ChainsViewModel : ObservableObject
         Children.Clear();
         Inputs.Clear();
         Outputs.Clear();
+        Reasons.Clear();
 
         if (_focusKey is { } key)
         {
@@ -1032,8 +1032,8 @@ public sealed class ChainsViewModel : ObservableObject
             {
                 bool here = string.Equals(link.From, key, StringComparison.OrdinalIgnoreCase);
                 string other = here ? link.To : link.From;
-                RelatedLinkViewModel row = new RelatedLinkViewModel(link, Describe(key, link), _status.StateOf(link), Satisfy, Remove,
-                    other, Title(other), new Command(_ => _showCard(other)), Read);
+                RelatedLinkViewModel row = new RelatedLinkViewModel(link, Describe(key, link), _status.StateOf(link), Decisions, Remove,
+                    other, Title(other), new Command(_ => _showCard(other)), Read, Lost(link, _status.StateOf(link)));
 
                 ObservableCollection<RelatedLinkViewModel> group = (link.Kind, here) switch
                 {
@@ -1045,6 +1045,14 @@ public sealed class ChainsViewModel : ObservableObject
 
                 Related.Add(row);
                 group.Add(row);
+            }
+
+            foreach (Link link in _book.All.Where(link => Same(link.From, key) || Same(link.To, key)))
+            {
+                foreach (LinkReason reason in link.History)
+                {
+                    Reasons.Add(new DecidedReasonViewModel(reason, $"{Title(link.From)} → {Title(link.To)}"));
+                }
             }
         }
 
@@ -1072,8 +1080,6 @@ public sealed class ChainsViewModel : ObservableObject
             _ => $"{other} reports back to this card",
         };
     }
-
-    private string? Satisfy(string id, string reason) => Changed(_book.Satisfy(id, reason));
 
     /// <summary>Rejects a link's report for the reason given; it leaves NEEDS YOU on the update.</summary>
     public string? Reject(string id, string reason)

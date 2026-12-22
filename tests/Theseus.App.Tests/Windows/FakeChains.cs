@@ -15,6 +15,9 @@ internal sealed class FakeChains
     /// <summary>The tree's top rows; none unless a test adds them.</summary>
     public ObservableCollection<ChainNodeViewModel> Roots { get; } = [];
 
+    /// <summary>What was decided about the shown card's links; none unless a test adds them.</summary>
+    public ObservableCollection<DecidedReasonViewModel> Reasons { get; } = [];
+
     /// <summary>The chains tab's header.</summary>
     public string ChainsTabText => $"Chains ({Roots.Count})";
 

@@ -56,7 +56,7 @@ public sealed class PieceLinkLines
         LinkState.Satisfied => ": accepted",
         LinkState.Reported => ": reported, not confirmed yet",
         LinkState.NoReportYet => ": ran since, no report yet",
-        LinkState.ReportLost => ": report lost",
+        LinkState.ReportLost => ": ended without handing it in",
         LinkState.CardMissing => ": card missing",
         LinkState.Rejected => ": report rejected",
         _ => ": not accepted yet",

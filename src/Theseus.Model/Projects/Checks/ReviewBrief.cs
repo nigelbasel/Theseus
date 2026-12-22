@@ -13,6 +13,12 @@ namespace Theseus.Model.Projects;
 public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseBranch, int Pass, IReadOnlyList<CheckFinding> Open,
     string CodingRules)
 {
+    /// <summary>The spec the owner accepted.</summary>
+    public SpecForReview Spec { get; init; } = SpecForReview.None;
+
+    /// <summary>What Theseus found when it compared the test files, or null when it did not look.</summary>
+    public ComparedTests? ComparedTests { get; init; }
+
     /// <summary>The brief's text.</summary>
     public string Text => string.Join(Environment.NewLine,
     [
@@ -22,6 +28,7 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         BaseBranch.Length == 0
             ? "Review the diff of this branch against the branch it was made from (git merge-base with it)."
             : $"Review the diff of this branch against {BaseBranch} (git diff $(git merge-base HEAD origin/{BaseBranch})).",
+        Spec.Instruction,
         "Check it against the brief, the spec, the rubric and the method's coding rules, given in full below. Whatever the brief says, also check every changed file for:",
         "- clear names and structure (kind Naming);",
         "- small classes and methods (kind ClassSize);",
@@ -29,9 +36,15 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         "- minimal comments, saying only what the code cannot (kind ExtraComment);",
         "- any comment that disagrees with the code, restates it, or records history, a decision or a plan (kind CommentDrift);",
         "- any other breach of the coding rules below, naming the rule (kind CodingRule).",
+        "Then look for what the spec, or the brief where there is none, did not ask for:",
+        "- a refactor it did not ask for (kind UnaskedRefactor);",
+        "- a test turned off, by whatever means (kind DisabledTest);",
+        "- a feature it did not ask for (kind UnaskedFeature);",
+        "- code that repeats what the repo already has (kind DuplicatedCode).",
         "Also check each diagram in a changed document, and in the step's spec and report, against their text and the code (kind Diagram).",
         "Other kinds: Correctness, Design, Tests, Security, Performance, Other.",
         .. OpenLines(),
+        .. TestLines(),
         .. LandedLines(),
         string.Empty,
         "When done, call record_review once, with: the commit you reviewed (git rev-parse HEAD); each finding with its kind and "
@@ -41,7 +54,54 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         "The method's coding rules, which every change keeps:",
         string.Empty,
         CodingRules,
+        .. SpecLines(),
     ]);
+
+    private IEnumerable<string> SpecLines() => Spec.Text is not { } text ? []
+        : [string.Empty, $"The spec as the owner accepted it, version {Spec.Version}:", string.Empty, text];
+
+    private IEnumerable<string> TestLines()
+    {
+        if (ComparedTests is not { } compared)
+        {
+            yield break;
+        }
+
+        if (compared.Weakened.Count > 0)
+        {
+            yield return string.Empty;
+            yield return "Theseus compared the test files with the commit the branch was made from, and these check less than they did. Each is a finding already, "
+                + "so do not raise it. For each, read implementation.md: only when the builder's note there says the test expected the wrong thing, and it did, "
+                + "give the id in accepted_test_notes with why. With no such note, or one that is wrong, leave it out and it stands:";
+
+            foreach (CheckFinding finding in compared.Weakened)
+            {
+                yield return $"- {finding.Id}: {finding.Text}";
+            }
+        }
+
+        if (compared.ChangedExpectations.Count > 0)
+        {
+            yield return string.Empty;
+            yield return "These assertions expect something else than they did. Raise one (kind Tests) when what it expects now is not what the spec asks:";
+
+            foreach (string changed in compared.ChangedExpectations)
+            {
+                yield return $"- {changed}";
+            }
+        }
+
+        if (compared.NotCompared.Count > 0)
+        {
+            yield return string.Empty;
+            yield return "Theseus could not compare these, so look yourself for tests deleted, loosened or skipped (kind DisabledTest), and say in your comments that you did:";
+
+            foreach (string what in compared.NotCompared)
+            {
+                yield return $"- {what}";
+            }
+        }
+    }
 
     private IEnumerable<string> LandedLines() => BaseBranch.Length == 0 ? []
         :
@@ -55,7 +115,7 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
 
     private IEnumerable<string> OpenLines()
     {
-        if (Open.Count == 0)
+        if (Open.All(finding => finding.Kind == FindingKind.TestWeakened))
         {
             return [];
         }
@@ -64,7 +124,7 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         [
             string.Empty,
             "Earlier passes found these. For each, put its id in fixed if it is fixed; if it still stands, raise it again as a finding:",
-            .. Open.Select(finding => $"- {finding.Id} ({finding.Kind}): {finding.Text}"),
+            .. Open.Where(finding => finding.Kind != FindingKind.TestWeakened).Select(finding => $"- {finding.Id} ({finding.Kind}): {finding.Text}"),
         ];
     }
 }

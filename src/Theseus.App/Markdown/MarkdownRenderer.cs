@@ -108,6 +108,7 @@ public static class MarkdownRenderer
             {
                 Paragraph heading = new()
                 {
+                    Tag = MarkdownBlockKind.Heading,
                     FontSize = block.Level switch { 1 => TypeRamp.Subtitle, 2 => TypeRamp.BodyLarge, _ => TypeRamp.Body },
                     FontWeight = FontWeights.SemiBold,
                     Margin = new Thickness(0, block.Level <= 2 ? 16 : 12, 0, 4),

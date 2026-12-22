@@ -140,12 +140,35 @@ public sealed class LinkBook
                 return LinkChange.Refused("Say why it is satisfied; the reason is kept with the link.");
             }
 
-            return LinkChange.Made(link with
+            return LinkChange.Made(Told(link, LinkReasonKind.MarkedSatisfied, reason) with
             {
                 SatisfiedUtc = _clock.UtcNow,
                 SatisfiedBy = $"by hand: {reason.Trim()}",
             });
         }));
+
+    /// <summary>Accepts a link whose writer ended without handing in its document, for the reason the owner gives. It ticks no criterion.</summary>
+    public LinkChange AcceptWithoutReport(string id, string reason) =>
+        Logged(id, "satisfied", $" without a report: {reason}", Change(id, link =>
+            WhyNotWithoutReport(link, reason) is { } refusal
+                ? LinkChange.Refused(refusal)
+                : LinkChange.Made(Told(link, LinkReasonKind.AcceptedWithoutReport, reason) with
+                {
+                    SatisfiedUtc = _clock.UtcNow,
+                    SatisfiedBy = $"without a report: {reason.Trim()}",
+                })));
+
+    /// <summary>
+    /// Stops asking for a link's document, for the reason the owner gives, so nobody waits on it. A report back is closed. A
+    /// hand-over goes on recording who took over from whom, since the project's tree hangs from it.
+    /// </summary>
+    public LinkChange CloseAsNotNeeded(string id, string reason) =>
+        Logged(id, "closed", $" as not needed: {reason}", Change(id, link =>
+            WhyNotWithoutReport(link, reason) is { } refusal
+                ? LinkChange.Refused(refusal)
+                : LinkChange.Made(link.Kind == LinkKind.HandsOver
+                    ? Told(link, LinkReasonKind.NotNeeded, reason) with { Output = null }
+                    : Told(link, LinkReasonKind.NotNeeded, reason) with { RemovedUtc = _clock.UtcNow })));
 
     /// <summary>
     /// Confirms the report on a link, which satisfies it. Only the owner does this, from the board:
@@ -214,7 +237,10 @@ public sealed class LinkBook
                 return LinkChange.Refused("Say why it is rejected; the reason is kept with the link.");
             }
 
-            return LinkChange.Made(link with { Rejection = new LinkRejection(_clock.UtcNow, reason.Trim(), report.AtUtc) });
+            return LinkChange.Made(Told(link, LinkReasonKind.SentBack, reason) with
+            {
+                Rejection = new LinkRejection(_clock.UtcNow, reason, report.AtUtc),
+            });
         }));
 
     /// <summary>
@@ -251,14 +277,15 @@ public sealed class LinkBook
     /// <param name="summary">What was done, at most <see cref="LinkReport.MaxSummaryLength"/> characters.</param>
     /// <param name="verdict">One of <see cref="ReportVerdicts.All"/>, or null.</param>
     /// <param name="delivered">The criteria the document names, as they read now; null when that cannot be told.</param>
+    /// <param name="whyNoReportBack">Why the document cannot be filed as a report back, or null when it can. A hand-over is not held to it.</param>
     public ReportOutcome Report(string from, string sessionId, IReadOnlyList<string> linkIds, string document,
-        string summary, string? verdict, IReadOnlyList<ReportedCriterion>? delivered = null)
+        string summary, string? verdict, IReadOnlyList<ReportedCriterion>? delivered = null, string? whyNoReportBack = null)
     {
         ReportOutcome outcome;
 
         lock (_gate)
         {
-            outcome = TryReport(from, sessionId, linkIds, document, summary, verdict, delivered);
+            outcome = TryReport(from, sessionId, linkIds, document, summary, verdict, delivered, whyNoReportBack);
         }
 
         if (outcome.Refusal is { } refusal)
@@ -316,6 +343,16 @@ public sealed class LinkBook
             return _links.Any(link => link.Touches(key));
         }
     }
+
+    private Link Told(Link link, LinkReasonKind kind, string reason) =>
+        link with { History = link.History.With(new LinkReason(_clock.UtcNow, kind, reason)) };
+
+    private string? WhyNotWithoutReport(Link link, string reason) =>
+        link.Output is null ? "That link names no document, so nothing waits for one."
+        : link.SatisfiedUtc is not null ? "That link is already satisfied."
+        : link.LatestReport is not null && !link.ReportIsRejected ? "Its document has been handed in: read it, then accept it or send it back."
+        : string.IsNullOrWhiteSpace(reason) ? "Say why; the reason is kept with the link."
+        : null;
 
     private LinkChange Logged(string id, string what, string detail, LinkChange change)
     {
@@ -400,7 +437,7 @@ public sealed class LinkBook
     }
 
     private ReportOutcome TryReport(string from, string sessionId, IReadOnlyList<string> linkIds, string document,
-        string summary, string? verdict, IReadOnlyList<ReportedCriterion>? delivered)
+        string summary, string? verdict, IReadOnlyList<ReportedCriterion>? delivered, string? whyNoReportBack)
     {
         if (string.IsNullOrWhiteSpace(document))
         {
@@ -475,6 +512,11 @@ public sealed class LinkBook
                 return ReportOutcome.Refused(
                     $"document must be the output recorded on link {link.Id}: {link.Output}. Changing it is a board edit.");
             }
+        }
+
+        if (whyNoReportBack is not null && chosen.Any(link => link.Kind == LinkKind.ReportsBack))
+        {
+            return ReportOutcome.Refused(whyNoReportBack);
         }
 
         LinkReport report = new LinkReport(_clock.UtcNow, sessionId, document.Trim(), summary.Trim(), word) { Delivered = delivered };

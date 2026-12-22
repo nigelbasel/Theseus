@@ -43,7 +43,7 @@ public static class LinkLine
 
         if (inputStates.Contains(LinkState.ReportLost))
         {
-            parts.Add("! report lost");
+            parts.Add("! ended without its report");
         }
 
         Link? parent = status.ParentLink(key);
@@ -99,7 +99,7 @@ public static class LinkLine
             LinkState.Satisfied => ": accepted",
             LinkState.Reported => $": reported{Verdict(link)}, not confirmed yet",
             LinkState.NoReportYet => ": ran since, no report yet",
-            LinkState.ReportLost => ": report lost",
+            LinkState.ReportLost => ": ended without handing it in",
             LinkState.Rejected => ": report rejected",
             _ => ": not accepted yet",
         };

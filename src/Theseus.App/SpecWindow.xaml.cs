@@ -22,6 +22,7 @@ public partial class SpecWindow : Window
     private readonly Action<WindowPlacement>? _remember;
     private readonly WindowPlacement? _placement;
     private readonly DispatcherTimer _settle;
+    private readonly NotedDocumentView _noted;
     private FileSystemWatcher? _watcher;
 
     /// <summary>Creates the window on its model, at the place it was last left.</summary>
@@ -32,6 +33,7 @@ public partial class SpecWindow : Window
         _placement = placement;
         _remember = remember;
         DataContext = model;
+        _noted = new NotedDocumentView(PreviewView, model.Notes, () => model.PreviewCommand.Execute(null));
         PreviewView.AddHandler(Hyperlink.RequestNavigateEvent, new RoutedEventHandler((_, e) =>
         {
             if (e is System.Windows.Navigation.RequestNavigateEventArgs navigate)
@@ -157,7 +159,8 @@ public partial class SpecWindow : Window
             diagram.Resolved += (_, _) => _model.DiagramsNotDrawing = NotDrawing(diagrams);
         }
 
-        PreviewView.Document = document;
+        _noted.Mark(document);
+        _noted.Show(document);
     }
 
     private static string NotDrawing(List<DiagramView> diagrams)
@@ -221,6 +224,7 @@ public partial class SpecWindow : Window
     {
         _watcher?.Dispose();
         _settle.Stop();
+        _model.Notes.Keep();
 
         if (_remember is not null && OwnWindowPlacement.Capture(new WindowInteropHelper(this).Handle) is { } placement)
         {

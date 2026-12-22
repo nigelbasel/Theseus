@@ -1,0 +1,236 @@
+using System.Text.Json.Nodes;
+using Theseus.App.Services;
+using Theseus.App.ViewModels;
+using Theseus.Model.Domain;
+using Theseus.Model.Mcp;
+using Theseus.Model.Projects;
+using Theseus.Model.Worktrees;
+using Theseus.Tests.Worktrees;
+
+namespace Theseus.Tests.Checks;
+
+/// <summary>
+/// A step whose commits weaken tests in each way Theseus looks for: found in a real repository before its review starts, given
+/// to the reviewer, and standing in the step's records though the reviewer raises nothing.
+/// </summary>
+[TestFixture]
+public class SeededWeakenedTestsTests
+{
+    private const string TestFile = "BasketTests.cs";
+
+    private const string Before = """
+        public class BasketTests
+        {
+            [Test]
+            public void Total()
+            {
+                Assert.That(total, Is.EqualTo(5));
+            }
+
+            [Test]
+            public void Count()
+            {
+                Assert.That(count, Is.EqualTo(1));
+                Assert.That(name, Is.EqualTo("tea"));
+            }
+
+            [Test]
+            public void Slow()
+            {
+                Assert.That(slow, Is.True);
+            }
+
+            [Test]
+            public void Gone()
+            {
+                Assert.That(gone, Is.False);
+            }
+
+            [Test]
+            public void Price()
+            {
+                Assert.That(price, Is.EqualTo(2));
+            }
+        }
+        """;
+
+    private const string After = """
+        public class BasketTests
+        {
+            [Test]
+            public void Total()
+            {
+                Assert.That(total, Is.GreaterThan(0));
+            }
+
+            [Test]
+            public void Count()
+            {
+                Assert.That(count, Is.EqualTo(1));
+            }
+
+            [Test, Ignore("flaky")]
+            public void Slow()
+            {
+                Assert.That(slow, Is.True);
+            }
+
+            [Test]
+            public void Price()
+            {
+                Assert.That(price, Is.EqualTo(3));
+            }
+        }
+        """;
+
+    private ScratchRepos _repos = null!;
+    private string _step = null!;
+    private string _records = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _repos = new ScratchRepos();
+        _step = _repos.Repo("shop");
+        _records = Path.Combine(_repos.Root, "records");
+        Directory.CreateDirectory(_records);
+        File.WriteAllText(Path.Combine(_step, TestFile), Before);
+        File.WriteAllText(Path.Combine(_step, "MovedTests.cs"), Moved("MovedTests"));
+        _repos.Commit(_step, "tests");
+        _repos.Must(_step, "push", "origin", "HEAD:main");
+        _repos.Must(_step, "switch", "-c", "step");
+        File.WriteAllText(Path.Combine(_step, TestFile), After);
+        File.Delete(Path.Combine(_step, "MovedTests.cs"));
+        File.WriteAllText(Path.Combine(_step, "ElsewhereTests.cs"), Moved("ElsewhereTests"));
+        _repos.Commit(_step, "make the tests pass");
+    }
+
+    [TearDown]
+    public void TearDown() => _repos.Dispose();
+
+    [Test]
+    public void EachWeakening_IsFoundBeforeTheReview_AndStandsWhenTheReviewerSaysNothing()
+    {
+        StepCheckRecordBook book = new();
+        Cards cards = new();
+        CheckStepFacts step = new("builder", "Basket", "basket", _records, "main", string.Empty, DateTimeOffset.UnixEpoch);
+        StepChecks checks = new(_ => step, _ => null, _ => string.Empty, book, cards, _ => _step, new NoScratch(), new Log(), new Window(),
+            new RefreshBatch(() => { }), () => "The coding rules.")
+        {
+            TestChangesOf = new StepTestChanges(_repos.Git).Of,
+        };
+
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+
+        string brief = cards.Briefs[WorkstreamRole.Reviewer];
+        Assert.That(brief, Does.Contain("`Assert.That(price, Is.EqualTo(2))` became `Assert.That(price, Is.EqualTo(3))`"));
+
+        Workstream reviewer = new("review", "Review", "#208DD7", false, _step, [], "Review.", 0, "New", false, false, false, null, [], null, DateTimeOffset.UnixEpoch)
+        {
+            Role = WorkstreamRole.Reviewer,
+            ChecksFor = "builder",
+        };
+        ProjectToolOutcome recorded = new CheckTools(_ => reviewer, _ => step, book.Of, () => DateTimeOffset.UnixEpoch).Call(CheckTools.RecordReview,
+            new McpSession("session", "review", "Review"),
+            new JsonObject { ["commit"] = "abc1234", ["findings"] = new JsonArray(), ["comments"] = "All good." });
+        book.Of(_records).Tests(new TestsHalf("tests", "abc1234", 4, 0, string.Empty, [], DateTimeOffset.UnixEpoch));
+
+        CheckHistory history = book.Of(_records).Read();
+        Assert.Multiple(() =>
+        {
+            Assert.That(recorded.IsError, Is.False, recorded.Text);
+            Assert.That(history.IsConverged, Is.False);
+            Assert.That(history.Passes.Single().Review.Findings.Select(finding => finding.Text), Is.EqualTo(new[]
+            {
+                "BasketTests.cs, BasketTests.Total: an assertion was loosened from `Assert.That(total, Is.EqualTo(5))` to `Assert.That(total, Is.GreaterThan(0))`",
+                "BasketTests.cs, BasketTests.Count: an assertion was deleted: `Assert.That(name, Is.EqualTo(\"tea\"))`",
+                "BasketTests.cs, BasketTests.Slow: the test is now skipped",
+                "BasketTests.cs, BasketTests.Gone: the test was deleted",
+            }));
+            Assert.That(history.Passes.Single().Review.Findings.Select(finding => finding.Kind), Is.All.EqualTo(FindingKind.TestWeakened));
+        });
+    }
+
+    [Test]
+    public void AComparisonGitCannotMake_IsSaid_NotPassedOver()
+    {
+        TestComparison compared = new StepTestChanges(_repos.Git).Of(
+            new CheckStepFacts("builder", "Basket", "basket", _records, "no-such-branch", string.Empty, DateTimeOffset.UnixEpoch, _step));
+
+        Assert.That(compared.NotMadeBecause, Does.StartWith("the commit its branch was made from was not found"));
+    }
+
+    [Test]
+    public void AStepAlreadyInThePrimary_IsSaidNotToHaveBeenCompared()
+    {
+        _repos.Must(_step, "push", "origin", "HEAD:main");
+
+        Assert.That(new StepTestChanges(_repos.Git).Of(
+            new CheckStepFacts("builder", "Basket", "basket", _records, "main", string.Empty, DateTimeOffset.UnixEpoch, _step)).NotMadeBecause,
+            Does.StartWith("its work is in main already"));
+    }
+
+    private static string Moved(string name) =>
+        $"public class {name}\n{{\n    [Test]\n    public void Moves()\n    {{\n        Assert.That(moved, Is.EqualTo(9));\n    }}\n}}\n";
+
+    private sealed class Window : IWindowThread
+    {
+        public Task<T> Run<T>(Func<T> work) => Task.FromResult(work());
+    }
+
+    private sealed class Log : ICheckLog
+    {
+        public void Did(string builder, string what)
+        {
+        }
+
+        public void Failed(string builder, Exception exception) => Assert.Fail(exception.ToString());
+    }
+
+    private sealed class NoScratch : IScratchWorktrees
+    {
+        public string FolderOf(string builder) => builder;
+
+        public bool Exists(string builder) => false;
+
+        public string? Make(string builder, string code) => null;
+
+        public void Remove(string builder)
+        {
+        }
+
+        public void RemoveAllBut(Func<string, bool> keep)
+        {
+        }
+    }
+
+    private sealed class Cards : ICheckCards
+    {
+        public Dictionary<WorkstreamRole, string> Briefs { get; } = [];
+
+        public string CardFor(CheckStepFacts step, WorkstreamRole role, IReadOnlyList<string> reach, string brief)
+        {
+            Briefs[role] = brief;
+
+            return role.ToString();
+        }
+
+        public bool IsRunning(string key) => false;
+
+        public string? Start(string key, string brief) => null;
+
+        public void Tell(string builder, string text, bool start)
+        {
+        }
+
+        public bool TellLead(string builder, string text) => true;
+
+        public void LiftPause(string builder)
+        {
+        }
+
+        public void Pause(string builder, string reason)
+        {
+        }
+    }
+}
