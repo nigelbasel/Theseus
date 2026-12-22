@@ -35,6 +35,18 @@ public class ReviewScopeTests
     }
 
     [Test]
+    public void ManyWeakenedTests_AreInAFile_WhichTheBriefNames()
+    {
+        TestComparison many = new([.. Enumerable.Range(0, 2_000).Select(test => new TestWeakening($"T.Number{test}", "the test was deleted", "a.cs"))], [], []);
+
+        string brief = Started(SpecForReview.None, many);
+
+        string file = Path.Combine(_folder, StepCheckRecords.ComparedTestsFile);
+        Assert.That(brief, Does.Contain(file).And.Not.Contain("T.Number"));
+        Assert.That(File.ReadAllText(file), Does.Contain("- 1.T2000: a.cs, T.Number1999: the test was deleted"));
+    }
+
+    [Test]
     public void ALongSpec_DoesNotLengthenTheBrief_WhichStartsTheReviewerOnACommandLine()
     {
         int apart = Started(new SpecForReview("1234567", new string('a', 80_000))).Length - Started(new SpecForReview("1234567", "Short.")).Length;
@@ -93,26 +105,26 @@ public class ReviewScopeTests
     }
 
     [Test]
-    public void TheBrief_ListsTheWeakenedTests_AndWhatWasNotCompared()
+    public void TheReviewersList_HasTheWeakenedTests_AndWhatWasNotCompared()
     {
         ComparedTests compared = new([new CheckFinding("1.T1", FindingKind.TestWeakened, "a.cs, T.One: the test was deleted")],
             ["a.cs, T.Two: `5` became `6`"], ["b.py: Theseus reads tests in C#, JavaScript and TypeScript only"], []);
-        string brief = (new ReviewBrief("Build the login", _folder, "main", 1, [], "Rules.") { ComparedTests = compared }).Text;
+        string list = new ComparedTestsForReview(compared, "main").Text;
 
-        Assert.That(brief, Does.Contain("- 1.T1: a.cs, T.One: the test was deleted").And.Contain("`5` became `6`").And.Contain("- b.py: "));
-        Assert.That(brief, Does.Not.Contain("put the test back"));
-        Assert.That((new ReviewBrief("Build the login", _folder, "main", 2, [], "Rules.") { ComparedTests = compared with { IsCarriedOver = true } }).Text,
+        Assert.That(list, Does.Contain("- 1.T1: a.cs, T.One: the test was deleted").And.Contain("`5` became `6`").And.Contain("- b.py: "));
+        Assert.That(list, Does.Not.Contain("put the test back"));
+        Assert.That(new ComparedTestsForReview(compared with { IsCarriedOver = true }, "main").Text,
             Does.Contain("origin/main checks as much as it did before, put the id above in fixed_since"));
     }
 
     private string Brief(SpecForReview spec) => (new ReviewBrief("Build the login", _folder, "main", 1, [], "Rules.") { Spec = spec }).Text;
 
-    private string Started(SpecForReview spec)
+    private string Started(SpecForReview spec, TestComparison? tests = null)
     {
         FakeCheckCards cards = new();
         new StepCheckRecords(_folder).Clear();
         new StepCheckStart(cards, folder => new StepCheckRecords(folder), "Rules.")
-            .Run(new CheckStepFacts("builder", "Build the login", "login", _folder, "main", string.Empty, Nine) { Spec = spec });
+            .Run(new CheckStepFacts("builder", "Build the login", "login", _folder, "main", string.Empty, Nine) { Spec = spec, TestChanges = tests });
 
         return cards.Started[0].Brief;
     }

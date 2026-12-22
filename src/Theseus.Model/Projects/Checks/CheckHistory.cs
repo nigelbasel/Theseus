@@ -52,14 +52,17 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
     /// <summary>The findings not yet fixed.</summary>
     public IReadOnlyList<CheckFinding> Open => [.. Findings.Where(each => !IsFixed(each.Pass, each.Finding)).Select(each => each.Finding)];
 
-    /// <summary>The commits the tests were compared from in the passes that found a weakened one still open.</summary>
-    public IReadOnlyList<string> WeakenedFrom
+    /// <summary>The commits between which the finished passes compared the tests.</summary>
+    public EarlierComparisons Compared
     {
         get
         {
             HashSet<string> open = [.. Open.Where(finding => finding.Kind == FindingKind.TestWeakened).Select(finding => finding.Text)];
 
-            return [.. Passes.Where(pass => pass.Review.Findings.Any(finding => open.Contains(finding.Text))).SelectMany(pass => pass.Review.ComparedFrom).Distinct()];
+            return new EarlierComparisons(
+                [.. Passes.Where(pass => pass.Review.Findings.Any(finding => open.Contains(finding.Text))).SelectMany(pass => pass.Review.ComparedFrom).Distinct()],
+                [.. Passes.SelectMany(pass => pass.Review.ComparedFrom).Distinct()],
+                [.. Passes.Select(pass => pass.Review.ComparedTo).Where(commit => commit.Length > 0).Distinct()]);
         }
     }
 

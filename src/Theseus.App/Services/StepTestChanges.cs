@@ -35,23 +35,36 @@ public sealed class StepTestChanges(IGit git)
 
         GitResult head = git.Run(step.Worktree, "rev-parse", "HEAD");
         string from = made.Output.Trim();
+        string to = head.Succeeded ? head.Output.Trim() : string.Empty;
 
-        if (head.Succeeded && head.Output.Trim() == from)
-        {
-            return new TestComparison($"its work is in {step.BaseBranch} already, or it has no commit of its own");
-        }
+        return (to == from ? new TestComparison($"its work is in {step.BaseBranch} already, or it has no commit of its own") : Compared(step, from)) with { To = to };
+    }
 
+    private TestComparison Compared(CheckStepFacts step, string from)
+    {
         TestComparison compared = Between(step, from);
 
         // The base moves on when the branch lands or takes the primary in, and an earlier weakening then lies before it.
-        List<TestComparison> earlier = [.. step.ComparedFrom.Where(commit => commit != from).Select(commit => Between(step, commit))];
+        List<TestComparison> open = Since(step, step.Compared.OpenFrom, from);
+        bool hasLanded = step.Compared.To.Any(commit => git.Run(step.Worktree, "merge-base", "--is-ancestor", commit, from).Succeeded);
+        List<TestComparison> landed = hasLanded ? Since(step, step.Compared.From, from) : [];
 
-        return earlier.Append(compared).FirstOrDefault(each => each.NotMadeBecause is not null) ?? compared with
+        return open.Concat(landed).Append(compared).FirstOrDefault(each => each.NotMadeBecause is not null) ?? compared with
         {
-            From = [from, .. step.ComparedFrom.Where(commit => commit != from)],
-            StillWeakened = [.. earlier.SelectMany(each => each.Weakenings)],
+            From = [from, .. step.Compared.OpenFrom.Where(commit => commit != from)],
+            StillWeakened = [.. open.SelectMany(each => each.Weakenings)],
+            Landed = [.. landed.SelectMany(each => each.Weakenings)],
+            ChangedExpectations = [.. compared.ChangedExpectations.Concat(landed.SelectMany(each => each.ChangedExpectations)).Distinct()],
+            NotCompared =
+            [
+                .. compared.NotCompared.Concat(landed.SelectMany(each => each.NotCompared)).Distinct(),
+                .. hasLanded && step.Compared.From.Count == 0 ? [$"what this step had in {step.BaseBranch} before its tests were first compared"] : Array.Empty<string>(),
+            ],
         };
     }
+
+    private List<TestComparison> Since(CheckStepFacts step, IReadOnlyList<string> commits, string from) =>
+        [.. commits.Where(commit => commit != from).Select(commit => Between(step, commit))];
 
     private TestComparison Between(CheckStepFacts step, string from)
     {

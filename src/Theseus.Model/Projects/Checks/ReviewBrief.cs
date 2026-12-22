@@ -19,8 +19,8 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
     /// <summary>The file its accepted text is in: a whole spec would not fit on the command line that starts the reviewer.</summary>
     public string SpecFile { get; init; } = string.Empty;
 
-    /// <summary>What Theseus found when it compared the test files, or null when it did not look.</summary>
-    public ComparedTests? ComparedTests { get; init; }
+    /// <summary>The file saying what Theseus found when it compared the test files, kept off the command line as the spec is; empty when it found nothing.</summary>
+    public string TestsFile { get; init; } = string.Empty;
 
     /// <summary>The brief's text.</summary>
     public string Text => string.Join(Environment.NewLine,
@@ -47,7 +47,8 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         "Also check each diagram in a changed document, and in the step's spec and report, against their text and the code (kind Diagram).",
         "Other kinds: Correctness, Design, Tests, Security, Performance, Other.",
         .. OpenLines(),
-        .. TestLines(),
+        .. TestsFile.Length == 0 ? Array.Empty<string>() :
+            [string.Empty, $"Theseus compared the tests before and after the change. Before you review, read {TestsFile}: it lists what it found, and what to do about each."],
         .. LandedLines(),
         string.Empty,
         "When done, call record_review once, with: the commit you reviewed (git rev-parse HEAD); each finding with its kind and "
@@ -58,55 +59,6 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         string.Empty,
         CodingRules,
     ]);
-
-    private IEnumerable<string> TestLines()
-    {
-        if (ComparedTests is not { } compared)
-        {
-            yield break;
-        }
-
-        if (compared.Weakened.Count > 0)
-        {
-            yield return string.Empty;
-            yield return "Theseus compared the test files with the commit the branch was made from, and these check less than they did. Each is a finding already, "
-                + "so do not raise it. For each, read implementation.md: only when the builder's note there says the test expected the wrong thing, and it did, "
-                + "give the id in accepted_test_notes with why. With no such note, or one that is wrong, leave it out and it stands:";
-
-            foreach (CheckFinding finding in compared.Weakened)
-            {
-                yield return $"- {finding.Id}: {finding.Text}";
-            }
-
-            if (compared.IsCarriedOver && BaseBranch.Length > 0)
-            {
-                yield return $"Theseus could not compare them again. For each, if the change has landed and the test on origin/{BaseBranch} checks as much as it did "
-                    + "before, put the id above in fixed_since as what, with the commit that put the test back.";
-            }
-        }
-
-        if (compared.ChangedExpectations.Count > 0)
-        {
-            yield return string.Empty;
-            yield return "These assertions expect something else than they did. Raise one (kind Tests) when what it expects now is not what the spec asks:";
-
-            foreach (string changed in compared.ChangedExpectations)
-            {
-                yield return $"- {changed}";
-            }
-        }
-
-        if (compared.NotCompared.Count > 0)
-        {
-            yield return string.Empty;
-            yield return "Theseus could not compare these, so look yourself for tests deleted, loosened or skipped (kind DisabledTest), and say in your comments that you did:";
-
-            foreach (string what in compared.NotCompared)
-            {
-                yield return $"- {what}";
-            }
-        }
-    }
 
     private IEnumerable<string> LandedLines() => BaseBranch.Length == 0 ? []
         :

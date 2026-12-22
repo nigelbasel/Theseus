@@ -27,6 +27,9 @@ public sealed record ReviewHalf(
     /// <summary>The commits Theseus compared the step's tests from; empty when it could not.</summary>
     public IReadOnlyList<string> ComparedFrom { get; init; } = [];
 
+    /// <summary>The step's commit Theseus compared, or could not; empty when it was not found.</summary>
+    public string ComparedTo { get; init; } = string.Empty;
+
     /// <summary>What was found that is fixed there.</summary>
     public IReadOnlyList<FixedSince> FixedSince { get; init; } = [];
 }

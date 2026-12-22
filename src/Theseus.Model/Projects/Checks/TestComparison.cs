@@ -19,6 +19,12 @@ public sealed record TestComparison(IReadOnlyList<TestWeakening> Weakenings, IRe
     /// <summary>What is weakened when compared from an earlier pass's commit, by which that pass's findings still stand.</summary>
     public IReadOnlyList<TestWeakening> StillWeakened { get; init; } = [];
 
+    /// <summary>The step's commit the tests were compared at.</summary>
+    public string To { get; init; } = string.Empty;
+
+    /// <summary>What is weakened since an earlier pass's base, when the step's work has landed since: its own, or other work that landed with it.</summary>
+    public IReadOnlyList<TestWeakening> Landed { get; init; } = [];
+
     /// <summary>The comparison as a pass has it: what a reviewer accepted before is not raised again, and when none could be made, what stood still stands.</summary>
     public ComparedTests In(int pass, CheckHistory before)
     {
@@ -39,6 +45,8 @@ public sealed record TestComparison(IReadOnlyList<TestWeakening> Weakenings, IRe
         {
             IsCarriedOver = NotMadeBecause is not null,
             From = From,
+            To = To,
+            Landed = [.. Landed.Select(weakening => weakening.Text).Except(accepted).Except(standing.Select(weakening => weakening.Text))],
         };
     }
 }

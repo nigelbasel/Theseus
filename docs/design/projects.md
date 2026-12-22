@@ -915,7 +915,16 @@ classDiagram
     }
     class ComparedTests {
         +Weakened findings
+        +Landed
         +Into(review, before) ReviewHalf
+    }
+    class ComparedTestsForReview {
+        +string Text
+    }
+    class EarlierComparisons {
+        +OpenFrom
+        +From
+        +To
     }
     class SpecForReview {
         +string Version
@@ -944,6 +953,8 @@ classDiagram
     StepChecks ..> StepTestChanges
     StepTestChanges ..> TestChanges
     StepCheckRecords --> ComparedTests
+    ComparedTestsForReview --> ComparedTests
+    CheckHistory --> EarlierComparisons
     StepChecks ..> SpecForReview
     StepCheckRecords ..> CheckHistory
     CheckTools --> StepCheckRecords
@@ -973,7 +984,7 @@ sequenceDiagram
     SC->>TC: Of(step), off the window's thread
     TC-->>SC: weakened, expecting something else, not compared
     SC->>SR: Begin, then Compared
-    SC->>R: brief: each weakened test by id, and the accepted spec
+    SC->>R: brief: names compared-tests.md, with each weakened test by id, and accepted-spec.md
     R->>CT: record_review, with accepted_test_notes
     CT->>SR: Review
     SR->>SR: ComparedTests.Into: each weakened test with no accepted note is a finding
@@ -990,13 +1001,21 @@ its acceptance, so an edit to the file since changes nothing; where the text was
 it is not available. What the spec did not ask for has kinds of its own: a refactor, a test disabled, a feature, and
 duplicated code.
 
-`StepCheckStart` writes the accepted text to `accepted-spec.md` in the step's records and names it in the brief, since a
+`StepCheckStart` writes the accepted text to `accepted-spec.md`, and what comparing the tests found to `compared-tests.md`
+(`ComparedTestsForReview`), in the step's records, and names them in the brief, since a
 brief is given to a session on its command line, which Windows limits. Once a step's work has landed there is nothing to
 compare it with, so what was found stands until the reviewer, checking on the primary branch, names it in `fixed_since`
 with the commit that put the test back. When the branch takes another commit after landing, or takes the primary in, its
-base moves on. A weakening still open is therefore also looked for from the commit it was found from (`WeakenedFrom`), and
+base moves on. A weakening still open is therefore also looked for from the commit it was found from (`EarlierComparisons.OpenFrom`), and
 is settled only when nothing found from there is about the same test and the same original assertion, however that
 assertion or its test is written now.
+
+Work can also land between two passes, so that no pass has seen it. A step's work has landed when a commit an earlier pass
+looked at is in the branch's base. The tests are then compared from every earlier pass's base too. What is weaker since then
+and is no finding is listed for the reviewer, and said in the review, because it may be other work that landed with the
+step's (`Landed`). When no earlier pass could compare anything, the review says that this work was not compared. Theseus
+cannot tell that a step landed work before its first pass, since no pass looked at a commit of it, nor that work landed as a
+squash, whose commits are not the step's.
 
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
 there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one

@@ -148,7 +148,7 @@ public sealed class CheckTools
         {
             if (weakened.FirstOrDefault(finding => finding.Id == id) is not { } finding)
             {
-                return $"accepted_test_notes names {(id.Length == 0 ? "no id" : id)}, which is no weakened test of this pass. Use the ids in your brief.";
+                return $"accepted_test_notes names {(id.Length == 0 ? "no id" : id)}, which is no weakened test of this pass. Use the ids in the file your brief names.";
             }
 
             if (why.Length == 0)

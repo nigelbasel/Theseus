@@ -74,7 +74,8 @@ public sealed class StepCheckStart
             {
                 Spec = step.Spec,
                 SpecFile = step.Spec.Text is { } spec ? records.KeepSpec(spec) : string.Empty,
-                ComparedTests = pass.ComparedTests,
+                TestsFile = pass.ComparedTests is { } found && new ComparedTestsForReview(found, step.BaseBranch).Text is { Length: > 0 } tests
+                    ? records.KeepComparedTests(tests) : string.Empty,
             }.Text;
             string reviewer = _cards.CardFor(step, WorkstreamRole.Reviewer, [], reviewBrief);
             string tester = _cards.CardFor(step, WorkstreamRole.Tester, step.HoldoutFolder.Length == 0 ? [] : [step.HoldoutFolder], testsBrief);

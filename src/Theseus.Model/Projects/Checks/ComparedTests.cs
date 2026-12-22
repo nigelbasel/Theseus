@@ -14,6 +14,12 @@ public sealed record ComparedTests(IReadOnlyList<CheckFinding> Weakened, IReadOn
     /// <summary>The commits they were compared from.</summary>
     public IReadOnlyList<string> From { get; init; } = [];
 
+    /// <summary>The step's commit they were compared at.</summary>
+    public string To { get; init; } = string.Empty;
+
+    /// <summary>What was weakened in work that landed between two passes: the step's own, or other work that landed with it.</summary>
+    public IReadOnlyList<string> Landed { get; init; } = [];
+
     /// <summary>The reviewer's half with what Theseus found in it: every weakening but those whose note the reviewer accepted, or saw put back once the work had landed.</summary>
     /// <param name="review">The reviewer's half.</param>
     /// <param name="before">The passes before this one.</param>
@@ -33,6 +39,7 @@ public sealed record ComparedTests(IReadOnlyList<CheckFinding> Weakened, IReadOn
             Fixed = [.. review.Fixed.Except(StillStanding(settledNow, before)).Concat(Restored).Concat(settled).Distinct()],
             FixedSince = [.. review.FixedSince.Select(each => putBack.FirstOrDefault(finding => IsOf(each, finding)) is { } finding ? each with { What = finding.Text } : each)],
             ComparedFrom = From,
+            ComparedTo = To,
             Comments = string.Join(Environment.NewLine, Lines(review).Append(review.Comments)),
         };
     }
@@ -49,6 +56,7 @@ public sealed record ComparedTests(IReadOnlyList<CheckFinding> Weakened, IReadOn
     private IEnumerable<string> Lines(ReviewHalf review) =>
     [
         .. NotCompared.Select(what => $"Theseus did not check whether tests were weakened in {what}."),
+        .. Landed.Select(what => $"Weakened in work that landed since an earlier pass, by this step or by other work: {what}."),
         .. review.AcceptedTestNotes.Select(note => $"Accepted, since the test expected the wrong thing: {note.Weakening}. {note.Why}"),
     ];
 }

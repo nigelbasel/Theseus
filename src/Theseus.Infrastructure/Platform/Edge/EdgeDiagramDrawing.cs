@@ -76,7 +76,7 @@ public sealed class EdgeDiagramDrawing : IDiagramDrawing
     public IReadOnlyList<string> ArgumentsFor(string page, string profile) =>
         [.. _run.LockedDown(profile), "--allow-file-access-from-files", "--virtual-time-budget=30000", "--dump-dom", new Uri(page).AbsoluteUri];
 
-    // Profiles an earlier start of Theseus left are removed, once they are surely no longer in use.
+    // Profiles no longer drawn with, from an earlier start of Theseus or given up on, are removed once they are surely no longer in use.
     private void RemoveLeftOverProfiles()
     {
         string profiles = Path.Combine(_folder, "profiles");

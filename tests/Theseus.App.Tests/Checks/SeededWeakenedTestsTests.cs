@@ -122,8 +122,9 @@ public class SeededWeakenedTestsTests
 
         checks.Asked("builder", onlyIfNeverChecked: false).Wait();
 
-        string brief = cards.Briefs[WorkstreamRole.Reviewer];
-        Assert.That(brief, Does.Contain("`Assert.That(price, Is.EqualTo(2))` became `Assert.That(price, Is.EqualTo(3))`"));
+        string list = File.ReadAllText(Path.Combine(_records, StepCheckRecords.ComparedTestsFile));
+        Assert.That(cards.Briefs[WorkstreamRole.Reviewer], Does.Contain(StepCheckRecords.ComparedTestsFile));
+        Assert.That(list, Does.Contain("`Assert.That(price, Is.EqualTo(2))` became `Assert.That(price, Is.EqualTo(3))`"));
 
         Workstream reviewer = new("review", "Review", "#208DD7", false, _step, [], "Review.", 0, "New", false, false, false, null, [], null, DateTimeOffset.UnixEpoch)
         {
@@ -190,6 +191,69 @@ public class SeededWeakenedTestsTests
         _repos.Commit(_step, "put the tests back");
 
         Assert.That(Weakened(NextPass(book)), Is.Empty);
+    }
+
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(false, false)]
+    public void ATestWeakenedAfterAPass_AndLandedBeforeTheNext_IsSaidInEveryLaterReview(bool hadWeakenedTests, bool passRanAtTheLandedCommit)
+    {
+        StepCheckRecordBook book = new();
+        string clean = Before + "\n// changed\n";
+
+        if (!hadWeakenedTests)
+        {
+            File.WriteAllText(Path.Combine(_step, TestFile), clean);
+            _repos.Commit(_step, "nothing weakened");
+        }
+
+        Assert.That(Weakened(NextPass(book)).Count > 0, Is.EqualTo(hadWeakenedTests));
+
+        File.WriteAllText(Path.Combine(_step, TestFile), clean.Replace("price, Is.EqualTo(2)", "price, Is.GreaterThan(0)", StringComparison.Ordinal));
+        _repos.Commit(_step, "loosen another");
+        _repos.Must(_step, "push", "origin", "HEAD:main");
+
+        if (passRanAtTheLandedCommit)
+        {
+            NextPass(book);
+        }
+
+        foreach (string file in new[] { "Other.cs", "Another.cs" })
+        {
+            File.WriteAllText(Path.Combine(_step, file), "public class Other;\n");
+            _repos.Commit(_step, "something else");
+
+            Assert.That(NextPass(book).Passes[^1].Review.Comments, Does.Contain("Weakened in work that landed since an earlier pass, by this step or by other work: "
+                + "BasketTests.cs, BasketTests.Price: an assertion was loosened"));
+        }
+    }
+
+    [Test]
+    public void WorkLandedBeforeItsTestsWereEverCompared_IsSaidNotToHaveBeen()
+    {
+        StepCheckRecordBook book = new();
+        _repos.Must(_step, "push", "origin", "HEAD:main");
+        NextPass(book);
+        File.WriteAllText(Path.Combine(_step, "Other.cs"), "public class Other;\n");
+        _repos.Commit(_step, "something else");
+
+        Assert.That(NextPass(book).Passes[^1].Review.Comments, Does.Contain("in what this step had in main before its tests were first compared."));
+    }
+
+    [Test]
+    public void OtherWorkTakenIn_BeforeTheStepLands_IsNotLaidAtItsDoor()
+    {
+        StepCheckRecordBook book = new();
+        NextPass(book);
+        _repos.Must(_step, "switch", "-c", "other", "origin/main");
+        File.WriteAllText(Path.Combine(_step, "MovedTests.cs"), "public class MovedTests;\n");
+        _repos.Commit(_step, "other work deletes a test");
+        _repos.Must(_step, "push", "origin", "HEAD:main");
+        _repos.Must(_step, "switch", "step");
+        _repos.Must(_step, "merge", "-X", "ours", "--no-edit", "other");
+
+        Assert.That(NextPass(book).Passes[^1].Review.Comments, Does.Not.Contain("landed since an earlier pass"));
     }
 
     private static IReadOnlyList<string> Weakened(CheckHistory history) => [.. history.Open.Select(finding => finding.Text).Distinct()];
