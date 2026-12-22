@@ -17,6 +17,9 @@ public sealed record ReportToRead(string LinkId, string CardTitle, string Docume
     /// <summary>What to tell the user before Accept of the criteria the report's text names, or null for nothing; runs on any thread.</summary>
     public Func<string, string?>? CriteriaWarning { get; init; }
 
+    /// <summary>More lines for <see cref="Checks"/> that take reading to find, or null for none; runs on any thread.</summary>
+    public Func<IReadOnlyList<string>>? ChecksToRead { get; init; }
+
     /// <summary>Whether Accept and Send back are offered.</summary>
     public bool IsDecidedHere => Gate is null;
 }

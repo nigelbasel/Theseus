@@ -5,7 +5,7 @@ using Theseus.Model.Diagnostics;
 namespace Theseus.Model.Persistence;
 
 /// <summary>
-/// The one append-only log: a file of one JSON object per line, appended and never rewritten. Appends are serialised in
+/// The one append-only log: a file of one JSON object per line, appended and rewritten only to shorten it. Appends are serialised in
 /// this process and share the file with everyone else, giving way briefly to whoever holds it; a line cut off by a
 /// crash is ended before the next is written, so it costs one record and not two. A line this build cannot read is
 /// skipped rather than failing the file, and a write that fails in the end is logged rather than thrown, because losing
@@ -49,6 +49,25 @@ public sealed class JsonLinesLog<T>
     /// <summary>Adds a record of another shape the same file holds, such as an ending beside its runs; whether it was written.</summary>
     public bool AppendOther<TOther>(TOther record) =>
         AppendText(JsonSerializer.Serialize(record, TheseusJson.Compact) + "\n", 1);
+
+    /// <summary>Writes the file afresh with only these records; when that fails it keeps every line it had.</summary>
+    public void Shorten(IReadOnlyList<T> records)
+    {
+        lock (_gate)
+        {
+            _lines = null;
+            _records = null;
+
+            try
+            {
+                AtomicFile.WriteAllText(FilePath, string.Concat(records.Select(record => JsonSerializer.Serialize(record, TheseusJson.Compact) + "\n")), keepsReplaced: false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                TheseusLog.Warning(exception, "Could not shorten {Path}", FilePath);
+            }
+        }
+    }
 
     /// <summary>Every record in the file that can be read, in the order written.</summary>
     public IReadOnlyList<T> Read()

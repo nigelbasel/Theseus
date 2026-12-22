@@ -20,7 +20,9 @@ public sealed record TestsClaim(TestsHalf Reported, RecordedRuns Runs)
             return Reported with
             {
                 Recorded = Runs.On(Reported.Commit).Tests,
-                Scenarios = [.. Reported.Scenarios.Select(verdict => verdict with { RecordedPassed = Of(recorded, verdict.Name)?.Passed })],
+                Scenarios = [.. Reported.Scenarios.Select(verdict => Of(recorded, verdict.Name) is { } run
+                    ? verdict with { RecordedPassed = run.Passed, RecordedNote = run.Note }
+                    : verdict)],
             };
         }
     }
@@ -36,15 +38,24 @@ public sealed record TestsClaim(TestsHalf Reported, RecordedRuns Runs)
             return null;
         }
 
-        if (recorded.HasCounts && (recorded.Run != Reported.Run || recorded.Failed != Reported.AllFailed))
+        // What commands with no result file ran is the session's word, so with any of those the recorded counts are the least there can be.
+        bool agrees = recorded.Uncounted.Count == 0
+            ? recorded.Run == Reported.Run && recorded.Failed == Reported.AllFailed
+            : Reported.Run >= recorded.Run && Reported.AllFailed >= recorded.Failed;
+
+        if (recorded.HasCounts && !agrees)
         {
+            string uncounted = recorded.Uncounted.Count == 0
+                ? string.Empty
+                : " Add the tests of the commands with no counts, or run those again with --results <file>, naming the result file they write.";
+
             return string.Create(CultureInfo.InvariantCulture,
                 $"This disagrees with what Theseus recorded on {Reported.Commit}: {recorded.Figures}, where you say {Reported.Run:N0} run, {Reported.AllFailed:N0} failed. "
-                + $"Give the recorded figures: run is every test that ran, without those skipped, and failed is every one that failed, those failing on the base commit or fixed since among them.");
+                + $"Give the recorded figures: run is every test that ran, without those skipped, and failed is every one that failed, those failing on the base commit or fixed since among them.{uncounted}");
         }
 
         return suite.BrokenOff is { } broken && Reported.AllFailed == 0
-            ? $"This disagrees with what Theseus recorded: \"{broken.Command}\" on {Reported.Commit} ended as {broken.Figures}, though you report no failure. Run it again to its end, or report what failed."
+            ? $"This disagrees with what Theseus recorded: \"{broken.Command}\" on {Reported.Commit} ended as {broken.Figures}, though you report no failure. Run the same command again to its end, or report what failed. If the command itself was wrong, run the right one with --replaces {broken.Id}; the user is shown both."
             : null;
     }
 
@@ -70,7 +81,8 @@ public sealed record TestsClaim(TestsHalf Reported, RecordedRuns Runs)
         {
             if (Reported.Scenarios.LastOrDefault(verdict => Same(verdict.Name, scenario.Name)) is not { Passed: false })
             {
-                return $"This disagrees with what Theseus recorded: the hidden scenario {scenario.Name} {scenario.Words}. Report it as failed, or run it again if the run was at fault.";
+                return $"This disagrees with what Theseus recorded: the hidden scenario {scenario.Name} {scenario.Words}. Report it as failed. If the run was at fault, the same command run again replaces its result; "
+                    + $"if the command was wrong, run the right one with --replaces {scenario.Runs.First(run => !run.Passed).Id}, and the user is told a run was replaced.";
             }
         }
 

@@ -35,10 +35,17 @@ public sealed class RecordedRuns
         ];
     }
 
-    private static List<RecordedScenario> Grouped(IEnumerable<TestRun> runs) =>
-    [
-        .. runs.Where(run => run.Scenario is not null).GroupBy(run => run.Scenario!, StringComparer.OrdinalIgnoreCase)
-            .Select(scenario => new RecordedScenario(scenario.Key,
-                [.. scenario.GroupBy(run => run.CommandKey, StringComparer.Ordinal).Select(same => same.Last())])),
-    ];
+    private List<RecordedScenario> Grouped(IEnumerable<TestRun> runs)
+    {
+        HashSet<string> replaced = [.. _runs.Select(run => run.Replaces).OfType<string>()];
+
+        return
+        [
+            .. runs.Where(run => run.Scenario is not null).GroupBy(run => run.Scenario!, StringComparer.OrdinalIgnoreCase)
+                .Where(scenario => scenario.Any(run => !replaced.Contains(run.Id)))
+                .Select(scenario => new RecordedScenario(scenario.Key,
+                    [.. scenario.Where(run => !replaced.Contains(run.Id)).GroupBy(run => run.CommandKey, StringComparer.Ordinal).Select(same => same.Last())],
+                    scenario.Count(run => replaced.Contains(run.Id)))),
+        ];
+    }
 }

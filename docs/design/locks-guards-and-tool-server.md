@@ -326,8 +326,9 @@ never the token itself. For a hidden scenario `LockRequest.Shown` leaves the com
 them, and only the counts are taken from its result file. Which tests ran is kept, as short keys, only for checking cards,
 whose reports are held against it ([Projects](projects.md)).
 
-A ticket with `NoLock` claims nothing, so it is granted at once. `LockBook` refuses it when the command's least scope
-holds anything besides memory.
+A ticket with `NoLock` claims at most memory, so it never waits for another holder. `LockBook` refuses it when the
+command's least scope holds anything else. Two commands asked for under one label are two tickets, so each run has its own
+record.
 
 ### Resources, scopes and the granting rules
 
@@ -778,10 +779,10 @@ sequenceDiagram
     Sc->>Sh: runs the command, with a trx logger on a dotnet test
     Sh-->>Sc: exit code, result files
     Sc->>H: POST /locks/finish (token, exit, results)
-    A->>R: Ended(ticket, exit, files)
-    R-->>A: TestRun, counts read from the files
     A->>B: Finish(token, exit)
     B->>B: record RunResult, End, Promote the next
+    A->>R: Ended(ticket, exit, files)
+    R-->>A: TestRun, counts read from the files
     A-->>Sc: ended, recorded figures
     Note over Sc,B: On Ctrl-C or TERM the script's trap calls release instead of finish
 ```
@@ -789,7 +790,7 @@ sequenceDiagram
 This is the main path. The script is the only way a command takes a process hold. The book never waits: every call
 returns the ticket's standing at once, and the script does the waiting. Each `check` also counts as the requester being
 there. `finish` records the exit code against the card, commit and command, which `status` shows and which refuses the
-same run being started twice (S6). With `--no-lock` the calls are the same and the ticket claims nothing. The script tries
+same run being started twice (S6). With `--no-lock` the calls are the same and the ticket claims at most memory. The script tries
 `finish` for two minutes, so a run that ends while Theseus restarts is still recorded.
 
 ### S2. The lock is busy and the script has no wait budget

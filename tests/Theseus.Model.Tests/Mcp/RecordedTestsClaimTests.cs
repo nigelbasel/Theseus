@@ -35,13 +35,14 @@ public class RecordedTestsClaimTests
     [TearDown]
     public void TearDown() => Directory.Delete(_folder, recursive: true);
 
-    private void Ran(string command, int? exit, string[] passed, string[]? failed = null, string commit = Commit, bool dirty = false, bool counted = true, string? scenario = null)
+    private void Ran(string command, int? exit, string[] passed, string[]? failed = null, string commit = Commit, bool dirty = false, bool counted = true, string? scenario = null, string? replaces = null)
     {
         failed ??= [];
         _now = _now.AddMinutes(1);
         _runs.Add(new TestRun($"r{_runs.Count}", "tests", "suite", commit, dirty, command, command, _now)
         {
             Scenario = scenario,
+            Replaces = replaces,
             ExitCode = exit,
             EndedUtc = exit is null ? null : _now,
             Suites = !counted ? null : [new SuiteResult("shop.dll", passed.Length + failed.Length, 0, failed.Length, failed, [.. passed.Concat(failed).Select(test => new TestName(test).Key)])],
@@ -135,13 +136,59 @@ public class RecordedTestsClaimTests
     [Test]
     public void ARunCutOff_IsRefusedAsAPass_UntilALaterOneCoversItsTests()
     {
-        Ran("suite", null, [], counted: false);
-        Ran("part", 0, ["A"]);
         Ran("crashed", 1, ["A", "B"]);
         Assert.That(Report(2, 0).IsError, Is.True);
 
         Ran("whole", 0, ["A", "B", "C"]);
         Assert.That(Report(3, 0).IsError, Is.False);
+    }
+
+    [Test]
+    public void AProjectThatDidNotBuild_IsNotMadeGoodByAnotherProjectsRun()
+    {
+        Ran("A", 1, [], counted: false);
+        Ran("B", 0, ["B1"]);
+
+        ProjectToolOutcome outcome = Report(1, 0);
+
+        Assert.That(outcome.IsError, Is.True);
+        Assert.That(outcome.Text, Does.Contain("--replaces r0"));
+
+        Ran("A", 0, ["A1"]);
+
+        Assert.That(Report(2, 0).IsError, Is.False);
+    }
+
+    [Test]
+    public void AMistypedCommand_IsReplacedByTheRightOne_AndTheUserIsShownBoth()
+    {
+        Ran("typo", 1, [], counted: false);
+        Ran("right", 0, ["A"], replaces: "r0");
+
+        Assert.That(Report(1, 0).IsError, Is.False);
+        Assert.That(Kept.RecordedBesideReported, Does.Contain("\"typo\" ended as exit 1").And.Contain("a later run stands in its place"));
+    }
+
+    [Test]
+    public void ACommandWithNoResultFile_BesideOneWithCounts_IsNamed_AndItsTestsAreTheSessionsWord()
+    {
+        Ran("dotnet", 0, ["A", "B"]);
+        Ran("npm test", 0, [], counted: false);
+
+        Assert.That(Report(1, 0).Text, Does.Contain("no counts for \"npm test\" (exit 0)").And.Contain("--results"));
+        Assert.That(Report(9, 0).IsError, Is.False);
+        Assert.That(Kept.RecordedBesideReported, Is.EqualTo("Theseus recorded 2 run, 0 failed, and no counts for \"npm test\" (exit 0), on abc1234. "
+            + "The Tests card reported 9 run, 0 failed: beyond the recorded count, the session's word."));
+    }
+
+    [Test]
+    public void AScenarioRunWithFilesChanged_OrInPlaceOfAFaultyRun_SaysSo()
+    {
+        Ran("typo", 1, [], counted: false, scenario: "sign-in");
+        Ran("right", 0, [], dirty: true, counted: false, scenario: "sign-in", replaces: "r0");
+
+        Assert.That(Report(1, 0, arguments => arguments["scenarios"] = Verdict("sign-in", true)).IsError, Is.False);
+        Assert.That(Kept.Scenarios.Single().Source, Is.EqualTo("recorded by Theseus, with files changed from the commit, after 1 faulty run was replaced"));
     }
 
     [Test]

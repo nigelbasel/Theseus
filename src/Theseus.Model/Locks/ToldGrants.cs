@@ -11,7 +11,7 @@ public sealed class ToldGrants
 
         if (ticket is { Told: true, Card: { } card, Owner: { } owner, ReservedUntilUtc: { } until })
         {
-            _notices.Add(new LockGrantNotice(ticket.Token, card, owner, ticket.Lock, ticket.Purpose, ticket.Command, now, until));
+            _notices.Add(new LockGrantNotice(ticket.Token, card, owner, ticket.Lock, ticket.Purpose, ticket.Command, now, until) { Scenario = ticket.Scenario });
         }
     }
 

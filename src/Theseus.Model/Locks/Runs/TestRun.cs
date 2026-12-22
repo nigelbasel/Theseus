@@ -11,7 +11,6 @@ namespace Theseus.Model.Locks;
 /// <param name="HasUncommittedChanges">Whether files differed from that commit, so the run says nothing about the commit.</param>
 /// <param name="Command">The command, or for a hidden scenario only its name.</param>
 /// <param name="CommandKey">Tells two runs of one command, even when the command is not kept.</param>
-/// <param name="StartedUtc">When it started.</param>
 public sealed record TestRun(
     string Id,
     string? Card,
@@ -28,14 +27,20 @@ public sealed record TestRun(
     /// <summary>When it ended, or null while it runs and for ever when it died.</summary>
     public DateTimeOffset? EndedUtc { get; init; }
 
-    /// <summary>The command's exit code, or null when it has not ended.</summary>
     public int? ExitCode { get; init; }
+
+    /// <summary>The run it stands in the place of, whose command was at fault, or null.</summary>
+    public string? Replaces { get; init; }
 
     /// <summary>The result files its counts were read from.</summary>
     public IReadOnlyList<string> ResultFiles { get; init; } = [];
 
     /// <summary>What each test assembly did; null when there was no result file to read.</summary>
     public IReadOnlyList<SuiteResult>? Suites { get; init; }
+
+    /// <summary>The run without which tests ran, which only a report still to come is held against.</summary>
+    [JsonIgnore]
+    public TestRun WithoutTests => this with { Suites = Suites is null ? null : [.. Suites.Select(suite => suite.WithoutTests)] };
 
     /// <summary>How many tests ran, by its result files.</summary>
     [JsonIgnore]

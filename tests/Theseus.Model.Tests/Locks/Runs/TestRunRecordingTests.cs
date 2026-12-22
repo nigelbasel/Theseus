@@ -95,6 +95,7 @@ public class TestRunRecordingTests
             Assert.That(run.ResultFiles, Is.EqualTo(new[] { "r.trx" }));
             Assert.That((run.Executed, run.Failed), Is.EqualTo((2, 1)));
             Assert.That(ended["recorded"]!.GetValue<string>(), Is.EqualTo("2 run, 1 failed, exit 1"));
+            Assert.That(ended["run"]!.GetValue<string>(), Is.EqualTo(run.Id));
             Assert.That(_book.Snapshot(), Is.Empty);
         });
     }
@@ -129,6 +130,26 @@ public class TestRunRecordingTests
         Assert.That(Recorded().ExitCode, Is.Zero);
         Assert.That(File.ReadLines(RunsFile).Count(), Is.EqualTo(2));
     }
+
+    [Test]
+    public void ARunThatBrokeOff_MayBeReplaced_ButOneThatRanItsTestsMayNot()
+    {
+        End(Start("dotnet test Shop.Typo.UnitTests"), 1);
+        string broken = Recorded().Id;
+        string right = Ask("dotnet test Shop.UnitTests")["token"]!.GetValue<string>();
+
+        Assert.That(Replace(right, broken)["status"]!.GetValue<string>(), Is.EqualTo("granted"));
+
+        _files["r.trx"] = new TrxText("shop.dll", ("Adds", "Failed")).Text;
+        string failed = End(right, 1, "r.trx")["run"]!.GetValue<string>();
+        string another = Ask("dotnet test Shop.Other.UnitTests")["token"]!.GetValue<string>();
+
+        Assert.That(Replace(another, failed)["detail"]!.GetValue<string>(), Does.Contain("so its result stands"));
+        Assert.That(Replace(another, "nosuch")["detail"]!.GetValue<string>(), Does.Contain("nothing to replace"));
+    }
+
+    private JsonObject Replace(string token, string run) =>
+        Post("attach", new JsonObject { ["token"] = token, ["pid"] = 1, ["commit"] = "abc1234def", ["replaces"] = run });
 
     [Test]
     public void ARunThatNeverEnds_StaysNotFinished()
@@ -182,6 +203,33 @@ public class TestRunRecordingTests
             Assert.That(Recorded().Scenario, Is.EqualTo("sign-in"));
             Assert.That((Recorded().Executed, Recorded().Failed, Recorded().ExitCode), Is.EqualTo((1, 1, (int?)1)));
         });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void TwoCommandsUnderOneLabel_SideBySide_AreTwoRuns(bool noLock)
+    {
+        const string theseus = "dotnet test tests/Theseus.{0}.Tests";
+        string first = Ask(string.Format(theseus, "Model"), noLock: noLock)["token"]!.GetValue<string>();
+        string second = Ask(string.Format(theseus, "App"), noLock: noLock)["token"]!.GetValue<string>();
+
+        Assert.That(second, Is.Not.EqualTo(first));
+    }
+
+    [Test]
+    public void ASecondCommandOfOneScenario_WaitsForTheFirst_SoNeitherResultIsLost()
+    {
+        Start("dotnet test Shop.UnitTests --filter A", scenario: "sign-in");
+
+        Assert.That(Ask("dotnet test Shop.UnitTests --filter B", scenario: "sign-in")["status"]!.GetValue<string>(), Is.EqualTo("refused"));
+    }
+
+    [Test]
+    public void AQueuedScenariosGrant_SaysHowToRunIt_WithoutItsCommand()
+    {
+        LockGrantNotice notice = new("t", "tests", "s", "tests", "hidden scenario sign-in", "hidden scenario sign-in", Nine, Nine.AddMinutes(10)) { Scenario = "sign-in" };
+
+        Assert.That(notice.Text, Does.Contain("run --token t --scenario \"sign-in\" -- <the command you queued for>"));
     }
 
     [Test]

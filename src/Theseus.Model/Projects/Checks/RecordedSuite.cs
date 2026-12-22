@@ -24,7 +24,8 @@ public sealed class RecordedSuite
     /// <summary>What was recorded, or null when no run counts.</summary>
     public RecordedTests? Tests => _counted.Count == 0
         ? null
-        : new RecordedTests(HasCounts ? Most(suite => suite.Tests) : null, HasCounts ? Most(suite => suite.FailedTests) : null, EarlierFailures);
+        : new RecordedTests(HasCounts ? Most(suite => suite.Tests) : null, HasCounts ? Most(suite => suite.FailedTests) : null, [.. EarlierFailures, .. SetAside],
+            [.. _counted.Where(run => run.Suites is null).Select(run => $"\"{run.Command}\" ({(run.ExitCode is { } exit ? $"exit {exit}" : "not finished")})")]);
 
     /// <summary>A run that was cut off, or ended with an error no failing test explains, and that nothing since has made good; or null.</summary>
     public TestRun? BrokenOff => _counted.FirstOrDefault(run => run.BrokeOff);
@@ -41,17 +42,19 @@ public sealed class RecordedSuite
 
     private bool HasCounts => _counted.Any(run => run.Suites is not null);
 
-    private IReadOnlyList<string> EarlierFailures =>
-    [
-        .. _all.Except(_counted).Where(run => run.Failed > 0)
-            .Select(run => string.Create(CultureInfo.InvariantCulture, $"an earlier run had {run.Failed:N0} of {run.Executed:N0} fail: {string.Join(", ", run.Suites!.SelectMany(suite => suite.FailedTests).Take(3))}")),
-    ];
+    private IEnumerable<string> EarlierFailures => _all.Except(_counted).Where(run => run.Failed > 0)
+        .Select(run => string.Create(CultureInfo.InvariantCulture, $"an earlier run had {run.Failed:N0} of {run.Executed:N0} fail: {string.Join(", ", run.Suites!.SelectMany(suite => suite.FailedTests).Take(3))}"));
 
-    // A build that failed, a host that crashed or a run cut off says nothing more once a later run has covered every test it ran.
+    private IEnumerable<string> SetAside => _all.Where(IsSettled)
+        .Select(run => $"\"{run.Command}\" ended as {run.Figures}, and a later run stands in its place");
+
+    // A run that broke off stands until its command is run again, a later run covers every test it is known to have run, or
+    // the session says which run replaces it. One that ran no test it can name is covered by nothing.
     private bool IsSettled(TestRun run) =>
-        run.BrokeOff && _all.Any(later => later.StartedUtc > run.StartedUtc && !later.BrokeOff && later.Suites is not null && Covers(later, run));
+        run.BrokeOff && _all.Any(later => later.StartedUtc > run.StartedUtc
+            && (later.Replaces == run.Id || (!later.BrokeOff && Covers(later, run))));
 
-    private static bool Covers(TestRun later, TestRun run) => Keys(run).All(Keys(later).Contains);
+    private static bool Covers(TestRun later, TestRun run) => Keys(run) is { Count: > 0 } ran && ran.All(Keys(later).Contains);
 
     private static HashSet<(string Assembly, string Test)> Keys(TestRun run) =>
         [.. (run.Suites ?? []).SelectMany(suite => suite.Tests.Select(test => (suite.Assembly.ToUpperInvariant(), test)))];

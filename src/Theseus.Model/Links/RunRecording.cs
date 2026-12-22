@@ -14,6 +14,8 @@ public sealed record RunRecording
     [
         $"Run each command that decides a scenario through {Script}, as run \"<your card's title>\" \"scenario\" --no-lock --scenario \"<the scenario's name>\" -- <command>, "
         + "without --no-lock when it needs a lock. Theseus records the result from the exit code: 0 means passed, so wrap a command that is meant to fail as bash -c '! <command>'.",
+        "Run a scenario's commands one after another: a second one started beside the first is refused. All of them must pass for it to pass.",
+        "The same command run again replaces its own result. If a command was wrong, run the right one with --replaces <run>, the run the script named, before the --; the user is told a run was replaced.",
         "A step no command can decide leaves no record, and its verdict is shown as your word. Say so in its reason.",
     ];
 }

@@ -34,7 +34,7 @@ namespace Theseus.Model.Locks;
 /// <param name="Told">Queued by a session that is told when it is granted, so no process waits for it.</param>
 /// <param name="ExpectedBytes">For a run granted by memory, the memory it was expected to take.</param>
 /// <param name="LowestFreeBytes">The least free memory seen while it held.</param>
-/// <param name="NoLock">Holds nothing: it is here only so its run is recorded and a repeat of it is seen.</param>
+/// <param name="NoLock">Takes no lock, and holds at most memory: it is here so its run is recorded and a repeat of it is seen.</param>
 /// <param name="Scenario">The hidden scenario it runs, or null.</param>
 public sealed record LockTicket(
     string Token,

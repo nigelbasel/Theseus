@@ -17,6 +17,13 @@ public sealed record LockGrantNotice(
     DateTimeOffset GrantedUtc,
     DateTimeOffset ReservedUntilUtc)
 {
+    /// <summary>The hidden scenario it is for, whose command Theseus does not keep, or null.</summary>
+    public string? Scenario { get; init; }
+
+    private string Run => Scenario is { } scenario
+        ? $"--scenario \"{scenario}\" -- <the command you queued for>"
+        : $"-- {Command ?? "<the command you queued for>"}";
+
     public string Text
     {
         get
@@ -25,7 +32,7 @@ public sealed record LockGrantNotice(
             string by = ReservedUntilUtc.ToString("d MMM HH:mm 'UTC'", CultureInfo.InvariantCulture);
 
             return $"Theseus has granted your queued request for the {Lock} lock ({Purpose}). Start it now, in a background call: " +
-                   $"ndc-test-lock.sh run --token {Token} -- {Command ?? "<the command you queued for>"}. " +
+                   $"ndc-test-lock.sh run --token {Token} {Run}. " +
                    $"You have {minutes} minutes, until {by}; after that the grant passes to the next in line and you must queue again, so ignore this if that time is past.";
         }
     }

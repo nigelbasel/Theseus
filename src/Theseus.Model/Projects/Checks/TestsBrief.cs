@@ -49,6 +49,7 @@ public sealed record TestsBrief(string Step, string StepName, string RecordsFold
         $"- {RunRecording.Run} for a suite that needs no lock, and the same without --no-lock for one that does.",
         "- Commit nothing and change nothing before the full suite: a run with files changed or added is not counted. Take a scratch test out again first.",
         "- For a runner other than dotnet test, name the trx or JUnit XML file it writes with --results <file> before the --.",
+        "- A command that breaks off stands against the result until it is run again to its end. If the command was wrong, run the right one with --replaces <run>, the run the script named, before the --.",
         "- It prints what Theseus recorded. Give those counts to record_tests: tests that ran, without those skipped. Counts that differ are refused.",
     ];
 

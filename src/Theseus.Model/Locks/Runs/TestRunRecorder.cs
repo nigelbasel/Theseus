@@ -14,10 +14,6 @@ public sealed class TestRunRecorder
     private readonly Func<DateTimeOffset> _clock;
     private readonly Func<string, bool> _isChecking;
 
-    /// <summary>Creates the recorder.</summary>
-    /// <param name="book">Where runs are kept.</param>
-    /// <param name="files">Reads result files.</param>
-    /// <param name="clock">The time now.</param>
     /// <param name="isChecking">Whether a card, by its key, is a Tests or verifier card, whose runs a report is compared with.</param>
     public TestRunRecorder(TestRunBook book, ITestResultFiles files, Func<DateTimeOffset> clock, Func<string, bool> isChecking)
     {
@@ -29,6 +25,23 @@ public sealed class TestRunRecorder
 
     /// <summary>Whether a card may run hidden scenarios.</summary>
     public bool MayRunScenarios(string? card) => card is not null && _isChecking(card);
+
+    /// <summary>Why a ticket's run may not stand in the place of another, or null when it may.</summary>
+    /// <param name="ticket">The ticket.</param>
+    /// <param name="replaced">The other run's id.</param>
+    public string? CannotReplace(LockTicket ticket, string replaced)
+    {
+        ArgumentNullException.ThrowIfNull(ticket);
+
+        if (_book.Find(replaced) is not { } run || run.Card is null || run.Card != ticket.Card || run.Scenario != ticket.Scenario)
+        {
+            return $"This card recorded no run {replaced}{(ticket.Scenario is null ? string.Empty : " of this scenario")}, so there is nothing to replace.";
+        }
+
+        return run.Scenario is null && !run.BrokeOff
+            ? $"Run {replaced} ran its tests to the end ({run.Figures}), so its result stands."
+            : null;
+    }
 
     /// <summary>Records that a ticket's command has started.</summary>
     public void Started(LockTicket ticket, RunStart start) => _book.Record(Begun(ticket, start));
@@ -67,7 +80,11 @@ public sealed class TestRunRecorder
         string? command = start.Command ?? ticket.Command;
 
         return new TestRun(IdOf(ticket), ticket.Card, ticket.Purpose, start.Commit ?? ticket.Commit, start.HasUncommittedChanges,
-            ticket.Scenario is null ? command : ticket.Command, Hash(command ?? string.Empty), _clock()) { Scenario = ticket.Scenario };
+            ticket.Scenario is null ? command : ticket.Command, Hash(command ?? string.Empty), _clock())
+        {
+            Scenario = ticket.Scenario,
+            Replaces = start.Replaces,
+        };
     }
 
     // The token itself is a secret of whoever asked, so the record holds only a hash of it.

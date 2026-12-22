@@ -34,6 +34,7 @@ public class LockScriptRecordingTests
     private string _directory = string.Empty;
     private string _repo = string.Empty;
     private McpHttpServer _server = null!;
+    private LockBook _book = null!;
     private int _port;
 
     [SetUp]
@@ -76,7 +77,7 @@ public class LockScriptRecordingTests
 
     private void Serve()
     {
-        LockBook book = new(
+        _book = new LockBook(
             new LockStateStore(Path.Combine(_directory, "locks.json")),
             new LockHistory(Path.Combine(_directory, "locks-history.jsonl")),
             new RegistryLockLiveness(new ProcessProbe(), new NoSessions(), new SystemClock()),
@@ -85,7 +86,7 @@ public class LockScriptRecordingTests
         TestRunRecorder runs = new(new TestRunBook(RunsFile), new TestResultFiles(), () => DateTimeOffset.UtcNow, card => card == "tests");
         McpHandler handler = new(new WorkLog(Path.Combine(_directory, "work.jsonl")), () => [], _ => null, () => DateTimeOffset.UtcNow);
 
-        _server = new McpHttpServer(handler, _port, new LocalRequestGate(), new LockHttpApi(book, () => DateTimeOffset.UtcNow, runs));
+        _server = new McpHttpServer(handler, _port, new LocalRequestGate(), new LockHttpApi(_book, () => DateTimeOffset.UtcNow, runs));
         Assert.That(_server.Start(), Is.True);
     }
 
@@ -104,7 +105,7 @@ public class LockScriptRecordingTests
             Assert.That(exitCode, Is.EqualTo(1), output);
             Assert.That(output, Does.Contain("GIVEN: test --logger trx --results-directory "));
             Assert.That(output, Does.Contain("NO LOCK TAKEN"));
-            Assert.That(output, Does.Contain("Recorded by Theseus: 2 run, 1 failed, exit 1."));
+            Assert.That(output, Does.Contain($"Recorded by Theseus: 2 run, 1 failed, exit 1 (run {Recorded.Id})."));
             Assert.That((Recorded.Commit, Recorded.Command, Recorded.ExitCode), Is.EqualTo((head, "dotnet test Shop.UnitTests --no-build", (int?)1)));
             Assert.That((Recorded.Executed, Recorded.Failed, Recorded.HasUncommittedChanges), Is.EqualTo((2, 1, false)));
         });
@@ -204,6 +205,19 @@ public class LockScriptRecordingTests
         Assert.That(exitCode, Is.EqualTo(3), output);
         Assert.That(output, Does.Contain("NOT RECORDED"));
         Assert.That(Recorded.Figures, Is.EqualTo("not finished"));
+    }
+
+    [Test]
+    public async Task ARunWhoseTicketWasReleasedMeanwhile_IsSaidNotToBeRecorded()
+    {
+        Task<(int ExitCode, string Output)> run = LongRun(finishWait: "0");
+        _book.Release(_book.Snapshot().Single().Token);
+        File.WriteAllText(Path.Combine(_directory, "go"), string.Empty);
+
+        (int exitCode, string output) = await run;
+
+        Assert.That(exitCode, Is.EqualTo(3), output);
+        Assert.That(output, Does.Contain("NOT RECORDED: Theseus did not confirm"));
     }
 
     private Task<(int ExitCode, string Output)> LongRun(string finishWait)

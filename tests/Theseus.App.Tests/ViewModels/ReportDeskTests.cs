@@ -153,25 +153,25 @@ public class ReportDeskTests
     }
 
     [Test]
-    public void AStepsReport_ShowsTheRecordedFiguresBesideTheTestsCards()
+    public async Task AStepsReport_ShowsTheRecordedFiguresBesideTheTestsCards()
     {
         _recorded = "Theseus recorded 9 run, 0 failed on abc1234. The Tests card reported 9 run, 0 failed.";
         _links = [Report("first")];
 
-        Assert.That(Shown("lk-first").Checks, Does.Contain(_recorded));
+        Assert.That(await Shown("lk-first"), Does.Contain(_recorded));
     }
 
     [Test]
-    public void AVerifiersReport_ShowsEachRecordedScenario_AndThatTheRestAreItsWord()
+    public async Task AVerifiersReport_ShowsEachRecordedScenario_AndThatTheRestAreItsWord()
     {
         _role = WorkstreamRole.Verifier;
         _links = [Report("first")];
 
-        Assert.That(Shown("lk-first").Checks.Single(), Does.Contain("the session's word"));
+        Assert.That((await Shown("lk-first")).Single(), Does.Contain("the session's word"));
 
         _runs.Add(new TestRun("r", "first", "scenario", "abc1234", false, null, "k", Nine) { Scenario = "sign-in", ExitCode = 1, EndedUtc = Nine });
 
-        Assert.That(Shown("lk-first").Checks, Is.EqualTo(new[]
+        Assert.That(await Shown("lk-first"), Is.EqualTo(new[]
         {
             "Theseus recorded the hidden scenario sign-in: failed (exit 1, with no result file to count tests from).",
             "A scenario in this report that is not named here is the session's word.",
@@ -179,23 +179,38 @@ public class ReportDeskTests
     }
 
     [Test]
-    public void AnObjectivesFinishedReport_ShowsItsVerifiersScenariosToo()
+    public async Task AnObjectivesFinishedReport_ShowsItsVerifiersScenariosToo()
     {
         _role = WorkstreamRole.Verifier;
         _links = [Report("first") with { SatisfiedUtc = Nine }, Report("second")];
         _runs.Add(new TestRun("r", "first", "scenario", "abc1234", false, null, "k", Nine) { Scenario = "sign-in", ExitCode = 0, EndedUtc = Nine });
 
-        Assert.That(Shown("lk-second").Checks, Does.Contain("Theseus recorded the hidden scenario sign-in: passed."));
+        Assert.That(await Shown("lk-second"), Does.Contain("Theseus recorded the hidden scenario sign-in: passed."));
     }
 
-    private ReportToRead Shown(string linkId)
+    [Test]
+    public void OpeningAReport_ReadsNoRunsOnTheWindowsThread()
     {
+        _role = WorkstreamRole.Verifier;
+        _links = [Report("first")];
         ReportDesk desk = Desk();
         ReportToRead? shown = null;
         desk.Show = window => shown = window.Report;
-        desk.Open(linkId);
+        desk.Open("lk-first");
 
-        return shown!;
+        Assert.That(shown!.Checks, Is.Empty);
+        Assert.That(shown.ChecksToRead, Is.Not.Null);
+    }
+
+    private async Task<string[]> Shown(string linkId)
+    {
+        ReportDesk desk = Desk();
+        ReportWindowViewModel? shown = null;
+        desk.Show = window => shown = window;
+        desk.Open(linkId);
+        await shown!.LoadAsync(_ => "# Report\n");
+
+        return shown.Checks.Split(Environment.NewLine);
     }
 
     private Link ReportWithDiagram(string from)

@@ -319,7 +319,7 @@ public sealed class LockBook
 
             string label = asked.NoLock ? NoLockLabel : name ?? string.Join(" + ", scope);
             string key = KeyFor(label, request);
-            int index = _tickets.FindIndex(ticket => string.Equals(ticket.RequesterKey, key, StringComparison.Ordinal));
+            int index = _tickets.FindIndex(ticket => string.Equals(ticket.RequesterKey, key, StringComparison.Ordinal) && IsAskedAgain(ticket, request));
             bool changed = false;
             bool askedAgain = index >= 0;
             string token;
@@ -527,8 +527,8 @@ public sealed class LockBook
         {
             string name = lockName ?? "scope";
             int index = lockName is null
-                ? _tickets.FindIndex(ticket => ticket.Mode == HoldMode.Process && KeyFor(ticket.Lock, request) == ticket.RequesterKey)
-                : _tickets.FindIndex(ticket => string.Equals(ticket.RequesterKey, KeyFor(lockName, request), StringComparison.Ordinal));
+                ? _tickets.FindLastIndex(ticket => ticket.Mode == HoldMode.Process && KeyFor(ticket.Lock, request) == ticket.RequesterKey)
+                : _tickets.FindLastIndex(ticket => string.Equals(ticket.RequesterKey, KeyFor(lockName, request), StringComparison.Ordinal));
 
             if (index < 0)
             {
@@ -1147,6 +1147,13 @@ public sealed class LockBook
             ? ticket with { ReservedUntilUtc = now + (ticket.Told ? ToldReservation : Reservation) }
             : ticket;
     }
+
+    // Two commands under one label, side by side, are two runs: on one ticket the record of one would overwrite the other's.
+    // Of a hidden scenario the command is not kept, so there is nothing to tell the two apart by.
+    private static bool IsAskedAgain(LockTicket ticket, LockRequest request) =>
+        request.Mode == HoldMode.Session
+        || (ticket.ProcessId is null && request.Scenario is null
+            && (ticket.Command is null || Trimmed(request.Command) is not { } command || string.Equals(ticket.Command, command, StringComparison.Ordinal)));
 
     private static string KeyFor(string name, LockRequest request) =>
         request.Mode == HoldMode.Session

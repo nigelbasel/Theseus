@@ -14,6 +14,7 @@ public sealed class ReportWindowViewModel : ObservableObject
     private readonly Func<string, string, SendBackOutcome> _sendBack;
     private readonly Action<string> _openInEditor;
     private IReadOnlyList<MarkdownBlock> _blocks = [];
+    private IReadOnlyList<string> _checksRead = [];
     private bool _isLoaded;
     private bool _hasReadToEnd;
     private bool _isDecided;
@@ -70,10 +71,10 @@ public sealed class ReportWindowViewModel : ObservableObject
     public IReadOnlyList<MarkdownBlock> Blocks => _blocks;
 
     /// <summary>Each step's review and tests, above an objective's finished report.</summary>
-    public string Checks => string.Join(Environment.NewLine, Report.Checks);
+    public string Checks => string.Join(Environment.NewLine, Report.Checks.Concat(_checksRead));
 
     /// <summary>Whether there are checks to show.</summary>
-    public bool HasChecks => Report.Checks.Count > 0;
+    public bool HasChecks => Report.Checks.Count + _checksRead.Count > 0;
 
     /// <summary>Said before Accept when accepting would tick nothing, since its <c>Delivers:</c> line names no criterion.</summary>
     public const string NoCriteriaWarning = "This report names no criteria, so accepting it ticks nothing.";
@@ -190,15 +191,19 @@ public sealed class ReportWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(read);
 
         string path = Report.Document;
-        (IReadOnlyList<MarkdownBlock> blocks, bool namesNone, string? warning) = await Task.Run(() =>
+        (IReadOnlyList<MarkdownBlock> blocks, bool namesNone, string? warning, IReadOnlyList<string> checks) = await Task.Run(() =>
         {
             string? text = read(path);
 
             return (MarkdownParser.Blocks(text ?? $"*The report cannot be read: {path}*"),
                 text is not null && new DeliveredCriteria(text).Criteria.Count == 0,
-                text is null ? null : Report.CriteriaWarning?.Invoke(text));
+                text is null ? null : Report.CriteriaWarning?.Invoke(text),
+                Report.ChecksToRead?.Invoke() ?? []);
         }).ConfigureAwait(true);
         _blocks = blocks;
+        _checksRead = checks;
+        Raise(nameof(Checks));
+        Raise(nameof(HasChecks));
         NamesNoCriteria = Report.TicksCriteria && namesNone;
         CriteriaWarning = warning ?? string.Empty;
         Raise(nameof(HasCriteriaWarning));

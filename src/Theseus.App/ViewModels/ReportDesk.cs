@@ -305,8 +305,11 @@ public sealed class ReportDesk
                     : null)
                 .OfType<string>()];
 
-        return new ReportToRead(link.Id, title, report.Document, gate, [.. checks, .. steps.SelectMany(ScenariosRecorded)])
+        IReadOnlyList<string> verifiers = [.. steps.Where(step => _shell.RoleOf(step) == WorkstreamRole.Verifier)];
+
+        return new ReportToRead(link.Id, title, report.Document, gate, checks)
         {
+            ChecksToRead = verifiers.Count == 0 ? null : () => [.. verifiers.SelectMany(ScenariosRecorded)],
             TicksCriteria = finished is not null,
             CriteriaWarning = gate is null && link.Kind == LinkKind.ReportsBack && _shell.MemberOf(link.From) is { } member && _shell.ReadingOf(member.Project) is { File: { } plan }
                 ? text => WarningOf(report, plan, text)
@@ -316,11 +319,6 @@ public sealed class ReportDesk
 
     private IReadOnlyList<string> ScenariosRecorded(string card)
     {
-        if (_shell.RoleOf(card) != WorkstreamRole.Verifier)
-        {
-            return [];
-        }
-
         IReadOnlyList<RecordedScenario> recorded = new RecordedRuns(_shell.RunsOf(card)).Scenarios;
 
         return recorded.Count == 0

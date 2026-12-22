@@ -21,8 +21,6 @@ public sealed class LockHttpApi
     private readonly TestRunRecorder? _runs;
 
     /// <summary>Creates the API over a lock book.</summary>
-    /// <param name="book">The locks.</param>
-    /// <param name="clock">The time now.</param>
     /// <param name="runs">Records what runs through the script; without it nothing is recorded.</param>
     public LockHttpApi(LockBook book, Func<DateTimeOffset> clock, TestRunRecorder? runs = null)
     {
@@ -84,11 +82,18 @@ public sealed class LockHttpApi
             return new LockAnswer(LockStatus.Refused, "Give --scenario the same name here as when the run was asked for, or leave it out of both.", token);
         }
 
+        string? replaces = Text(request, "replaces");
+
+        if (replaces is not null && TicketOf(token) is { } replacing && _runs?.CannotReplace(replacing, replaces) is { } why)
+        {
+            return new LockAnswer(LockStatus.Refused, why, token);
+        }
+
         LockAnswer answer = _book.Attach(token, processId);
 
         if (answer.Status == LockStatus.Granted && TicketOf(token) is { } ticket)
         {
-            _runs?.Started(ticket, new RunStart(Text(request, "command"), Text(request, "commit"), Flag(request, "dirty")));
+            _runs?.Started(ticket, new RunStart(Text(request, "command"), Text(request, "commit"), Flag(request, "dirty"), replaces));
         }
 
         return answer;
@@ -106,7 +111,7 @@ public sealed class LockHttpApi
         string[] files = (Text(request, "results") ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         TestRun? run = ticket is { IsHolder: true } ? _runs?.Ended(ticket, exitCode, files) : null;
 
-        return Answer(answer, run?.Figures);
+        return Answer(answer, run);
     }
 
     private LockTicket? TicketOf(string token) => _book.Snapshot().FirstOrDefault(ticket => string.Equals(ticket.Token, token, StringComparison.Ordinal));
@@ -138,7 +143,7 @@ public sealed class LockHttpApi
             ? Answer(call(token))
             : Json(400, Problem("This call needs the token the request returned."));
 
-    private McpResponse Answer(LockAnswer answer, string? recorded = null)
+    private McpResponse Answer(LockAnswer answer, TestRun? recorded = null)
     {
         JsonObject json = new JsonObject
         {
@@ -150,7 +155,8 @@ public sealed class LockHttpApi
             ["reservedUntil"] = answer.ReservedUntilUtc?.ToString("o", CultureInfo.InvariantCulture),
             ["holder"] = answer.Holder is { } holder ? Public(holder) : null,
             ["scope"] = answer.Scope is { } scope ? Names(scope) : null,
-            ["recorded"] = recorded,
+            ["recorded"] = recorded?.Figures,
+            ["run"] = recorded?.Id,
         };
 
         return Json(answer.Status == LockStatus.Refused ? 400 : 200, json);

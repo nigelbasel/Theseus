@@ -55,14 +55,15 @@ public sealed record TestsHalf(
             return Recorded switch
             {
                 null => $"{reported}: the session's word. Theseus recorded no run of it.",
-                { HasCounts: false } uncounted => $"{reported}: the session's word. Theseus recorded {uncounted.Figures}.{Earlier(uncounted)}",
-                { } recorded => $"Theseus recorded {recorded.Figures} on {commit}. {reported}.{Earlier(recorded)}",
+                { HasCounts: false } uncounted => $"{reported}: the session's word. Theseus recorded {uncounted.Figures}.{Noted(uncounted)}",
+                { Uncounted.Count: > 0 } partly => $"Theseus recorded {partly.Figures}, on {commit}. {reported}: beyond the recorded count, the session's word.{Noted(partly)}",
+                { } recorded => $"Theseus recorded {recorded.Figures} on {commit}. {reported}.{Noted(recorded)}",
             };
         }
     }
 
-    private static string Earlier(RecordedTests recorded) =>
-        recorded.EarlierFailures.Count == 0 ? string.Empty : $" On the same commit {string.Join("; ", recorded.EarlierFailures)}.";
+    private static string Noted(RecordedTests recorded) =>
+        recorded.Notes.Count == 0 ? string.Empty : $" On the same commit {string.Join("; ", recorded.Notes)}.";
 
     private static string Number(int count) => count.ToString("N0", CultureInfo.InvariantCulture);
 

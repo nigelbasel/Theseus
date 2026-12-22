@@ -960,7 +960,9 @@ after five passes that never converge, pauses the builder and asks the user. The
 A Tests card's result is held against what Theseus recorded it running ([Locks](locks-guards-and-tool-server.md#recorded-runs)).
 `CheckTools` makes a `TestsClaim` of the result and the card's `RecordedRuns` since the pass before, and refuses it with its
 `Disagreement`. `RecordedSuite` counts the latest run of each command on the tested commit with no file changed, and counts a
-test that two commands ran once; a run that broke off stands until a later run covers its tests. What is kept is the half with
+test that two commands ran once; a run that broke off stands until its command is run again, a later run covers the tests it is known to have run, or a run
+names it with `--replaces`, and then it is among the `Notes` the user reads. Commands with no result file are `Uncounted`,
+and make the recorded counts the least the report may give. What is kept is the half with
 its `RecordedTests` beside it, null when nothing was recorded, and `CheckHistory.RecordedBesideReported` puts the two side by
 side for the report window once the review has passed. A hidden scenario is a `RecordedScenario`, from the exit codes of its
 commands; the verdict may be worse than the record and never better.

@@ -9,12 +9,12 @@
 # Source of truth: C:\dev\git\Theseus\tools\locks\ndc-test-lock.sh, installed to ~/.claude/bin by the
 # Theseus installer. Edit it there, not in ~/.claude/bin.
 #
-# Usage:
 # Theseus records every run: its card, commit, command, exit code, and the tests run and failed as the runner's own
 # result file gives them. "dotnet test" gets a result file by itself; for another runner name it with --results.
 #
+# Usage:
 #   ndc-test-lock.sh run "<who>" "<label>" [--scope <r>[=<n>],...] [--lock <name>] [--again] [--no-lock]
-#                        [--results <file>] [--scenario <name>] -- <command...>
+#                        [--results <file>] [--scenario <name>] [--replaces <run>] -- <command...>
 #       Take what the command needs, run it, release when it exits however it exits. Refuses at once if
 #       that is busy, unless NDC_TEST_LOCK_WAIT=<seconds> lets it queue that long. --scope adds resources
 #       to what the command needs (never fewer); --lock asks for a predefined scope (tests, dev-stack,
@@ -22,6 +22,7 @@
 #       --no-lock takes no lock and is there so the run is recorded; it is refused for a command that needs
 #       something shared. --results names a trx or JUnit XML file the command writes. --scenario, for a Tests
 #       or verifier card, names the hidden scenario the command decides: exit 0 means it passed.
+#       --replaces names a recorded run whose command was wrong, which this one stands in the place of.
 #   ndc-test-lock.sh wait "<who>" "<label>" [--scope ...] [--lock <name>] [--wait <seconds>] [-- <command...>]
 #       Queue until granted, then print a token. Give the command you will run so Theseus can hold just
 #       what it needs; without it, or a scope, the wait is for the old tests lock. Waiting is separate
@@ -288,7 +289,11 @@ record_end() {
     sleep 5
     left=$((left - 5))
   done
-  [ -n "$(field recorded)" ] && echo "Recorded by Theseus: $(field recorded)."
+  if [ -n "$(field recorded)" ]; then
+    echo "Recorded by Theseus: $(field recorded) (run $(field run))."
+  else
+    echo "NOT RECORDED: Theseus did not confirm a record of this run (exit $code)." >&2
+  fi
   return 0
 }
 
@@ -299,7 +304,7 @@ attach_run_and_finish() {
   winpid=$(cat "/proc/$$/winpid" 2>/dev/null)
   RUN_DIR=$(mktemp -d "${TMPDIR:-/tmp}/theseus-run-XXXXXXXX")
   [ -n "$(git status --porcelain 2>/dev/null | head -1)" ] && dirty="true"
-  body=$(json token="$TOKEN" command="$*" commit="$(git rev-parse HEAD 2>/dev/null)" dirty="$dirty" scenario="$scenario")
+  body=$(json token="$TOKEN" command="$*" commit="$(git rev-parse HEAD 2>/dev/null)" dirty="$dirty" scenario="$scenario" replaces="$replaces")
   if ! call attach "${body%\}},\"pid\":${winpid:-0}}" || [ "$(field status)" != "granted" ]; then
     echo "LOCK NOT TAKEN UP: $(field detail)" >&2
     rm -rf "$RUN_DIR"
@@ -336,6 +341,7 @@ scope_option=""
 again=""
 no_lock=""
 scenario=""
+replaces=""
 results=()
 command_text=""
 since=""
@@ -351,6 +357,7 @@ take_options() {
       --again) again="true"; shift ;;
       --no-lock) no_lock="true"; shift ;;
       --scenario) scenario="${2:-}"; shift 2 ;;
+      --replaces) replaces="${2:-}"; shift 2 ;;
       --results) results+=("${2:-}"); shift 2 ;;
       --wait) budget="${2:-5400}"; shift 2 ;;
       --) shift; ARGS=("$@"); return 0 ;;
