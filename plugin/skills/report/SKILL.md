@@ -44,8 +44,12 @@ Optional: the diagrams the method's rule asks for, each after a sentence saying 
 ## Waiting on the owner
 Each parked question, its options and the recommendation.
 
-## Not done, and why
+## Not done, skipped or worked around
+Everything asked for that is not there, each with its reason: what was not done, what was skipped (a test, a check, a
+stage), and what was worked around instead of solved. "Nothing" when there is nothing.
 ```
+
+The last section is never left out: Theseus refuses a report back without it, or with nothing under it.
 
 In a project, the first line names each criterion the work met, by its objective's number and its place under it:
 `Delivers: 4.15.1, 4.15.2` is criteria 1 and 2 of objective 4.15. Accepting the report ticks exactly those, and an

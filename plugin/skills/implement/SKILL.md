@@ -17,9 +17,14 @@ Role: implementer. Work only on the workstream's branch, `<user>/<slug>`, with o
   against them.
 - implementation.md says what was done and lists **every** difference from plan.md, however small. That includes
   anything the plan promised that the code does not do, with the reason.
+- **Do not special-case tests to make them pass**: no code that knows it is being tested, and no answer written in for a
+  test's own input.
 - New tests go in a new file, never beside a reproduction test.
 - An existing test changes only to correct a wrong expectation. The change gets its own line in implementation.md,
-  saying what the test asserted and why that was wrong.
+  saying what the test asserted and why that was wrong. Theseus compares the test files before the review, and each
+  assertion or test deleted, loosened or newly skipped is a finding until it is restored or the reviewer accepts that line.
+- **When the spec and the tests disagree, change neither.** Stop and ask which is right, with both quoted. With Theseus,
+  call `ask_owner` with `stopped_because` "the spec and the tests disagree", so the owner sees why you wait.
 
 ## A bug
 

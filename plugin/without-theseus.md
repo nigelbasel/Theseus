@@ -42,7 +42,8 @@ Review and tests after each coding step:
 
 - record_review: Theseus starts a review after each coding step. Without it, ask the owner to start a fresh session
   that runs /agentic-factory:review on the diff; its findings go in `work/<slug>/review.md`, and the implementer never
-  reviews their own change.
+  reviews their own change. Ask it to compare the test files too: an assertion or test deleted, loosened or skipped is a
+  finding, unless implementation.md rightly says the test expected the wrong thing.
 - record_tests: Theseus starts a test run after each coding step. Without it, run the repo's full suite yourself
   after each coding step and record the commit, the counts and every failure in `work/<slug>/evidence.md`.
 
