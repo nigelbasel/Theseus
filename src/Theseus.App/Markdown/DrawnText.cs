@@ -94,7 +94,7 @@ public sealed class DrawnText
 
     private IEnumerable<Paragraph> Headings() => _document.Blocks.OfType<Paragraph>().Where(each => each.Tag is MarkdownBlockKind.Heading);
 
-    private TextPointer Place(int letter, int past) => _places[letter].Run.GetPositionAtOffset(_places[letter].At + past)!;
+    private TextPointer Place(int letter, int past) => _places[letter].Run.GetPositionAtOffset(_places[letter].At + past) ?? _document.ContentEnd;
 
     private static string Letters(string words) => string.Concat(words.Where(letter => !char.IsWhiteSpace(letter)));
 }

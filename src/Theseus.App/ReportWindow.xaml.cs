@@ -20,7 +20,7 @@ public partial class ReportWindow : Window
         InitializeComponent();
         _model = model ?? throw new ArgumentNullException(nameof(model));
         DataContext = model;
-        _noted = new NotedDocumentView(ReportView, model.Notes, () => model.WholeCommand.Execute(null));
+        _noted = new NotedDocumentView(ReportView, model.Notes, part => (ReferenceEquals(part, _summary) ? model.SummaryCommand : model.WholeCommand).Execute(null));
         ReportView.AddHandler(Hyperlink.RequestNavigateEvent, new RoutedEventHandler((_, e) =>
         {
             if (e is System.Windows.Navigation.RequestNavigateEventArgs navigate)
@@ -62,7 +62,7 @@ public partial class ReportWindow : Window
 
         _summary = MarkdownRenderer.Render(_model.Summary, MarkdownRenderer.WindowWidth);
         _whole = MarkdownRenderer.Render(_model.Blocks, MarkdownRenderer.WindowWidth);
-        _noted.Mark(_whole);
+        _noted.Mark(_whole, _summary);
         ShowPart();
     }
 

@@ -28,6 +28,9 @@ public sealed record TestComparison(IReadOnlyList<TestWeakening> Weakenings, IRe
         return new ComparedTests([.. standing.Select((text, index) => new CheckFinding($"{pass}.T{index + 1}", FindingKind.TestWeakened, text))],
             ChangedExpectations,
             NotMadeBecause is { } why ? [$"the whole change: {why}"] : NotCompared,
-            [.. open.Where(finding => !standing.Contains(finding.Text)).Select(finding => finding.Id)]);
+            [.. open.Where(finding => !standing.Contains(finding.Text)).Select(finding => finding.Id)])
+        {
+            IsCarriedOver = NotMadeBecause is not null,
+        };
     }
 }

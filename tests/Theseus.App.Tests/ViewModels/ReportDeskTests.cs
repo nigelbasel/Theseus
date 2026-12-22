@@ -62,7 +62,7 @@ public class ReportDeskTests
         new($"lk-{from}", LinkKind.ReportsBack, from, "lead", Nine, "board",
             LatestReport: new LinkReport(Nine, "session", $@"C:\work\{from}\REPORT.md", "Done.", "done"));
 
-    private ReportDesk Desk() => new(new ReportDeskShell
+    private ReportDesk Desk(PassageNoteBook? notes = null) => new(new ReportDeskShell
     {
         Links = () => _links,
         OpenFile = _ => { },
@@ -101,7 +101,39 @@ public class ReportDeskTests
         ReadingOf = _ => _reading,
         IsRunning = _running.Contains,
         RoleOf = _ => _role,
-    }, new SentBackBook(Path.Combine(_folder, "sent-back.json"), Path.Combine(_folder, "sent-back.history.jsonl")));
+    }, new SentBackBook(Path.Combine(_folder, "sent-back.json"), Path.Combine(_folder, "sent-back.history.jsonl"))) { Notes = notes };
+
+    [TestCase("# First", true)]
+    [TestCase("# Second", false)]
+    public void AReportSentBackFromItsRow_TakesOnlyTheNotesOnWhatItSaysNow(string now, bool hasTheNote)
+    {
+        string document = Path.Combine(_folder, "REPORT.md");
+        File.WriteAllText(document, now);
+        _links = [Report("first") with { LatestReport = new LinkReport(Nine, "session", document, "Done.", "done") }];
+        PassageNoteBook notes = Noted("lk-first");
+
+        Desk(notes).SendBackUnread("lk-first", "Again.");
+
+        Assert.That(_delivered.Single().Text.Contains("Whose?", StringComparison.Ordinal), Is.EqualTo(hasTheNote));
+        Assert.That(notes.Unsent("lk-first", SpecIdentity.Hash("# First")), Is.Empty);
+    }
+
+    [TestCase("# First", true)]
+    [TestCase("# Second", false)]
+    public void ASpecSentBackFromItsQuestion_TakesOnlyTheNotesOnTheVersionAskedAbout(string now, bool hasTheNote)
+    {
+        string reason = Desk(Noted("p/first")).WithNotes(new SpecAtGate("p", "first", SpecIdentity.Hash(now), now, new WorkstreamSource(null)), "Again.");
+
+        Assert.That(reason.Contains("Whose?", StringComparison.Ordinal), Is.EqualTo(hasTheNote));
+    }
+
+    private PassageNoteBook Noted(string document)
+    {
+        PassageNoteBook notes = new(Path.Combine(_folder, "passage-notes.json"));
+        notes.Keep(document, SpecIdentity.Hash("# First"), [new PassageNote("First", string.Empty, "Whose?")]);
+
+        return notes;
+    }
 
     [Test]
     public void AReportBetweenSteps_IsAcceptedByTheseus_WhenItsCardReports_AndIsNotTheUsers()

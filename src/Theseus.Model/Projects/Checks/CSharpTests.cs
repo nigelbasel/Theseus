@@ -130,7 +130,7 @@ public sealed partial class CSharpTests : TestLanguage
             {
                 bool isType = declared.Groups["type"].Success;
                 int opened = declared.Index + declared.Length;
-                int body = isType ? code.Shape.IndexOf('{', opened) : Body(code, opened - 1);
+                int body = isType ? TypeBody(code, opened) : Body(code, opened - 1);
 
                 if (body >= 0 && body < code.Shape.Length && (isType || attributes.Count > 0))
                 {
@@ -140,6 +140,19 @@ public sealed partial class CSharpTests : TestLanguage
         }
 
         return null;
+    }
+
+    // A type may have no body, as a record often has not: the next bracket is then another member's.
+    private static int TypeBody(TestCode code, int from)
+    {
+        int at = from;
+
+        while (at < code.Shape.Length && code.Shape[at] is not ('{' or ';'))
+        {
+            at = code.Shape[at] is '(' or '[' ? code.Close(at) : at + 1;
+        }
+
+        return at < code.Shape.Length && code.Shape[at] == '{' ? at : -1;
     }
 
     private static int Body(TestCode code, int parameters)

@@ -148,7 +148,7 @@ public sealed class StepChecks
 
         if (newPass || reviewIsMissing)
         {
-            facts = facts with { TestChanges = TestChangesOf is null ? null : await ComparedTests(facts), Spec = SpecOf?.Invoke(facts) ?? SpecForReview.None };
+            facts = facts with { TestChanges = TestChangesOf is { } changesOf ? await ComparedTests(facts, changesOf) : null, Spec = SpecOf?.Invoke(facts) ?? SpecForReview.None };
         }
 
         // With the archive shown its card is out of sight, not held, and dropping the pass here would leave nothing to ask for it again.
@@ -407,14 +407,14 @@ public sealed class StepChecks
     }
 
     // A comparison that fails is said in the review, never passed over.
-    private async Task<TestComparison?> ComparedTests(CheckStepFacts step)
+    private async Task<TestComparison?> ComparedTests(CheckStepFacts step, Func<CheckStepFacts, TestComparison> changesOf)
     {
         TestComparison? compared = null;
         await Shown($"Comparing the tests of {step.Title} with what they were…", () =>
         {
             try
             {
-                compared = TestChangesOf!(step);
+                compared = changesOf(step);
             }
             catch (Exception exception)
             {

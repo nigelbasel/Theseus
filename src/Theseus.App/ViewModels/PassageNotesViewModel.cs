@@ -112,7 +112,12 @@ public sealed class PassageNotesViewModel : ObservableObject
 
     private void Add()
     {
-        PassageNoteViewModel row = Row(new PassageNote(_selected!.Words, _selected.Heading, string.Empty));
+        if (_selected is not { } selected)
+        {
+            return;
+        }
+
+        PassageNoteViewModel row = Row(new PassageNote(selected.Words, selected.Heading, string.Empty));
         Unsent.Add(row);
         Counted();
         Keep();

@@ -180,7 +180,7 @@ public sealed class FrameModule(StartupState startup)
         // Owned by the active window, or the board when none is: Options closes itself before Project properties opens (W8).
         shell.AskProjectProperties = properties =>
             new ProjectPropertiesWindow(properties) { Owner = startup.ActiveWindow }.ShowDialog() == true;
-        // Owned by the window it was asked from, so a spec window is blocked behind its question (review of PR 5, 13).
+        // Owned by the window it was asked from, so a spec window is blocked behind its question.
         shell.ConfirmAcceptSpec = (spec, question) => new AcceptSpecQuestion(shell, () => startup.ActiveWindow).Ask(spec, question);
         // Stays modal: a refusal only in the status line read as "nothing happens".
         shell.ExplainRefusal = (title, text) =>

@@ -85,7 +85,9 @@ public sealed class CheckTools
         PassInProgress? current = records.Read().Current;
         int pass = current?.Pass ?? records.Read().NextPass;
 
-        if (name == RecordReview && WhyTestNotesAreWrong(current?.ComparedTests, arguments) is { } wrong)
+        IReadOnlyList<AcceptedTestNote> accepted = [];
+
+        if (name == RecordReview && WhyTestNotesAreWrong(current?.ComparedTests?.Weakened ?? [], arguments, out accepted) is { } wrong)
         {
             return ProjectToolOutcome.Refused(wrong);
         }
@@ -94,7 +96,7 @@ public sealed class CheckTools
             ? records.Review(Review(card.Key, commit, pass, arguments) with
             {
                 IsRechecked = IsRechecked(step, arguments),
-                AcceptedTestNotes = [.. TestNotes(arguments).Select(note => new AcceptedTestNote(current!.ComparedTests!.Weakened.First(finding => finding.Id == note.Id).Text, note.Why))],
+                AcceptedTestNotes = accepted,
             })
             : records.Tests(Tests(card.Key, commit, arguments) with { IsRechecked = IsRechecked(step, arguments) });
 
@@ -130,24 +132,36 @@ public sealed class CheckTools
         };
     }
 
-    private static string? WhyTestNotesAreWrong(ComparedTests? compared, JsonObject arguments)
+    private static string? WhyTestNotesAreWrong(IReadOnlyList<CheckFinding> weakened, JsonObject arguments, out IReadOnlyList<AcceptedTestNote> accepted)
     {
+        accepted = [];
+
         if ((arguments["findings"] as JsonArray ?? []).OfType<JsonObject>().Any(finding =>
                 string.Equals(Text(finding, "kind"), nameof(FindingKind.TestWeakened), StringComparison.OrdinalIgnoreCase)))
         {
             return "Only Theseus records a weakened test, from its own comparison. Those it found are findings already; for another, use the kind DisabledTest or Tests.";
         }
 
-        List<(string Id, string Why)> notes = TestNotes(arguments);
+        List<AcceptedTestNote> notes = [];
 
-        if (notes.FirstOrDefault(note => compared?.Weakened.Any(finding => finding.Id == note.Id) != true).Id is { } unknown)
+        foreach ((string id, string why) in TestNotes(arguments))
         {
-            return $"accepted_test_notes names {(unknown.Length == 0 ? "no id" : unknown)}, which is no weakened test of this pass. Use the ids in your brief.";
+            if (weakened.FirstOrDefault(finding => finding.Id == id) is not { } finding)
+            {
+                return $"accepted_test_notes names {(id.Length == 0 ? "no id" : id)}, which is no weakened test of this pass. Use the ids in your brief.";
+            }
+
+            if (why.Length == 0)
+            {
+                return "Say in accepted_test_notes why each note is right: what the test expected, and why that was wrong.";
+            }
+
+            notes.Add(new AcceptedTestNote(finding.Text, why));
         }
 
-        return notes.Any(note => note.Why.Length == 0)
-            ? "Say in accepted_test_notes why each note is right: what the test expected, and why that was wrong."
-            : null;
+        accepted = notes;
+
+        return null;
     }
 
     private static List<(string Id, string Why)> TestNotes(JsonObject arguments) =>

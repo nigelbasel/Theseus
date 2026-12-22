@@ -990,6 +990,11 @@ its acceptance, so an edit to the file since changes nothing; where the text was
 it is not available. What the spec did not ask for has kinds of its own: a refactor, a test disabled, a feature, and
 duplicated code.
 
+`StepCheckStart` writes the accepted text to `accepted-spec.md` in the step's records and names it in the brief, since a
+brief is given to a session on its command line, which Windows limits. Once a step's work has landed there is nothing to
+compare it with, so what was found stands until the reviewer, checking on the primary branch, names it in `fixed_since`
+with the commit that put the test back.
+
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
 there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one
 tested, nor why it could not be run. What fails there too is a `BaseFailure` of the `TestsHalf`, left out of `Failed`, so the

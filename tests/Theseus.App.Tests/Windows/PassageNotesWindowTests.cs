@@ -4,6 +4,7 @@ using System.Windows.Media;
 using Theseus.App;
 using Theseus.App.Markdown;
 using Theseus.App.ViewModels;
+using Theseus.Model.Links;
 using Theseus.Model.Projects;
 using static Theseus.Tests.Windows.DialogHost;
 
@@ -107,6 +108,29 @@ public class PassageNotesWindowTests
     }
 
     [Test]
+    public void ANoteOnTheSummary_IsLookedForThere_AndShownThere()
+    {
+        const string Claimed = "4.1.1: Search is fast.";
+        _book.Sent("lk-1", SpecIdentity.Hash(First), [new PassageNote(Claimed, "Criteria claimed", "How fast?")]);
+        ReportWindow window = Report("Delivers: 4.1.1\n\n" + Next, new ReportedCriterion("4.1", 1, "Search is fast.", "Search"));
+
+        try
+        {
+            Pump();
+            window.Model.WholeCommand.Execute(null);
+            window.Model.Notes.Earlier.Single().GoToCommand.Execute(null);
+
+            Assert.That(window.Model.Notes.Earlier.Single().Standing, Is.EqualTo("Still reads the same"));
+            Assert.That(window.Model.IsWhole, Is.False);
+            Assert.That(window.ReportView.Selection.Text, Does.EndWith(Claimed), "a list item's mark is selected with it");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [Test]
     public void NotesNotSent_AreThereWhenTheWindowOpensAgain()
     {
         ReportWindow window = Report(First);
@@ -158,9 +182,9 @@ public class PassageNotesWindowTests
         }
     }
 
-    private ReportWindow Report(string text)
+    private ReportWindow Report(string text, params ReportedCriterion[] criteria)
     {
-        ReportWindowViewModel model = new(new ReportToRead("lk-1", "Build", @"C:\work\REPORT.md", null, []) { Summary = read => new ReportSummary(read, [], []) },
+        ReportWindowViewModel model = new(new ReportToRead("lk-1", "Build", @"C:\work\REPORT.md", null, []) { Summary = read => new ReportSummary(read, criteria, []) },
             _ => null, (_, reason) =>
             {
                 _sent.Add(reason);

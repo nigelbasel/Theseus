@@ -56,17 +56,12 @@ public sealed class StepCheckStart
         bool resuming = history.IsUnderway;
         history = records.Begin();
 
-        if (step.TestChanges is { } compared && history.Current!.Review is null)
+        if (step.TestChanges is { } compared && history.Current is { Review: null })
         {
             history = records.Compared(compared);
         }
 
         PassInProgress pass = history.Current!;
-        string reviewBrief = new ReviewBrief(step.Title, step.RecordsFolder, step.BaseBranch, pass.Pass, history.Open, _codingRules)
-        {
-            Spec = step.Spec,
-            ComparedTests = pass.ComparedTests,
-        }.Text;
         string testsBrief = new TestsBrief(step.Title, step.Slug, step.RecordsFolder, step.BaseBranch, ResultsFile(step, pass.Pass), pass.Pass)
         {
             CopyOf = step.Scratch.Length == 0 ? string.Empty : step.Worktree,
@@ -75,6 +70,12 @@ public sealed class StepCheckStart
 
         try
         {
+            string reviewBrief = new ReviewBrief(step.Title, step.RecordsFolder, step.BaseBranch, pass.Pass, history.Open, _codingRules)
+            {
+                Spec = step.Spec,
+                SpecFile = step.Spec.Text is { } spec ? records.KeepSpec(spec) : string.Empty,
+                ComparedTests = pass.ComparedTests,
+            }.Text;
             string reviewer = _cards.CardFor(step, WorkstreamRole.Reviewer, [], reviewBrief);
             string tester = _cards.CardFor(step, WorkstreamRole.Tester, step.HoldoutFolder.Length == 0 ? [] : [step.HoldoutFolder], testsBrief);
 

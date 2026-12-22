@@ -9,9 +9,10 @@ public sealed record SpecForReview(string Version, string? Text)
     public static readonly SpecForReview None = new(string.Empty, null);
 
     /// <summary>What the review's brief says to compare the change with.</summary>
-    public string Instruction => Version.Length == 0
+    /// <param name="file">Where the accepted text is kept for the reviewer.</param>
+    public string InstructionWith(string file) => Version.Length == 0
         ? "The owner has accepted no spec for it, so compare the change with its brief."
         : Text is null
             ? $"The owner accepted version {Version} of its spec, and that text is not available: its file has changed since. Say so in your comments, and compare the change with its brief."
-            : $"Compare the change with version {Version} of the spec, the one the owner accepted, given in full at the end. Its file may have changed since; this text is what counts.";
+            : $"Compare the change with version {Version} of the spec, the one the owner accepted, which is in {file}. Its spec.md may have changed since; the accepted text is what counts.";
 }

@@ -33,7 +33,7 @@ public partial class SpecWindow : Window
         _placement = placement;
         _remember = remember;
         DataContext = model;
-        _noted = new NotedDocumentView(PreviewView, model.Notes, () => model.PreviewCommand.Execute(null));
+        _noted = new NotedDocumentView(PreviewView, model.Notes, _ => model.PreviewCommand.Execute(null));
         PreviewView.AddHandler(Hyperlink.RequestNavigateEvent, new RoutedEventHandler((_, e) =>
         {
             if (e is System.Windows.Navigation.RequestNavigateEventArgs navigate)

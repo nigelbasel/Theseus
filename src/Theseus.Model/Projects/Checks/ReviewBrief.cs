@@ -16,6 +16,9 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
     /// <summary>The spec the owner accepted.</summary>
     public SpecForReview Spec { get; init; } = SpecForReview.None;
 
+    /// <summary>The file its accepted text is in: a whole spec would not fit on the command line that starts the reviewer.</summary>
+    public string SpecFile { get; init; } = string.Empty;
+
     /// <summary>What Theseus found when it compared the test files, or null when it did not look.</summary>
     public ComparedTests? ComparedTests { get; init; }
 
@@ -28,7 +31,7 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         BaseBranch.Length == 0
             ? "Review the diff of this branch against the branch it was made from (git merge-base with it)."
             : $"Review the diff of this branch against {BaseBranch} (git diff $(git merge-base HEAD origin/{BaseBranch})).",
-        Spec.Instruction,
+        Spec.InstructionWith(SpecFile),
         "Check it against the brief, the spec, the rubric and the method's coding rules, given in full below. Whatever the brief says, also check every changed file for:",
         "- clear names and structure (kind Naming);",
         "- small classes and methods (kind ClassSize);",
@@ -54,11 +57,7 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
         "The method's coding rules, which every change keeps:",
         string.Empty,
         CodingRules,
-        .. SpecLines(),
     ]);
-
-    private IEnumerable<string> SpecLines() => Spec.Text is not { } text ? []
-        : [string.Empty, $"The spec as the owner accepted it, version {Spec.Version}:", string.Empty, text];
 
     private IEnumerable<string> TestLines()
     {
@@ -77,6 +76,12 @@ public sealed record ReviewBrief(string Step, string RecordsFolder, string BaseB
             foreach (CheckFinding finding in compared.Weakened)
             {
                 yield return $"- {finding.Id}: {finding.Text}";
+            }
+
+            if (compared.IsCarriedOver && BaseBranch.Length > 0)
+            {
+                yield return $"Theseus could not compare them again. For each, if the change has landed and the test on origin/{BaseBranch} checks as much as it did "
+                    + "before, put the id above in fixed_since as what, with the commit that put the test back.";
             }
         }
 

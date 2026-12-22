@@ -8,7 +8,10 @@ namespace Theseus.Model.Projects;
 public sealed record ComparedTests(IReadOnlyList<CheckFinding> Weakened, IReadOnlyList<string> ChangedExpectations,
     IReadOnlyList<string> NotCompared, IReadOnlyList<string> Restored)
 {
-    /// <summary>The reviewer's half with what Theseus found in it: every weakening but those whose note the reviewer accepted.</summary>
+    /// <summary>Whether the comparison could not be made, so what is weakened is what an earlier pass found.</summary>
+    public bool IsCarriedOver { get; init; }
+
+    /// <summary>The reviewer's half with what Theseus found in it: every weakening but those whose note the reviewer accepted, or saw put back once the work had landed.</summary>
     /// <param name="review">The reviewer's half.</param>
     /// <param name="before">The passes before this one.</param>
     public ReviewHalf Into(ReviewHalf review, CheckHistory before)
@@ -16,21 +19,25 @@ public sealed record ComparedTests(IReadOnlyList<CheckFinding> Weakened, IReadOn
         ArgumentNullException.ThrowIfNull(review);
         ArgumentNullException.ThrowIfNull(before);
 
-        HashSet<string> accepted = [.. review.AcceptedTestNotes.Select(note => note.Weakening)];
-        IEnumerable<string> settled = before.Open.Where(finding => finding.Kind == FindingKind.TestWeakened && accepted.Contains(finding.Text))
+        List<CheckFinding> putBack = [.. IsCarriedOver && review.IsRechecked ? Weakened.Where(finding => review.FixedSince.Any(each => IsOf(each, finding))) : []];
+        HashSet<string> settledNow = [.. review.AcceptedTestNotes.Select(note => note.Weakening), .. putBack.Select(finding => finding.Text)];
+        IEnumerable<string> settled = before.Open.Where(finding => finding.Kind == FindingKind.TestWeakened && settledNow.Contains(finding.Text))
             .Select(finding => finding.Id);
 
         return review with
         {
-            Findings = [.. review.Findings, .. Weakened.Where(finding => !accepted.Contains(finding.Text))],
-            Fixed = [.. review.Fixed.Except(StillStanding(accepted, before)).Concat(Restored).Concat(settled).Distinct()],
+            Findings = [.. review.Findings, .. Weakened.Where(finding => !settledNow.Contains(finding.Text))],
+            Fixed = [.. review.Fixed.Except(StillStanding(settledNow, before)).Concat(Restored).Concat(settled).Distinct()],
+            FixedSince = [.. review.FixedSince.Select(each => putBack.FirstOrDefault(finding => IsOf(each, finding)) is { } finding ? each with { What = finding.Text } : each)],
             Comments = string.Join(Environment.NewLine, Lines(review).Append(review.Comments)),
         };
     }
 
-    private IEnumerable<string> StillStanding(HashSet<string> accepted, CheckHistory before)
+    private static bool IsOf(FixedSince each, CheckFinding finding) => each.What.Equals(finding.Id, StringComparison.OrdinalIgnoreCase) || each.What == finding.Text;
+
+    private IEnumerable<string> StillStanding(HashSet<string> settled, CheckHistory before)
     {
-        HashSet<string> standing = [.. Weakened.Select(finding => finding.Text).Where(text => !accepted.Contains(text))];
+        HashSet<string> standing = [.. Weakened.Select(finding => finding.Text).Where(text => !settled.Contains(text))];
 
         return before.Open.Where(finding => finding.Kind == FindingKind.TestWeakened && standing.Contains(finding.Text)).Select(finding => finding.Id);
     }

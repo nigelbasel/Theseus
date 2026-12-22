@@ -14,6 +14,10 @@ public sealed class StepCheckRecords
     /// <summary>The file of the pass under way.</summary>
     public const string CurrentFile = "checks-pass.json";
 
+    /// <summary>The file of the accepted spec a review compares with.</summary>
+    public const string AcceptedSpecFile = "accepted-spec.md";
+
+    private readonly string _acceptedSpec;
     private readonly JsonLinesLog<CheckPass> _passes;
     private readonly JsonDocumentStore<PassInProgress> _current;
     private readonly Lock _gate = new();
@@ -24,6 +28,7 @@ public sealed class StepCheckRecords
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
+        _acceptedSpec = Path.Combine(folder, AcceptedSpecFile);
         _passes = new JsonLinesLog<CheckPass>(Path.Combine(folder, PassesFile));
         _current = new JsonDocumentStore<PassInProgress>(Path.Combine(folder, CurrentFile), "the pass of review and tests under way",
             StoreFailureMode.Defaults);
@@ -79,6 +84,14 @@ public sealed class StepCheckRecords
 
             return new CheckHistory(passes, Under());
         }
+    }
+
+    /// <summary>Puts the accepted spec where the reviewer can read it; the file's path.</summary>
+    public string KeepSpec(string text)
+    {
+        AtomicFile.WriteAllText(_acceptedSpec, text, keepsReplaced: false);
+
+        return _acceptedSpec;
     }
 
     /// <summary>Keeps what comparing the step's test files found with the pass under way, for the reviewer's half; the pass as it now stands.</summary>

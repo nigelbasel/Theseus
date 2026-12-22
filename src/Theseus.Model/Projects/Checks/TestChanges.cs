@@ -107,9 +107,9 @@ public sealed partial class TestChanges
         }
     }
 
-    // One about the same thing replaces it; failing that, one that shares a name with it, or the only one that came.
+    // One about the same thing replaces it; failing that, one that shares a name with it, or one that checks nothing.
     private static TestAssertion? Replacement(TestAssertion was, List<TestAssertion> came) =>
-        came.FirstOrDefault(now => now.Subject == was.Subject) ?? came.FirstOrDefault(now => Shares(now, was)) ?? (came.Count == 1 ? came[0] : null);
+        came.FirstOrDefault(now => now.Subject == was.Subject) ?? came.FirstOrDefault(now => Shares(now, was)) ?? came.FirstOrDefault(now => now.ChecksNothing);
 
     private static bool Shares(TestAssertion one, TestAssertion other)
     {

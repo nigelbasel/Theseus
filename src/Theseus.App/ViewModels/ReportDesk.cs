@@ -255,33 +255,31 @@ public sealed class ReportDesk
     public IEnumerable<SentBack> SpecsSentBack(string cardKey) =>
         _sentBack.History().Where(sent => sent.What != "report" && string.Equals(sent.CardKey, cardKey, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Sends a report back without its window, with the notes already made on it; what was done.</summary>
+    /// <summary>Sends a report back without its window, with the notes already made on its present version; what was done.</summary>
     public SendBackOutcome SendBackUnread(string linkId, string typed)
     {
-        NotedVersion? made = Notes?.LastMade(linkId);
-        SendBackOutcome outcome = SendBack(linkId, new SendBackReason(typed, made?.Notes ?? []).Text);
+        string? text = _shell.Links().FirstOrDefault(link => link.Id == linkId)?.LatestReport is { } report ? Read(report.Document) : null;
+        string version = SpecIdentity.Hash(text ?? string.Empty);
+        IReadOnlyList<PassageNote> made = Notes?.Unsent(linkId, version) ?? [];
+        SendBackOutcome outcome = SendBack(linkId, new SendBackReason(typed, made).Text);
 
-        if (outcome.Refusal is null && made is not null)
+        if (outcome.Refusal is null)
         {
-            Notes!.Sent(linkId, made.Version, made.Notes);
+            Notes?.Sent(linkId, version, made);
         }
 
         return outcome;
     }
 
-    /// <summary>The reason a spec goes back with without its window: what was typed and the notes already made on it, which are then sent.</summary>
+    /// <summary>The reason a spec goes back with without its window: what was typed and the notes already made on this version, which are then sent.</summary>
     public string WithNotes(SpecAtGate spec, string typed)
     {
         ArgumentNullException.ThrowIfNull(spec);
 
-        if (Notes?.LastMade(NameOf(spec)) is not { } made)
-        {
-            return typed;
-        }
+        IReadOnlyList<PassageNote> made = Notes?.Unsent(NameOf(spec), spec.ContentHash) ?? [];
+        Notes?.Sent(NameOf(spec), spec.ContentHash, made);
 
-        Notes.Sent(NameOf(spec), made.Version, made.Notes);
-
-        return new SendBackReason(typed, made.Notes).Text;
+        return new SendBackReason(typed, made).Text;
     }
 
     private static string NameOf(SpecAtGate spec) => $"{spec.Project}/{spec.Slug}";

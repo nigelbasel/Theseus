@@ -29,8 +29,13 @@ public sealed partial class TestAssertion
 
     private int Demand { get; }
 
-    /// <summary>What it is about: what comes before what is expected of it.</summary>
-    public string Subject => SubjectOf().Match(Text) is { Success: true } match ? match.Groups["subject"].Value.Trim() : Text;
+    /// <summary>What it is about: what is expected of it is beside it, before it or after.</summary>
+    public string Subject => ExpectedFirst().Match(Text) is { Success: true } second ? second.Groups["subject"].Value.Trim()
+        : SubjectOf().Match(Text) is { Success: true } match ? match.Groups["subject"].Value.Trim()
+        : Text;
+
+    /// <summary>Whether it passes whatever the code does.</summary>
+    public bool ChecksNothing => Demand == Nothing;
 
     /// <summary>Whether this demands less than the assertion it replaces.</summary>
     public bool IsLooserThan(TestAssertion before)
@@ -88,6 +93,9 @@ public sealed partial class TestAssertion
 
     [GeneratedRegex(@"^(?:await\s+)?(?:\w*Assert(?:\.\w+)?\s*(?:<[^(]*>)?\s*\((?<subject>(?:[^(),]|\((?:[^()]|\([^()]*\))*\))*)|expect\s*\((?<subject>(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)|(?<subject>.+?)\.(?:Should|Verify))")]
     private static partial Regex SubjectOf();
+
+    [GeneratedRegex(@"^(?:await\s+)?(?:\w*Assert\.(?:Are)?(?:Not)?(?:Strict)?(?:Equal|Same|Equivalent)|Assert\.(?:Contains|DoesNotContain|StartsWith|EndsWith|Matches|DoesNotMatch))\s*(?:<[^(]*>)?\s*\((?:""(?:[^""\\]|\\.)*""|[^(),""{}\[\]]|\{[^{}]*\}|\[[^\[\]]*\]|\((?:[^()]|\([^()]*\))*\))*,(?<subject>(?:""(?:[^""\\]|\\.)*""|[^(),""{}\[\]]|\{[^{}]*\}|\[[^\[\]]*\]|\((?:[^()]|\([^()]*\))*\))*)")]
+    private static partial Regex ExpectedFirst();
 
     [GeneratedRegex(@"\b(?:Assert\.Pass\s*\(|Assert\.(?:That|IsTrue|True)\s*\(\s*true\b|expect\s*\(\s*(?<same>true|1)\s*\)\.to(?:Be|Equal)\s*\(\s*\k<same>\s*\))")]
     private static partial Regex AlwaysPasses();

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Theseus.Model.Domain;
 using Theseus.Model.Mcp;
 using Theseus.Model.Projects;
+using Theseus.Model.Projects.UseCases;
 
 namespace Theseus.Tests.Projects.Checks;
 
@@ -26,10 +27,19 @@ public class ReviewScopeTests
         SpecAcceptanceStore store = Store();
         store.AcceptIfConfirmed(Spec(Accepted), _ => true, Nine);
 
-        string brief = Brief(store.Texts!.ForReview(store.Latest("shop", "login"), "# Login\n\nAllow a blank name.\n"));
+        string brief = Started(store.Texts!.ForReview(store.Latest("shop", "login"), "# Login\n\nAllow a blank name.\n"));
 
-        Assert.That(brief, Does.Contain(Accepted).And.Not.Contain("Allow a blank name."));
-        Assert.That(brief, Does.Contain($"version {SpecIdentity.Hash(Accepted)[..7]}"));
+        string file = Path.Combine(_folder, StepCheckRecords.AcceptedSpecFile);
+        Assert.That(File.ReadAllText(file), Is.EqualTo(Accepted));
+        Assert.That(brief, Does.Contain($"version {SpecIdentity.Hash(Accepted)[..7]}").And.Contain(file));
+    }
+
+    [Test]
+    public void ALongSpec_DoesNotLengthenTheBrief_WhichStartsTheReviewerOnACommandLine()
+    {
+        int apart = Started(new SpecForReview("1234567", new string('a', 80_000))).Length - Started(new SpecForReview("1234567", "Short.")).Length;
+
+        Assert.That(apart, Is.Zero);
     }
 
     [Test]
@@ -90,9 +100,22 @@ public class ReviewScopeTests
         string brief = (new ReviewBrief("Build the login", _folder, "main", 1, [], "Rules.") { ComparedTests = compared }).Text;
 
         Assert.That(brief, Does.Contain("- 1.T1: a.cs, T.One: the test was deleted").And.Contain("`5` became `6`").And.Contain("- b.py: "));
+        Assert.That(brief, Does.Not.Contain("put the test back"));
+        Assert.That((new ReviewBrief("Build the login", _folder, "main", 2, [], "Rules.") { ComparedTests = compared with { IsCarriedOver = true } }).Text,
+            Does.Contain("origin/main checks as much as it did before, put the id above in fixed_since"));
     }
 
     private string Brief(SpecForReview spec) => (new ReviewBrief("Build the login", _folder, "main", 1, [], "Rules.") { Spec = spec }).Text;
+
+    private string Started(SpecForReview spec)
+    {
+        FakeCheckCards cards = new();
+        new StepCheckRecords(_folder).Clear();
+        new StepCheckStart(cards, folder => new StepCheckRecords(folder), "Rules.")
+            .Run(new CheckStepFacts("builder", "Build the login", "login", _folder, "main", string.Empty, Nine) { Spec = spec });
+
+        return cards.Started[0].Brief;
+    }
 
     private ProjectToolOutcome Record(JsonObject? finding, JsonObject? note = null)
     {

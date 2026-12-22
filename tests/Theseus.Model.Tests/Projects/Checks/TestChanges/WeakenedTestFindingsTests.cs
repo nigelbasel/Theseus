@@ -81,6 +81,27 @@ public class WeakenedTestFindingsTests
         Assert.That(history.Passes[^1].Review.Comments, Does.StartWith("Theseus did not check whether tests were weakened in the whole change: git could not compare it."));
     }
 
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    public void OnceTheWorkHasLanded_TheReviewerSettlesATestPutBackSince_WithItsCommit(bool wasCheckedOnThePrimary, bool isSettled)
+    {
+        Pass(Found(Loosened), Review());
+
+        CheckHistory history = Pass(new TestComparison("its work is in main already"),
+            Review() with { IsRechecked = wasCheckedOnThePrimary, FixedSince = [new FixedSince("2.T1", "def5678")] });
+
+        Assert.That(history.Open.Count == 0, Is.EqualTo(isSettled));
+        Assert.That(history.Passes[^1].Review.FixedSince.Single().What, Is.EqualTo(isSettled ? Loosened.Text : "2.T1"));
+    }
+
+    [Test]
+    public void WhatTheseusJustCompared_IsNotSettledByTheReviewerSayingItWasFixedSince()
+    {
+        CheckHistory history = Pass(Found(Loosened), Review() with { IsRechecked = true, FixedSince = [new FixedSince("1.T1", "def5678")] });
+
+        Assert.That(history.Open.Single().Id, Is.EqualTo("1.T1"));
+    }
+
     [Test]
     public void APassRecordedBeforeTestsWereCompared_StillReads()
     {

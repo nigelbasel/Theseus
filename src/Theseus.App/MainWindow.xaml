@@ -502,6 +502,11 @@
             </Setter>
         </Style>
 
+        <!-- A card that ended without handing in its document: the three ways on, with its handoff out of the way under More. -->
+        <DataTemplate DataType="{x:Type vm:LostReportViewModel}">
+            <views:LostReportActions />
+        </DataTemplate>
+
         <!--
             A card's menu: the start choices, its marks, and Spawn follow-on. One resource, used by the
             ▾ beside Start and by a right-click anywhere on the card, which is where a Windows user
@@ -511,11 +516,6 @@
             apply is removed. The access keys follow W26 and are unique, removed items included (C9, B11). Properties keeps
             its r, as in the Edit menu, so Resume takes the l of "last".
         -->
-        <!-- A card that ended without handing in its document: the three ways on, with its handoff out of the way under More. -->
-        <DataTemplate DataType="{x:Type vm:LostReportViewModel}">
-            <views:LostReportActions />
-        </DataTemplate>
-
         <ContextMenu x:Key="CardMenu" x:Shared="False" Opened="OnCardMenuOpened"
                      FontFamily="{x:Static SystemFonts.MessageFontFamily}"
                      DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">

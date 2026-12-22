@@ -30,6 +30,8 @@ public class CSharpTestChangesTests
     [TestCase("Assert.That(total, Is.EqualTo(5));", "Assert.That(total, Is.EqualTo(6));")]
     [TestCase("Assert.Equal(5, total);", "Assert.Equal(6, total);")]
     [TestCase("total.Should().Be(5);", "total.Should().Be(6);")]
+    [TestCase("Assert.Equal(\"a, (b\", n);", "Assert.Equal(\"c\", n);")]
+    [TestCase("Assert.Equal(new[] { 1, 2 }, ns);", "Assert.Equal(new[] { 1, 3 }, ns);")]
     public void AnAssertionThatExpectsSomethingElse_IsListed_AndIsNoWeakening(string before, string after)
     {
         TestComparison compared = Compare(Test(before), Test(after));
@@ -42,6 +44,29 @@ public class CSharpTestChangesTests
     public void AStricterAssertion_IsNoWeakening()
     {
         Assert.That(Compare(Test("Assert.That(total, Is.Not.Null);"), Test("Assert.That(total, Is.EqualTo(5));")).Weakenings, Is.Empty);
+    }
+
+    [TestCase("Assert.That(total, Is.EqualTo(5));", "Assert.That(name, Is.EqualTo(\"x\"));")]
+    [TestCase("Assert.Equal(5, total);", "Assert.Equal(5, name);")]
+    public void AnAssertionReplacedByOneAboutSomethingElse_WasDeleted(string before, string after)
+    {
+        TestComparison compared = Compare(Test(before), Test(after));
+
+        Assert.That(compared.Weakenings.Single().What, Does.StartWith("an assertion was deleted"));
+        Assert.That(compared.ChangedExpectations, Is.Empty);
+    }
+
+    [Test]
+    public void ATestBelowARecordWithNoBody_IsRead()
+    {
+        const string Row = "private sealed record Row(string A, int B = (1));\n\n    [Test]";
+        string before = Test("Run();", Row);
+
+        Assert.That(Compare(before, Test("Run();", Row.Replace("[Test]", "[Test, Ignore(\"flaky\")]", StringComparison.Ordinal))).Weakenings.Single().What,
+            Is.EqualTo("the test is now skipped"));
+        Assert.That(Compare(before, "public class BasketTests\n{\n    private sealed record Row(string A, int B = (1));\n}").Weakenings.Single().What,
+            Is.EqualTo("the test was deleted"));
+        Assert.That(Compare(Test("Run();"), before).Weakenings, Is.Empty);
     }
 
     [Test]

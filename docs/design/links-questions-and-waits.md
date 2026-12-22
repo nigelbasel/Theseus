@@ -492,7 +492,9 @@ stateDiagram-v2
     NoReportYet --> Satisfied : Satisfy with a reason
     ReportLost --> Satisfied : AcceptWithoutReport with a reason
     Waiting --> [*] : CloseAsNotNeeded with a reason
+    NoReportYet --> [*] : CloseAsNotNeeded with a reason
     ReportLost --> [*] : CloseAsNotNeeded with a reason
+    Rejected --> [*] : CloseAsNotNeeded with a reason
     Reported --> Satisfied : Confirm, or AcceptBetweenSteps
     Reported --> Rejected : Reject with a reason
     Rejected --> Reported : a newer report arrives
@@ -588,8 +590,9 @@ sequenceDiagram
     alt no document or summary, summary too long, bad verdict, no eligible link, more than one, or another path
         Book-->>H: ReportOutcome.Refused(sentence)
         H-->>S: error sentence
-    else a member's report with no "Not done, skipped or worked around" section, or nothing under it
-        H-->>S: error sentence naming what is missing
+    else a working card's report back with no "Not done, skipped or worked around" section, or nothing under it
+        Book-->>H: ReportOutcome.Refused(what is missing)
+        H-->>S: error sentence
     else recorded
         Book-)Shell: Changed, off the window's thread, so RefreshInBackground
         Book-->>H: ReportOutcome(links)

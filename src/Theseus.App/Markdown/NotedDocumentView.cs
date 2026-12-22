@@ -17,16 +17,17 @@ public sealed class NotedDocumentView
 {
     private readonly FlowDocumentScrollViewer _viewer;
     private readonly PassageNotesViewModel _notes;
-    private readonly Action? _showWhole;
+    private readonly Action<FlowDocument>? _showPart;
+    private IReadOnlyList<FlowDocument> _parts = [];
     private TextSelection? _followed;
 
     /// <summary>Joins them.</summary>
     /// <param name="viewer">What draws the document.</param>
     /// <param name="notes">The notes beside it.</param>
-    /// <param name="showWhole">Shows the whole document where the viewer may be showing a part, or null.</param>
-    public NotedDocumentView(FlowDocumentScrollViewer viewer, PassageNotesViewModel notes, Action? showWhole = null)
+    /// <param name="showPart">Shows one of the parts marked, where the viewer shows them one at a time, or null.</param>
+    public NotedDocumentView(FlowDocumentScrollViewer viewer, PassageNotesViewModel notes, Action<FlowDocument>? showPart = null)
     {
-        _showWhole = showWhole;
+        _showPart = showPart;
         _viewer = viewer ?? throw new ArgumentNullException(nameof(viewer));
         _notes = notes ?? throw new ArgumentNullException(nameof(notes));
         _notes.GoTo += GoTo;
@@ -65,22 +66,26 @@ public sealed class NotedDocumentView
         ? new DrawnText(document) is var drawn ? new PassageAt(drawn.Between(selection.Start, selection.End), drawn.HeadingAt(selection.Start)) : null
         : null;
 
-    /// <summary>Marks, in the whole document, the passages an earlier version was sent back for, and says which still read the same.</summary>
+    /// <summary>Marks the passages an earlier version was sent back for, and says which still read the same.</summary>
+    /// <param name="parts">The document as it is drawn, in one part or more; the one a note is looked for in first comes first.</param>
     // Every place is found before any is marked, since a mark splits the runs the places are counted in.
-    public void Mark(FlowDocument document)
+    public void Mark(params FlowDocument[] parts)
     {
-        DrawnText drawn = new(document);
-        List<(EarlierNoteViewModel Note, TextRange? Place)> places = [.. _notes.Earlier.Select(note => (note, drawn.Find(note.Note.Passage, note.Note.Heading)))];
+        _parts = parts;
+        List<DrawnText> drawn = [.. parts.Select(part => new DrawnText(part))];
+        List<(EarlierNoteViewModel Note, List<TextRange> Places)> found =
+            [.. _notes.Earlier.Select(note => (note, drawn.Select(part => part.Find(note.Note.Passage, note.Note.Heading)).OfType<TextRange>().ToList()))];
 
-        foreach ((EarlierNoteViewModel note, TextRange? place) in places)
+        foreach ((EarlierNoteViewModel note, List<TextRange> places) in found)
         {
-            note.IsStillThere = place is not null;
+            note.IsStillThere = places.Count > 0;
 
-            if (place is not null)
+            foreach (TextRange place in places)
             {
                 place.ApplyPropertyValue(TextElement.BackgroundProperty, Brush("SystemFillColorAttentionBackgroundBrush"));
             }
-            else if (drawn.HeadingOf(note.Note.Heading) is { } heading)
+
+            foreach (Paragraph heading in places.Count > 0 ? [] : drawn.Select(part => part.HeadingOf(note.Note.Heading)).OfType<Paragraph>())
             {
                 heading.SetResourceReference(TextElement.BackgroundProperty, "SystemFillColorCautionBackgroundBrush");
             }
@@ -91,7 +96,11 @@ public sealed class NotedDocumentView
 
     private void GoTo(PassageNote note)
     {
-        _showWhole?.Invoke();
+        if ((_parts.FirstOrDefault(part => new DrawnText(part).Find(note.Passage, note.Heading) is not null)
+             ?? _parts.FirstOrDefault(part => new DrawnText(part).HeadingOf(note.Heading) is not null)) is { } holding)
+        {
+            _showPart?.Invoke(holding);
+        }
 
         if (_viewer.Document is not { } document)
         {
