@@ -149,12 +149,49 @@ public class RecordedTestsClaimTests
     [TestCase("dotnet build Shop.sln -c Release", true)]
     [TestCase("docker compose -p shop build web", true)]
     [TestCase("npm run build", true)]
+    [TestCase("docker build -t shop .", true)]
+    [TestCase("docker buildx build .", true)]
+    [TestCase("docker-compose build", true)]
+    [TestCase("docker compose -f a.yml --profile web build web", true)]
+    [TestCase("npm ci", true)]
+    [TestCase("yarn build", true)]
+    [TestCase("docker compose up --build --exit-code-from tests", false)]
+    [TestCase("docker compose run --build tests", false)]
+    [TestCase("docker compose -f build/docker-compose.yml run --rm tests", false)]
+    [TestCase("docker compose -p build run tests", false)]
+    [TestCase("docker run --rm -v ./build:/out image pytest", false)]
+    [TestCase("docker build --target test .", false)]
+    [TestCase("npm run build:test", false)]
+    [TestCase("npm install-test", false)]
+    [TestCase("yarn build-and-test", false)]
+    [TestCase("dotnet build A.sln --target:VSTest", false)]
     [TestCase("dotnet build Shop.sln && dotnet test Shop.sln", false)]
     [TestCase("dotnet build Shop.sln -t:VSTest", false)]
     [TestCase("dotnet test Shop.build.Tests", false)]
     public void OnlyACommandThatIsABuildAlone_IsOne(string command, bool onlyBuilds)
     {
         Assert.That(new TestRun("r", "tests", "l", Commit, false, command, command, Nine).OnlyBuilds, Is.EqualTo(onlyBuilds));
+    }
+
+    [TestCase("docker compose up --build --exit-code-from tests")]
+    [TestCase("dotnet build Shop.sln")]
+    public void ARunWithCounts_IsNeverOnlyABuild(string command)
+    {
+        Ran(command, 0, ["A", "B"]);
+
+        Assert.That(Report(9, 0).IsError, Is.True);
+        Assert.That(Report(2, 0).IsError, Is.False);
+        Assert.That(Kept.Recorded, Is.Not.Null);
+    }
+
+    [Test]
+    public void AComposeTestRunWithNoCounts_IsNamed_AndItsTestsMayBeAdded()
+    {
+        Ran("docker compose run --build tests", 0, [], counted: false);
+        Ran("suite", 0, ["A", "B"]);
+
+        Assert.That(Report(9, 0).IsError, Is.False);
+        Assert.That(Kept.RecordedBesideReported, Does.Contain("docker compose run --build tests"));
     }
 
     [Test]
@@ -332,6 +369,27 @@ public class RecordedTestsClaimTests
 
         Assert.That(Report(1, 0, OnPrimary).IsError, Is.False);
         Assert.That(Kept.Scenarios.Single().Source, Does.Contain("1 faulty run was replaced"));
+    }
+
+    [Test]
+    public void AWrongScenarioCommandRunTwice_IsReplacedWhole()
+    {
+        Ran("typo", 1, [], counted: false, scenario: "sign-in");
+        Ran("typo", 1, [], counted: false, scenario: "sign-in");
+        Ran("right", 0, [], counted: false, scenario: "sign-in", replaces: "r1");
+
+        Assert.That(Report(1, 0, OnPrimary).IsError, Is.False);
+        Assert.That(Kept.Scenarios.Single().Source, Does.Contain("1 faulty run was replaced"));
+    }
+
+    [Test]
+    public void AReplacedFailure_DoesNotBringBackItsCommandsEarlierPass()
+    {
+        Ran("a", 0, [], counted: false, scenario: "sign-in");
+        Ran("a", 1, [], counted: false, scenario: "sign-in");
+        Ran("b", 1, [], counted: false, scenario: "sign-in", replaces: "r1");
+
+        Assert.That(Report(1, 0, OnPrimary).IsError, Is.True);
     }
 
     [Test]

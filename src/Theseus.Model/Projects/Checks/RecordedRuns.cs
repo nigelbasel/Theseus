@@ -36,9 +36,8 @@ public sealed class RecordedRuns
         return
         [
             .. runs.Where(run => run.Scenario is not null).GroupBy(run => run.Scenario!, StringComparer.OrdinalIgnoreCase)
-                .Where(scenario => scenario.Any(run => !replaced.Contains(run.Id)))
                 .Select(scenario => new RecordedScenario(scenario.Key,
-                    [.. scenario.Where(run => !replaced.Contains(run.Id)).GroupBy(run => run.CommandKey, StringComparer.Ordinal).Select(same => same.Last())],
+                    [.. scenario.GroupBy(run => run.CommandKey, StringComparer.Ordinal).Select(same => same.Last()).Where(run => !replaced.Contains(run.Id))],
                     scenario.Count(run => replaced.Contains(run.Id)))),
         ];
     }

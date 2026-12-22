@@ -279,6 +279,7 @@ ticket and keeps its place.
 classDiagram
     class TestRunRecorder {
         +MayRunScenarios(card) bool
+        +CannotReplace(ticket, RunStart) string?
         +Started(ticket, RunStart)
         +Ended(ticket, exitCode, resultFiles) TestRun?
     }
@@ -294,9 +295,10 @@ classDiagram
         +Commit, HasUncommittedChanges
         +Command, CommandKey, Scenario
         +StartedUtc, EndedUtc, ExitCode
-        +ResultFiles
+        +Replaces, ResultFiles
         +bool Passed
         +bool BrokeOff
+        +bool OnlyBuilds
     }
     class SuiteResult {
         <<record>>
@@ -770,7 +772,12 @@ sequenceDiagram
         A->>B: Check(token)
         B-->>Sc: waiting, or granted with reservedUntil
     end
-    Sc->>H: POST /locks/attach (token, pid, command, commit, dirty)
+    Sc->>H: POST /locks/attach (token, pid, command, commit, dirty, scenario, replaces)
+    A->>R: CannotReplace(ticket, RunStart)
+    break the scenario is not the ticket's, or the run cannot be replaced
+        A-->>Sc: refused, and why
+        Sc->>H: POST /locks/release (token), unless it was started with run --token
+    end
     A->>B: Attach(token, pid)
     B->>L: StartOf(pid)
     L-->>B: start time
@@ -792,6 +799,10 @@ returns the ticket's standing at once, and the script does the waiting. Each `ch
 there. `finish` records the exit code against the card, commit and command, which `status` shows and which refuses the
 same run being started twice (S6). With `--no-lock` the calls are the same and the ticket claims at most memory. The script tries
 `finish` for two minutes, so a run that ends while Theseus restarts is still recorded.
+
+`LockHttpApi` refuses an `attach` that names another scenario than its ticket's, or a run it cannot replace, before the
+book takes it up. The script then releases the ticket of a direct `run`, so the right command can start at once. The token
+given to `run --token` stands until its reservation lapses.
 
 ### S2. The lock is busy and the script has no wait budget
 

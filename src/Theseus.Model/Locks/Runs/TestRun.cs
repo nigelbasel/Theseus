@@ -22,9 +22,12 @@ public sealed record TestRun(
     string CommandKey,
     DateTimeOffset StartedUtc)
 {
-    // One command alone: a chain may go on to run tests, and a build can be told to run them as a target.
+    // Only what is surely a build alone. A chain, a build target, and a compose command that also runs may all run tests, and
+    // taking one of those for a build would let any count be reported.
     private static readonly Regex BuildCommand = new(
-        @"^\s*(dotnet(\.exe)?\s+(build|restore|clean)|nuget(\.exe)?\s+restore|docker(-compose|\s+compose)?\s[^;&|]*\bbuild|(npm|pnpm|yarn)\s+(ci|install|(run\s+)?build))\b(?![^;&|]*\s[-/]t(arget)?:)[^;&|\n]*$",
+        @"^\s*(dotnet(\.exe)?\s+(build|restore|clean)|nuget(\.exe)?\s+restore"
+        + @"|docker(\s+buildx)?\s+build|docker(-compose|\s+compose)(\s+(-[fp]|--[\w-]+)(=|\s+)[^\s;&|]+)*\s+build"
+        + @"|(npm|pnpm|yarn)\s+(ci|install|(run\s+)?build))(?=\s|$)(?![^;&|]*\s(--?|/)(t:|target[:=\s]))[^;&|\n]*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>The hidden scenario it ran, or null.</summary>
@@ -66,7 +69,7 @@ public sealed record TestRun(
 
     /// <summary>Whether its command only builds or restores, so that it has no tests to count.</summary>
     [JsonIgnore]
-    public bool OnlyBuilds => Command is not null && BuildCommand.IsMatch(Command);
+    public bool OnlyBuilds => Suites is null && Command is not null && BuildCommand.IsMatch(Command);
 
     /// <summary>What was recorded, in a few words, such as "4,612 run, 0 failed, exit 0".</summary>
     [JsonIgnore]
