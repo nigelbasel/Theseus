@@ -2,6 +2,7 @@
 using Theseus.Model.Board;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Projects;
 using Theseus.Model.Settings;
 
 namespace Theseus.App.ViewModels;
@@ -423,6 +424,9 @@ public sealed class ChainsViewModel : ObservableObject
 
     /// <summary>What the user decided about the card's links, with their reasons, closed links included.</summary>
     public ObservableCollection<DecidedReasonViewModel> Reasons { get; } = [];
+
+    /// <summary>The specs sent back to a card, which have no link to keep their reasons; the app sets it.</summary>
+    public Func<string, IEnumerable<SentBack>> SpecsSentBack { get; set; } = _ => [];
 
     /// <summary>What the user can decide about a link from its row; the app adds what asks for a reason and what reaches a card.</summary>
     public LinkDecisions Decisions { get; set; }
@@ -1028,6 +1032,8 @@ public sealed class ChainsViewModel : ObservableObject
 
         if (_focusKey is { } key)
         {
+            List<DecidedReasonViewModel> reasons = [.. SpecsSentBack(key).Select(sent => new DecidedReasonViewModel(sent))];
+
             foreach (Link? link in _status.For(key).OrderBy(link => link.CreatedUtc))
             {
                 bool here = string.Equals(link.From, key, StringComparison.OrdinalIgnoreCase);
@@ -1049,10 +1055,12 @@ public sealed class ChainsViewModel : ObservableObject
 
             foreach (Link link in _book.All.Where(link => Same(link.From, key) || Same(link.To, key)))
             {
-                foreach (LinkReason reason in link.History)
-                {
-                    Reasons.Add(new DecidedReasonViewModel(reason, $"{Title(link.From)} → {Title(link.To)}"));
-                }
+                reasons.AddRange(link.History.Select(reason => new DecidedReasonViewModel(reason, $"{Title(link.From)} → {Title(link.To)}")));
+            }
+
+            foreach (DecidedReasonViewModel reason in reasons.OrderBy(reason => reason.AtUtc))
+            {
+                Reasons.Add(reason);
             }
         }
 

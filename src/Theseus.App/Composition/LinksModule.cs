@@ -73,6 +73,7 @@ public sealed class LinksModule(StartupState startup)
         reports.Overviews.Busy = shell.BusyLine.Begin;
         shell.Reports = reports;
         chains.OpenReport = reports.Open;
+        chains.SpecsSentBack = reports.SpecsSentBack;
         chains.Decisions = chains.Decisions with
         {
             AskReason = asked => reports.AskReason(asked),

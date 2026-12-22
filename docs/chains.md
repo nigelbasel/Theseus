@@ -81,7 +81,7 @@ report.
 
 A link still waiting for its document can also be marked satisfied by hand, or closed as not needed, and one whose report
 is in can be sent back, from the **Links** tab, each with a reason. Every reason you give is kept with the link and listed
-there under **What you decided, and why**, closed links included.
+there under **What you decided, and why**, closed links and specs you sent back included.
 
 ### Who accepts
 

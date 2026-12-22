@@ -251,6 +251,10 @@ public sealed class ReportDesk
         return SendBackTo(_shell.CardOfPiece(spec.Project, spec.Slug), spec.IsRule ? "rule" : "spec", reason, null, (spec.Project, spec.Slug));
     }
 
+    /// <summary>The specs, and bugs' rules, sent back to a card, oldest first; a report's reasons are kept with its link.</summary>
+    public IEnumerable<SentBack> SpecsSentBack(string cardKey) =>
+        _sentBack.History().Where(sent => sent.What != "report" && string.Equals(sent.CardKey, cardKey, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Sends a report back without its window, with the notes already made on it; what was done.</summary>
     public SendBackOutcome SendBackUnread(string linkId, string typed)
     {

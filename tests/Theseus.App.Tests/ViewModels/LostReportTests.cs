@@ -1,6 +1,7 @@
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Projects;
 using Theseus.Tests.Duties;
 
 namespace Theseus.Tests.ViewModels;
@@ -112,6 +113,19 @@ public class LostReportTests
         lost.NotNeededCommand.Execute(null);
 
         Assert.That((Owed.IsActive, Owed.SatisfiedUtc, Owed.History.Count), Is.EqualTo((true, (DateTimeOffset?)null, 0)));
+    }
+
+    [Test]
+    public void TheLinksTab_ShowsWhyASpecWentBack_AmongTheReasonsGivenOnLinks_InOrder()
+    {
+        _chains.SpecsSentBack = card => card == "lead" ? [new SentBack("lead", "spec", "Say who reads it.\r\nAnd when.", Nine.AddHours(1))] : [];
+        Lost();
+        _chains.ShowFor("lead");
+        _chains.Related.Single(row => row.Link.Kind == LinkKind.ReportsBack).Lost!.NotNeededCommand.Execute(null);
+        _chains.Update();
+
+        Assert.That(_chains.Reasons.Select(reason => reason.Words), Is.EqualTo(new[] { Words, "Say who reads it.\r\nAnd when." }));
+        Assert.That(_chains.Reasons[1].Heading, Does.StartWith("Spec sent back, 22 Dec"));
     }
 
     [Test]

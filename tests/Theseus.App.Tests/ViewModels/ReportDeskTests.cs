@@ -396,6 +396,8 @@ public class ReportDeskTests
         desk.SpecAccepted("first");
         desk.Reported("second");
 
+        Assert.That(desk.SpecsSentBack("first").Single().Reason, Is.EqualTo("split criterion 2"), "a spec has no link to keep it");
+        Assert.That(desk.SpecsSentBack("second"), Is.Empty, "a report's reasons are kept with its link");
         Assert.That(desk.SentBackHistory().Select(sent => (sent.Project, sent.Step, sent.What, sent.Reason)), Is.EquivalentTo(new[]
         {
             ("p", "first", "spec", "split criterion 2"), ("p", "second", "report", "redo the scenarios"),
