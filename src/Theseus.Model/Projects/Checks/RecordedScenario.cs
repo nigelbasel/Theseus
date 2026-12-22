@@ -3,8 +3,6 @@ using Theseus.Model.Locks;
 namespace Theseus.Model.Projects;
 
 /// <summary>A hidden scenario's result as its runs give it: the latest run of each of its commands.</summary>
-/// <param name="Name">The scenario's name.</param>
-/// <param name="Runs">Those runs.</param>
 /// <param name="Replaced">How many runs of a faulty command the session replaced.</param>
 public sealed record RecordedScenario(string Name, IReadOnlyList<TestRun> Runs, int Replaced)
 {

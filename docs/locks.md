@@ -73,9 +73,11 @@ folder, so it outlives a restart.
   means it passed. Theseus keeps the name, the counts and the exit code, and never the command or the tests' names. Give it
   to `queue` and to `run --token` alike.
 - **`--replaces <run>`** is for a command that was wrong, such as a mistyped project: the right command, run with it, stands
-  in the place of the run it names. You are shown that a run was replaced. A run whose tests finished cannot be replaced.
+  in the place of the run it names. You are shown that a run was replaced. A run whose tests finished cannot be replaced, and the
+  right command must run on the same commit.
 - At the end the script prints what was recorded, such as `Recorded by Theseus: 4,612 run, 0 failed, exit 0 (run 5f0c…).` If
   Theseus is restarting it keeps trying for two minutes. When it has no record it says so.
+- The trx file the script asked for is removed once Theseus has read it. Give `--results-directory` to keep it.
 - Which tests ran is kept for the latest 200 runs, to hold a report against; the figures of every run are kept.
 
 What the records are held against is in [Verifying with holdouts](holdouts.md) and the

@@ -82,9 +82,9 @@ public sealed class LockHttpApi
             return new LockAnswer(LockStatus.Refused, "Give --scenario the same name here as when the run was asked for, or leave it out of both.", token);
         }
 
-        string? replaces = Text(request, "replaces");
+        RunStart start = new(Text(request, "command"), Text(request, "commit"), Flag(request, "dirty"), Text(request, "replaces"));
 
-        if (replaces is not null && TicketOf(token) is { } replacing && _runs?.CannotReplace(replacing, replaces) is { } why)
+        if (TicketOf(token) is { } replacing && _runs?.CannotReplace(replacing, start) is { } why)
         {
             return new LockAnswer(LockStatus.Refused, why, token);
         }
@@ -93,7 +93,7 @@ public sealed class LockHttpApi
 
         if (answer.Status == LockStatus.Granted && TicketOf(token) is { } ticket)
         {
-            _runs?.Started(ticket, new RunStart(Text(request, "command"), Text(request, "commit"), Flag(request, "dirty"), replaces));
+            _runs?.Started(ticket, start);
         }
 
         return answer;

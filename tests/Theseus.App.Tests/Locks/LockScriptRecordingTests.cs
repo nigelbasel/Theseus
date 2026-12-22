@@ -108,6 +108,8 @@ public class LockScriptRecordingTests
             Assert.That(output, Does.Contain($"Recorded by Theseus: 2 run, 1 failed, exit 1 (run {Recorded.Id})."));
             Assert.That((Recorded.Commit, Recorded.Command, Recorded.ExitCode), Is.EqualTo((head, "dotnet test Shop.UnitTests --no-build", (int?)1)));
             Assert.That((Recorded.Executed, Recorded.Failed, Recorded.HasUncommittedChanges), Is.EqualTo((2, 1, false)));
+            Assert.That(Recorded.ResultFiles, Is.EqualTo(new[] { "result.trx" }));
+            Assert.That(Directory.Exists(output.Split("--results-directory ")[1].Split(' ')[0]), Is.False, "the script's own folder goes once it is read");
         });
     }
 
@@ -151,7 +153,7 @@ public class LockScriptRecordingTests
 
         (int _, string output) = Script("run me suite --no-lock --results ../old.xml --results ../new.xml -- cp ../sample.trx ../new.xml");
 
-        Assert.That(Recorded.ResultFiles.Select(Path.GetFileName), Is.EqualTo(new[] { "new.xml" }), output);
+        Assert.That(Recorded.ResultFiles, Is.EqualTo(new[] { "new.xml" }), output);
         Assert.That(Recorded.Executed, Is.EqualTo(2));
     }
 
@@ -176,6 +178,34 @@ public class LockScriptRecordingTests
         Assert.That(exitCode, Is.Not.Zero);
         Assert.That(output, Does.Not.Contain("GIVEN"));
         Assert.That(output, Does.Contain("without --no-lock"));
+    }
+
+    [TestCase("")]
+    [TestCase("--scenario \"sign in\" ")]
+    public void AWrongReplaces_LetsGoOfItsTicket_SoTheRightOneRunsAtOnce(string scenario)
+    {
+        Script($"run me suite --no-lock {scenario}-- bash -c 'exit 4'");
+        string broken = Recorded.Id;
+
+        (int refused, string first) = Script($"run me suite --no-lock {scenario}--replaces nosuch -- cp ../sample.trx ../new.xml");
+        Assert.That(refused, Is.EqualTo(5), first);
+        Assert.That(_book.Snapshot(), Is.Empty);
+
+        (int exitCode, string second) = Script($"run me suite --no-lock {scenario}--replaces {broken} -- cp ../sample.trx ../new.xml");
+        Assert.That(exitCode, Is.Zero, second);
+        Assert.That(new TestRunBook(RunsFile).Of("tests")[^1].Replaces, Is.EqualTo(broken));
+    }
+
+    [Test]
+    public void AWrongReplacesOnAQueuedToken_SaysTheTokenStillStands()
+    {
+        string token = Script("wait me suite --no-lock -- cp ../sample.trx ../new.xml").Output.Split("Token: ")[1].Split('\n')[0].Trim();
+
+        (int _, string refused) = Script($"run --token {token} --replaces nosuch -- cp ../sample.trx ../new.xml");
+        (int exitCode, string output) = Script($"run --token {token} -- cp ../sample.trx ../new.xml");
+
+        Assert.That(refused, Does.Contain($"Token {token} still stands"));
+        Assert.That(exitCode, Is.Zero, output);
     }
 
     [Test]

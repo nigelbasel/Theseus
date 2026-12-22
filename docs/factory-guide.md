@@ -1513,7 +1513,7 @@ again on the same commit, the line names the tests that failed.
 
 Only test runs on the commit as it is count: a run with files changed proves nothing about the commit. A hidden scenario
 may need a scratch test in the tree, so one run with files changed is kept, and says so. A command that wrote no result file
-is named beside the counts, and what is reported beyond them is the session's word. A command that broke off stands
+is named beside the counts, unless it only builds, and what is reported beyond them is the session's word. A command that broke off stands
 against the result until it is run again, or replaced by the right one, and then the line names it. This is a check on
 mistakes, not a wall. A session could still run the wrong tests, or a command that proves little, so the command is
 kept with each run.

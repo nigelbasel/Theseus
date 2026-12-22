@@ -33,6 +33,11 @@ public sealed record TestsClaim(TestsHalf Reported, RecordedRuns Runs)
     {
         RecordedSuite suite = Runs.On(Reported.Commit);
 
+        return CountsAgainst(suite) ?? BrokenOff(suite);
+    }
+
+    private string? CountsAgainst(RecordedSuite suite)
+    {
         if (suite.Tests is not { } recorded)
         {
             return null;
@@ -54,10 +59,13 @@ public sealed record TestsClaim(TestsHalf Reported, RecordedRuns Runs)
                 + $"Give the recorded figures: run is every test that ran, without those skipped, and failed is every one that failed, those failing on the base commit or fixed since among them.{uncounted}");
         }
 
-        return suite.BrokenOff is { } broken && Reported.AllFailed == 0
+        return null;
+    }
+
+    private string? BrokenOff(RecordedSuite suite) =>
+        suite.BrokenOff is { } broken && Reported.AllFailed == 0
             ? $"This disagrees with what Theseus recorded: \"{broken.Command}\" on {Reported.Commit} ended as {broken.Figures}, though you report no failure. Run the same command again to its end, or report what failed. If the command itself was wrong, run the right one with --replaces {broken.Id}; the user is shown both."
             : null;
-    }
 
     private string? OtherCommits()
     {

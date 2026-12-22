@@ -27,15 +27,29 @@ public sealed class TestRunRecorder
     public bool MayRunScenarios(string? card) => card is not null && _isChecking(card);
 
     /// <summary>Why a ticket's run may not stand in the place of another, or null when it may.</summary>
-    /// <param name="ticket">The ticket.</param>
-    /// <param name="replaced">The other run's id.</param>
-    public string? CannotReplace(LockTicket ticket, string replaced)
+    public string? CannotReplace(LockTicket ticket, RunStart start)
     {
         ArgumentNullException.ThrowIfNull(ticket);
+        ArgumentNullException.ThrowIfNull(start);
+
+        if (start.Replaces is not { } replaced)
+        {
+            return null;
+        }
 
         if (_book.Find(replaced) is not { } run || run.Card is null || run.Card != ticket.Card || run.Scenario != ticket.Scenario)
         {
             return $"This card recorded no run {replaced}{(ticket.Scenario is null ? string.Empty : " of this scenario")}, so there is nothing to replace.";
+        }
+
+        if (!run.IsOn(start.Commit ?? ticket.Commit ?? string.Empty))
+        {
+            return $"Run {replaced} was on commit {run.Commit}, so only a run on that commit replaces it.";
+        }
+
+        if (run.Scenario is null && start.HasUncommittedChanges)
+        {
+            return $"Files here differ from the commit, so this run would not count and cannot replace run {replaced}.";
         }
 
         return run.Scenario is null && !run.BrokeOff
@@ -47,9 +61,6 @@ public sealed class TestRunRecorder
     public void Started(LockTicket ticket, RunStart start) => _book.Record(Begun(ticket, start));
 
     /// <summary>Records how a ticket's command ended.</summary>
-    /// <param name="ticket">The ticket it ran under.</param>
-    /// <param name="exitCode">Its exit code.</param>
-    /// <param name="resultFiles">The result files its runner wrote.</param>
     /// <returns>The run, or null when it could not be written.</returns>
     public TestRun? Ended(LockTicket ticket, int exitCode, IReadOnlyList<string> resultFiles)
     {
@@ -65,7 +76,7 @@ public sealed class TestRunRecorder
         {
             EndedUtc = _clock(),
             ExitCode = exitCode,
-            ResultFiles = ticket.Scenario is null ? [.. read.Select(file => file.Path)] : [],
+            ResultFiles = ticket.Scenario is null ? [.. read.Select(file => Path.GetFileName(file.Path))] : [],
             Suites = read.Count == 0 ? null : [.. read.SelectMany(file => file.Suites).Select(suite => Kept(suite, ticket))],
         };
 
@@ -80,7 +91,7 @@ public sealed class TestRunRecorder
         string? command = start.Command ?? ticket.Command;
 
         return new TestRun(IdOf(ticket), ticket.Card, ticket.Purpose, start.Commit ?? ticket.Commit, start.HasUncommittedChanges,
-            ticket.Scenario is null ? command : ticket.Command, Hash(command ?? string.Empty), _clock())
+            ticket.Scenario is null ? command : ticket.Command, Hash($"{ticket.WorkingDirectory} {command}"), _clock())
         {
             Scenario = ticket.Scenario,
             Replaces = start.Replaces,

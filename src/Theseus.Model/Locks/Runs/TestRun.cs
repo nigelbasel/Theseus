@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Theseus.Model.Locks;
 
@@ -10,7 +11,7 @@ namespace Theseus.Model.Locks;
 /// <param name="Commit">The commit checked out when it started, or null outside a repository.</param>
 /// <param name="HasUncommittedChanges">Whether files differed from that commit, so the run says nothing about the commit.</param>
 /// <param name="Command">The command, or for a hidden scenario only its name.</param>
-/// <param name="CommandKey">Tells two runs of one command, even when the command is not kept.</param>
+/// <param name="CommandKey">The same for every run of one command in one folder, even when the command is not kept.</param>
 public sealed record TestRun(
     string Id,
     string? Card,
@@ -21,6 +22,11 @@ public sealed record TestRun(
     string CommandKey,
     DateTimeOffset StartedUtc)
 {
+    // One command alone: a chain may go on to run tests, and a build can be told to run them as a target.
+    private static readonly Regex BuildCommand = new(
+        @"^\s*(dotnet(\.exe)?\s+(build|restore|clean)|nuget(\.exe)?\s+restore|docker(-compose|\s+compose)?\s[^;&|]*\bbuild|(npm|pnpm|yarn)\s+(ci|install|(run\s+)?build))\b(?![^;&|]*\s[-/]t(arget)?:)[^;&|\n]*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     /// <summary>The hidden scenario it ran, or null.</summary>
     public string? Scenario { get; init; }
 
@@ -32,7 +38,7 @@ public sealed record TestRun(
     /// <summary>The run it stands in the place of, whose command was at fault, or null.</summary>
     public string? Replaces { get; init; }
 
-    /// <summary>The result files its counts were read from.</summary>
+    /// <summary>The names of the result files its counts were read from. One the lock script had made is gone once read.</summary>
     public IReadOnlyList<string> ResultFiles { get; init; } = [];
 
     /// <summary>What each test assembly did; null when there was no result file to read.</summary>
@@ -57,6 +63,10 @@ public sealed record TestRun(
     /// <summary>Whether it was cut off, or ended with an error that no failing test explains.</summary>
     [JsonIgnore]
     public bool BrokeOff => ExitCode is null || (ExitCode != 0 && Failed == 0);
+
+    /// <summary>Whether its command only builds or restores, so that it has no tests to count.</summary>
+    [JsonIgnore]
+    public bool OnlyBuilds => Command is not null && BuildCommand.IsMatch(Command);
 
     /// <summary>What was recorded, in a few words, such as "4,612 run, 0 failed, exit 0".</summary>
     [JsonIgnore]

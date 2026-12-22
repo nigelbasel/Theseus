@@ -46,7 +46,7 @@ public class TestRunRecordingTests
 
     private JsonObject Post(string verb, JsonObject body) => JsonNode.Parse(_api.Handle("POST", verb, body.ToJsonString()).Body!)!.AsObject();
 
-    private JsonObject Ask(string command, string card = "tests", bool noLock = true, string? scenario = null) => Post("request", new JsonObject
+    private JsonObject Ask(string command, string card = "tests", bool noLock = true, string? scenario = null, string cwd = @"C:\shop") => Post("request", new JsonObject
     {
         ["who"] = card,
         ["purpose"] = "secret label",
@@ -56,6 +56,7 @@ public class TestRunRecordingTests
         ["reason"] = "secret reason",
         ["noLock"] = noLock ? "true" : null,
         ["scenario"] = scenario,
+        ["cwd"] = cwd,
     });
 
     private string Start(string command, string card = "tests", bool noLock = true, string? scenario = null, string? dirty = null)
@@ -148,8 +149,32 @@ public class TestRunRecordingTests
         Assert.That(Replace(another, "nosuch")["detail"]!.GetValue<string>(), Does.Contain("nothing to replace"));
     }
 
-    private JsonObject Replace(string token, string run) =>
-        Post("attach", new JsonObject { ["token"] = token, ["pid"] = 1, ["commit"] = "abc1234def", ["replaces"] = run });
+    [TestCase("fff9999", null, "only a run on that commit replaces it")]
+    [TestCase("abc1234def", "true", "would not count")]
+    public void AReplacementThatCouldNotCount_IsRefused(string commit, string? dirty, string why)
+    {
+        End(Start("dotnet test Shop.Typo.UnitTests"), 1);
+        string right = Ask("dotnet test Shop.UnitTests")["token"]!.GetValue<string>();
+
+        Assert.That(Replace(right, Recorded().Id, commit, dirty)["detail"]!.GetValue<string>(), Does.Contain(why));
+    }
+
+    [TestCase(null)]
+    [TestCase("sign-in")]
+    public void OneCommandInTwoFolders_IsTwoCommands_AndInOneFolderIsOne(string? scenario)
+    {
+        foreach (string folder in new[] { @"C:\shop\ui", @"C:\shop\api", @"C:\shop\api" })
+        {
+            string token = Ask("npm test", scenario: scenario, cwd: folder)["token"]!.GetValue<string>();
+            Post("attach", new JsonObject { ["token"] = token, ["pid"] = 1, ["command"] = "npm test", ["commit"] = "abc1234def", ["scenario"] = scenario });
+            End(token, 0);
+        }
+
+        Assert.That(new TestRunBook(RunsFile).Of("tests").Select(run => run.CommandKey).Distinct().Count(), Is.EqualTo(2));
+    }
+
+    private JsonObject Replace(string token, string run, string commit = "abc1234def", string? dirty = null) =>
+        Post("attach", new JsonObject { ["token"] = token, ["pid"] = 1, ["commit"] = commit, ["dirty"] = dirty, ["replaces"] = run });
 
     [Test]
     public void ARunThatNeverEnds_StaysNotFinished()

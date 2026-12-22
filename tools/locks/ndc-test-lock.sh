@@ -307,12 +307,16 @@ attach_run_and_finish() {
   body=$(json token="$TOKEN" command="$*" commit="$(git rev-parse HEAD 2>/dev/null)" dirty="$dirty" scenario="$scenario" replaces="$replaces")
   if ! call attach "${body%\}},\"pid\":${winpid:-0}}" || [ "$(field status)" != "granted" ]; then
     echo "LOCK NOT TAKEN UP: $(field detail)" >&2
+    if [ -z "$given_token" ]; then
+      call release "$(json token="$TOKEN")" >/dev/null
+    elif [ "$(field status)" = "refused" ]; then
+      echo "Token $TOKEN still stands until its time is up: start 'run --token' again with the right options." >&2
+    fi
     rm -rf "$RUN_DIR"
     return 5
   fi
   scope=$(printf '%s' "$RESPONSE" | node -e 'let s = ""; process.stdin.on("data", c => s += c).on("end", () => { try { process.stdout.write((JSON.parse(s).scope || []).join(" + ")); } catch { } })' 2>/dev/null)
-  # A hidden scenario's results name its tests, so they do not outlive the run.
-  trap 'call release "$(json token="$TOKEN")" >/dev/null; [ -z "$scenario" ] || rm -rf "$RUN_DIR"' EXIT
+  trap 'call release "$(json token="$TOKEN")" >/dev/null; rm -rf "$RUN_DIR"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
   if [ "$(field lock)" = "none" ]; then
@@ -326,7 +330,7 @@ attach_run_and_finish() {
   "${RUN[@]}"
   code=$?
   record_end "$code" || call release "$(json token="$TOKEN")" >/dev/null
-  [ -z "$scenario" ] || rm -rf "$RUN_DIR"
+  rm -rf "$RUN_DIR"
   trap - EXIT INT TERM
   return "$code"
 }
@@ -336,6 +340,7 @@ attach_and_run() {
   exit $?
 }
 
+given_token=""
 lock_name=""
 scope_option=""
 again=""
@@ -418,6 +423,7 @@ case "${1:-status}" in
     shift
     if [ "${1:-}" = "--token" ]; then
       TOKEN="${2:-}"
+      given_token="true"
       shift 2 2>/dev/null || true
       take_options "$@"
       set -- "${ARGS[@]}"

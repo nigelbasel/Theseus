@@ -120,7 +120,41 @@ public class RecordedTestsClaimTests
 
         Ran("npm test", 0, [], counted: false);
         Assert.That(Report(9, 0).IsError, Is.False);
-        Assert.That(Kept.RecordedBesideReported, Does.Contain("the session's word"));
+        Assert.That(Kept.RecordedBesideReported, Does.Contain("the session's word").And.Contain("an earlier run of \"npm test\" ended as exit 1"));
+    }
+
+    [Test]
+    public void ABuildThroughTheScript_LeavesTheTestsCounted_AndItsFailureIsNotPassedOver()
+    {
+        Ran("dotnet build Shop.sln", 0, [], counted: false);
+        Ran("suite", 0, ["A", "B"]);
+
+        Assert.That(Report(9, 0).IsError, Is.True);
+        Assert.That(Report(2, 0).IsError, Is.False);
+        Assert.That(Kept.RecordedBesideReported, Does.Not.Contain("dotnet build"));
+
+        Ran("dotnet build Shop.sln", 1, [], counted: false);
+        Assert.That(Report(2, 0).IsError, Is.True);
+    }
+
+    [Test]
+    public void ABuildAlone_IsNoRecordOfTests()
+    {
+        Ran("dotnet build Shop.sln", 0, [], counted: false);
+
+        Assert.That(Report(2, 0).IsError, Is.False);
+        Assert.That(Kept.Recorded, Is.Null);
+    }
+
+    [TestCase("dotnet build Shop.sln -c Release", true)]
+    [TestCase("docker compose -p shop build web", true)]
+    [TestCase("npm run build", true)]
+    [TestCase("dotnet build Shop.sln && dotnet test Shop.sln", false)]
+    [TestCase("dotnet build Shop.sln -t:VSTest", false)]
+    [TestCase("dotnet test Shop.build.Tests", false)]
+    public void OnlyACommandThatIsABuildAlone_IsOne(string command, bool onlyBuilds)
+    {
+        Assert.That(new TestRun("r", "tests", "l", Commit, false, command, command, Nine).OnlyBuilds, Is.EqualTo(onlyBuilds));
     }
 
     [Test]
@@ -198,7 +232,7 @@ public class RecordedTestsClaimTests
         Ran("suite", 0, ["A", "B"]);
 
         Assert.That(Report(2, 0).IsError, Is.False);
-        Assert.That(Kept.RecordedBesideReported, Does.Contain("an earlier run had 1 of 2 fail: B"));
+        Assert.That(Kept.RecordedBesideReported, Does.Contain("an earlier run of \"suite\" ended as 2 run, 1 failed, exit 1: B"));
     }
 
     [Test]
@@ -273,6 +307,46 @@ public class RecordedTestsClaimTests
 
         Assert.That(outcome.IsError, Is.False);
         Assert.That(Kept.Scenarios.Single().RecordedPassed, Is.True);
+    }
+
+    [Test]
+    public void AScenarioOfTwoCommands_WithOneRunAgainOnThePrimary_KeepsTheOthersFailure()
+    {
+        Ran("a", 1, [], counted: false, scenario: "sign-in");
+        Ran("b", 1, [], counted: false, scenario: "sign-in");
+        Ran("a", 0, [], commit: Primary, counted: false, scenario: "sign-in");
+
+        Assert.That(Report(1, 0, OnPrimary).IsError, Is.True);
+
+        Ran("b", 0, [], commit: Primary, counted: false, scenario: "sign-in");
+
+        Assert.That(Report(1, 0, OnPrimary).IsError, Is.False);
+    }
+
+    [Test]
+    public void AReplacedRunOnTheTestedCommit_IsStillTold_WhenTheScenarioPassesOnThePrimary()
+    {
+        Ran("typo", 1, [], counted: false, scenario: "sign-in");
+        Ran("right", 1, [], counted: false, scenario: "sign-in", replaces: "r0");
+        Ran("right", 0, [], commit: Primary, counted: false, scenario: "sign-in");
+
+        Assert.That(Report(1, 0, OnPrimary).IsError, Is.False);
+        Assert.That(Kept.Scenarios.Single().Source, Does.Contain("1 faulty run was replaced"));
+    }
+
+    [Test]
+    public void AReplacementOnAnotherCommit_ReplacesNothing()
+    {
+        Ran("typo", 1, [], counted: false, scenario: "sign-in");
+        Ran("right", 0, [], commit: Base, counted: false, scenario: "sign-in", replaces: "r0");
+
+        Assert.That(Report(1, 0, OnPrimary).IsError, Is.True);
+    }
+
+    private static void OnPrimary(JsonObject arguments)
+    {
+        arguments["scenarios"] = Verdict("sign-in", true);
+        arguments["primary_commit"] = Primary;
     }
 
     [Test]

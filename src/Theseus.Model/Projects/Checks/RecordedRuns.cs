@@ -20,24 +20,18 @@ public sealed class RecordedRuns
     public IReadOnlyList<RecordedScenario> Scenarios => Grouped(_runs);
 
     /// <summary>
-    /// Each hidden scenario it ran on the commit tested; where it ran one again on the primary as it now stands, that result
-    /// stands in its place.
+    /// Each hidden scenario it ran on the commit tested; where it ran a command again on the primary as it now stands, that
+    /// result stands in the place of the command's own.
     /// </summary>
     public IReadOnlyList<RecordedScenario> ScenariosOn(string commit, string primaryCommit)
     {
-        IReadOnlyList<RecordedScenario> onPrimary = Grouped(_runs.Where(run => run.IsOn(primaryCommit)));
-
-        return
-        [
-            .. onPrimary,
-            .. Grouped(_runs.Where(run => run.IsOn(commit)))
-                .Where(scenario => !onPrimary.Any(again => string.Equals(again.Name, scenario.Name, StringComparison.OrdinalIgnoreCase))),
-        ];
+        // Those on the primary come last, so that they are the latest of their commands.
+        return Grouped([.. _runs.Where(run => run.IsOn(commit) && !run.IsOn(primaryCommit)), .. _runs.Where(run => run.IsOn(primaryCommit))]);
     }
 
-    private List<RecordedScenario> Grouped(IEnumerable<TestRun> runs)
+    private static List<RecordedScenario> Grouped(IReadOnlyList<TestRun> runs)
     {
-        HashSet<string> replaced = [.. _runs.Select(run => run.Replaces).OfType<string>()];
+        HashSet<string> replaced = [.. runs.Select(run => run.Replaces).OfType<string>()];
 
         return
         [
