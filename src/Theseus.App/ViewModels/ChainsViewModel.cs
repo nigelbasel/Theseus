@@ -67,7 +67,7 @@ public sealed class ChainsViewModel : ObservableObject
         _showCard = showCard;
 
         Decisions = new LinkDecisions(_ => null, _ => null, (id, reason) => Changed(_book.AcceptWithoutReport(id, reason)),
-            (id, reason) => Changed(_book.CloseAsNotNeeded(id, reason)), (id, reason) => Changed(_book.Satisfy(id, reason)), (_, _) => null);
+            (id, reason) => Changed(_book.CloseAsNotNeeded(id, reason)), (id, reason) => Changed(_book.Satisfy(id, reason)), (_, _) => { });
 
         ToggleCommand = new Command(_ => IsOpen = !IsOpen);
         OpenCommand = new Command(_ => IsOpen = true);

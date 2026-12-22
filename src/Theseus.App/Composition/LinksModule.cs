@@ -78,12 +78,7 @@ public sealed class LinksModule(StartupState startup)
         {
             AskReason = asked => reports.AskReason(asked),
             AskForReport = new AskForReport(shell).Of,
-            SendBack = (id, reason) =>
-            {
-                _ = reports.SendBackUnread(id, reason);
-
-                return null;
-            },
+            SendBack = (id, reason) => _ = reports.SendBackUnread(id, reason),
         };
         chains.IsOwnersToAccept = reports.IsOwnersToAccept;
         chains.SentBackOf = reports.SentBackLine;

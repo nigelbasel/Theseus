@@ -995,7 +995,8 @@ brief is given to a session on its command line, which Windows limits. Once a st
 compare it with, so what was found stands until the reviewer, checking on the primary branch, names it in `fixed_since`
 with the commit that put the test back. When the branch takes another commit after landing, or takes the primary in, its
 base moves on. A weakening still open is therefore also looked for from the commit it was found from (`WeakenedFrom`), and
-is settled only when it is gone from there too.
+is settled only when nothing found from there is about the same test and the same original assertion, however that
+assertion or its test is written now.
 
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
 there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one

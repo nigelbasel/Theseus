@@ -107,7 +107,7 @@ public class DecisionReasonWindowTests
     [Test]
     public void TheLostReportsRow_HasTheThreeWaysOnBesideEachOther_AndTheHandoffOnlyUnderMore()
     {
-        LinkDecisions decisions = new(_ => null, _ => null, (_, _) => null, (_, _) => null, (_, _) => null, (_, _) => null);
+        LinkDecisions decisions = new(_ => null, _ => null, (_, _) => null, (_, _) => null, (_, _) => null, (_, _) => { });
         Link link = new("lk-1", LinkKind.ReportsBack, "spike", "lead", DateTimeOffset.UnixEpoch, "board");
         Window window = Open(new Window { Content = new LostReportActions { DataContext = new LostReportViewModel(link, "Spike", null, decisions) }, Width = 700, Height = 300 });
 

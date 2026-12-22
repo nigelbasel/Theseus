@@ -17,7 +17,7 @@ public sealed record TestComparison(IReadOnlyList<TestWeakening> Weakenings, IRe
     public IReadOnlyList<string> From { get; init; } = [];
 
     /// <summary>What is weakened when compared from an earlier pass's commit, by which that pass's findings still stand.</summary>
-    public IReadOnlyList<string> StillWeakened { get; init; } = [];
+    public IReadOnlyList<TestWeakening> StillWeakened { get; init; } = [];
 
     /// <summary>The comparison as a pass has it: what a reviewer accepted before is not raised again, and when none could be made, what stood still stands.</summary>
     public ComparedTests In(int pass, CheckHistory before)
@@ -26,15 +26,16 @@ public sealed record TestComparison(IReadOnlyList<TestWeakening> Weakenings, IRe
 
         List<CheckFinding> open = [.. before.Open.Where(finding => finding.Kind == FindingKind.TestWeakened)];
         HashSet<string> accepted = [.. before.Passes.SelectMany(each => each.Review.AcceptedTestNotes).Select(note => note.Weakening)];
-        IEnumerable<string> found = NotMadeBecause is null
-            ? Weakenings.Select(weakening => weakening.Text).Concat(open.Select(finding => finding.Text).Where(StillWeakened.Contains))
-            : open.Select(finding => finding.Text);
-        List<string> standing = [.. found.Where(text => !accepted.Contains(text)).Distinct()];
+        List<TestWeakening> openOnes = [.. open.Select(finding => finding.Weakening).OfType<TestWeakening>()];
+        IEnumerable<TestWeakening> found = NotMadeBecause is null
+            ? Weakenings.Concat(StillWeakened.Where(still => openOnes.Any(still.IsOfTheSameTestAs)))
+            : openOnes;
+        List<TestWeakening> standing = [.. found.Where(weakening => !accepted.Contains(weakening.Text)).DistinctBy(weakening => weakening.Text)];
 
-        return new ComparedTests([.. standing.Select((text, index) => new CheckFinding($"{pass}.T{index + 1}", FindingKind.TestWeakened, text))],
+        return new ComparedTests([.. standing.Select((weakening, index) => new CheckFinding($"{pass}.T{index + 1}", FindingKind.TestWeakened, weakening.Text) { Weakening = weakening })],
             ChangedExpectations,
             NotMadeBecause is { } why ? [$"the whole change: {why}"] : NotCompared,
-            [.. open.Where(finding => !standing.Contains(finding.Text)).Select(finding => finding.Id)])
+            [.. open.Where(finding => standing.All(weakening => weakening.Text != finding.Text)).Select(finding => finding.Id)])
         {
             IsCarriedOver = NotMadeBecause is not null,
             From = From,

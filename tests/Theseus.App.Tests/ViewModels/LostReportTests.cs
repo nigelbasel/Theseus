@@ -47,12 +47,7 @@ public class LostReportTests
 
                 return null;
             },
-            SendBack = (link, reason) =>
-            {
-                _sentBack.Add((link, reason));
-
-                return null;
-            },
+            SendBack = (link, reason) => _sentBack.Add((link, reason)),
         };
     }
 

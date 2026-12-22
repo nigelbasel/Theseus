@@ -171,6 +171,27 @@ public class SeededWeakenedTestsTests
         Assert.That(Weakened(NextPass(book)), Is.Empty);
     }
 
+    [TestCase("Is.GreaterThan(0)", "Is.GreaterThan(1)")]
+    [TestCase("Is.GreaterThan(0)", "Is.GreaterThan(0), \"some\"")]
+    [TestCase("void Total()", "void Sum()")]
+    [TestCase("class BasketTests", "class CartTests")]
+    public void AWeakenedTestWrittenAnotherWayAfterTheWorkLanded_IsStillWeakened(string landed, string since)
+    {
+        StepCheckRecordBook book = new();
+        NextPass(book);
+        _repos.Must(_step, "push", "origin", "HEAD:main");
+        NextPass(book);
+        File.WriteAllText(Path.Combine(_step, TestFile), After.Replace(landed, since, StringComparison.Ordinal));
+        _repos.Commit(_step, "write it another way");
+
+        Assert.That(Weakened(NextPass(book)), Has.Some.Contains("BasketTests.Total: "));
+
+        File.WriteAllText(Path.Combine(_step, TestFile), Before);
+        _repos.Commit(_step, "put the tests back");
+
+        Assert.That(Weakened(NextPass(book)), Is.Empty);
+    }
+
     private static IReadOnlyList<string> Weakened(CheckHistory history) => [.. history.Open.Select(finding => finding.Text).Distinct()];
 
     private CheckHistory NextPass(StepCheckRecordBook book)

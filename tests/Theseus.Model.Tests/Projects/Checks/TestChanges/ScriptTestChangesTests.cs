@@ -19,6 +19,8 @@ public class ScriptTestChangesTests
     [TestCase("assert.equal(text, 'a, (b');", "assert.include(text, 'a');")]
     [TestCase("assert.isAbove(total, 4);", "assert.isAbove(total, 0);")]
     [TestCase("assert.equal(total, 5);", "assert(true);")]
+    [TestCase("assert.equal(total, 5);", "assert.isNumber(total);")]
+    [TestCase("assert.throws(() => run(1), 'full');", "assert.throws(() => run(1));")]
     public void AnAssertionThatDemandsLess_WasLoosened(string before, string after)
     {
         TestWeakening found = Compare(Test(before), Test(after)).Weakenings.Single();

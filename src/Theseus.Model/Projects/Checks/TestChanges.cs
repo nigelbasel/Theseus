@@ -93,7 +93,7 @@ public sealed partial class TestChanges
 
                 if (now.IsLooserThan(was))
                 {
-                    weakenings.Add(new TestWeakening(name, $"an assertion was loosened from `{was.Text}` to `{now.Text}`", path));
+                    weakenings.Add(new TestWeakening(name, $"an assertion was loosened from `{was.Text}` to `{now.Text}`", path) { Assertion = was.Text });
                 }
                 else
                 {
@@ -102,7 +102,7 @@ public sealed partial class TestChanges
             }
             else if (!added.Remove(was.Key))
             {
-                weakenings.Add(new TestWeakening(name, $"an assertion was deleted: `{was.Text}`", path));
+                weakenings.Add(new TestWeakening(name, $"an assertion was deleted: `{was.Text}`", path) { Assertion = was.Text });
             }
         }
     }

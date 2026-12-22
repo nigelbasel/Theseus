@@ -49,7 +49,7 @@ public sealed class StepTestChanges(IGit git)
         return earlier.Append(compared).FirstOrDefault(each => each.NotMadeBecause is not null) ?? compared with
         {
             From = [from, .. step.ComparedFrom.Where(commit => commit != from)],
-            StillWeakened = [.. earlier.SelectMany(each => each.Weakenings).Select(weakening => weakening.Text)],
+            StillWeakened = [.. earlier.SelectMany(each => each.Weakenings)],
         };
     }
 

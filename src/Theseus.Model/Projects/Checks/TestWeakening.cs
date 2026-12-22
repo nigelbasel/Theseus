@@ -6,6 +6,17 @@ namespace Theseus.Model.Projects;
 /// <param name="Path">The test's file.</param>
 public sealed record TestWeakening(string Test, string What, string Path)
 {
-    /// <summary>The weakening as the reviewer and the builder read it, which is also how a later pass knows it again.</summary>
+    /// <summary>The assertion as it was before the change; null when it is the whole test that was deleted or skipped.</summary>
+    public string? Assertion { get; init; }
+
+    /// <summary>Whether this and another, found from the same commit, weaken the same thing, however the code reads since.</summary>
+    public bool IsOfTheSameTestAs(TestWeakening other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return Path == other.Path && Test == other.Test && (Assertion is null || other.Assertion is null || Assertion == other.Assertion);
+    }
+
+    /// <summary>The weakening as the reviewer and the builder read it, by which its note is known.</summary>
     public string Text => $"{Path}, {Test}: {What}";
 }

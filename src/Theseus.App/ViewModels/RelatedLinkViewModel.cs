@@ -49,7 +49,7 @@ public sealed class RelatedLinkViewModel : ObservableObject
         SatisfyCommand = new Command(_ => Refusal = decisions.With(ReasonAsked.ToMarkSatisfied, link.Id, decisions.Satisfy), _ => CanSatisfy, this);
         NotNeededCommand = new Command(_ => Refusal = decisions.With(ReasonAsked.ToCloseAsNotNeeded, link.Id, decisions.CloseAsNotNeeded),
             _ => CanCloseAsNotNeeded, this);
-        SendBackCommand = new Command(_ => Refusal = decisions.With(ReasonAsked.ToSendBackAReport, link.Id, decisions.SendBack), _ => CanConfirm, this);
+        SendBackCommand = new Command(_ => decisions.SendBackWithReason(link.Id), _ => CanConfirm, this);
         AskRemoveCommand = new Command(_ => IsConfirmingRemove = true);
         ConfirmRemoveCommand = new Command(_ =>
         {
