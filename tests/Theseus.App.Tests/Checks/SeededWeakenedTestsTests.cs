@@ -229,6 +229,39 @@ public class SeededWeakenedTestsTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ATestWeakenedInARewrittenCommit_AndLandedBeforeTheNextPass_IsSaidInEveryLaterReview(bool isRebased)
+    {
+        StepCheckRecordBook book = new();
+        string clean = Before + "\n// changed\n";
+        File.WriteAllText(Path.Combine(_step, TestFile), clean);
+        _repos.Commit(_step, "nothing weakened");
+        Assert.That(Weakened(NextPass(book)), Is.Empty);
+
+        if (isRebased)
+        {
+            _repos.Must(_step, "switch", "-c", "other", "origin/main");
+            File.WriteAllText(Path.Combine(_step, "Unrelated.cs"), "public class Unrelated;\n");
+            _repos.Commit(_step, "other work");
+            _repos.Must(_step, "push", "origin", "HEAD:main");
+            _repos.Must(_step, "switch", "step");
+            _repos.Must(_step, "rebase", "other");
+        }
+
+        File.WriteAllText(Path.Combine(_step, TestFile), clean.Replace("price, Is.EqualTo(2)", "price, Is.GreaterThan(0)", StringComparison.Ordinal));
+        _repos.Must(_step, "commit", "-a", "--amend", "--no-edit");
+        _repos.Must(_step, "push", "origin", "HEAD:main");
+
+        foreach (string file in new[] { "Other.cs", "Another.cs" })
+        {
+            File.WriteAllText(Path.Combine(_step, file), "public class Other;\n");
+            _repos.Commit(_step, "something else");
+
+            Assert.That(NextPass(book).Passes[^1].Review.Comments, Does.Contain("BasketTests.cs, BasketTests.Price: an assertion was loosened"));
+        }
+    }
+
     [Test]
     public void WorkLandedBeforeItsTestsWereEverCompared_IsSaidNotToHaveBeen()
     {

@@ -752,13 +752,13 @@ public sealed partial class McpHandler
                     ["accepted_test_notes"] = new JsonObject
                     {
                         ["type"] = "array",
-                        ["description"] = "The weakened tests in your brief whose note in implementation.md rightly says the test expected the wrong thing. The others stand as findings.",
+                        ["description"] = "The weakened tests in the file your brief names whose note in implementation.md rightly says the test expected the wrong thing. The others stand as findings.",
                         ["items"] = new JsonObject
                         {
                             ["type"] = "object",
                             ["properties"] = new JsonObject
                             {
-                                ["id"] = Property("Its id in your brief, such as 1.T2."),
+                                ["id"] = Property("Its id in that file, such as 1.T2."),
                                 ["why"] = Property("What the test expected, and why that was wrong."),
                             },
                             ["required"] = new JsonArray("id", "why"),

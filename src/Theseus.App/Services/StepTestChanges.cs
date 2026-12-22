@@ -46,8 +46,9 @@ public sealed class StepTestChanges(IGit git)
 
         // The base moves on when the branch lands or takes the primary in, and an earlier weakening then lies before it.
         List<TestComparison> open = Since(step, step.Compared.OpenFrom, from);
-        bool hasLanded = step.Compared.To.Any(commit => git.Run(step.Worktree, "merge-base", "--is-ancestor", commit, from).Succeeded);
-        List<TestComparison> landed = hasLanded ? Since(step, step.Compared.From, from) : [];
+        // A commit rewritten before it landed is in neither the base nor the branch, so its landing cannot be ruled out.
+        bool mayHaveLanded = step.Compared.To.Any(commit => IsIn(step, commit, from) || !IsIn(step, commit, "HEAD"));
+        List<TestComparison> landed = mayHaveLanded ? Since(step, step.Compared.From, from) : [];
 
         return open.Concat(landed).Append(compared).FirstOrDefault(each => each.NotMadeBecause is not null) ?? compared with
         {
@@ -58,10 +59,13 @@ public sealed class StepTestChanges(IGit git)
             NotCompared =
             [
                 .. compared.NotCompared.Concat(landed.SelectMany(each => each.NotCompared)).Distinct(),
-                .. hasLanded && step.Compared.From.Count == 0 ? [$"what this step had in {step.BaseBranch} before its tests were first compared"] : Array.Empty<string>(),
+                .. mayHaveLanded && step.Compared.From.Count == 0 ? [$"what this step had in {step.BaseBranch} before its tests were first compared"] : Array.Empty<string>(),
             ],
         };
     }
+
+    private bool IsIn(CheckStepFacts step, string commit, string later) =>
+        git.Run(step.Worktree, "merge-base", "--is-ancestor", commit, later).Succeeded;
 
     private List<TestComparison> Since(CheckStepFacts step, IReadOnlyList<string> commits, string from) =>
         [.. commits.Where(commit => commit != from).Select(commit => Between(step, commit))];

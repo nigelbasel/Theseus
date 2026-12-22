@@ -1011,11 +1011,11 @@ is settled only when nothing found from there is about the same test and the sam
 assertion or its test is written now.
 
 Work can also land between two passes, so that no pass has seen it. A step's work has landed when a commit an earlier pass
-looked at is in the branch's base. The tests are then compared from every earlier pass's base too. What is weaker since then
+looked at is in the branch's base, and may have landed when that commit was rewritten and is no longer in the branch. The tests are then compared from every earlier pass's base too. What is weaker since then
 and is no finding is listed for the reviewer, and said in the review, because it may be other work that landed with the
 step's (`Landed`). When no earlier pass could compare anything, the review says that this work was not compared. Theseus
 cannot tell that a step landed work before its first pass, since no pass looked at a commit of it, nor that work landed as a
-squash, whose commits are not the step's.
+squash while the branch still has the commits squashed.
 
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
 there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one
