@@ -24,6 +24,8 @@ public class TestsCardFolderTests
 
     private static readonly DateTimeOffset Nine = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
+    private readonly Lock _reading = new();
+    private bool _isOver;
     private ScratchRepos _repos = null!;
     private ShellFixture _fixture = null!;
     private TestProjectsFolder _projects = null!;
@@ -36,6 +38,7 @@ public class TestsCardFolderTests
     [SetUp]
     public void SetUp()
     {
+        _isOver = false;
         _repos = new ScratchRepos();
         string clone = _repos.Repo("a-repo");
         _worktree = Path.Combine(_repos.Worktrees, "step", "a-repo");
@@ -56,7 +59,7 @@ public class TestsCardFolderTests
         _fixture.Plans.Update("step", plan => plan with { AddDirs = [_worktree, _otherWorktree] });
         _links = new LinkBook(new LinkStateStore(Path.Combine(_fixture.Folders.Data, "links.json")), _fixture.Clock);
         _fixture.Shell.Chains = new ChainsViewModel(_links, () => [.. _fixture.Shell.Board.Cards], () => "briefs", _fixture.Shell.Refresh, _ => { });
-        _fixture.Shell.ReadOffThread = read => Task.FromResult(read());
+        _fixture.Shell.ReadOffThread = ReadUnlessOver;
         _fixture.Shell.Reconcile.Run();
 
         Assert.That(SpinWait.SpinUntil(() =>
@@ -70,9 +73,23 @@ public class TestsCardFolderTests
     [TearDown]
     public void TearDown()
     {
+        lock (_reading)
+        {
+            _isOver = true;
+        }
+
         _fixture.Dispose();
         _projects.Dispose();
         _repos.Dispose();
+    }
+
+    // A refresh still going on in the background must not read the folders once they are being removed.
+    private Task<Action> ReadUnlessOver(Func<Action> read)
+    {
+        lock (_reading)
+        {
+            return _isOver ? new TaskCompletionSource<Action>().Task : Task.FromResult(read());
+        }
     }
 
     [Test]

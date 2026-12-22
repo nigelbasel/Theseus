@@ -5,11 +5,12 @@ namespace Theseus.Infrastructure.Platform.Edge;
 /// <summary>
 /// Draws diagrams in Microsoft Edge, run headless with no network: every host name fails to resolve and every request goes
 /// to a proxy that is not there. One Edge run draws a whole batch, one batch at a time, in a profile of this drawing's own
-/// that a later start of Theseus removes; a new profile for every batch made each one several times slower.
+/// that a later start of Theseus removes. A new profile makes a batch several times slower, so one is made only when an Edge does
+/// not let go of the last.
 /// </summary>
 public sealed class EdgeDiagramDrawing : IDiagramDrawing
 {
-    private static readonly TimeSpan LongestHeld = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan LongestHeld = TimeSpan.FromSeconds(10);
 
     private readonly string _folder;
     private readonly Func<string?> _edge;
@@ -17,7 +18,7 @@ public sealed class EdgeDiagramDrawing : IDiagramDrawing
     private readonly DiagramPage _page;
     private readonly DiagramResults _results = new();
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
-    private readonly string _profile;
+    private string _profile;
 
     /// <summary>Creates the drawing.</summary>
     /// <param name="folder">The folder its pages and throwaway profiles are written in.</param>
@@ -29,8 +30,10 @@ public sealed class EdgeDiagramDrawing : IDiagramDrawing
         _edge = edge ?? throw new ArgumentNullException(nameof(edge));
         _run = new HeadlessEdge(folder, timeout, "to draw the diagrams", reason => new DiagramDrawingUnavailableException(reason));
         _page = new DiagramPage(folder);
-        _profile = Path.Combine(folder, "profiles", Guid.NewGuid().ToString("N"));
+        _profile = NewProfile();
     }
+
+    private string NewProfile() => Path.Combine(_folder, "profiles", Guid.NewGuid().ToString("N"));
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<DiagramDrawing>> DrawAsync(IReadOnlyList<string> diagrams, DiagramStyle style, CancellationToken cancellation)
@@ -52,7 +55,7 @@ public sealed class EdgeDiagramDrawing : IDiagramDrawing
 
             if (!await new EdgeProfile(_profile).WhenLetGoAsync(LongestHeld, cancellation).ConfigureAwait(false))
             {
-                throw new DiagramDrawingUnavailableException("The Microsoft Edge that drew the diagrams before these has not closed.");
+                _profile = NewProfile();
             }
 
             page = _page.Write(diagrams, style);

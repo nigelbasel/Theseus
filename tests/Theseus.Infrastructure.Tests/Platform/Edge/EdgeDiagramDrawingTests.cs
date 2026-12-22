@@ -75,6 +75,21 @@ public class EdgeDiagramDrawingTests
     }
 
     [Test]
+    public async Task ABatch_IsDrawnInAnotherProfile_WhenAnEdgeNeverLetsGoOfTheLast()
+    {
+        string edge = new EdgeExecutable().Find() ?? throw new InconclusiveException("Microsoft Edge is not installed here.");
+        EdgeDiagramDrawing drawing = new(_folder, () => edge, TimeSpan.FromMinutes(2));
+        DiagramStyle style = new(DiagramTheme.Light, 1);
+        await drawing.DrawAsync(["flowchart TB\n  A --> B"], style, CancellationToken.None);
+        string profile = Directory.GetDirectories(Path.Combine(_folder, "profiles")).Single();
+        await new EdgeProfile(profile).WhenLetGoAsync(TimeSpan.FromMinutes(1), CancellationToken.None);
+
+        using FileStream held = new(Path.Combine(profile, EdgeProfile.LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+        Assert.That((await drawing.DrawAsync(["flowchart TB\n  C --> D"], style, CancellationToken.None)).Single().IsDrawn, Is.True);
+    }
+
+    [Test]
     public void WithNoEdge_ItSaysSo_InPlainWords()
     {
         EdgeDiagramDrawing drawing = new(_folder, () => null, TimeSpan.FromSeconds(5));
