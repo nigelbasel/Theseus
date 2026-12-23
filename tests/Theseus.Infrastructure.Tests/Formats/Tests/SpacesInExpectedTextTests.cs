@@ -1,6 +1,7 @@
+using Theseus.Infrastructure.Formats.Tests;
 using Theseus.Model.Projects;
 
-namespace Theseus.Tests.Projects.Checks;
+namespace Theseus.Tests.Formats.Tests;
 
 /// <summary>The spaces in what a test expects are part of it; those its code is laid out with are not.</summary>
 [TestFixture]
@@ -88,7 +89,7 @@ public class SpacesInExpectedTextTests
         Assert.That(compared.ChangedExpectations, Is.Empty);
     }
 
-    private static TestComparison Compare(string path, string before, string after) => new TestChanges([new TestFileChange(path, before, after)]).Compare();
+    private static TestComparison Compare(string path, string before, string after) => new TestChanges([new TestFileChange(path, before, after)], [new CSharpTests(), new ScriptTests()]).Compare();
 
     private static string CSharpTest(string body, string attribute = "[Test]") =>
         $"public class BasketTests\n{{\n    {attribute}\n    public void Totals(string text)\n    {{\n        {body}\n    }}\n}}\n";

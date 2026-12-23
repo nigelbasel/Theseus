@@ -3,15 +3,21 @@ using System.Text.RegularExpressions;
 namespace Theseus.Model.Projects;
 
 /// <summary>Tests written in JavaScript or TypeScript with jest or vitest.</summary>
-public sealed partial class ScriptTests : TestLanguage
+public sealed partial class ScriptTests : ITestLanguage
 {
     /// <inheritdoc />
-    public override bool Writes(string path) => Extension().IsMatch(path);
+    public bool Writes(string path) => Extension().IsMatch(path);
 
     /// <inheritdoc />
-    public override WrittenTests Read(string source)
+    public WrittenTests Read(string source)
     {
         ScriptCode code = new(source);
+
+        if (code.UnreadBecause is { } why)
+        {
+            return new WrittenTests(why);
+        }
+
         List<Block> blocks = [.. Opening().Matches(code.Shape).Select(match => BlockAt(code, match)).OfType<Block>()];
         bool someRunAlone = blocks.Any(block => block.IsAlone);
         List<WrittenTest> tests = [];
@@ -24,7 +30,7 @@ public sealed partial class ScriptTests : TestLanguage
             bool isLeftOut = someRunAlone && !test.IsAlone && !around.Any(block => block.IsAlone);
             shared.AddRange(AssertionsIn(code, sharedFrom, Math.Max(sharedFrom, test.Start)));
             tests.Add(new WrittenTest(string.Join(" > ", around.Append(test).Select(block => block.Name)), AssertionsIn(code, test.Start, test.End),
-                test.IsSkipped || around.Any(block => block.IsSkipped) || isLeftOut, code.WithoutLayout(test.Body, test.End)));
+                test.IsSkipped || around.Any(block => block.IsSkipped) || isLeftOut, code.Between(test.Body, test.End).Key));
             sharedFrom = Math.Max(sharedFrom, test.End);
         }
 
@@ -33,7 +39,7 @@ public sealed partial class ScriptTests : TestLanguage
         return new WrittenTests(tests, shared);
     }
 
-    private static Block? BlockAt(TestCode code, Match match)
+    private static Block? BlockAt(ScriptCode code, Match match)
     {
         int open = match.Index + match.Length - 1;
         string how = match.Groups["how"].Value;
@@ -58,11 +64,18 @@ public sealed partial class ScriptTests : TestLanguage
             word.StartsWith('x') || Skip().IsMatch(how), word.StartsWith('f') || how.Contains(".only", StringComparison.Ordinal));
     }
 
-    private IReadOnlyList<TestAssertion> AssertionsIn(TestCode code, int from, int to) => Assertions(code, from, to,
-        (start, end) => Expected().Matches(code.Shape[start..end]).Select(match => start + match.Index), start => EndOfChain(code, start));
+    // One inside another is an assertion of its own, and no part of that other.
+    private static List<TestAssertion> AssertionsIn(ScriptCode code, int from, int to)
+    {
+        List<(int From, int To)> all = [.. Expected().Matches(code.Shape[from..to]).Select(match => from + match.Index)
+            .Select(start => (start, Math.Min(EndOfChain(code, start), to)))];
+
+        return [.. all.Select(each => new TestAssertion(code.Between(each.From, each.To,
+            [.. all.Where(other => other.From > each.From && other.To <= each.To)])))];
+    }
 
     // A chain goes on over a line break when the next line starts with a dot.
-    private static int EndOfChain(TestCode code, int start)
+    private static int EndOfChain(ScriptCode code, int start)
     {
         int at = start;
 
@@ -87,7 +100,7 @@ public sealed partial class ScriptTests : TestLanguage
         return at;
     }
 
-    private static bool Continues(TestCode code, int at) => code.SkipSpace(at) is var next && next < code.Shape.Length && code.Shape[next] == '.';
+    private static bool Continues(ScriptCode code, int at) => code.SkipSpace(at) is var next && next < code.Shape.Length && code.Shape[next] == '.';
 
     private sealed record Block(string Name, bool IsGroup, int Start, int Body, int End, bool IsSkipped, bool IsAlone);
 

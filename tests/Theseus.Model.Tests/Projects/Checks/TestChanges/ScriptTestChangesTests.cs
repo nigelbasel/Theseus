@@ -84,6 +84,16 @@ public class ScriptTestChangesTests
     }
 
     [Test]
+    public void AnAssertionTakenOutOfAnother_WasDeleted()
+    {
+        const string Body = "await expect(async () => { expect(one).toBe(1); expect(two).toBe(2); }).toPass();";
+
+        TestComparison compared = Compare(Test(Body), Test(Body.Replace("expect(two).toBe(2);", string.Empty, StringComparison.Ordinal)));
+
+        Assert.That(compared.Weakenings.Select(weakening => weakening.What), Has.One.EqualTo("an assertion was deleted: `expect(two).toBe(2)`"));
+    }
+
+    [Test]
     public void ATableOfRows_IsReadAsATest()
     {
         const string Before = "it.each([[1, 2], [3, 4]])('adds %i', (a, b) => { expect(add(a)).toBe(b); });";
@@ -100,7 +110,7 @@ public class ScriptTestChangesTests
             Does.StartWith("an assertion was loosened"));
     }
 
-    private static TestComparison Compare(string before, string after) => new TestChanges([new TestFileChange(Path, before, after)]).Compare();
+    private static TestComparison Compare(string before, string after) => new TestChanges([new TestFileChange(Path, before, after)], [new ScriptTests()]).Compare();
 
     private static string Test(string body) => $"describe('basket', () => {{\n  it('adds up', () => {{\n    {body}\n  }});\n}});";
 }

@@ -3,6 +3,7 @@ using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Mcp;
+using Theseus.Infrastructure.Formats.Tests;
 using Theseus.Model.Projects;
 using Theseus.Model.Worktrees;
 using Theseus.Tests.Worktrees;
@@ -117,7 +118,7 @@ public class SeededWeakenedTestsTests
         StepChecks checks = new(_ => step, _ => null, _ => string.Empty, book, cards, _ => _step, new NoScratch(), new Log(), new Window(),
             new RefreshBatch(() => { }), () => "The coding rules.")
         {
-            TestChangesOf = new StepTestChanges(_repos.Git).Of,
+            TestChangesOf = new StepTestChanges(_repos.Git, [new CSharpTests(), new ScriptTests()]).Of,
         };
 
         checks.Asked("builder", onlyIfNeverChecked: false).Wait();
@@ -297,7 +298,7 @@ public class SeededWeakenedTestsTests
         new StepChecks(_ => step, _ => null, _ => string.Empty, book, new Cards(), _ => _step, new NoScratch(), new Log(), new Window(),
             new RefreshBatch(() => { }), () => "The coding rules.")
         {
-            TestChangesOf = new StepTestChanges(_repos.Git).Of,
+            TestChangesOf = new StepTestChanges(_repos.Git, [new CSharpTests(), new ScriptTests()]).Of,
         }.Asked("builder", onlyIfNeverChecked: false).Wait();
         StepCheckRecords records = book.Of(_records);
         records.Review(new ReviewHalf("review", "abc1234", [], [], "All good.", DateTimeOffset.UnixEpoch));
@@ -310,7 +311,7 @@ public class SeededWeakenedTestsTests
     [Test]
     public void AComparisonGitCannotMake_IsSaid_NotPassedOver()
     {
-        TestComparison compared = new StepTestChanges(_repos.Git).Of(
+        TestComparison compared = new StepTestChanges(_repos.Git, [new CSharpTests(), new ScriptTests()]).Of(
             new CheckStepFacts("builder", "Basket", "basket", _records, "no-such-branch", string.Empty, DateTimeOffset.UnixEpoch, _step));
 
         Assert.That(compared.NotMadeBecause, Does.StartWith("the commit its branch was made from was not found"));
@@ -321,7 +322,7 @@ public class SeededWeakenedTestsTests
     {
         _repos.Must(_step, "push", "origin", "HEAD:main");
 
-        Assert.That(new StepTestChanges(_repos.Git).Of(
+        Assert.That(new StepTestChanges(_repos.Git, [new CSharpTests(), new ScriptTests()]).Of(
             new CheckStepFacts("builder", "Basket", "basket", _records, "main", string.Empty, DateTimeOffset.UnixEpoch, _step)).NotMadeBecause,
             Does.StartWith("its work is in main already"));
     }

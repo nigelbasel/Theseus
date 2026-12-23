@@ -4,7 +4,7 @@ using Theseus.Model.Worktrees;
 namespace Theseus.App.Services;
 
 /// <summary>What a step's commits did to the tests that were there when its branch was made. Runs git, so it is used off the window's thread.</summary>
-public sealed class StepTestChanges(IGit git)
+public sealed class StepTestChanges(IGit git, IReadOnlyList<ITestLanguage> languages)
 {
     /// <summary>The comparison, or why it could not be made.</summary>
     public TestComparison Of(CheckStepFacts step)
@@ -76,7 +76,7 @@ public sealed class StepTestChanges(IGit git)
             "--src-prefix=a/", "--dst-prefix=b/", "--unified=1000000", from, "HEAD");
 
         return diff.Succeeded
-            ? new TestChanges(new WholeFileDiff(diff.Output).Files).Compare()
+            ? new TestChanges(new WholeFileDiff(diff.Output).Files, languages).Compare()
             : new TestComparison($"git could not compare it: {diff.FirstErrorLine}");
     }
 }

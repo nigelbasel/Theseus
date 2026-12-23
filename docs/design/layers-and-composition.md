@@ -656,6 +656,9 @@ classDiagram
         class IScratchWorktrees {
             <<interface>>
         }
+        class ITestLanguage {
+            <<interface>>
+        }
     }
     namespace Infrastructure {
         class ProjectDocumentRepository
@@ -668,6 +671,7 @@ classDiagram
         class EdgePdfPrinting
         class OverviewRecordFiles
         class ScratchWorktree
+        class CSharpTests
         class BoardMigrations
     }
     IProjectRepository <|.. ProjectDocumentRepository
@@ -681,11 +685,12 @@ classDiagram
     IPdfPrinting <|.. EdgePdfPrinting
     IOverviewRecords <|.. OverviewRecordFiles
     IScratchWorktrees <|.. ScratchWorktree
+    ITestLanguage <|.. CSharpTests
 ```
 
 These are the adapters that have moved behind a port. The interfaces sit in the Model feature that needs them; the
-adapters sit in `Infrastructure/Persistence/Projects`, `Infrastructure/Platform/Edge` and
-`Infrastructure/Platform/Git`, and `BoardMigrations` in `Infrastructure/Persistence/Migrations`. Only the composition
+adapters sit in `Infrastructure/Persistence/Projects`, `Infrastructure/Platform/Edge`, `Infrastructure/Platform/Git` and
+`Infrastructure/Formats/Tests`, which alone references the C# compiler's parser, and `BoardMigrations` in `Infrastructure/Persistence/Migrations`. Only the composition
 root builds them, so the model is tested against fakes of each interface and never touches Edge, git or the projects
 folder.
 

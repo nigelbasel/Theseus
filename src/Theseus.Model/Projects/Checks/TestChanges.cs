@@ -8,23 +8,38 @@ namespace Theseus.Model.Projects;
 /// </summary>
 public sealed partial class TestChanges
 {
-    private static readonly TestLanguage[] Languages = [new CSharpTests(), new ScriptTests()];
-
     private readonly List<(string Path, WrittenTests Before, WrittenTests After)> _files = [];
     private readonly List<string> _notCompared = [];
 
     /// <summary>Reads the files.</summary>
     /// <param name="changes">Every file of the step's change; one with no test in it is passed over.</param>
-    public TestChanges(IReadOnlyList<TestFileChange> changes)
+    /// <param name="languages">The languages Theseus reads tests in.</param>
+    public TestChanges(IReadOnlyList<TestFileChange> changes, IReadOnlyList<ITestLanguage> languages)
     {
         ArgumentNullException.ThrowIfNull(changes);
+        ArgumentNullException.ThrowIfNull(languages);
 
         foreach (TestFileChange change in changes)
         {
-            if (Languages.FirstOrDefault(language => language.Writes(change.Path)) is { } language)
+            if (languages.FirstOrDefault(language => language.Writes(change.Path)) is { } language)
             {
                 WrittenTests before = language.Read(change.Before);
                 WrittenTests after = language.Read(change.After);
+
+                if ((before.UnreadBecause ?? after.UnreadBecause) is { } why)
+                {
+                    if (IsAmongTests().IsMatch(change.Path))
+                    {
+                        _notCompared.Add($"{change.Path}: Theseus could not read it ({why})");
+                    }
+
+                    continue;
+                }
+
+                if (before.LeftOut != after.LeftOut)
+                {
+                    _notCompared.Add($"{change.Path}: the code its #if conditions leave out has changed");
+                }
 
                 if (before.Tests.Count > 0 || after.Tests.Count > 0 || IsAmongTests().IsMatch(change.Path))
                 {

@@ -15,15 +15,12 @@ public sealed partial class TestAssertion
     private const string Argument = @"(?:""(?:[^""\\]|\\.)*""|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|(?<=\w)<[\w\s.,?<>\[\]]*>(?=\s*[({])|[^(),""'`{}\[\]]|\{(?:[^{}]|\{[^{}]*\})*\}|\[(?:[^\[\]]|\[[^\[\]]*\])*\]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*";
 
     /// <summary>Reads an assertion from its source.</summary>
-    /// <param name="code">The code it is in.</param>
-    /// <param name="from">Where it starts.</param>
-    /// <param name="to">Just past its end.</param>
-    public TestAssertion(TestCode code, int from, int to)
+    public TestAssertion(CodeText code)
     {
         ArgumentNullException.ThrowIfNull(code);
 
-        Text = code.OnOneLine(from, to).TrimEnd(';');
-        Key = code.WithoutLayout(from, to).TrimEnd(';');
+        Text = code.OneLine;
+        Key = code.Key;
         Demand = DemandOf(Text);
     }
 

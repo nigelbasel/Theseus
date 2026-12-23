@@ -913,6 +913,12 @@ classDiagram
     class TestChanges {
         +Compare() TestComparison
     }
+    class ITestLanguage {
+        <<interface>>
+        +Read(source) WrittenTests
+    }
+    class CSharpTests
+    class ScriptTests
     class ComparedTests {
         +Weakened findings
         +Landed
@@ -952,6 +958,9 @@ classDiagram
     StepChecks ..> CommitsSinceCheck
     StepChecks ..> StepTestChanges
     StepTestChanges ..> TestChanges
+    TestChanges --> ITestLanguage
+    ITestLanguage <|.. CSharpTests
+    ITestLanguage <|.. ScriptTests
     StepCheckRecords --> ComparedTests
     ComparedTestsForReview --> ComparedTests
     CheckHistory --> EarlierComparisons
@@ -974,6 +983,10 @@ Before a pass starts, `StepTestChanges` has git compare the step's commits with 
 jest or vitest (`ScriptTests`). An assertion or a test deleted, an assertion loosened, and a test newly skipped are each a
 finding of the kind `TestWeakened`, which `CheckTools` refuses from a reviewer.
 
+`CSharpTests` is in Infrastructure and reads C# with the compiler's own parser. `ScriptTests` finds its way by brackets and
+strings, and checks that they all close. A file either cannot make sense of is named as not compared, and so is a change to
+code that `#if` leaves out.
+
 ```mermaid
 sequenceDiagram
     participant SC as StepChecks
@@ -991,7 +1004,7 @@ sequenceDiagram
 ```
 
 A test found again elsewhere in the change, with the same name or the same code and everything it asserted, was moved. An
-assertion laid out another way is the same one, but the spaces in its strings count (`TestCode`). An assertion that expects
+assertion laid out another way is the same one, but the spaces in its strings count (`CodeText`). An assertion that expects
 something else and is as strict is only listed for the reviewer. The builder answers a weakened test by putting it back, or
 by a note in `implementation.md` that the test expected the wrong thing; the reviewer only accepts or refuses that note, and
 one accepted is not asked for again in later passes. What could not be compared, another language or a diff git could not

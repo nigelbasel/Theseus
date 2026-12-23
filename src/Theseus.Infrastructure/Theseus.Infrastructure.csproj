@@ -4,11 +4,17 @@
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Theseus.Model\Theseus.Model.csproj" />
     <ProjectReference Include="..\Theseus.Contracts\Theseus.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The C# compiler's own parser, which reads the tests a step changed. MIT licensed. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
   </ItemGroup>
 
   <ItemGroup>
