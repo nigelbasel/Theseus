@@ -991,11 +991,11 @@ sequenceDiagram
 ```
 
 A test found again elsewhere in the change, with the same name or the same code and everything it asserted, was moved. An
-assertion laid out another way is the same one, but the spaces in its strings count (`TestCode`). An
-assertion that expects something else and is as strict is only listed for the reviewer. The builder answers a weakened test by
-putting it back, or by a note in `implementation.md` that the test expected the wrong thing; the reviewer only accepts or
-refuses that note, and one accepted is not asked for again in later passes. What could not be compared, another language or a
-diff git could not make, is said in the review's comments, and settles nothing found before.
+assertion laid out another way is the same one, but the spaces in its strings count (`TestCode`). An assertion that expects
+something else and is as strict is only listed for the reviewer. The builder answers a weakened test by putting it back, or
+by a note in `implementation.md` that the test expected the wrong thing; the reviewer only accepts or refuses that note, and
+one accepted is not asked for again in later passes. What could not be compared, another language or a diff git could not
+make, is said in the review's comments, and settles nothing found before.
 
 The reviewer compares the change with the spec the owner accepted. `AcceptedSpecTexts` keeps each accepted spec's text beside
 its acceptance, so an edit to the file since changes nothing; where the text was not kept and the file has changed, the brief says
@@ -1003,19 +1003,21 @@ it is not available. What the spec did not ask for has kinds of its own: a refac
 duplicated code.
 
 `StepCheckStart` writes the accepted text to `accepted-spec.md`, and what comparing the tests found to `compared-tests.md`
-(`ComparedTestsForReview`), in the step's records, and names them in the brief, since a brief is given to a session on its command line, which Windows limits. Once a step's work has landed there is nothing to
-compare it with, so what was found stands until the reviewer, checking on the primary branch, names it in `fixed_since`
-with the commit that put the test back. When the branch takes another commit after landing, or takes the primary in, its
-base moves on. A weakening still open is therefore also looked for from the commit it was found from
-(`EarlierComparisons.OpenFrom`), and is settled only when nothing found from there is about the same test and the same original assertion, however that
-assertion or its test is written now.
+(`ComparedTestsForReview`), in the step's records, and names them in the brief, since a brief is given to a session on its
+command line, which Windows limits. Once a step's work has landed there is nothing to compare it with, so what was found
+stands until the reviewer, checking on the primary branch, names it in `fixed_since` with the commit that put the test back.
+When the branch takes another commit after landing, or takes the primary in, its base moves on. A weakening still open is
+therefore also looked for from the commit it was found from (`EarlierComparisons.OpenFrom`), and is settled only when
+nothing found from there is about the same test and the same original assertion, however that assertion or its test is
+written now.
 
 Work can also land between two passes, so that no pass has seen it. A step's work has landed when a commit an earlier pass
-looked at is in the branch's base, and may have landed when that commit was rewritten and is no longer
-in the branch. The tests are then compared from every earlier pass's base too. What is weaker since then and is no finding is listed for the reviewer, and said in the review, because it may be other work that landed with the
-step's (`Landed`). When no earlier pass could compare anything, the review says that this work was not compared. Theseus
-cannot tell that a step landed work before its first pass, since no pass looked at a commit of it, nor that work landed as a
-squash while the branch still has the commits squashed.
+looked at is in the branch's base, and may have landed when that commit was rewritten and is no longer in the branch. The
+tests are then compared from every earlier pass's base too. What is weaker since then and is no finding is listed for the
+reviewer, and said in the review, because it may be other work that landed with the step's (`Landed`). When no earlier pass
+could compare anything, the review says that this work was not compared. Theseus cannot tell that a step landed work before
+its first pass, since no pass looked at a commit of it, nor that work landed as a squash while the branch still has the
+commits squashed.
 
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
 there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one
