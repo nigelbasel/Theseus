@@ -43,7 +43,7 @@ public sealed partial class CSharpTests : TestLanguage
             tests.Add(new WrittenTest(string.Join('.', classes.Select(each => each.Name).Append(member.Name)),
                 [.. Rows(member.Attributes), .. AssertionsIn(code, member.Body, end)],
                 classes.Any(each => each.IsSkipped) || Skips().IsMatch(member.Attributes) || StopsItself().IsMatch(code.Shape[member.Body..end]),
-                code.Code[member.Body..end]));
+                code.WithoutLayout(member.Body, end)));
             sharedFrom = end;
             at = Math.Max(end - 1, member.Body);
         }
@@ -54,7 +54,9 @@ public sealed partial class CSharpTests : TestLanguage
     }
 
     private static IEnumerable<TestAssertion> Rows(string attributes) =>
-        attributes.Split('\n').Where(attribute => IsRow().IsMatch(attribute)).Select(attribute => new TestAssertion($"[{Unnamed(attribute)}]"));
+        attributes.Split('\n').Where(attribute => IsRow().IsMatch(attribute)).Select(attribute => Row(new CSharpCode($"[{Unnamed(attribute)}]")));
+
+    private static TestAssertion Row(CSharpCode row) => new(row, 0, row.Code.Length);
 
     // Skipping a row is found as a skip, so the row itself reads as it did.
     private static string Unnamed(string row) => RowSkip().Replace(row, string.Empty);
@@ -189,17 +191,15 @@ public sealed partial class CSharpTests : TestLanguage
 
             if (code.Shape[at] == ',')
             {
-                yield return OneLine(code.Code[start..at]);
+                yield return code.OnOneLine(start, at);
                 start = at + 1;
             }
 
             at++;
         }
 
-        yield return OneLine(code.Code[start..Math.Max(start, to)]);
+        yield return code.OnOneLine(start, Math.Max(start, to));
     }
-
-    private static string OneLine(string attribute) => attribute.ReplaceLineEndings(" ").Trim();
 
     private sealed record Member(string Name, string Attributes, bool IsType, int Start, int Body);
 

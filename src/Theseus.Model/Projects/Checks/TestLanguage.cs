@@ -20,7 +20,7 @@ public abstract class TestLanguage
             if (start >= past)
             {
                 past = Math.Min(endOf(start), to);
-                found.Add(new TestAssertion(code.Code[start..past]));
+                found.Add(new TestAssertion(code, start, past));
             }
         }
 

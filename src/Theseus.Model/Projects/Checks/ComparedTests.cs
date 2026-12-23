@@ -17,7 +17,7 @@ public sealed record ComparedTests(IReadOnlyList<CheckFinding> Weakened, IReadOn
     /// <summary>The step's commit they were compared at.</summary>
     public string To { get; init; } = string.Empty;
 
-    /// <summary>What was weakened in work that landed between two passes: the step's own, or other work that landed with it.</summary>
+    /// <summary>What was weakened in work that landed, or may have, between two passes: the step's own, or other work that landed with it.</summary>
     public IReadOnlyList<string> Landed { get; init; } = [];
 
     /// <summary>The reviewer's half with what Theseus found in it: every weakening but those whose note the reviewer accepted, or saw put back once the work had landed.</summary>

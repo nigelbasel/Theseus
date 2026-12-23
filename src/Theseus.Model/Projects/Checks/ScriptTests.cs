@@ -24,7 +24,7 @@ public sealed partial class ScriptTests : TestLanguage
             bool isLeftOut = someRunAlone && !test.IsAlone && !around.Any(block => block.IsAlone);
             shared.AddRange(AssertionsIn(code, sharedFrom, Math.Max(sharedFrom, test.Start)));
             tests.Add(new WrittenTest(string.Join(" > ", around.Append(test).Select(block => block.Name)), AssertionsIn(code, test.Start, test.End),
-                test.IsSkipped || around.Any(block => block.IsSkipped) || isLeftOut, code.Code[test.Body..test.End]));
+                test.IsSkipped || around.Any(block => block.IsSkipped) || isLeftOut, code.WithoutLayout(test.Body, test.End)));
             sharedFrom = Math.Max(sharedFrom, test.End);
         }
 

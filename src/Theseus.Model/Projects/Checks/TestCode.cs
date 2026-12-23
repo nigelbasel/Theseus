@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Theseus.Model.Projects;
 
 /// <summary>
@@ -8,6 +10,8 @@ public abstract class TestCode
 {
     private readonly char[] _code;
     private readonly char[] _shape;
+    private readonly bool[] _isText;
+    private readonly bool[] _isIndent;
 
     /// <summary>Reads source text.</summary>
     protected TestCode(string source)
@@ -16,6 +20,8 @@ public abstract class TestCode
 
         _code = source.ToCharArray();
         _shape = source.ToCharArray();
+        _isText = new bool[source.Length];
+        _isIndent = new bool[source.Length];
         int at = 0;
 
         while (at < source.Length)
@@ -31,6 +37,7 @@ public abstract class TestCode
             }
             else if (EndOfText(source, at) is { } endOfText && endOfText > at)
             {
+                MarkText(at, endOfText, IndentOf(source, at, endOfText));
                 at = Blank(at, endOfText, alsoFromCode: false);
             }
             else
@@ -48,6 +55,12 @@ public abstract class TestCode
 
     /// <summary>The source without its comments and the contents of its strings, so its brackets are its own.</summary>
     public string Shape { get; }
+
+    /// <summary>Part of the source on one line, with the spaces in its strings as they were written.</summary>
+    public string OnOneLine(int from, int to) => Written(from, to, (_, _) => true);
+
+    /// <summary>Part of the source however it was laid out, with the spaces in its strings as they were written.</summary>
+    public string WithoutLayout(int from, int to) => Written(from, to, (before, after) => IsOfAWord(before) && IsOfAWord(after));
 
     /// <summary>Just past the bracket that closes the one at a place, or the end when none does.</summary>
     public int Close(int open)
@@ -85,6 +98,9 @@ public abstract class TestCode
     /// <summary>Where a string or a character that starts at a place ends, or null when none starts there.</summary>
     protected abstract int? EndOfText(string source, int at);
 
+    /// <summary>How far each line of a string is indented without that being part of what it says.</summary>
+    protected virtual int IndentOf(string source, int from, int to) => 0;
+
     /// <summary>Whether the source has these characters at a place.</summary>
     protected bool Starts(string source, int at, string with) => string.CompareOrdinal(source, at, with, 0, with.Length) == 0;
 
@@ -111,6 +127,51 @@ public abstract class TestCode
         int end = source.IndexOf(mark, from, StringComparison.Ordinal);
 
         return end < 0 ? source.Length : end;
+    }
+
+    private static bool IsOfAWord(char character) => char.IsLetterOrDigit(character) || character == '_';
+
+    private string Written(int from, int to, Func<char, char, bool> isSpaceKept)
+    {
+        StringBuilder written = new();
+        bool isSpaced = false;
+
+        for (int at = from; at < to; at++)
+        {
+            if (_isIndent[at] || (_isText[at] && _code[at] == '\r'))
+            {
+                continue;
+            }
+
+            if (!_isText[at] && char.IsWhiteSpace(_code[at]))
+            {
+                isSpaced = true;
+
+                continue;
+            }
+
+            if (isSpaced && written.Length > 0 && isSpaceKept(written[^1], _code[at]))
+            {
+                written.Append(' ');
+            }
+
+            isSpaced = false;
+            written.Append(_code[at] == '\n' ? "\\n" : _code[at].ToString());
+        }
+
+        return written.ToString();
+    }
+
+    private void MarkText(int from, int to, int indent)
+    {
+        int column = indent;
+
+        for (int at = from; at < to; at++)
+        {
+            _isText[at] = true;
+            _isIndent[at] = column < indent && _code[at] is (' ' or '\t');
+            column = _code[at] == '\n' ? 0 : _isIndent[at] ? column + 1 : indent;
+        }
     }
 
     // The quotes stay, so a string is still seen to be one.

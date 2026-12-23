@@ -36,6 +36,18 @@ public sealed class CSharpCode(string source) : TestCode(source)
         return EndOfQuoted(source, quote, before.Contains('@', StringComparison.Ordinal), before.Contains('$', StringComparison.Ordinal));
     }
 
+    // The line a raw string closes on says how far the others are indented.
+    /// <inheritdoc />
+    protected override int IndentOf(string source, int from, int to)
+    {
+        string text = source[from..to];
+        int lastLine = text.LastIndexOf('\n') + 1;
+
+        return lastLine > 0 && text.TrimStart('$').StartsWith("\"\"\"", StringComparison.Ordinal)
+            ? Math.Max(0, text.AsSpan(lastLine).IndexOfAnyExcept(' ', '\t'))
+            : 0;
+    }
+
     private int EndOfQuoted(string source, int quote, bool isVerbatim, bool isInterpolated)
     {
         int at = quote + 1;

@@ -25,7 +25,7 @@ public sealed class ReportSummary(string report, IReadOnlyList<ReportedCriterion
         {
             StringBuilder text = new();
             Part(text, "Criteria claimed", Claimed());
-            Part(text, "Not done, skipped or worked around", Said(_sections.NotDone, "The report does not say what was not done."));
+            Part(text, ReportSections.NotDoneHeading, Said(_sections.NotDone, "The report does not say what was not done."));
             Part(text, "Decided without you", Said(_sections.Under(DecisionsHeading), "The report does not say what was decided without you."));
             Part(text, "Review and tests", figures.Count == 0
                 ? "Theseus has no review or test figures for this work."

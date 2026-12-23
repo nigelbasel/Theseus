@@ -54,13 +54,13 @@ public sealed class ScratchRepos : IDisposable
     public void Commit(string folder, string message)
     {
         Must(folder, "add", "-A");
-        Must(folder, "-c", "user.name=Theseus", "-c", "user.email=theseus@localhost", "-c", "commit.gpgsign=false",
-            "-c", "core.hooksPath=", "commit", "-m", message);
+        Must(folder, "commit", "-m", message);
     }
 
     public GitResult Must(string folder, params string[] arguments)
     {
-        GitResult result = Git.Run(folder, ["-c", "core.hooksPath=", .. arguments]);
+        GitResult result = Git.Run(folder,
+            ["-c", "user.name=Theseus", "-c", "user.email=theseus@localhost", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=", .. arguments]);
 
         Assert.That(result.Succeeded, Is.True, $"git {string.Join(' ', arguments)} in {folder}: {result.Error}");
 

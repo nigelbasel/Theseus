@@ -15,12 +15,15 @@ public sealed partial class TestAssertion
     private const string Argument = @"(?:""(?:[^""\\]|\\.)*""|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|(?<=\w)<[\w\s.,?<>\[\]]*>(?=\s*[({])|[^(),""'`{}\[\]]|\{(?:[^{}]|\{[^{}]*\})*\}|\[(?:[^\[\]]|\[[^\[\]]*\])*\]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*";
 
     /// <summary>Reads an assertion from its source.</summary>
-    /// <param name="source">Its code, with any comment taken out.</param>
-    public TestAssertion(string source)
+    /// <param name="code">The code it is in.</param>
+    /// <param name="from">Where it starts.</param>
+    /// <param name="to">Just past its end.</param>
+    public TestAssertion(TestCode code, int from, int to)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(code);
 
-        Text = Space().Replace(source, " ").Trim().TrimEnd(';');
+        Text = code.OnOneLine(from, to).TrimEnd(';');
+        Key = code.WithoutLayout(from, to).TrimEnd(';');
         Demand = DemandOf(Text);
     }
 
@@ -28,7 +31,7 @@ public sealed partial class TestAssertion
     public string Text { get; }
 
     /// <summary>The assertion however it is laid out, by which it is known to be the same one.</summary>
-    public string Key => SpaceBesideASymbol().Replace(Text, string.Empty);
+    public string Key { get; }
 
     private int Demand { get; }
 
@@ -87,12 +90,6 @@ public sealed partial class TestAssertion
             CultureInfo.InvariantCulture, out double number) ? number : 0);
 
     private static int Count(Regex part, string text) => part.Count(text);
-
-    [GeneratedRegex(@"\s(?!\w)|(?<!\w)\s")]
-    private static partial Regex SpaceBesideASymbol();
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Space();
 
     [GeneratedRegex(@"^(?:await\s+)?(?:(?:\w*Assert|assert)(?:\s*\.\s*\w+)?\s*(?:<[^(]*>)?\s*\((?<subject>" + Argument + @")|expect\s*\((?<subject>(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)|(?<subject>.+?)\.(?:Should|Verify))")]
     private static partial Regex SubjectOf();

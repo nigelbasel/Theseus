@@ -74,7 +74,7 @@ so, and so does the **Links** tab of either card:
 - **Ask for the report** brings the card back to the board if need be and starts it, or tells it if it runs, to write
   the document and hand it in, and nothing else.
 - **Accept without a report…** asks why, and lets the card that waited carry on. No criteria are ticked.
-- **Not needed…** asks why, and closes the link.
+- **Not needed…** asks why, and closes the link. A hand-over stays, and only its document is no longer asked for.
 
 **Open handoff**, under **More**, opens the card's notes to its next session, which are a record for agents rather than a
 report.
