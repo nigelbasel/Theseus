@@ -7,14 +7,18 @@ namespace Theseus.Infrastructure.Formats.Tests;
 /// <summary>The assertions in parsed C#.</summary>
 internal sealed class CSharpAssertions(SyntaxNode within)
 {
+    /// <summary>Each whole expression that asserts, in order.</summary>
+    public IReadOnlyList<ExpressionSyntax> Expressions =>
+        [.. Calls.Where(Asserts).Select(Whole).Distinct().OrderBy(each => each.SpanStart).ThenByDescending(each => each.Span.Length)];
+
     /// <summary>What each asserts, in order. One inside another is an assertion of its own, and no part of that other.</summary>
     /// <param name="counts">Which of the expressions that assert count.</param>
     public IReadOnlyList<TestAssertion> Of(Func<ExpressionSyntax, bool> counts)
     {
-        HashSet<SyntaxNode> all = [.. Calls.Where(Asserts).Select(Whole)];
+        IReadOnlyList<ExpressionSyntax> all = Expressions;
+        HashSet<SyntaxNode> apart = [.. all];
 
-        return [.. all.Cast<ExpressionSyntax>().Where(counts).OrderBy(each => each.SpanStart).ThenByDescending(each => each.Span.Length)
-            .Select(each => new TestAssertion(new CSharpText(each, all).Code))];
+        return [.. all.Where(counts).Select(each => new TestAssertion(new CSharpText(each, apart).Code))];
     }
 
     /// <summary>Whether a test that runs this can stop itself, passing or left out.</summary>

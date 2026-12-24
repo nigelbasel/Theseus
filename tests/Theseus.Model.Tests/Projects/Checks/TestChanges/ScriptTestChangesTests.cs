@@ -94,6 +94,12 @@ public class ScriptTestChangesTests
     }
 
     [Test]
+    public void ALooserAssertionOverSeveralLines_WasLoosened()
+    {
+        Assert.That(Compare(Test("expect(total).toBe(5);"), Test("expect(total)\n.not\n.toBe(0);")).Weakenings.Single().What, Does.StartWith("an assertion was loosened"));
+    }
+
+    [Test]
     public void ATableOfRows_IsReadAsATest()
     {
         const string Before = "it.each([[1, 2], [3, 4]])('adds %i', (a, b) => { expect(add(a)).toBe(b); });";

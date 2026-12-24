@@ -16,13 +16,16 @@ internal sealed class CSharpTest(MethodDeclarationSyntax method)
     public bool IsTest => On(method).Any(attribute => NameOf(attribute) is var name && (name is "Test" or "TestCase" or "TestCaseSource" or "TestMethod" or "DataTestMethod"
         || name.EndsWith("Fact", StringComparison.Ordinal) || name.EndsWith("Theory", StringComparison.Ordinal)));
 
+    /// <summary>Its name, with those of the types it is in.</summary>
+    public string Name => string.Join('.', Types.Reverse().Select(type => type.Identifier.Text).Append(method.Identifier.Text));
+
     /// <summary>The test, to be compared.</summary>
     public WrittenTest Written()
     {
         SyntaxNode body = (SyntaxNode?)method.Body ?? method.ExpressionBody ?? (SyntaxNode)method;
         CSharpAssertions assertions = new(body);
 
-        return new WrittenTest(string.Join('.', Types.Reverse().Select(type => type.Identifier.Text).Append(method.Identifier.Text)),
+        return new WrittenTest(Name,
             [.. On(method).Where(IsRow).Select(Row), .. assertions.Of(_ => true)],
             Types.SelectMany(On).Concat(On(method)).Any(Skips) || assertions.StopsTheTest,
             new CSharpText(body, NoneApart).Code.Key);

@@ -17,7 +17,11 @@ public sealed class CodeText
         {
             if (piece.IsSpaced && line.Length > 0)
             {
-                line.Append(' ');
+                // A chain broken before or after a dot reads as it does on one line.
+                if (line[^1] != '.' && piece.Text[0] != '.')
+                {
+                    line.Append(' ');
+                }
 
                 if (IsOfAWord(key[^1]) && IsOfAWord(piece.Text[0]))
                 {

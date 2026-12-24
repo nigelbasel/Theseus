@@ -36,9 +36,9 @@ public sealed partial class TestChanges
                     continue;
                 }
 
-                if (before.LeftOut != after.LeftOut)
+                if (before.Conditional != after.Conditional && MayHoldTests(change, before, after))
                 {
-                    _notCompared.Add($"{change.Path}: the code its #if conditions leave out has changed");
+                    _notCompared.Add($"{change.Path}: the #if conditions round its tests, or the code they leave out, have changed");
                 }
 
                 if (before.Tests.Count > 0 || after.Tests.Count > 0 || IsAmongTests().IsMatch(change.Path))
@@ -158,7 +158,7 @@ public sealed partial class TestChanges
         return [.. all.Where(assertion => !left.Remove(assertion.Key))];
     }
 
-    // An unread file is named whenever it may hold tests, so the check never passes over one silently.
+    // Whatever was not compared is said whenever it may hold tests, so the check never passes over one silently.
     private static bool MayHoldTests(TestFileChange change, WrittenTests before, WrittenTests after) =>
         before.Tests.Count > 0 || after.Tests.Count > 0 || IsAmongTests().IsMatch(change.Path)
         || HasTestWords().IsMatch(change.Before) || HasTestWords().IsMatch(change.After);

@@ -45,6 +45,45 @@ public class CSharpThatIsNotReadTests
         Assert.That(Compare(code, code.Replace("=> 5;", "=> 5", StringComparison.Ordinal), "src/Shop/Basket.cs").NotCompared, Is.Empty);
     }
 
+    [TestCase("", "#if !DEBUG")]
+    [TestCase("#if !NET8_0", "#if !NEVER")]
+    [TestCase("#if !A\n#if !B", "#if !A\n#if !C")]
+    public void AChangedConditionRoundATest_IsSaid(string before, string after)
+    {
+        Assert.That(Compare(Under(before, "    [Test]", "    }\n"), Under(after, "    [Test]", "    }\n")).NotCompared.Single(), Does.Contain("#if"));
+    }
+
+    [Test]
+    public void AConditionPutRoundAnAssertion_IsSaid()
+    {
+        Assert.That(Compare(Source, Under("#if !DEBUG", "        Assert", "5));\n")).NotCompared.Single(), Does.Contain("#if"));
+    }
+
+    [Test]
+    public void ATestMovedToTheOtherBranch_IsSaid()
+    {
+        string before = Under("#if !DEBUG", "    [Test]", "    }\n");
+
+        Assert.That(Compare(before, before.Replace("#if !DEBUG", "#if DEBUG\n#else", StringComparison.Ordinal).Replace("#else", "#elif !X", StringComparison.Ordinal)).NotCompared.Single(),
+            Does.Contain("#if"));
+    }
+
+    [Test]
+    public void AConditionThatStays_OrIsRoundNoTest_IsNotSaid()
+    {
+        string conditional = Under("#if !DEBUG", "    [Test]", "    }\n");
+
+        Assert.That(Compare(conditional, conditional.Replace("total,", "sum,", StringComparison.Ordinal)).NotCompared, Is.Empty);
+        Assert.That(Compare("public class Basket { }", "#if DEBUG\npublic class Basket { }\n#endif", "src/Shop/Basket.cs").NotCompared, Is.Empty);
+    }
+
+    private static string Under(string condition, string from, string to)
+    {
+        string end = string.Concat(Enumerable.Repeat("#endif\n", condition.Split("#if").Length - 1));
+
+        return condition.Length == 0 ? Source : Source.Replace(from, $"{condition}\n{from}", StringComparison.Ordinal).Replace(to, $"{to}{end}", StringComparison.Ordinal);
+    }
+
     private static TestComparison Compare(string before, string after, string path = "tests/BasketTests.cs") =>
         new TestChanges([new TestFileChange(path, before, after)], [new CSharpTests()]).Compare();
 }

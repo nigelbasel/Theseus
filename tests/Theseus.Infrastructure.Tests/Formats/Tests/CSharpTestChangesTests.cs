@@ -101,6 +101,15 @@ public class CSharpTestChangesTests
         Assert.That(compared.Weakenings.Select(weakening => weakening.What), Has.One.StartsWith($"an assertion was deleted: `{inner.TrimEnd(';')}`"));
     }
 
+    [TestCase("total.Should().Be(5);", "total\n.Should()\n.NotBeNull();")]
+    [TestCase("total.Should().Be(5);", "total.\nShould().\nNotBeNull();")]
+    [TestCase("Assert.That(total, Is.EqualTo(5));", "Assert.That(total, Is\n.Not\n.Null);")]
+    [TestCase("Assert.That(total, Is.GreaterThan(5).And.LessThan(9));", "Assert.That(total, Is\n.GreaterThan(5)\n.Or\n.LessThan(9));")]
+    public void ALooserAssertionOverSeveralLines_WasLoosened(string before, string after)
+    {
+        Assert.That(Compare(Test(before), Test(after)).Weakenings.Single().What, Does.StartWith("an assertion was loosened"));
+    }
+
     [Test]
     public void AnAssertionCommentedOut_WasDeleted()
     {

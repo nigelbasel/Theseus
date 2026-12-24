@@ -1,10 +1,12 @@
+using System.Text.RegularExpressions;
+
 namespace Theseus.Model.Projects;
 
 /// <summary>
 /// JavaScript or TypeScript source with its comments blanked out, and again with its strings, templates and regular
 /// expressions blanked out too, each as long as the source, so a place found in one is the same place in the others.
 /// </summary>
-public sealed class ScriptCode
+public sealed partial class ScriptCode
 {
     private readonly char[] _code;
     private readonly char[] _shape;
@@ -241,13 +243,44 @@ public sealed class ScriptCode
     }
 
     // A slash after a value divides; after anything else it opens a regular expression.
-    private static bool StartsExpression(string source, int at)
+    private bool StartsExpression(string source, int at)
     {
         ReadOnlySpan<char> before = source.AsSpan(0, at).TrimEnd(" \t");
 
-        return before.IsEmpty || before[^1] is '(' or ',' or '=' or ':' or '[' or '!' or '&' or '|' or '?' or '{' or '}' or ';' or '\n'
-               || before.EndsWith("=>") || before.EndsWith("return");
+        return before.IsEmpty || before[^1] switch
+        {
+            '(' or ',' or '=' or ':' or '[' or '!' or '&' or '|' or '?' or '{' or ';' or '\n' or '*' or '%' or '~' or '^' => true,
+            '}' => !Starts(source, at, "/>"),
+            '+' or '-' => before.Length < 2 || before[^2] != before[^1],
+            '>' => before.EndsWith("=>"),
+            ')' => ClosesACondition(before.Length - 1),
+            _ => EndsInAKeyword().IsMatch(before),
+        };
     }
+
+    // What follows the brackets of an if or a loop is a statement, not the rest of a sum.
+    private bool ClosesACondition(int close)
+    {
+        int depth = 0;
+
+        for (int at = close; at >= 0; at--)
+        {
+            depth += _shape[at] == ')' ? 1 : _shape[at] == '(' ? -1 : 0;
+
+            if (depth == 0)
+            {
+                return EndsInACondition().IsMatch(_shape.AsSpan(0, at).TrimEnd());
+            }
+        }
+
+        return false;
+    }
+
+    [GeneratedRegex(@"(?<![\w$.])(?:return|typeof|case|throw|else|do|await|yield|void|delete)$", RegexOptions.RightToLeft)]
+    private static partial Regex EndsInAKeyword();
+
+    [GeneratedRegex(@"(?<![\w$.])(?:if|while|for|with)$", RegexOptions.RightToLeft)]
+    private static partial Regex EndsInACondition();
 
     private static int? EndOfExpression(string source, int open)
     {

@@ -30,7 +30,7 @@ public sealed class CSharpTests : ITestLanguage
         return new WrittenTests([.. tests.Select(test => test.Written())],
             new CSharpAssertions(file).Of(assertion => !assertion.Ancestors().OfType<MethodDeclarationSyntax>().Any(methods.Contains)))
         {
-            LeftOut = string.Concat(file.DescendantTrivia().Where(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)).Select(trivia => trivia.ToString())),
+            Conditional = new CSharpConditions(file).Of(tests),
         };
     }
 }

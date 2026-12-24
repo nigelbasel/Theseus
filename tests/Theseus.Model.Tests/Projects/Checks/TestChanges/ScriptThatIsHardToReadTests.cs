@@ -14,6 +14,10 @@ public class ScriptThatIsHardToReadTests
     [TestCase("render(<p>Don't {name}</p>);")]
     [TestCase("const isQuote = text => /[\"'`(]/.test(text);")]
     [TestCase("function find() { return /\\(['\"]/; }")]
+    [TestCase("const r = 1 + /[(]/.exec(x);")]
+    [TestCase("if (isOpen(x)) /[(]/.exec(x);")]
+    [TestCase("const node = <Row a={x} />; const more = '(';")]
+    [TestCase("const share = i++ / 2 + (total) / 3; // it's (half")]
     [TestCase("const share = total / (count) / 2; // it's (half")]
     public void AnAssertionLoosenedAfterIt_IsFound(string before)
     {
@@ -38,7 +42,7 @@ public class ScriptThatIsHardToReadTests
     [TestCase("cypress/login.cy.ts")]
     public void AFileThatMakesNoSense_IsSaid_WhateverItsPath(string path)
     {
-        const string opening = "const r = 1 + /[(]/.exec(x);";
+        const string opening = "run(() => {";
         TestComparison compared = Compare($"{opening}\n{Later}", $"{opening}\n{Later.Replace("toBe(5)", "toBeDefined()", StringComparison.Ordinal)}", path);
 
         Assert.That(compared.NotCompared.Single(), Does.StartWith($"{path}: Theseus could not read it ("));
