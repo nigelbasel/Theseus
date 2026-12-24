@@ -51,7 +51,7 @@ public sealed class LeadSettlesChecks
 
     /// <summary>
     /// Carries out the lead's choice, which <see cref="WhyNot"/> allows; what came of it. A note that reaches no session changes
-    /// nothing: the step is paused again and still waits on the lead.
+    /// nothing but the note, which waits for its next start: the step is paused again and still waits on the lead.
     /// </summary>
     /// <param name="step">The step.</param>
     /// <param name="choice">What the lead decides.</param>
@@ -84,8 +84,9 @@ public sealed class LeadSettlesChecks
             CheckHistory history = records.Read();
             _cards.Pause(step.Builder, $"Review and tests did not settle after {history.Passes.Count} passes: {history.Sticking}");
 
-            return new LeadSettlement($"Nothing was changed: your note could not be given to {step.Title}, as no running session took it and it could not be started. "
-                                      + "Its card says why; try again once it can start, or ask the owner.", IsRefused: true);
+            return new LeadSettlement($"Your note could not be given to {step.Title} now, as no running session took it and it could not be started: "
+                                      + "its card says why. It stays paused and still waits on you, and the note is read when it next starts. "
+                                      + "Try again once it can start, or ask the owner.", IsRefused: true);
         }
 
         records.LetRunOn();
