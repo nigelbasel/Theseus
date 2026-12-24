@@ -969,7 +969,8 @@ move it to the workstream folder that holds them. A pass has two halves, recorde
 after five passes that never converge, pauses the builder and hands the step to the project's lead, recording that in
 `checks-pass.json`. The lead decides with `settle_checks`, which `LeadSettlesChecks` carries out: another pass, the card sent
 back with a note, or the owner asked, in the lead's words. Waits for you shows the step only once the lead has asked, or when
-the project has no lead to hand it to. The use cases reach the board only through `ICheckCards`, implemented over the shell
+the project has no lead running to hand it to. The lead's run_again and send_back are refused while what holds the owner's
+same choices holds the card. The use cases reach the board only through `ICheckCards`, implemented over the shell
 by `BoardCheckCards`.
 
 ```mermaid
@@ -979,6 +980,7 @@ sequenceDiagram
     participant Checks as StepChecks
     participant Settles as LeadSettlesChecks
     participant Cards as ICheckCards
+    participant Records as StepCheckRecords
     Lead->>Tool: settle_checks(card, choice, note)
     Tool->>Checks: LeadSettles(caller, card, choice, note)
     Checks->>Settles: WhyNot(step, caller, choice, note)
@@ -991,7 +993,7 @@ sequenceDiagram
             Checks->>Checks: Asked(builder), so the next pass starts
         end
     else ask_owner
-        Settles->>Settles: AskOwner(why), so Waits for you shows it in the lead's words
+        Settles->>Records: AskOwner(why), so Waits for you shows it in the lead's words
     end
 ```
 

@@ -34,9 +34,6 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
     /// <summary>Whether checks that gave up wait on the project's lead, which has not asked the owner.</summary>
     public bool IsWithLead => HasGivenUp && HandedToLeadAfter == Passes.Count && OwnerAskedBecause is null;
 
-    /// <summary>Whether checks that gave up wait on the owner: the lead asked him, or there was no lead to give them to.</summary>
-    public bool AsksOwner => HasGivenUp && !IsWithLead;
-
     /// <summary>Why they were closed before they settled, since the step's work is over; null when they were not.</summary>
     public string? ClosedBecause { get; init; }
 

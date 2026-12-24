@@ -86,7 +86,7 @@ public sealed class StepCheckEnd
         if (history.HasGivenUp)
         {
             string reason = $"Review and tests did not settle after {pass.Pass} passes: {history.Sticking}";
-            bool withLead = _cards.TellLead(step.Builder, ForLead(step, pass.Pass, found));
+            bool withLead = IsAtWork(_cards.LeadOf(step.Builder), step.Builder) && _cards.TellLead(step.Builder, ForLead(step, pass.Pass, found));
 
             if (withLead)
             {
@@ -217,6 +217,10 @@ public sealed class StepCheckEnd
             _cards.Tell(step.Builder, $"This project has no lead to tell, so tell the user: {text}", start: false);
         }
     }
+
+    // A lead that is not running would not see what it is told until something started it, and a card never settles its own checks.
+    private bool IsAtWork(string? lead, string builder) =>
+        lead is not null && !string.Equals(lead, builder, StringComparison.OrdinalIgnoreCase) && _cards.IsRunning(lead);
 
     private static string ForLead(CheckStepFacts step, int passes, string found) => string.Join(Environment.NewLine,
     [

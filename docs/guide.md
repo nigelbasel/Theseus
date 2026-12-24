@@ -437,7 +437,7 @@ The waits you meet most often are:
 | A session's question | Press the answer you want |
 | … is paused by you, and a session asks to start it | **Let it start** or **Keep it paused** |
 | … was paused after several runs in a row with no progress | **Let it run again** or **Leave it paused** |
-| Review and tests of … did not settle, and the lead asks for your decision | **Run review and tests again**, **Accept as it stands…**, **Send back with a note…** or **Stop the card** |
+| Review and tests of … did not settle | **Run review and tests again**, **Accept as it stands…**, **Send back with a note…** or **Stop the card** |
 | … stopped at its spending limit | **Change the limit…** |
 
 ## Answer a session's question

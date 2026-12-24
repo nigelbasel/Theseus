@@ -166,6 +166,12 @@ public sealed class StepChecks
     }, removeScratchOnFailure: true);
 
     /// <summary>
+    /// What would keep the lead's choice for a building card from being carried out, by the card's key, as the owner's same choice
+    /// is kept: the project stopped, the owner's own pause, or a session still closing. On the window's thread. Unset, nothing does.
+    /// </summary>
+    public Func<string, LeadChecksChoice, string?>? LeadHoldOf { get; set; }
+
+    /// <summary>
     /// The project's lead decides what happens to a step whose review and tests did not settle, on the window's thread; what came
     /// of it. When it runs them again, the next pass starts in the background.
     /// </summary>
@@ -187,6 +193,11 @@ public sealed class StepChecks
             if (lead.WhyNot(step, caller, choice, words) is { } why)
             {
                 return Theseus.Model.Mcp.ProjectToolOutcome.Refused(why);
+            }
+
+            if (LeadHoldOf?.Invoke(builder, choice) is { } hold)
+            {
+                return Theseus.Model.Mcp.ProjectToolOutcome.Refused($"Nothing was changed: {hold}");
             }
 
             string done = _refreshes.Once(() => lead.Run(step, choice, words));

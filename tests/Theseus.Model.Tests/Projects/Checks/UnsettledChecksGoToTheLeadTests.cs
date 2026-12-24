@@ -18,6 +18,7 @@ public class UnsettledChecksGoToTheLeadTests
     {
         _folder = Directory.CreateTempSubdirectory("theseus-unsettled-to-lead-").FullName;
         _cards = new FakeCheckCards();
+        _cards.Running.Add("lead");
     }
 
     [TearDown]
@@ -50,7 +51,7 @@ public class UnsettledChecksGoToTheLeadTests
         {
             Assert.That(_cards.ToldLead.Single().Text, Does.Contain("Build the login").And.Contain(Sticking).And.Contain("settle_checks"));
             Assert.That(Records.Read().IsWithLead, Is.True);
-            Assert.That(Records.Read().AsksOwner, Is.False, "no banner for the owner until the lead asks for one");
+            Assert.That(Records.Read().HasGivenUp, Is.True);
             Assert.That(_cards.Told[^1].Text, Does.Contain("lead"), "the builder is told who decides");
         });
     }
@@ -62,7 +63,28 @@ public class UnsettledChecksGoToTheLeadTests
 
         GiveUp();
 
-        Assert.That(Records.Read().AsksOwner, Is.True);
+        Assert.That((Records.Read().HasGivenUp, Records.Read().IsWithLead), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void ChecksThatDoNotSettle_WhileTheLeadIsNotRunning_AskTheOwner()
+    {
+        _cards.Running.Clear();
+
+        GiveUp();
+
+        Assert.That((Records.Read().HasGivenUp, Records.Read().IsWithLead), Is.EqualTo((true, false)), "a lead that is not running would never see it");
+    }
+
+    [Test]
+    public void ChecksThatDoNotSettle_OnTheLeadsOwnCard_AskTheOwner()
+    {
+        _cards.LeadKey = "builder";
+        _cards.Running.Add("builder");
+
+        GiveUp();
+
+        Assert.That(Records.Read().IsWithLead, Is.False, "a card does not settle its own checks");
     }
 
     [Test]
@@ -75,7 +97,7 @@ public class UnsettledChecksGoToTheLeadTests
         CheckHistory history = Records.Read();
         Assert.Multiple(() =>
         {
-            Assert.That(history.AsksOwner, Is.True);
+            Assert.That((history.HasGivenUp, history.IsWithLead), Is.EqualTo((true, false)));
             Assert.That(new UnsettledChecks(history, CommitsSince: null).Text, Does.Contain("Only you can say whether the login may keep its old name."));
             Assert.That(_cards.PausesLifted, Is.Empty, "the card stays paused for his decision");
         });

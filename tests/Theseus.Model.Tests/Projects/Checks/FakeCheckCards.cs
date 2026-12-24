@@ -79,7 +79,9 @@ internal sealed class FakeCheckCards : ICheckCards
         return HasLead;
     }
 
-    public string? LeadOf(string builder) => HasLead ? "lead" : null;
+    public string LeadKey { get; set; } = "lead";
+
+    public string? LeadOf(string builder) => HasLead ? LeadKey : null;
 
     public List<string> PausesLifted { get; } = [];
 

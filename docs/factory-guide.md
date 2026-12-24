@@ -1502,7 +1502,7 @@ scenarios.
 - After five passes that do not settle, the step is paused and the project's lead is woken with what was last found. With
   `settle_checks` it runs them again after fixing the finding itself, sends the card back with a note, or, only when the
   step needs the owner's decision, asks him: then one line in Waits for you says why in the lead's words and names what the
-  step cannot get past. A project with no lead asks the owner straight away.
+  step cannot get past. When the project has no lead, or its lead is not running, the owner is asked straight away.
 
 The passes are kept in `checks.jsonl` in the step's records folder, and the **Checks** section of its Properties lists
 every one. [Verifying with holdouts](holdouts.md) has the details.
