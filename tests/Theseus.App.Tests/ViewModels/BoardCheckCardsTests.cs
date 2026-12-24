@@ -165,7 +165,7 @@ public class BoardCheckCardsTests
         BoardFixture fixture = OverRealPlans().With("builder");
         fixture.Board.Refresh();
         BoardCheckCards cards = new BoardCheckCards(fixture.Board, fixture.Plans, () => [], fixture.Board.Refresh, _ => false, _ => { },
-            _ => "Windows Terminal is not installed", (_, _, _) => { }, _ => null, (_, _) => { }, (_, _) => { }, (card, saved) => card.Workstream = saved, () => DateTimeOffset.UnixEpoch);
+            _ => "Windows Terminal is not installed", (_, _, _) => true, _ => null, (_, _) => { }, (_, _) => { }, (card, saved) => card.Workstream = saved, () => DateTimeOffset.UnixEpoch);
 
         string key = cards.CardFor(Step, WorkstreamRole.Reviewer, [], Brief);
 
@@ -178,7 +178,7 @@ public class BoardCheckCardsTests
         BoardFixture fixture = new BoardFixture().With("builder");
         List<(string Card, string Text)> given = [];
         BoardCheckCards cards = new BoardCheckCards(fixture.Board, fixture.Plans, () => [], fixture.Board.Refresh, _ => false, _ => { },
-            _ => null, (_, _, _) => { }, builder => builder == "builder" ? "lead" : null, (card, text) => given.Add((card, text)), (_, _) => { }, (card, saved) => card.Workstream = saved, () => DateTimeOffset.UnixEpoch);
+            _ => null, (_, _, _) => true, builder => builder == "builder" ? "lead" : null, (card, text) => given.Add((card, text)), (_, _) => { }, (card, saved) => card.Workstream = saved, () => DateTimeOffset.UnixEpoch);
 
         Assert.That(cards.TellLead("builder", "A defect for the project."), Is.True);
         Assert.That(cards.TellLead("in no project", "A defect for the project."), Is.False);
@@ -226,7 +226,7 @@ public class BoardCheckCardsTests
 
     private static BoardCheckCards Cards(BoardFixture fixture, Action refresh, List<Workstream> started) =>
         new(fixture.Board, fixture.Plans, () => [], refresh, key => started.Any(workstream => workstream.Key == key), started.Add, _ => null,
-            (_, _, _) => { }, _ => null, (_, _) => { }, (_, _) => { }, (card, saved) => card.Workstream = saved, () => DateTimeOffset.UnixEpoch);
+            (_, _, _) => true, _ => null, (_, _) => { }, (_, _) => { }, (card, saved) => card.Workstream = saved, () => DateTimeOffset.UnixEpoch);
 
     private static BoardCheckCards Cards(BoardFixture fixture, Action refresh) => Cards(fixture, refresh, []);
 }

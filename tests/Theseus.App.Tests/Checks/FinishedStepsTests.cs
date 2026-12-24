@@ -159,9 +159,7 @@ public class FinishedStepsTests
 
         public string? Start(string key, string brief) => null;
 
-        public void Tell(string builder, string text, bool start)
-        {
-        }
+        public bool Tell(string builder, string text, bool start) => true;
 
         public bool TellLead(string builder, string text) => true;
 

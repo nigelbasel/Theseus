@@ -200,10 +200,10 @@ public sealed class StepChecks
                 return Theseus.Model.Mcp.ProjectToolOutcome.Refused($"Nothing was changed: {hold}");
             }
 
-            string done = _refreshes.Once(() => lead.Run(step, choice, words));
-            _log.Did(builder, $"the project's lead chose {choice}{(words.Length > 0 ? $": {words}" : string.Empty)}");
+            LeadSettlement settled = _refreshes.Once(() => lead.Run(step, choice, words));
+            _log.Did(builder, $"the project's lead chose {choice}{(words.Length > 0 ? $": {words}" : string.Empty)}{(settled.IsRefused ? ", which changed nothing" : string.Empty)}");
 
-            return new Theseus.Model.Mcp.ProjectToolOutcome(done);
+            return new Theseus.Model.Mcp.ProjectToolOutcome(settled.Text, settled.IsRefused);
         });
 
         if (choice == LeadChecksChoice.RunAgain && !outcome.IsError)

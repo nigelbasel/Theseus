@@ -22,7 +22,7 @@ public sealed class BoardCheckCards : ICheckCards
     private readonly Func<string, bool> _isRunning;
     private readonly Action<Workstream> _start;
     private readonly Func<Workstream, string?> _whyNotStarted;
-    private readonly Action<WorkstreamCardViewModel, string, bool> _tell;
+    private readonly Func<WorkstreamCardViewModel, string, bool, bool> _tell;
     private readonly Func<string, string?> _leadOf;
     private readonly Action<string, string> _tellByKey;
     private readonly Action<WorkstreamCardViewModel, string> _pause;
@@ -37,7 +37,7 @@ public sealed class BoardCheckCards : ICheckCards
     /// <param name="isRunning">Whether a card's session is running, starting or queued.</param>
     /// <param name="start">Starts a card afresh, quietly.</param>
     /// <param name="whyNotStarted">Why the start just asked of a card was refused, or null when that is not known.</param>
-    /// <param name="tell">Tells a card something, and whether to start it with it when it is stopped.</param>
+    /// <param name="tell">Tells a card something, and whether to start it with it when it is stopped; whether it reached a running session or started one.</param>
     /// <param name="leadOf">The lead card of a building card's project, by the building card's key, or null.</param>
     /// <param name="tellByKey">Tells a card something by its key, on the board or not, waking it when it is idle and never starting it.</param>
     /// <param name="pause">Pauses a card, saying why, stopping its session if it runs.</param>
@@ -45,7 +45,7 @@ public sealed class BoardCheckCards : ICheckCards
     /// <param name="clock">The time now.</param>
     public BoardCheckCards(BoardViewModel board, ISessionPlanFiles plans, Func<IReadOnlyList<string>> takenKeys, Action refresh,
         Func<string, bool> isRunning, Action<Workstream> start, Func<Workstream, string?> whyNotStarted,
-        Action<WorkstreamCardViewModel, string, bool> tell, Func<string, string?> leadOf, Action<string, string> tellByKey,
+        Func<WorkstreamCardViewModel, string, bool, bool> tell, Func<string, string?> leadOf, Action<string, string> tellByKey,
         Action<WorkstreamCardViewModel, string> pause, Action<WorkstreamCardViewModel, Workstream> save, Func<DateTimeOffset> clock)
     {
         _board = board;
@@ -145,13 +145,7 @@ public sealed class BoardCheckCards : ICheckCards
     }
 
     /// <inheritdoc />
-    public void Tell(string builder, string text, bool start)
-    {
-        if (_board.Card(builder) is { } card)
-        {
-            _tell(card, text, start);
-        }
-    }
+    public bool Tell(string builder, string text, bool start) => _board.Card(builder) is { } card && _tell(card, text, start);
 
     /// <inheritdoc />
     public bool TellLead(string builder, string text)

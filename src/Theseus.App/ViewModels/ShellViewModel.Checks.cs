@@ -100,14 +100,13 @@ public sealed partial class ShellViewModel : Theseus.App.Services.ICheckLog
         _stores.CardEvents.For(key).Where(each => each.Kind == CardEventKind.HandedIn).Select(each => (DateTimeOffset?)each.AtUtc).Max();
 
     // Told, and started with it when it is stopped and nobody holds it, so it acts on what it is told.
-    private void TellStep(WorkstreamCardViewModel card, string text, bool start)
+    private bool TellStep(WorkstreamCardViewModel card, string text, bool start)
     {
         bool running = start ? GiveNext(card, text) : Tell(card, text);
 
-        if (start && !running && !card.IsLive && !IsHeld(card) && RunsChecksItself)
-        {
-            StartForSession([card.Workstream], "ReviewAndTests");
-        }
+        bool canStart = start && !running && !card.IsLive && !IsHeld(card) && RunsChecksItself;
+
+        return running || (canStart && StartForSession([card.Workstream], "ReviewAndTests") is null);
     }
 
     private string? LeadOf(string builder) =>
