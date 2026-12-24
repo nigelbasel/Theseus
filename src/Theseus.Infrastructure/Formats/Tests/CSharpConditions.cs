@@ -13,12 +13,15 @@ internal sealed class CSharpConditions(SyntaxNode file)
     /// The conditions, the code they leave out, and the tests and assertions under them, in the order of the file, so that
     /// whatever moves from under one condition to another shows.
     /// </summary>
-    public string Of(IReadOnlyList<CSharpTest> tests) => string.Join('\n',
-        _directives.Select(directive => (At: directive.SpanStart, Text: TextOf(directive)))
-            .Concat(file.DescendantTrivia().Where(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)).Select(trivia => (trivia.SpanStart, trivia.ToString())))
-            .Concat(tests.Where(test => IsUnderAny(test.Method)).Select(test => (test.Method.SpanStart, test.Name)))
-            .Concat(new CSharpAssertions(file).Expressions.Where(IsUnderAny).Select(assertion => (assertion.SpanStart, "an assertion")))
-            .OrderBy(each => each.At).Select(each => each.Text));
+    public string Of(IReadOnlyList<CSharpTest> tests) => string.Join('\n', InOrder(
+        [
+            .. _directives.Select(directive => (directive.SpanStart, TextOf(directive))),
+            .. file.DescendantTrivia().Where(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)).Select(trivia => (trivia.SpanStart, trivia.ToString())),
+            .. tests.Where(test => IsUnderAny(test.Method)).Select(test => (test.Method.SpanStart, test.Name)),
+            .. new CSharpAssertions(file).Expressions.Where(IsUnderAny).Select(assertion => (assertion.SpanStart, "an assertion")),
+        ]));
+
+    private static IEnumerable<string> InOrder(IEnumerable<(int At, string Text)> pieces) => pieces.OrderBy(piece => piece.At).Select(piece => piece.Text);
 
     private static bool IsConditional(SyntaxTrivia trivia) =>
         trivia.Kind() is SyntaxKind.IfDirectiveTrivia or SyntaxKind.ElifDirectiveTrivia or SyntaxKind.ElseDirectiveTrivia or SyntaxKind.EndIfDirectiveTrivia;
