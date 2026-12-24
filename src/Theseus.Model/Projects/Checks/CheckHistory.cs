@@ -25,6 +25,18 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
     /// <summary>Whether the loop has run its five passes without converging, and the owner has not let it go on, so it stops and asks.</summary>
     public bool HasGivenUp => Passes.Count >= PassLimit && Passes.Count > LetRunOnAfter && !IsConverged && Current is null && ClosedBecause is null;
 
+    /// <summary>How many finished passes there were when the project's lead was given these checks to decide on; 0 when it was not.</summary>
+    public int HandedToLeadAfter { get; init; }
+
+    /// <summary>Why the project's lead asks the owner to decide about these checks, in its words; null when it does not.</summary>
+    public string? OwnerAskedBecause { get; init; }
+
+    /// <summary>Whether checks that gave up wait on the project's lead, which has not asked the owner.</summary>
+    public bool IsWithLead => HasGivenUp && HandedToLeadAfter == Passes.Count && OwnerAskedBecause is null;
+
+    /// <summary>Whether checks that gave up wait on the owner: the lead asked him, or there was no lead to give them to.</summary>
+    public bool AsksOwner => HasGivenUp && !IsWithLead;
+
     /// <summary>Why they were closed before they settled, since the step's work is over; null when they were not.</summary>
     public string? ClosedBecause { get; init; }
 

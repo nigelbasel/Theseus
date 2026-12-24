@@ -32,6 +32,9 @@ public interface ICheckCards
     /// <returns>False when the project has no lead to tell.</returns>
     bool TellLead(string builder, string text);
 
+    /// <summary>The key of the lead card of the building card's project, or null when it has none.</summary>
+    string? LeadOf(string builder);
+
     /// <summary>Pauses the building card, saying why.</summary>
     void Pause(string builder, string reason);
 

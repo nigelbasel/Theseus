@@ -167,6 +167,9 @@ public sealed class BoardCheckCards : ICheckCards
     }
 
     /// <inheritdoc />
+    public string? LeadOf(string builder) => _leadOf(builder);
+
+    /// <inheritdoc />
     public void Pause(string builder, string reason)
     {
         if (_board.Card(builder) is { } card)

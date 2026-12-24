@@ -6,7 +6,8 @@ namespace Theseus.Model.Projects.UseCases;
 /// <summary>
 /// A pass of review and tests has finished: the building card is told to finish when it found nothing, or what to fix
 /// when it did. Tests that fail on the step's base commit too are the project's, so its lead is told of them. After five
-/// passes without converging the step is paused, and Waits for you names what it cannot get past.
+/// passes without converging the step is paused and its project's lead decides what happens; the owner is asked only when
+/// the lead asks him, or when the project has no lead.
 /// </summary>
 public sealed class StepCheckEnd
 {
@@ -85,8 +86,16 @@ public sealed class StepCheckEnd
         if (history.HasGivenUp)
         {
             string reason = $"Review and tests did not settle after {pass.Pass} passes: {history.Sticking}";
-            _cards.Tell(step.Builder, $"{found} {reason}. You are paused, and the owner is asked what to do. When you next run, do what he says; if he "
-                + $"says nothing, fix each, commit, then call now_at(\"review\", ...) for pass {pass.Pass + 1}.", start: false);
+            bool withLead = _cards.TellLead(step.Builder, ForLead(step, pass.Pass, found));
+
+            if (withLead)
+            {
+                records.HandToLead();
+            }
+
+            string decides = withLead ? "the project's lead decides what happens" : "the owner is asked what to do";
+            _cards.Tell(step.Builder, $"{found} {reason}. You are paused, and {decides}. When you next run, do what you are told; if nothing is "
+                + $"said, fix each, commit, then call now_at(\"review\", ...) for pass {pass.Pass + 1}.", start: false);
             _cards.Pause(step.Builder, reason);
 
             return;
@@ -208,6 +217,15 @@ public sealed class StepCheckEnd
             _cards.Tell(step.Builder, $"This project has no lead to tell, so tell the user: {text}", start: false);
         }
     }
+
+    private static string ForLead(CheckStepFacts step, int passes, string found) => string.Join(Environment.NewLine,
+    [
+        $"Review and tests of {step.Title} did not settle after {passes} passes, so it is paused, and it is yours to decide what happens.",
+        found,
+        $"Fix it yourself in its worktree and commit, then call settle_checks(card: \"{step.Builder}\", choice: \"run_again\"); or send it back "
+        + "with choice \"send_back\" and a note saying what to do. Only when it needs the owner's decision, use choice \"ask_owner\" and say "
+        + "why in a sentence he can read with no context.",
+    ]);
 
     private static string Found(CheckPass pass) => Found(pass.Pass, pass.Review, pass.Tests);
 

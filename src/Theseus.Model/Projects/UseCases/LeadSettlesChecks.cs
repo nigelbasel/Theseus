@@ -1,0 +1,82 @@
+namespace Theseus.Model.Projects.UseCases;
+
+/// <summary>
+/// The project's lead decides what happens to a step whose review and tests did not settle: another pass, the card sent back
+/// with a note, or the owner asked.
+/// </summary>
+public sealed class LeadSettlesChecks
+{
+    private readonly ICheckCards _cards;
+    private readonly Func<string, StepCheckRecords> _records;
+
+    /// <summary>Creates the use case.</summary>
+    /// <param name="cards">The board.</param>
+    /// <param name="records">A step's check records, by its folder.</param>
+    public LeadSettlesChecks(ICheckCards cards, Func<string, StepCheckRecords> records)
+    {
+        _cards = cards;
+        _records = records;
+    }
+
+    /// <summary>Why the lead cannot make this choice for the step, or null when it can.</summary>
+    /// <param name="step">The step.</param>
+    /// <param name="caller">The card that decides, which must be the lead of the step's project.</param>
+    /// <param name="choice">What the lead decides.</param>
+    /// <param name="words">The lead's note or reason, needed to send it back or to ask the owner.</param>
+    public string? WhyNot(CheckStepFacts step, string caller, LeadChecksChoice choice, string words)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        if (!string.Equals(_cards.LeadOf(step.Builder), caller, StringComparison.OrdinalIgnoreCase))
+        {
+            return $"Only the lead of the project {step.Title} is in decides about its review and tests.";
+        }
+
+        CheckHistory history = _records(step.RecordsFolder).Read();
+
+        if (!history.HasGivenUp)
+        {
+            return $"The review and tests of {step.Title} have not stopped without settling, so there is nothing to decide.";
+        }
+
+        if (history.OwnerAskedBecause is { } asked)
+        {
+            return $"The owner is already asked to decide about {step.Title} ({asked}): wait for him.";
+        }
+
+        return choice != LeadChecksChoice.RunAgain && string.IsNullOrWhiteSpace(words)
+            ? choice == LeadChecksChoice.SendBack ? "Give a note saying what the card should do." : "Say why the owner must decide, in a sentence he can read with no context."
+            : null;
+    }
+
+    /// <summary>Carries out the lead's choice, which <see cref="WhyNot"/> allows; what was done.</summary>
+    /// <param name="step">The step.</param>
+    /// <param name="choice">What the lead decides.</param>
+    /// <param name="words">The lead's note or reason.</param>
+    public string Run(CheckStepFacts step, LeadChecksChoice choice, string words)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        StepCheckRecords records = _records(step.RecordsFolder);
+
+        if (choice == LeadChecksChoice.AskOwner)
+        {
+            records.AskOwner(words);
+
+            return $"The owner is asked to decide about {step.Title}, in your words, in Waits for you. It stays paused meanwhile.";
+        }
+
+        records.LetRunOn();
+        _cards.LiftPause(step.Builder);
+
+        if (choice == LeadChecksChoice.RunAgain)
+        {
+            return $"The pause of {step.Title} ends, and another pass of review and tests starts on the work as it is committed.";
+        }
+
+        _cards.Tell(step.Builder, $"The project's lead sent your step back, since its review and tests did not settle: {words.Trim()}{Environment.NewLine}"
+            + "Commit what you change, then call now_at(\"review\", ...) for another pass.", start: true);
+
+        return $"{step.Title} is sent back with your note, and its pause ends.";
+    }
+}

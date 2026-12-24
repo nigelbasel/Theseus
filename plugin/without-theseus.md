@@ -46,6 +46,8 @@ Review and tests after each coding step:
   finding, unless implementation.md rightly says the test expected the wrong thing.
 - record_tests: Theseus starts a test run after each coding step. Without it, run the repo's full suite yourself
   after each coding step and record the commit, the counts and every failure in `work/<slug>/evidence.md`.
+- settle_checks: needs Theseus. Without it the lead reads the step's review and evidence after five unsettled rounds, and
+  fixes the finding, sends the step back with a note, or asks the owner.
 
 Time and work items:
 

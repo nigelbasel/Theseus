@@ -109,8 +109,10 @@ half. The step's box offers both, and **Independent check…** too, while the pa
 When both have recorded a pass, the step is told the result. If the pass found nothing to fix and no test counted against it,
 the step finishes by itself: it merges and reports, and its report carries the checks, for example "Review: 3 passes,
 7 findings, all fixed · Tests: 4,612 run, 0 failed". Otherwise the step is told each finding and failure, fixes them and
-asks for the next pass. After five passes that do not settle, the step is paused and one line in **Waits for you** says
-what was last found and whether anything has been committed since. Choose one:
+asks for the next pass. After five passes that do not settle, the step is paused and the project's lead is told what was
+last found. The lead fixes it and runs the checks again, or sends the card back with a note. Only when the lead says the
+step needs your decision does one line in **Waits for you** say why, in the lead's words, what was last found and whether
+anything has been committed since. In a project with no lead, you are asked straight away. Choose one:
 
 - **Run review and tests again** starts another pass now, on the work as it is committed.
 - **Accept as it stands…** asks for your reason, closes the step's review and tests, and tells it to merge and report.

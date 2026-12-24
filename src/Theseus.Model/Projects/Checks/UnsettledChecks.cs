@@ -8,7 +8,9 @@ namespace Theseus.Model.Projects;
 public sealed record UnsettledChecks(CheckHistory Checks, int? CommitsSince)
 {
     public string Text =>
-        $"It is paused after {Passes(Checks.Passes.Count)} of review and tests. {Found} {Since}";
+        $"It is paused after {Passes(Checks.Passes.Count)} of review and tests. {Asked}{Found} {Since}";
+
+    private string Asked => Checks.OwnerAskedBecause is { } why ? $"The project's lead asks for your decision: {why.TrimEnd('.')}. " : string.Empty;
 
     private string Found => Checks.Sticking is { } sticking ? $"Last found: {sticking.TrimEnd('.')}." : "The last pass names nothing it found.";
 

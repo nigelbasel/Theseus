@@ -21,7 +21,7 @@ public static class TheseusMcp
             "gates", "accept_spec", "events", "rule_resource",
             "now_at", "record_round", "tick_criterion", "add_objective", "set_criteria", "record_decision", "set_waiting",
             "move_objective", "move_criterion", "merge_criterion", "remove_criterion", "merge_objectives", "remove_objective",
-            "record_review", "record_tests",
+            "record_review", "record_tests", "settle_checks",
             "ask_owner",
             "set_duty", "duties", "pause_duty", "end_duty",
         ];

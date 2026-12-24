@@ -204,6 +204,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 arbiter: () => settings.Read().LockArbiterCard)
         {
             CheckTools = checkTools,
+            SettleChecks = new Theseus.Model.Mcp.SettleChecksTool(checks.LeadSettles, new Theseus.Model.Mcp.BoardPatience(Theseus.Model.Mcp.BoardPatience.Default), TellOnBoard),
             Told = TellOnBoard,
             ChecksSummaryOf = shell.ChecksSummaryOf,
             DocumentTextOf = new ReadableText().Of,

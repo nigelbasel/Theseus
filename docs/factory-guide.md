@@ -977,8 +977,8 @@ details in the holdout's `results` folder, and reports only the verdicts. A diff
 change is ready (it calls `now_at` for verify or review, or reports back with no check yet): a **Review** card, which
 reads the diff against the brief, the spec, the repo's rubric and the coding rules, and always checks readability; and
 a **Tests** card, which runs the full suite and the holdout scenarios that name the step, in its own throwaway
-worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix and no test counts against it, and pauses
-the step after five passes that do not settle. Part 3 describes the loop.
+worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix and no test counts against it. After five
+passes that do not settle it pauses the step and hands it to the project's lead. Part 3 describes the loop.
 
 ```mermaid
 flowchart LR
@@ -1416,7 +1416,7 @@ asking; tools that act on other cards ask for permission unless the session runs
 | Gates and asking | `gates`, `accept_spec`, `ask_owner` | The spec gate's state; report an acceptance said in the tab; show a question on the board |
 | Project file | `now_at`, `record_round`, `add_objective`, `set_criteria`, `tick_criterion`, `set_waiting`, `record_decision` | Say which stage it is in; write the structured lines of `project.md` |
 | Plan shape | `move_objective`, `move_criterion`, `merge_criterion`, `remove_criterion`, `merge_objectives`, `remove_objective` | Move, merge or remove an objective or a criterion, never by editing `project.md` |
-| Checks | `record_review`, `record_tests` | A Review or Tests card records its half of a pass |
+| Checks | `record_review`, `record_tests`, `settle_checks` | A Review or Tests card records its half of a pass; the lead decides on a step whose checks did not settle |
 | Reporting | `standup_note` | Tell the owner's morning standup something the records cannot show |
 | Duties | `set_duty`, `duties`, `pause_duty`, `end_duty` | Recurring instructions, kept by Theseus |
 | Locks | `locks`, `lock_acquire`, `lock_release`, and `rule_resource` for the lock arbiter only | Take and give back resources held across many commands; rule on a resource the lock table does not know |
@@ -1499,7 +1499,10 @@ scenarios.
   what it finds in landed work goes to the project's lead, if it still holds on the primary as it now stands. What has been
   fixed since is kept with the commit that fixed it, and nobody is told. One that cannot settle is closed, and you are asked to accept the
   step's report, which says its review was not settled and what was last found.
-- After five passes that do not settle, the step is paused and one line in Waits for you names what it cannot get past.
+- After five passes that do not settle, the step is paused and the project's lead is woken with what was last found. With
+  `settle_checks` it runs them again after fixing the finding itself, sends the card back with a note, or, only when the
+  step needs the owner's decision, asks him: then one line in Waits for you says why in the lead's words and names what the
+  step cannot get past. A project with no lead asks the owner straight away.
 
 The passes are kept in `checks.jsonl` in the step's records folder, and the **Checks** section of its Properties lists
 every one. [Verifying with holdouts](holdouts.md) has the details.

@@ -12,7 +12,7 @@ public static class RunProgress
     public static readonly IReadOnlySet<string> RecordTools = new HashSet<string>(StringComparer.Ordinal)
     {
         "record_round", "tick_criterion", "record_decision", "record_work_item", "report_back", "add_objective", "set_criteria", "set_waiting",
-        "record_review", "record_tests",
+        "record_review", "record_tests", "settle_checks",
         "move_objective", "move_criterion", "merge_criterion", "remove_criterion", "merge_objectives", "remove_objective",
     };
 

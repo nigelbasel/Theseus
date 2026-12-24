@@ -114,7 +114,7 @@ with what it does, and its tooltip says what happens next. For example:
 | A session's question, with the options it gave | **Answer: <option>** for each, and **Answer in my own words…** as a last resort |
 | … is paused by you, and a session asks to start it. Let it start? | **Let it start**, **Keep it paused** |
 | … was paused after several runs in a row with no progress. Let it run again? | **Let it run again**, **Leave it paused** |
-| Review and tests of … did not settle. What should happen next? | **Run review and tests again**, **Accept as it stands…**, **Send back with a note…**, **Stop the card** |
+| Review and tests of … did not settle, and the project's lead asks for your decision. What should happen next? | **Run review and tests again**, **Accept as it stands…**, **Send back with a note…**, **Stop the card** |
 | … stopped at its spending limit. Raise the limit? | **Change the limit…** |
 | A decision a criterion of project.md waits on you for | One button per option, your own words, and **Not now: ask me when phase n starts** |
 

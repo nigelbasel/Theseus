@@ -1309,6 +1309,7 @@ flowchart LR
         P5["move_objective, move_criterion,<br/>merge_criterion, remove_criterion,<br/>merge_objectives, remove_objective"] --> PS["ProjectTools,<br/>reading with PlanShapeTools"]
         P2["gates, accept_spec"] --> SG["ISpecGates"]
         P3["record_review, record_tests"] --> CT["CheckTools"]
+        P6["settle_checks"] --> SC["SettleChecksTool: StepChecks.LeadSettles"]
         P4["standup_note"] --> PE["PieceEvents"]
     end
     subgraph Questions

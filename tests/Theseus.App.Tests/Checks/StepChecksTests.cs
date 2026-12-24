@@ -538,6 +538,8 @@ public class StepChecksTests
 
         public bool TellLead(string builder, string text) => true;
 
+        public string? LeadOf(string builder) => "lead";
+
         public void LiftPause(string builder)
         {
         }
@@ -576,6 +578,8 @@ public class StepChecksTests
 
         public bool TellLead(string builder, string text) => true;
 
+        public string? LeadOf(string builder) => "lead";
+
         public void LiftPause(string builder)
         {
         }
@@ -607,6 +611,8 @@ public class StepChecksTests
 
         public bool TellLead(string builder, string text) => true;
 
+        public string? LeadOf(string builder) => "lead";
+
         public void LiftPause(string builder)
         {
         }
@@ -629,6 +635,8 @@ public class StepChecksTests
         }
 
         public bool TellLead(string builder, string text) => true;
+
+        public string? LeadOf(string builder) => "lead";
 
         public void LiftPause(string builder)
         {

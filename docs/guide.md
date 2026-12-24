@@ -437,7 +437,7 @@ The waits you meet most often are:
 | A session's question | Press the answer you want |
 | … is paused by you, and a session asks to start it | **Let it start** or **Keep it paused** |
 | … was paused after several runs in a row with no progress | **Let it run again** or **Leave it paused** |
-| Review and tests of … did not settle | **Run review and tests again**, **Accept as it stands…**, **Send back with a note…** or **Stop the card** |
+| Review and tests of … did not settle, and the lead asks for your decision | **Run review and tests again**, **Accept as it stands…**, **Send back with a note…** or **Stop the card** |
 | … stopped at its spending limit | **Change the limit…** |
 
 ## Answer a session's question
@@ -709,7 +709,9 @@ loosened or newly skipped is a finding until the builder puts it back, or the re
 expected the wrong thing.
 
 If either finds something, the builder is told what to fix, and Theseus runs another pass. It repeats until a pass finds
-nothing and no test fails because of the change. After five passes that do not settle, the step is paused and you are asked.
+nothing and no test fails because of the change. After five passes that do not settle, the step is paused and the
+project's lead is told what was last found. The lead fixes it or sends the card back with a note, and Theseus runs another
+pass. You are asked only when the lead says the step needs your decision, and the question says why in the lead's words.
 
 ```mermaid
 sequenceDiagram
