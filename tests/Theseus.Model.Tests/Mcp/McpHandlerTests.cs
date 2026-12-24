@@ -141,7 +141,7 @@ public class McpHandlerTests
                 "start_workstream", "stop_workstream", "pause_workstream", "resume_workstream", "workstreams", "gates", "accept_spec", "events",
                 "now_at", "record_round", "tick_criterion", "add_objective", "set_criteria", "record_decision", "set_waiting", "ask_owner",
                 "move_objective", "move_criterion", "merge_criterion", "remove_criterion", "merge_objectives", "remove_objective",
-                "set_duty", "duties", "pause_duty", "end_duty", "record_review", "record_tests" }));
+                "set_duty", "duties", "pause_duty", "end_duty", "record_review", "record_tests", "settle_checks" }));
         Assert.That(tools.All(tool => tool!["inputSchema"]!["type"]!.GetValue<string>() == "object"), Is.True);
     }
 

@@ -120,6 +120,30 @@ public class FinishedStepsTests
         Assert.That((stuck with { Card = stuck.Card! with { IsWorkOver = true } }).AsksAboutStuckChecks, Is.False);
     }
 
+    [Test]
+    public void AStuckPass_HandedToTheLead_AsksTheOwnerNothing_UntilTheLeadAsksForHisDecision()
+    {
+        using TestProjectsFolder projects = TestProjectsFolder.Create();
+        PieceOfWork piece = BymPieces(projects, live: false).First(each => each.IsCurrentPiece && each.Card is not null && each.Status.State == StageNodeState.Checking);
+        CheckPass unsettled = new CheckPass(1, new ReviewHalf("r", "abc", [new CheckFinding("1.1", FindingKind.Naming, "Name it.")], [], string.Empty, Nine),
+            new TestsHalf("t", "abc", 10, 0, string.Empty, [], Nine));
+        CheckHistory withLead = new CheckHistory([.. Enumerable.Range(1, CheckHistory.PassLimit).Select(pass => unsettled with { Pass = pass })])
+        {
+            HandedToLeadAfter = CheckHistory.PassLimit,
+        };
+        PieceOfWork stuck = piece with { Card = piece.Card! with { IsPausedByChecks = true }, Checks = withLead };
+        PieceOfWork asked = stuck with { Checks = withLead with { OwnerAskedBecause = "Only you can say whether it may keep its name." } };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(stuck.AsksAboutStuckChecks, Is.False);
+            Assert.That(stuck.WaitsOnLeadForChecks, Is.True);
+            Assert.That(asked.AsksAboutStuckChecks, Is.True);
+            Assert.That(asked.WaitsOnLeadForChecks, Is.False);
+            Assert.That(new UnsettledChecks(asked.Checks, CommitsSince: 0).Text, Does.Contain("Only you can say whether it may keep its name"));
+        });
+    }
+
     private sealed class FakeGit(bool isMerged) : IGit
     {
         public GitResult Run(string workingDirectory, params string[] arguments) => arguments[0] == "reflog"
@@ -140,6 +164,8 @@ public class FinishedStepsTests
         }
 
         public bool TellLead(string builder, string text) => true;
+
+        public string? LeadOf(string builder) => "lead";
 
         public void Pause(string builder, string reason)
         {

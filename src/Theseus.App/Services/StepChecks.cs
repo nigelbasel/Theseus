@@ -165,6 +165,55 @@ public sealed class StepChecks
         _log.Did(builder, said);
     }, removeScratchOnFailure: true);
 
+    /// <summary>
+    /// What would keep the lead's choice for a building card from being carried out, by the card's key, as the owner's same choice
+    /// is kept: the project stopped, the owner's own pause, or a session still closing. On the window's thread. Unset, nothing does.
+    /// </summary>
+    public Func<string, LeadChecksChoice, string?>? LeadHoldOf { get; set; }
+
+    /// <summary>
+    /// The project's lead decides what happens to a step whose review and tests did not settle, on the window's thread; what came
+    /// of it. When it runs them again, the next pass starts in the background.
+    /// </summary>
+    /// <param name="caller">The card that decides, which must be the project's lead.</param>
+    /// <param name="builder">The building card's key.</param>
+    /// <param name="choice">What the lead decides.</param>
+    /// <param name="words">The lead's note or reason.</param>
+    public async Task<Theseus.Model.Mcp.ProjectToolOutcome> LeadSettles(string caller, string builder, LeadChecksChoice choice, string words)
+    {
+        if (_stepOf(builder) is not { } step)
+        {
+            return Theseus.Model.Mcp.ProjectToolOutcome.Refused($"{builder} is not a coding step in a project that can be read just now.");
+        }
+
+        Theseus.Model.Mcp.ProjectToolOutcome outcome = await _window.Run(() =>
+        {
+            LeadSettlesChecks lead = new LeadSettlesChecks(_cards, _records.Of);
+
+            if (lead.WhyNot(step, caller, choice, words) is { } why)
+            {
+                return Theseus.Model.Mcp.ProjectToolOutcome.Refused(why);
+            }
+
+            if (LeadHoldOf?.Invoke(builder, choice) is { } hold)
+            {
+                return Theseus.Model.Mcp.ProjectToolOutcome.Refused($"Nothing was changed: {hold}");
+            }
+
+            string done = _refreshes.Once(() => lead.Run(step, choice, words));
+            _log.Did(builder, $"the project's lead chose {choice}{(words.Length > 0 ? $": {words}" : string.Empty)}");
+
+            return new Theseus.Model.Mcp.ProjectToolOutcome(done);
+        });
+
+        if (choice == LeadChecksChoice.RunAgain && !outcome.IsError)
+        {
+            _ = Asked(builder, onlyIfNeverChecked: false);
+        }
+
+        return outcome;
+    }
+
     /// <summary>Both halves of a pass are in: the building card is told to finish, what to fix, or is paused, in the background.</summary>
     public Task PassFinished(string builder) => Background(builder, async () =>
     {

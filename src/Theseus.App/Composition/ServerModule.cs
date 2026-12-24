@@ -144,6 +144,12 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null, shell.CheckRecords,
             shell.Board.Card, shell, shell.Refresh);
         shell.StuckChecks = shell.StuckChecksAsking(key => _ = checks.Asked(key, onlyIfNeverChecked: false));
+        checks.LeadHoldOf = (builder, choice) => choice switch
+        {
+            Theseus.Model.Projects.UseCases.LeadChecksChoice.RunAgain => shell.StuckChecks.HoldOf(builder),
+            Theseus.Model.Projects.UseCases.LeadChecksChoice.SendBack => shell.StuckChecks.HoldOfWords(builder),
+            _ => null,
+        };
         Theseus.Infrastructure.Platform.Git.ScratchWorktree insideTheDataFolder = new Theseus.Infrastructure.Platform.Git.ScratchWorktree(git,
             new Theseus.Model.Launching.ScratchFolders(Path.Combine(startup.DataDirectory, "scratch")));
         startup.WhenInteractive.Add(() => _ = checks.RemoveEndedScratch(insideTheDataFolder));
@@ -204,6 +210,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 arbiter: () => settings.Read().LockArbiterCard)
         {
             CheckTools = checkTools,
+            SettleChecks = new Theseus.Model.Mcp.SettleChecksTool(checks.LeadSettles, new Theseus.Model.Mcp.BoardPatience(Theseus.Model.Mcp.BoardPatience.Default), TellOnBoard),
             Told = TellOnBoard,
             ChecksSummaryOf = shell.ChecksSummaryOf,
             DocumentTextOf = new ReadableText().Of,

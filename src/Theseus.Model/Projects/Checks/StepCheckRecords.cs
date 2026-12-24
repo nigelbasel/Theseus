@@ -51,6 +51,8 @@ public sealed class StepCheckRecords
                 LetRunOnAfter = current?.LetRunOnAfter ?? 0,
                 ClosedBecause = current?.Closed,
                 IsUntold = current?.IsUntold == true,
+                HandedToLeadAfter = current is { Pass: 0 } ? current.HandedToLeadAfter : 0,
+                OwnerAskedBecause = current is { Pass: 0 } ? current.OwnerAsked : null,
                 Unfinished = current is { Closed: not null } closed ? closed : null,
             };
         }
@@ -145,6 +147,32 @@ public sealed class StepCheckRecords
         lock (_gate)
         {
             _current.Save(NoneUnderWay());
+        }
+    }
+
+    /// <summary>Checks that did not settle are the project's lead's to decide on. Nothing changes while a pass is under way.</summary>
+    public void HandToLead()
+    {
+        lock (_gate)
+        {
+            if (Under() is null)
+            {
+                _current.Save((_current.Load() ?? new PassInProgress(0)) with { HandedToLeadAfter = _passes.Read().Count });
+            }
+        }
+    }
+
+    /// <summary>The project's lead asks the owner to decide about checks that did not settle, saying why. Nothing changes while a pass is under way.</summary>
+    public void AskOwner(string why)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(why);
+
+        lock (_gate)
+        {
+            if (Under() is null)
+            {
+                _current.Save((_current.Load() ?? new PassInProgress(0)) with { OwnerAsked = why.Trim() });
+            }
         }
     }
 

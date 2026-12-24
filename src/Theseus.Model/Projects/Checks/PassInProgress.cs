@@ -23,4 +23,10 @@ public sealed record PassInProgress(int Pass, ReviewHalf? Review = null, TestsHa
 
     /// <summary>Whether the last finished pass has not been acted on, so its building card has not been told its result.</summary>
     public bool IsUntold { get; init; }
+
+    /// <summary>While none is under way: how many finished passes there were when the project's lead was given checks that did not settle; 0 when it was not.</summary>
+    public int HandedToLeadAfter { get; init; }
+
+    /// <summary>While none is under way: why the project's lead asks the owner to decide about checks that did not settle, in its words; null when it does not.</summary>
+    public string? OwnerAsked { get; init; }
 }

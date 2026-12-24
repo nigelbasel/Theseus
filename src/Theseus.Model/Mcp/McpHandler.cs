@@ -230,6 +230,9 @@ public sealed partial class McpHandler
     /// <summary>record_review and record_tests, for a coding step's Review and Tests cards; null when Theseus keeps no checks.</summary>
     public CheckTools? CheckTools { get; set; }
 
+    /// <summary>settle_checks, for a project's lead; null when Theseus keeps no checks.</summary>
+    public SettleChecksTool? SettleChecks { get; set; }
+
     /// <summary>
     /// A building card's checks as its report's summary carries them, such as "Review: 2 passes, 3 findings, all fixed · Tests:
     /// 410 run, 0 failed", or null when it has none.
@@ -843,6 +846,7 @@ public sealed partial class McpHandler
                     },
                 },
                 "commit", "run", "failed"),
+            SettleChecksTool.Definition.DeepClone(),
             AskOwnerTool.Definition.DeepClone()),
     }.WithDutyTools();
 
@@ -875,6 +879,14 @@ public sealed partial class McpHandler
                                         ?? ProjectToolOutcome.Refused("This Theseus keeps no review or tests.");
 
             return Ok(id, Result(checks.Text, isError: checks.IsError));
+        }
+
+        if (name == SettleChecksTool.Name)
+        {
+            ProjectToolOutcome settled = SettleChecks?.Call(session, arguments)
+                                         ?? ProjectToolOutcome.Refused("This Theseus keeps no review or tests.");
+
+            return Ok(id, Result(settled.Text, isError: settled.IsError));
         }
 
         if (ProjectTools.Names.Contains(name))
@@ -1136,7 +1148,7 @@ public sealed partial class McpHandler
                         ? $"{card.Title} is paused by {TitleOf(board, by)}: resume it instead."
                         : $"{card.Title} is paused by {TitleOf(board, by)}.",
             WorkstreamCall.Pause when card.Workstream.PausedBy == ChecksHold.Pauser
-                => $"{card.Title} is paused by its review and tests, and the user is asked what to do.",
+                => $"{card.Title} is paused by its review and tests, which its project's lead or the owner settles.",
             // In a project any session's pause may be taken over or cleared (item 9); elsewhere only the caller's own.
             WorkstreamCall.Pause when !inProject && card.Workstream.PausedBy is { } by && !string.Equals(by, session.WorkstreamKey, StringComparison.OrdinalIgnoreCase)
                 => $"{card.Title} is paused by {TitleOf(board, by)}.",

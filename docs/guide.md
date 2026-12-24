@@ -709,7 +709,9 @@ loosened or newly skipped is a finding until the builder puts it back, or the re
 expected the wrong thing.
 
 If either finds something, the builder is told what to fix, and Theseus runs another pass. It repeats until a pass finds
-nothing and no test fails because of the change. After five passes that do not settle, the step is paused and you are asked.
+nothing and no test fails because of the change. After five passes that do not settle, the step is paused and the
+project's lead is told what was last found. The lead fixes it or sends the card back with a note, and Theseus runs another
+pass. You are asked only when the lead says the step needs your decision, and the question says why in the lead's words.
 
 ```mermaid
 sequenceDiagram

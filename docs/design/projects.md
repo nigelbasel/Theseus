@@ -975,8 +975,36 @@ builder's files. The copy is made afresh whenever the tests start, a resumed pas
 step's worktrees: its folders leave out all its builder's, a start adds none of the row's, and `StartFolders` does not
 move it to the workstream folder that holds them. A pass has two halves, recorded by the two cards through `record_review` and `record_tests`; when both are in, the pass is complete.
 `StepCheckEnd` then tells the builder to finish if the pass is clean, to fix the findings and go round again if not, or,
-after five passes that never converge, pauses the builder and asks the user. The use cases reach the board only through
-`ICheckCards`, implemented over the shell by `BoardCheckCards`.
+after five passes that never converge, pauses the builder and hands the step to the project's lead, recording that in
+`checks-pass.json`. The lead decides with `settle_checks`, which `LeadSettlesChecks` carries out: another pass, the card sent
+back with a note, or the owner asked, in the lead's words. Waits for you shows the step only once the lead has asked, or when
+the project has no lead running to hand it to. The lead's run_again and send_back are refused while what holds the owner's
+same choices holds the card. The use cases reach the board only through `ICheckCards`, implemented over the shell
+by `BoardCheckCards`.
+
+```mermaid
+sequenceDiagram
+    participant Lead as Project's lead
+    participant Tool as SettleChecksTool
+    participant Checks as StepChecks
+    participant Settles as LeadSettlesChecks
+    participant Cards as ICheckCards
+    participant Records as StepCheckRecords
+    Lead->>Tool: settle_checks(card, choice, note)
+    Tool->>Checks: LeadSettles(caller, card, choice, note)
+    Checks->>Settles: WhyNot(step, caller, choice, note)
+    alt run_again or send_back
+        Settles->>Cards: LiftPause(builder)
+        opt send_back
+            Settles->>Cards: Tell(builder, the lead's note, and start it)
+        end
+        opt run_again
+            Checks->>Checks: Asked(builder), so the next pass starts
+        end
+    else ask_owner
+        Settles->>Records: AskOwner(why), so Waits for you shows it in the lead's words
+    end
+```
 
 Before a pass starts, `StepTestChanges` has git compare the step's commits with the commit its branch was made from, and
 `TestChanges` reads the tests on both sides: C# with NUnit, xUnit or MSTest (`CSharpTests`), and JavaScript or TypeScript with
@@ -1881,7 +1909,8 @@ sequenceDiagram
         Ending->>Cards: Tell(builder, nothing here is yours to fix)
         Ending->>Cards: LiftPause(builder), its checks closed
     else five passes, not converged
-        Ending->>Cards: Tell(builder, wait for the user)
+        Ending->>Cards: TellLead(builder, what was last found, settle_checks)
+        Ending->>Cards: Tell(builder, wait for the lead)
         Ending->>Cards: Pause(builder, reason)
     end
     loop every minute, and as a report arrives

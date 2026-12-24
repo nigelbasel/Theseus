@@ -209,6 +209,7 @@ public class StepCheckEndTests
             Finish([Finding($"{pass}.1", text: "Name the class for what it does.")]);
         }
 
+        _cards.ToldLead.Clear();
         new StepCheckEnd(_cards, folder => new StepCheckRecords(folder)).CloseIfIdle(Step, Landed, _ => false);
 
         Assert.That(_cards.ToldLead.Single().Text, Does.Contain("has landed").And.Contain("5.1").And.Contain("Name the class for what it does."));
@@ -272,6 +273,7 @@ public class StepCheckEndTests
         }
 
         _cards.Told.Clear();
+        _cards.ToldLead.Clear();
         CheckHistory history = Finish([Finding("6.1")], TestRun(), Landed with { GoesOn = true });
 
         Assert.Multiple(() =>

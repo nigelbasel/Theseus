@@ -160,7 +160,7 @@ A session can run them with or without Theseus.
 makes and starts two cards beneath it: a **Review** card, which reads the diff against the brief, the repo's rubric
 and the method's coding rules, and a **Tests** card, which runs the full suite and the hidden holdout scenarios that
 name the step, in its own throwaway worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix,
-and pauses the step after five passes that do not settle. The builder learns only counts and one-line verdicts, never
+and after five passes that do not settle pauses the step for the project's lead to decide on. The builder learns only counts and one-line verdicts, never
 the scenarios.
 
 **Reports deliver criteria.** A workstream ends with `REPORT.md`, filed with `report_back`. Its `Delivers:` line names
