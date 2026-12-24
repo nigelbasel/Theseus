@@ -48,6 +48,8 @@ public class CSharpThatIsNotReadTests
     [TestCase("", "#if !DEBUG")]
     [TestCase("#if !NET8_0", "#if !NEVER")]
     [TestCase("#if !A\n#if !B", "#if !A\n#if !C")]
+    [TestCase("#if NET8_0", "#if NEVER")]
+    [TestCase("#if A\n#elif NET8_0", "#if A\n#elif NEVER")]
     public void AChangedConditionRoundATest_IsSaid(string before, string after)
     {
         Assert.That(Compare(Under(before, "    [Test]", "    }\n"), Under(after, "    [Test]", "    }\n")).NotCompared.Single(), Does.Contain("#if"));

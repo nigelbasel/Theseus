@@ -9,11 +9,12 @@ internal sealed class CSharpConditions(SyntaxNode file)
 {
     private readonly IReadOnlyList<SyntaxTrivia> _directives = [.. file.DescendantTrivia().Where(IsConditional)];
 
-    /// <summary>The conditions each test and assertion is under, and the code left out.</summary>
+    /// <summary>The conditions each test and assertion is under, the code left out, and every condition in the file.</summary>
     public string Of(IReadOnlyList<CSharpTest> tests) => string.Join('\n',
         tests.Select(test => (On: Round(test.Method), test.Name)).Where(each => each.On.Length > 0).Select(each => $"{each.On} {each.Name}")
             .Concat(new CSharpAssertions(file).Expressions.Select(Round).Where(on => on.Length > 0))
-            .Concat(file.DescendantTrivia().Where(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)).Select(trivia => trivia.ToString())));
+            .Concat(file.DescendantTrivia().Where(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)).Select(trivia => trivia.ToString()))
+            .Concat(_directives.Select(TextOf)));
 
     private static bool IsConditional(SyntaxTrivia trivia) =>
         trivia.Kind() is SyntaxKind.IfDirectiveTrivia or SyntaxKind.ElifDirectiveTrivia or SyntaxKind.ElseDirectiveTrivia or SyntaxKind.EndIfDirectiveTrivia;
