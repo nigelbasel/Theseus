@@ -27,6 +27,24 @@ public class CSharpThatIsNotReadTests
         Assert.That(compared.NotCompared.Single(), Does.Contain("#if"));
     }
 
-    private static TestComparison Compare(string before, string after) =>
-        new TestChanges([new TestFileChange("tests/BasketTests.cs", before, after)], [new CSharpTests()]).Compare();
+    [TestCase("src/Shop/Basket.cs")]
+    [TestCase("src/Shop/BasketSpecs.cs")]
+    [TestCase("src/Shop/BasketShould.cs")]
+    public void AFileThatDoesNotParse_IsSaid_WhateverItsPath(string path)
+    {
+        TestComparison compared = Compare(Source, Source.Replace("Is.EqualTo(5));", "Is.EqualTo(5);", StringComparison.Ordinal), path);
+
+        Assert.That(compared.NotCompared.Single(), Does.StartWith($"{path}: Theseus could not read it (line 6: "));
+    }
+
+    [Test]
+    public void AFileWithNoTestsThatDoesNotParse_IsPassedOver()
+    {
+        const string code = "public class Basket\n{\n    public int Total() => 5;\n}\n";
+
+        Assert.That(Compare(code, code.Replace("=> 5;", "=> 5", StringComparison.Ordinal), "src/Shop/Basket.cs").NotCompared, Is.Empty);
+    }
+
+    private static TestComparison Compare(string before, string after, string path = "tests/BasketTests.cs") =>
+        new TestChanges([new TestFileChange(path, before, after)], [new CSharpTests()]).Compare();
 }

@@ -33,5 +33,16 @@ public class ScriptThatIsHardToReadTests
         Assert.That(compared.NotCompared.Single(), Is.EqualTo($"{Path}: Theseus could not read it ({why})"));
     }
 
-    private static TestComparison Compare(string before, string after) => new TestChanges([new TestFileChange(Path, before, after)], [new ScriptTests()]).Compare();
+    [TestCase("src/basket.ts")]
+    [TestCase("e2e/login.e2e.ts")]
+    [TestCase("cypress/login.cy.ts")]
+    public void AFileThatMakesNoSense_IsSaid_WhateverItsPath(string path)
+    {
+        const string opening = "const r = 1 + /[(]/.exec(x);";
+        TestComparison compared = Compare($"{opening}\n{Later}", $"{opening}\n{Later.Replace("toBe(5)", "toBeDefined()", StringComparison.Ordinal)}", path);
+
+        Assert.That(compared.NotCompared.Single(), Does.StartWith($"{path}: Theseus could not read it ("));
+    }
+
+    private static TestComparison Compare(string before, string after, string path = Path) => new TestChanges([new TestFileChange(path, before, after)], [new ScriptTests()]).Compare();
 }

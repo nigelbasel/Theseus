@@ -28,7 +28,7 @@ public sealed partial class TestChanges
 
                 if ((before.UnreadBecause ?? after.UnreadBecause) is { } why)
                 {
-                    if (IsAmongTests().IsMatch(change.Path))
+                    if (MayHoldTests(change, before, after))
                     {
                         _notCompared.Add($"{change.Path}: Theseus could not read it ({why})");
                     }
@@ -158,9 +158,17 @@ public sealed partial class TestChanges
         return [.. all.Where(assertion => !left.Remove(assertion.Key))];
     }
 
+    // An unread file is named whenever it may hold tests, so the check never passes over one silently.
+    private static bool MayHoldTests(TestFileChange change, WrittenTests before, WrittenTests after) =>
+        before.Tests.Count > 0 || after.Tests.Count > 0 || IsAmongTests().IsMatch(change.Path)
+        || HasTestWords().IsMatch(change.Before) || HasTestWords().IsMatch(change.After);
+
     // Code that tests share, such as a base class, has no test of its own; code under test may call something Verify.
-    [GeneratedRegex(@"(?:^|[/.])(?:\w*tests?|specs?|__tests__)(?:[/.]|$)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:^|[/.])(?:\w*tests?|\w*specs?|\w*should|__tests__|e2e|cy)(?:[/.]|$)", RegexOptions.IgnoreCase)]
     private static partial Regex IsAmongTests();
+
+    [GeneratedRegex(@"\[(?:Test|TestCase|TestMethod|Fact|Theory)\b|\b(?:it|test|describe)\s*\(|\bexpect\s*\(|\bAssert\.")]
+    private static partial Regex HasTestWords();
 
     [GeneratedRegex(@"[A-Za-z_]\w{2,}")]
     private static partial Regex Word();
