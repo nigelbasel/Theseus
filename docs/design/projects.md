@@ -1012,8 +1012,9 @@ jest or vitest (`ScriptTests`). An assertion or a test deleted, an assertion loo
 finding of the kind `TestWeakened`, which `CheckTools` refuses from a reviewer.
 
 `CSharpTests` is in Infrastructure and reads C# with the compiler's own parser. `ScriptTests` finds its way by brackets and
-strings, and checks that they all close. A file either cannot make sense of is named as not compared. So is one whose
-tests came under other `#if` conditions, or whose code left out by `#if` changed: which conditions hold depends on the build.
+strings, and checks that they all close. A file either cannot make sense of is named as not compared. So is one
+whose `#if` conditions changed, or what is under them: which conditions hold depends on the build. Two assertions of one test
+that change places across an `#if` already there are not told apart.
 
 ```mermaid
 sequenceDiagram

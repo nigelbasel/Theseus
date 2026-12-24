@@ -38,7 +38,7 @@ public sealed partial class TestChanges
 
                 if (before.Conditional != after.Conditional && MayHoldTests(change, before, after))
                 {
-                    _notCompared.Add($"{change.Path}: the #if conditions round its tests, or the code they leave out, have changed");
+                    _notCompared.Add($"{change.Path}: its #if conditions, or what is under them, have changed");
                 }
 
                 if (before.Tests.Count > 0 || after.Tests.Count > 0 || IsAmongTests().IsMatch(change.Path))

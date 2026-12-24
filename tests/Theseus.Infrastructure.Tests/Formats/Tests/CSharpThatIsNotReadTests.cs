@@ -55,6 +55,15 @@ public class CSharpThatIsNotReadTests
         Assert.That(Compare(Under(before, "    [Test]", "    }\n"), Under(after, "    [Test]", "    }\n")).NotCompared.Single(), Does.Contain("#if"));
     }
 
+    [TestCase("#if NET8_0\nX\n#if NEVER\nY\n#endif\n#endif", "#if NET8_0\n#if NEVER\nX\n#endif\nY\n#endif")]
+    [TestCase("#if NET8_0\nX\n#elif NEVER\n#endif", "#if NET8_0\n#elif NEVER\nX\n#endif")]
+    [TestCase("#if !A\nX\n#if !B\nY\n#endif\n#endif", "#if !A\n#if !B\nX\n#endif\nY\n#endif")]
+    [TestCase("#if !A\nX\n#endif\n#if !B\n#endif", "#if !A\n#endif\n#if !B\nX\n#endif")]
+    public void ATestMovedUnderAConditionAlreadyThere_IsSaid(string before, string after)
+    {
+        Assert.That(Compare(With(before), With(after)).NotCompared.Single(), Does.Contain("#if"));
+    }
+
     [Test]
     public void AConditionPutRoundAnAssertion_IsSaid()
     {
@@ -78,6 +87,10 @@ public class CSharpThatIsNotReadTests
         Assert.That(Compare(conditional, conditional.Replace("total,", "sum,", StringComparison.Ordinal)).NotCompared, Is.Empty);
         Assert.That(Compare("public class Basket { }", "#if DEBUG\npublic class Basket { }\n#endif", "src/Shop/Basket.cs").NotCompared, Is.Empty);
     }
+
+    private static string With(string body) => $"public class BasketTests\n{{\n{body}\n}}\n"
+        .Replace("\nX\n", "\n[Test]\npublic void Totals()\n{\nAssert.That(total, Is.EqualTo(5));\n}\n", StringComparison.Ordinal)
+        .Replace("\nY\n", "\n[Test]\npublic void Empties()\n{\nAssert.That(count, Is.Zero);\n}\n", StringComparison.Ordinal);
 
     private static string Under(string condition, string from, string to)
     {

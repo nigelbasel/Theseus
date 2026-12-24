@@ -9,41 +9,24 @@ internal sealed class CSharpConditions(SyntaxNode file)
 {
     private readonly IReadOnlyList<SyntaxTrivia> _directives = [.. file.DescendantTrivia().Where(IsConditional)];
 
-    /// <summary>The conditions each test and assertion is under, the code left out, and every condition in the file.</summary>
+    /// <summary>
+    /// The conditions, the code they leave out, and the tests and assertions under them, in the order of the file, so that
+    /// whatever moves from under one condition to another shows.
+    /// </summary>
     public string Of(IReadOnlyList<CSharpTest> tests) => string.Join('\n',
-        tests.Select(test => (On: Round(test.Method), test.Name)).Where(each => each.On.Length > 0).Select(each => $"{each.On} {each.Name}")
-            .Concat(new CSharpAssertions(file).Expressions.Select(Round).Where(on => on.Length > 0))
-            .Concat(file.DescendantTrivia().Where(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)).Select(trivia => trivia.ToString()))
-            .Concat(_directives.Select(TextOf)));
+        _directives.Select(directive => (At: directive.SpanStart, Text: TextOf(directive)))
+            .Concat(file.DescendantTrivia().Where(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)).Select(trivia => (trivia.SpanStart, trivia.ToString())))
+            .Concat(tests.Where(test => IsUnderAny(test.Method)).Select(test => (test.Method.SpanStart, test.Name)))
+            .Concat(new CSharpAssertions(file).Expressions.Where(IsUnderAny).Select(assertion => (assertion.SpanStart, "an assertion")))
+            .OrderBy(each => each.At).Select(each => each.Text));
 
     private static bool IsConditional(SyntaxTrivia trivia) =>
         trivia.Kind() is SyntaxKind.IfDirectiveTrivia or SyntaxKind.ElifDirectiveTrivia or SyntaxKind.ElseDirectiveTrivia or SyntaxKind.EndIfDirectiveTrivia;
 
-    // The branches open where a node starts, then every directive within it.
-    private string Round(SyntaxNode node)
-    {
-        List<string> open = [];
+    private bool IsUnderAny(SyntaxNode node) =>
+        Before(node, SyntaxKind.IfDirectiveTrivia) > Before(node, SyntaxKind.EndIfDirectiveTrivia) || _directives.Any(directive => node.Span.Contains(directive.Span));
 
-        foreach (SyntaxTrivia directive in _directives.TakeWhile(directive => directive.SpanStart < node.SpanStart))
-        {
-            string text = TextOf(directive);
-
-            if (directive.IsKind(SyntaxKind.IfDirectiveTrivia))
-            {
-                open.Add(text);
-            }
-            else if (directive.IsKind(SyntaxKind.EndIfDirectiveTrivia))
-            {
-                open.RemoveAt(open.Count - 1);
-            }
-            else
-            {
-                open[^1] += text;
-            }
-        }
-
-        return string.Concat(open.Concat(_directives.Where(directive => node.Span.Contains(directive.Span)).Select(TextOf)));
-    }
+    private int Before(SyntaxNode node, SyntaxKind kind) => _directives.Count(directive => directive.SpanStart < node.SpanStart && directive.IsKind(kind));
 
     private static string TextOf(SyntaxTrivia directive) =>
         string.Join(' ', directive.GetStructure()?.DescendantTokens().Where(token => !token.IsKind(SyntaxKind.EndOfDirectiveToken)).Select(token => token.Text) ?? []);

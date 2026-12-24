@@ -16,6 +16,6 @@ public sealed record WrittenTests(IReadOnlyList<WrittenTest> Tests, IReadOnlyLis
     /// <summary>Why the file could not be read, or null when it was.</summary>
     public string? UnreadBecause { get; }
 
-    /// <summary>The conditions of the compiler its tests are under, and the code they leave out, which was not read.</summary>
+    /// <summary>The compiler conditions in it, the code they leave out, which was not read, and what is under them.</summary>
     public string Conditional { get; init; } = string.Empty;
 }
