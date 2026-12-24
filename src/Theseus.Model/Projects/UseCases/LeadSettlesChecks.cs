@@ -49,11 +49,14 @@ public sealed class LeadSettlesChecks
             : null;
     }
 
-    /// <summary>Carries out the lead's choice, which <see cref="WhyNot"/> allows; what was done.</summary>
+    /// <summary>
+    /// Carries out the lead's choice, which <see cref="WhyNot"/> allows; what came of it. A note that reaches no session changes
+    /// nothing but the note, which waits for its next start: the step is paused again and still waits on the lead.
+    /// </summary>
     /// <param name="step">The step.</param>
     /// <param name="choice">What the lead decides.</param>
     /// <param name="words">The lead's note or reason.</param>
-    public string Run(CheckStepFacts step, LeadChecksChoice choice, string words)
+    public LeadSettlement Run(CheckStepFacts step, LeadChecksChoice choice, string words)
     {
         ArgumentNullException.ThrowIfNull(step);
 
@@ -63,20 +66,31 @@ public sealed class LeadSettlesChecks
         {
             records.AskOwner(words);
 
-            return $"The owner is asked to decide about {step.Title}, in your words, in Waits for you. It stays paused meanwhile.";
+            return new LeadSettlement($"The owner is asked to decide about {step.Title}, in your words, in Waits for you. It stays paused meanwhile.");
         }
 
-        records.LetRunOn();
         _cards.LiftPause(step.Builder);
 
         if (choice == LeadChecksChoice.RunAgain)
         {
-            return $"The pause of {step.Title} ends, and another pass of review and tests starts on the work as it is committed.";
+            records.LetRunOn();
+
+            return new LeadSettlement($"The pause of {step.Title} ends, and another pass of review and tests starts on the work as it is committed.");
         }
 
-        _cards.Tell(step.Builder, $"The project's lead sent your step back, since its review and tests did not settle: {words.Trim()}{Environment.NewLine}"
-            + "Commit what you change, then call now_at(\"review\", ...) for another pass.", start: true);
+        if (!_cards.Tell(step.Builder, $"The project's lead sent your step back, since its review and tests did not settle: {words.Trim()}{Environment.NewLine}"
+                + "Commit what you change, then call now_at(\"review\", ...) for another pass.", start: true))
+        {
+            CheckHistory history = records.Read();
+            _cards.Pause(step.Builder, $"Review and tests did not settle after {history.Passes.Count} passes: {history.Sticking}");
 
-        return $"{step.Title} is sent back with your note, and its pause ends.";
+            return new LeadSettlement($"Your note could not be given to {step.Title} now, as no running session took it and it could not be started: "
+                                      + "its card says why. It stays paused and still waits on you, and the note is read when it next starts. "
+                                      + "Try again once it can start, or ask the owner.", IsRefused: true);
+        }
+
+        records.LetRunOn();
+
+        return new LeadSettlement($"{step.Title} is sent back with your note, and its pause ends.");
     }
 }

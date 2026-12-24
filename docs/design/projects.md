@@ -979,7 +979,8 @@ after five passes that never converge, pauses the builder and hands the step to 
 `checks-pass.json`. The lead decides with `settle_checks`, which `LeadSettlesChecks` carries out: another pass, the card sent
 back with a note, or the owner asked, in the lead's words. Waits for you shows the step only once the lead has asked, or when
 the project has no lead running to hand it to. The lead's run_again and send_back are refused while what holds the owner's
-same choices holds the card. The use cases reach the board only through `ICheckCards`, implemented over the shell
+same choices holds the card, and a send_back whose note reaches no session, since `ICheckCards.Tell` says it was neither
+given nor started, puts the pause back, leaving only the note for its next start. The use cases reach the board only through `ICheckCards`, implemented over the shell
 by `BoardCheckCards`.
 
 ```mermaid

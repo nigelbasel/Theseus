@@ -55,7 +55,10 @@ internal sealed class FakeCheckCards : ICheckCards
     /// <summary>Thrown by the next telling of the building card, once.</summary>
     public Exception? CannotTell { get; set; }
 
-    public void Tell(string builder, string text, bool start)
+    /// <summary>Cards no telling reaches: they are not running, and a start is refused.</summary>
+    public HashSet<string> Unreachable { get; } = [];
+
+    public bool Tell(string builder, string text, bool start)
     {
         if (CannotTell is { } why)
         {
@@ -65,6 +68,8 @@ internal sealed class FakeCheckCards : ICheckCards
         }
 
         Told.Add((builder, text, start));
+
+        return !Unreachable.Contains(builder);
     }
 
     public bool HasLead { get; set; } = true;

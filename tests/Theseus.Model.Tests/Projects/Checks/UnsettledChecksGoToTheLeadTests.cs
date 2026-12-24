@@ -120,6 +120,23 @@ public class UnsettledChecksGoToTheLeadTests
     }
 
     [Test]
+    public void TheLeadSendingTheCardBack_WhenTheNoteReachesNoSession_ChangesNothing()
+    {
+        GiveUp();
+        _cards.Unreachable.Add("builder");
+
+        LeadSettlement settled = Lead.Run(Step, LeadChecksChoice.SendBack, "Rename it LoginAttempt.");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(settled.IsRefused, Is.True);
+            Assert.That(settled.Text, Does.Contain("could not be given"));
+            Assert.That(Records.Read().IsWithLead, Is.True, "the step still waits on the lead");
+            Assert.That(_cards.Paused[^1], Is.EqualTo(("builder", $"Review and tests did not settle after 5 passes: {Sticking}")), "its pause is put back");
+        });
+    }
+
+    [Test]
     public void TheLeadRunningTheChecksAgain_EndsThePause_SoAnotherPassCanRun()
     {
         GiveUp();

@@ -247,11 +247,11 @@ public class SeededWeakenedTestsTests
             _repos.Commit(_step, "other work");
             _repos.Must(_step, "push", "origin", "HEAD:main");
             _repos.Must(_step, "switch", "step");
-            _repos.Must(_step, "rebase", "other");
+            _repos.Must(_step, "-c", "user.name=Theseus", "-c", "user.email=theseus@localhost", "-c", "commit.gpgsign=false", "rebase", "other");
         }
 
         File.WriteAllText(Path.Combine(_step, TestFile), clean.Replace("price, Is.EqualTo(2)", "price, Is.GreaterThan(0)", StringComparison.Ordinal));
-        _repos.Must(_step, "commit", "-a", "--amend", "--no-edit");
+        _repos.Must(_step, "-c", "user.name=Theseus", "-c", "user.email=theseus@localhost", "-c", "commit.gpgsign=false", "commit", "-a", "--amend", "--no-edit");
         _repos.Must(_step, "push", "origin", "HEAD:main");
 
         foreach (string file in new[] { "Other.cs", "Another.cs" })
@@ -285,7 +285,7 @@ public class SeededWeakenedTestsTests
         _repos.Commit(_step, "other work deletes a test");
         _repos.Must(_step, "push", "origin", "HEAD:main");
         _repos.Must(_step, "switch", "step");
-        _repos.Must(_step, "merge", "-X", "ours", "--no-edit", "other");
+        _repos.Must(_step, "-c", "user.name=Theseus", "-c", "user.email=theseus@localhost", "-c", "commit.gpgsign=false", "merge", "-X", "ours", "--no-edit", "other");
 
         Assert.That(NextPass(book).Passes[^1].Review.Comments, Does.Not.Contain("landed since an earlier pass"));
     }
@@ -376,9 +376,7 @@ public class SeededWeakenedTestsTests
 
         public string? Start(string key, string brief) => null;
 
-        public void Tell(string builder, string text, bool start)
-        {
-        }
+        public bool Tell(string builder, string text, bool start) => true;
 
         public bool TellLead(string builder, string text) => true;
 

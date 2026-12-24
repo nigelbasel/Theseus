@@ -563,7 +563,12 @@ public class StepChecksTests
             return null;
         }
 
-        public void Tell(string builder, string text, bool start) => Called(builder);
+        public bool Tell(string builder, string text, bool start)
+        {
+            Called(builder);
+
+            return true;
+        }
 
         public bool TellLead(string builder, string text) => true;
 
@@ -603,7 +608,12 @@ public class StepChecksTests
             return null;
         }
 
-        public void Tell(string builder, string text, bool start) => batch.Request();
+        public bool Tell(string builder, string text, bool start)
+        {
+            batch.Request();
+
+            return true;
+        }
 
         public bool TellLead(string builder, string text) => true;
 
@@ -628,7 +638,7 @@ public class StepChecksTests
 
         public Exception? CannotTell { get; init; }
 
-        public void Tell(string builder, string text, bool start)
+        public bool Tell(string builder, string text, bool start)
         {
             if (CannotTell is { } why)
             {
@@ -636,6 +646,8 @@ public class StepChecksTests
             }
 
             Told.Add(text);
+
+            return true;
         }
 
         public bool TellLead(string builder, string text) => true;
@@ -659,9 +671,7 @@ public class StepChecksTests
 
         public string? Start(string key, string brief) => null;
 
-        public void Tell(string builder, string text, bool start)
-        {
-        }
+        public bool Tell(string builder, string text, bool start) => true;
 
         public bool TellLead(string builder, string text) => true;
 
