@@ -19,6 +19,7 @@ internal sealed class CSharpConditions(SyntaxNode file)
             .. file.DescendantTrivia().Where(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)).Select(trivia => (trivia.SpanStart, trivia.ToString())),
             .. tests.Where(test => IsUnderAny(test.Method)).Select(test => (test.Method.SpanStart, test.Name)),
             .. new CSharpAssertions(file).Expressions.Where(IsUnderAny).Select(assertion => (assertion.SpanStart, "an assertion")),
+            .. file.DescendantNodes().OfType<AttributeSyntax>().Where(CSharpTest.IsRow).Where(IsUnderAny).Select(row => (row.SpanStart, "a row of data")),
         ]));
 
     private static IEnumerable<string> InOrder(IEnumerable<(int At, string Text)> pieces) => pieces.OrderBy(piece => piece.At).Select(piece => piece.Text);

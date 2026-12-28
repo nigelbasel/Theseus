@@ -58,7 +58,7 @@ public sealed partial class TestChanges
     {
         List<TestWeakening> weakenings = [];
         List<string> changed = [];
-        List<WrittenTest> newTests = [.. _files.SelectMany(file => file.After.Tests.Where(test => !test.IsSkipped && !Has(file.Before, test)))];
+        List<WrittenTest> newTests = [.. _files.SelectMany(file => file.After.Tests.Where(test => !Has(file.Before, test)))];
         List<string> added = [.. _files.SelectMany(file => Added(file.Before, file.After)).Select(assertion => assertion.Key)];
 
         foreach ((string path, WrittenTests before, WrittenTests after) in _files)
@@ -78,7 +78,8 @@ public sealed partial class TestChanges
 
                     CompareAssertions(path, was.Name, was.Assertions, now.Assertions, added, weakenings, changed);
                 }
-                else if (newTests.FirstOrDefault(test => test.IsMovedFrom(was)) is { } moved)
+                // A test that ran and is skipped where it was moved to no longer runs; one skipped already lost nothing.
+                else if (newTests.FirstOrDefault(test => test.IsMovedFrom(was) && (!test.IsSkipped || was.IsSkipped)) is { } moved)
                 {
                     newTests.Remove(moved);
                 }

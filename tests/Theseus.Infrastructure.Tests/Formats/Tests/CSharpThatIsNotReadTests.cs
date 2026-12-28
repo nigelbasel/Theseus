@@ -65,6 +65,15 @@ public class CSharpThatIsNotReadTests
     }
 
     [Test]
+    public void ARowMovedUnderAConditionAlreadyThere_IsSaid()
+    {
+        const string before = "[TestCase(1)]\n[TestCase(2)]\n#if !CI\n[TestCase(3)]\n#endif\npublic void Totals(int n)\n{\nAssert.That(n, Is.Positive);\n}";
+        const string after = "[TestCase(1)]\n#if !CI\n[TestCase(2)]\n[TestCase(3)]\n#endif\npublic void Totals(int n)\n{\nAssert.That(n, Is.Positive);\n}";
+
+        Assert.That(Compare(With(before), With(after)).NotCompared.Single(), Does.Contain("#if"));
+    }
+
+    [Test]
     public void AConditionPutRoundAnAssertion_IsSaid()
     {
         Assert.That(Compare(Source, Under("#if !DEBUG", "        Assert", "5));\n")).NotCompared.Single(), Does.Contain("#if"));

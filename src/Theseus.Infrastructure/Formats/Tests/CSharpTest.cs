@@ -37,7 +37,8 @@ internal sealed class CSharpTest(MethodDeclarationSyntax method)
 
     private static IEnumerable<AttributeSyntax> On(MemberDeclarationSyntax member) => member.AttributeLists.SelectMany(list => list.Attributes);
 
-    private static bool IsRow(AttributeSyntax attribute) => NameOf(attribute) is "TestCase" or "InlineData" or "DataRow";
+    /// <summary>Whether the attribute is a row of data the test runs on.</summary>
+    public static bool IsRow(AttributeSyntax attribute) => NameOf(attribute) is "TestCase" or "InlineData" or "DataRow";
 
     private static bool Skips(AttributeSyntax attribute) => NameOf(attribute) is "Ignore" or "Explicit"
         || Arguments(attribute).Any(argument => SaysItIsSkipped(argument) && !argument.Expression.IsKind(SyntaxKind.FalseLiteralExpression));

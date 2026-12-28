@@ -116,6 +116,19 @@ public class ScriptTestChangesTests
             Does.StartWith("an assertion was loosened"));
     }
 
+    [Test]
+    public void ATestSkippedAlready_MovedToAnotherFile_IsNoWeakening()
+    {
+        string skipped = Test("expect(total).toBe(5);").Replace("it(", "it.skip(", StringComparison.Ordinal);
+
+        TestComparison compared = new TestChanges([
+            new TestFileChange("src/a/slow.test.ts", skipped, string.Empty),
+            new TestFileChange("src/b/slow.test.ts", string.Empty, skipped),
+        ], [new ScriptTests()]).Compare();
+
+        Assert.That(compared.Weakenings, Is.Empty);
+    }
+
     private static TestComparison Compare(string before, string after) => new TestChanges([new TestFileChange(Path, before, after)], [new ScriptTests()]).Compare();
 
     private static string Test(string body) => $"describe('basket', () => {{\n  it('adds up', () => {{\n    {body}\n  }});\n}});";

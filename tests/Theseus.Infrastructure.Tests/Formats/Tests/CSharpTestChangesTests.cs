@@ -197,6 +197,20 @@ public class CSharpTestChangesTests
     }
 
     [Test]
+    public void ATestSkippedAlready_MovedToAnotherFile_IsNoWeakening()
+    {
+        const string Body = "Assert.That(total, Is.EqualTo(5));";
+        const string Skipped = "[Test, Ignore(\"slow\")]";
+
+        TestComparison compared = new TestChanges([
+            new TestFileChange("tests/A/SlowTests.cs", Test(Body, Skipped), string.Empty),
+            new TestFileChange("tests/B/SlowTests.cs", string.Empty, Test(Body, Skipped)),
+        ], [new CSharpTests()]).Compare();
+
+        Assert.That(compared.Weakenings, Is.Empty);
+    }
+
+    [Test]
     public void ARenamedTestThatAssertsTheSame_IsNoWeakening()
     {
         string before = Test("Assert.That(total, Is.EqualTo(5));");
