@@ -88,6 +88,32 @@ public class SessionProposalInAProjectTests
         Assert.That(_fixture.Shell.Board.Card("lead")?.Workstream.Project, Is.EqualTo(Project));
     }
 
+    [TestCase("9.9", "follow-on", "9.9")]
+    [TestCase("0.1", "lead", "lead")]
+    public void AProjectThatCannotTakeTheCard_MakesNone_AndSaysWhy(string objective, string slug, string why)
+    {
+        ProposalApproval made = _fixture.Shell.CreateForSession(Propose(objective, slug), startNow: true);
+
+        AssertNothingMade(made, why);
+    }
+
+    [Test]
+    public void AProjectWhoseFileCannotBeWritten_TakesNoCard_AndNoneIsMadeOnTheMainBoard()
+    {
+        string file = Path.Combine(_projects.Home(Project), ProjectFile.FileName);
+        WorkstreamProposal proposal = Propose();
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+
+        try
+        {
+            AssertNothingMade(_fixture.Shell.CreateForSession(proposal, startNow: true), Project);
+        }
+        finally
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+    }
+
     [Test]
     public void ACardStartedAsItWasProposed_ThatOpensNoSession_IsToldToTheLeadThatProposedIt()
     {
@@ -107,9 +133,20 @@ public class SessionProposalInAProjectTests
         }));
     }
 
-    private WorkstreamProposal Propose() =>
+    private void AssertNothingMade(ProposalApproval made, string why)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(made.Key, Is.Null);
+            Assert.That(made.Refusal, Does.Contain(why));
+            Assert.That(_fixture.Shell.Board.Cards.Select(card => card.Key), Is.EqualTo(new[] { "lead" }));
+            Assert.That(_fixture.Runs.Count, Is.Zero);
+        });
+    }
+
+    private WorkstreamProposal Propose(string objective = "0.1", string slug = "follow-on") =>
         _proposals.Propose("lead", "lead-session",
-            new ProposalRequest("Follow on", _brief, false, null, "Done.", [], null) { Objective = "0.1", Slug = "follow-on" },
+            new ProposalRequest("Follow on", _brief, false, null, "Done.", [], null) { Objective = objective, Slug = slug },
             new ProposalCheckResult(null, [])).Proposal!;
 
     private void AssertMadeInTheProject(ProposalApproval made)
@@ -117,7 +154,6 @@ public class SessionProposalInAProjectTests
         Assert.Multiple(() =>
         {
             Assert.That(made.Refusal, Is.Null);
-            Assert.That(made.Shortfall, Is.Null);
             Assert.That(_fixture.Shell.Board.Card("follow-on")?.Workstream.Project, Is.EqualTo(Project));
             Assert.That(File.ReadAllText(Path.Combine(_projects.Home(Project), ProjectFile.FileName)),
                 Does.Contain("| follow-on | follow-on |"));

@@ -309,7 +309,7 @@ public sealed partial class ShellViewModel : ObservableObject
                     return;
                 }
 
-                string? joined = approved is null ? null : JoinProposersProject(card, approved);
+                string? joined = ProposedMembers.Join(card);
 
                 if (into is not null && approved is null)
                 {
