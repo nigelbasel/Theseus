@@ -59,9 +59,9 @@ public class TestRunRecordingTests
         ["cwd"] = cwd,
     });
 
-    private string Start(string command, string card = "tests", bool noLock = true, string? scenario = null, string? dirty = null)
+    private string Start(string command, string card = "tests", bool noLock = true, string? scenario = null, string? dirty = null, string cwd = @"C:\shop")
     {
-        string token = Ask(command, card, noLock, scenario)["token"]!.GetValue<string>();
+        string token = Ask(command, card, noLock, scenario, cwd)["token"]!.GetValue<string>();
         JsonObject attached = Post("attach", new JsonObject
         {
             ["token"] = token,
@@ -78,6 +78,17 @@ public class TestRunRecordingTests
 
     private JsonObject End(string token, int exit, params string[] results) =>
         Post("finish", new JsonObject { ["token"] = token, ["exit"] = exit, ["results"] = string.Join('\n', results) });
+
+    [Test]
+    public void AJUnitFile_IsKeptAsTheFolderItRanIn()
+    {
+        _files["junit.xml"] = "<testsuites><testsuite name=\"app\"><testcase classname=\"App\" name=\"renders\"/></testsuite></testsuites>";
+
+        End(Start("npm test", cwd: @"C:\shop\ui"), 0, "junit.xml");
+        End(Start("npm test", cwd: @"C:\shop\api"), 0, "junit.xml");
+
+        Assert.That(new TestRunBook(RunsFile).Of("tests").Select(run => run.Suites!.Single().Assembly), Is.EqualTo(new[] { @"C:\shop\ui", @"C:\shop\api" }));
+    }
 
     private TestRun Recorded(string card = "tests") => new TestRunBook(RunsFile).Of(card).Single();
 

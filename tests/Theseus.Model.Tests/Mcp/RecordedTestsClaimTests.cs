@@ -35,7 +35,7 @@ public class RecordedTestsClaimTests
     [TearDown]
     public void TearDown() => Directory.Delete(_folder, recursive: true);
 
-    private void Ran(string command, int? exit, string[] passed, string[]? failed = null, string commit = Commit, bool dirty = false, bool counted = true, string? scenario = null, string? replaces = null)
+    private void Ran(string command, int? exit, string[] passed, string[]? failed = null, string commit = Commit, bool dirty = false, bool counted = true, string? scenario = null, string? replaces = null, string assembly = "shop.dll")
     {
         failed ??= [];
         _now = _now.AddMinutes(1);
@@ -45,7 +45,7 @@ public class RecordedTestsClaimTests
             Replaces = replaces,
             ExitCode = exit,
             EndedUtc = exit is null ? null : _now,
-            Suites = !counted ? null : [new SuiteResult("shop.dll", passed.Length + failed.Length, 0, failed.Length, failed, [.. passed.Concat(failed).Select(test => new TestName(test).Key)])],
+            Suites = !counted ? null : [new SuiteResult(assembly, passed.Length + failed.Length, 0, failed.Length, failed, [.. passed.Concat(failed).Select(test => new TestName(test).Key)])],
         });
         _now = _now.AddMinutes(1);
     }
@@ -212,6 +212,24 @@ public class RecordedTestsClaimTests
 
         Ran("whole", 0, ["A", "B", "C"]);
         Assert.That(Report(3, 0).IsError, Is.False);
+    }
+
+    [Test]
+    public void ATestOfTheSameName_InTwoFolders_CountsTwice()
+    {
+        Ran("npm test in ui", 0, ["App/renders"], assembly: @"C:\shop\ui");
+        Ran("npm test in api", 0, ["App/renders"], assembly: @"C:\shop\api");
+
+        Assert.That(Report(2, 0).IsError, Is.False);
+    }
+
+    [Test]
+    public void ARunCutOffInOneFolder_IsNotCoveredByARunInAnother_WithTheSameNames()
+    {
+        Ran("npm test ui", 1, ["App/renders"], assembly: @"C:\shop\ui");
+        Ran("npm test api", 0, ["App/renders"], assembly: @"C:\shop\api");
+
+        Assert.That(Report(2, 0).IsError, Is.True);
     }
 
     [Test]

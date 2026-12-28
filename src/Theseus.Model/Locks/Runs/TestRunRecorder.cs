@@ -77,11 +77,15 @@ public sealed class TestRunRecorder
             EndedUtc = _clock(),
             ExitCode = exitCode,
             ResultFiles = ticket.Scenario is null ? [.. read.Select(file => Path.GetFileName(file.Path))] : [],
-            Suites = read.Count == 0 ? null : [.. read.SelectMany(file => file.Suites).Select(suite => Kept(suite, ticket))],
+            Suites = read.Count == 0 ? null : [.. read.SelectMany(file => file.Suites).Select(suite => Kept(Placed(suite, ticket), ticket))],
         };
 
         return _book.Record(run) ? run : null;
     }
+
+    // A JUnit file names no assembly, so tests of the same name run in two folders would otherwise count as one.
+    private static SuiteResult Placed(SuiteResult suite, LockTicket ticket) =>
+        suite.Assembly.Length == 0 ? suite with { Assembly = Path.TrimEndingDirectorySeparator(ticket.WorkingDirectory ?? string.Empty) } : suite;
 
     private SuiteResult Kept(SuiteResult suite, LockTicket ticket) =>
         ticket.Scenario is not null ? suite.CountsOnly : MayRunScenarios(ticket.Card) ? suite : suite.WithoutTests;

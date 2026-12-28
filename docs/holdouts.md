@@ -144,8 +144,8 @@ For a card in no project, or to have any card checked again outside its step's p
 3. Its session runs the scenarios whose Checks line names the change, and asks you in its own tab for any step only
    a person can do. It writes the details to a dated file in the holdout's `results` folder, and reports back to the
    checked card with only each scenario's name, pass or fail, and one line.
-4. Read the report on the board and confirm it. Above it, Theseus shows each scenario it recorded and how its run
-   ended; a scenario it does not name there is the session's word. Confirming a verifier's report also stops the verifier card, the same
+4. Read the report on the board and confirm it. The summary the report window opens on shows, under Review and tests, each
+   scenario Theseus recorded and how its run ended; a scenario it does not name there is the session's word. Confirming a verifier's report also stops the verifier card, the same
    way Stop does; it closes once it has handed over and gone quiet.
 
 Commit and push the `results` files yourself, as you do any change to the holdout repository.

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Theseus.Model.Locks;
 
 /// <summary>What one test assembly did in a run, read from the runner's result file.</summary>
-/// <param name="Assembly">The assembly's file name, or empty when the file names none.</param>
+/// <param name="Assembly">The assembly's file name; for a file that names none, the folder the tests ran in, or empty when that is not known.</param>
 /// <param name="Executed">How many tests ran; a skipped one did not.</param>
 /// <param name="FailedTests">The full names of those that failed.</param>
 /// <param name="Tests">The <see cref="TestName.Key"/> of each test that ran.</param>

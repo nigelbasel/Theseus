@@ -10,7 +10,7 @@ namespace Theseus.Model.Projects;
 /// </summary>
 /// <param name="report">The report's text.</param>
 /// <param name="criteria">The criteria it may name, as they read when it was filed, or as the plan has them.</param>
-/// <param name="figures">Review and test figures from Theseus's own records, a line for each step.</param>
+/// <param name="figures">Review and test figures from Theseus's own records, shown each on a line as it was recorded.</param>
 public sealed class ReportSummary(string report, IReadOnlyList<ReportedCriterion> criteria, IReadOnlyList<string> figures)
 {
     /// <summary>The heading a report lists its own decisions under.</summary>
@@ -29,7 +29,7 @@ public sealed class ReportSummary(string report, IReadOnlyList<ReportedCriterion
             Part(text, "Decided without you", Said(_sections.Under(DecisionsHeading), "The report does not say what was decided without you."));
             Part(text, "Review and tests", figures.Count == 0
                 ? "Theseus has no review or test figures for this work."
-                : string.Join('\n', figures.Select(line => $"- {line}")));
+                : string.Join('\n', figures.Select(figure => $"- {AsRecorded(figure)}")));
 
             return text.ToString();
         }
@@ -48,6 +48,12 @@ public sealed class ReportSummary(string report, IReadOnlyList<ReportedCriterion
         criteria.FirstOrDefault(each => each.Objective == named.Objective && each.Place == named.Place)?.Text ?? "the plan has no such criterion";
 
     private static string Said(string? section, string absent) => string.IsNullOrWhiteSpace(section) ? absent : section;
+
+    // A figure carries commands and test names as they were run, so nothing in it may be read as Markdown or end its line.
+    private static string AsRecorded(string figure) => string.Concat(string.Join(' ', figure.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        .Select(at => MarkdownMarks.Contains(at, StringComparison.Ordinal) ? $"\\{at}" : at.ToString()));
+
+    private const string MarkdownMarks = "\\`*_[]<>#|~";
 
     private static void Part(StringBuilder text, string heading, string what) =>
         text.Append(CultureInfo.InvariantCulture, $"## {heading}\n\n{what}\n\n");
