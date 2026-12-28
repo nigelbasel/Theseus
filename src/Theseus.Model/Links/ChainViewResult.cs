@@ -7,6 +7,7 @@ namespace Theseus.Model.Links;
 /// <param name="HiddenByActiveOnly">How many rows Active only would hide on its own.</param>
 /// <param name="HiddenByWaitingOnMe">How many rows Waiting on me would hide on its own.</param>
 /// <param name="HiddenByHideCompleted">How many rows Hide completed would hide on its own.</param>
+/// <param name="HiddenByBoard">How many rows the board's filter would hide on its own.</param>
 /// <param name="Unfold">The rows a search unfolds so that its matches can be seen.</param>
 public sealed record ChainViewResult(
     IReadOnlyDictionary<string, ChainVisibility> Visibility,
@@ -15,6 +16,7 @@ public sealed record ChainViewResult(
     int HiddenByActiveOnly,
     int HiddenByWaitingOnMe,
     int HiddenByHideCompleted,
+    int HiddenByBoard,
     IReadOnlyCollection<string> Unfold)
 {
     /// <summary>A row's visibility; a key it does not know is hidden.</summary>

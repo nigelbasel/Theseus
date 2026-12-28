@@ -48,7 +48,8 @@ public sealed class ChainsViewModel : ObservableObject
     private Dictionary<string, string> _projects = new(StringComparer.OrdinalIgnoreCase);
     private List<ChainEntry> _entries = [];
     private readonly List<ChainNodeViewModel> _groups = [];
-    private ChainViewResult _view = new(new Dictionary<string, ChainVisibility>(), 0, 0, 0, 0, 0, []);
+    private ChainViewResult _view = new(new Dictionary<string, ChainVisibility>(), 0, 0, 0, 0, 0, 0, []);
+    private ChainBoardFilter _boardFilter = ChainBoardFilter.None;
     private Command? _clearSearch;
     private Command? _clearFilters;
 
@@ -129,6 +130,35 @@ public sealed class ChainsViewModel : ObservableObject
         }
     }
 
+    /// <summary>The board's filter, which the tree follows as the board and the project view do.</summary>
+    public ChainBoardFilter BoardFilter
+    {
+        get => _boardFilter;
+        set
+        {
+            _boardFilter = value;
+            ApplyView();
+        }
+    }
+
+    /// <summary>Follows the board's filter from now on.</summary>
+    public void FollowBoard(BoardViewModel board)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+
+        BoardFilter = FilterOf(board);
+        board.Search.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(BoardSearchViewModel.Filter))
+            {
+                BoardFilter = FilterOf(board);
+            }
+        };
+    }
+
+    private static ChainBoardFilter FilterOf(BoardViewModel board) =>
+        new(board.Filter, key => board.Card(key) is { } card ? board.Filtering.Filterable(card) : null);
+
     /// <summary>Whether a start of the card, by key, waits for the owner's Allow. Set by the app; null means none does.</summary>
     public Func<string, bool>? StartAsked { get; set; }
 
@@ -203,7 +233,7 @@ public sealed class ChainsViewModel : ObservableObject
     {
         get
         {
-            if (_filters.Count == 0 && string.IsNullOrWhiteSpace(_searchText))
+            if (_filters.Count == 0 && string.IsNullOrWhiteSpace(_searchText) && !_boardFilter.Narrows)
             {
                 return string.Empty;
             }
@@ -213,6 +243,7 @@ public sealed class ChainsViewModel : ObservableObject
                 (_filters.HideCompleted, _view.HiddenByHideCompleted, "Hide completed"),
                 (_filters.ActiveOnly, _view.HiddenByActiveOnly, "Active only"),
                 (_filters.WaitingOnMe, _view.HiddenByWaitingOnMe, "Waiting on me"),
+                (_boardFilter.Narrows, _view.HiddenByBoard, "the board's filter"),
             }.Where(filter => filter.Item1 && filter.Item2 > 0).Select((filter, index) =>
                 index == 0 ? $"{filter.Item2} hidden by {filter.Item3}" : $"{filter.Item2} by {filter.Item3}");
 
@@ -226,7 +257,7 @@ public sealed class ChainsViewModel : ObservableObject
         : string.Empty;
 
     /// <summary>Said in place of the tree when the filters alone hide every chain (criterion 10).</summary>
-    public string AllHiddenText => SearchQuery.Parse(_searchText).IsEmpty && _filters.Count > 0 && _view.Total > 0 && _view.Shown == 0
+    public string AllHiddenText => SearchQuery.Parse(_searchText).IsEmpty && (_filters.Count > 0 || _boardFilter.Narrows) && _view.Total > 0 && _view.Shown == 0
         ? "Every chain is hidden by your filters"
         : string.Empty;
 
@@ -939,7 +970,7 @@ public sealed class ChainsViewModel : ObservableObject
     private void ApplyView()
     {
         SearchQuery query = SearchQuery.Parse(_searchText);
-        ChainViewResult view = ChainView.Apply(_entries, query, _filters);
+        ChainViewResult view = ChainView.Apply(_entries, query, _filters, _boardFilter);
 
         foreach ((string? key, ChainNodeViewModel? node) in _shown)
         {
@@ -958,7 +989,7 @@ public sealed class ChainsViewModel : ObservableObject
 
         _view = view;
         CardFilter search = new CardFilter(query, [], TagMatch.Any);
-        List<ChainNodeViewModel> ready = Ready.Where(node => _searchable.TryGetValue(node.Key, out SearchableCard? card) && search.Admits(card)).ToList();
+        List<ChainNodeViewModel> ready = Ready.Where(node => _searchable.TryGetValue(node.Key, out SearchableCard? card) && search.Admits(card) && _boardFilter.Keeps(card)).ToList();
 
         if (!ready.SequenceEqual(ShownReady))
         {

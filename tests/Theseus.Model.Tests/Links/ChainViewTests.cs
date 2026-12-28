@@ -160,6 +160,49 @@ public class ChainViewTests
         });
     }
 
+    [Test]
+    public void TheBoardsFilter_KeepsOnlyTheCardsTheBoardShows_AndCountsWhatItHides()
+    {
+        ChainBoardFilter board = new ChainBoardFilter(new CardFilter(SearchQuery.Parse("needle"), [], TagMatch.Any), _ => null);
+
+        ChainViewResult view = ChainView.Apply([Entry("lead", Stopped, Entry("needle", Stopped)), Entry("elsewhere", Stopped, Entry("other", Stopped))],
+            SearchQuery.Empty, NoFilters, board);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(view.Of("needle"), Is.EqualTo(ChainVisibility.Shown));
+            Assert.That(view.Of("lead"), Is.EqualTo(ChainVisibility.Context));
+            Assert.That(view.Of("elsewhere"), Is.EqualTo(ChainVisibility.Hidden));
+            Assert.That(view.Of("other"), Is.EqualTo(ChainVisibility.Hidden));
+            Assert.That(view.HiddenByBoard, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void TheBoardsActiveOnly_ReadsTheCardAsTheBoardDoes()
+    {
+        FilterableCard live = new FilterableCard(new SearchableCard("live", "live", string.Empty, string.Empty, [], [], [], []), IsLive: true,
+            WaitsOnOwner: false, SinceLastSession: null);
+        ChainBoardFilter board = new ChainBoardFilter(CardFilter.None with { ActiveOnly = true }, key => key == "live" ? live : null);
+
+        ChainViewResult view = ChainView.Apply([Entry("lead", Stopped, Entry("live", Stopped)), Entry("quiet", Stopped)], SearchQuery.Empty, NoFilters, board);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(view.Of("live"), Is.EqualTo(ChainVisibility.Shown));
+            Assert.That(view.Of("lead"), Is.EqualTo(ChainVisibility.Context));
+            Assert.That(view.Of("quiet"), Is.EqualTo(ChainVisibility.Hidden));
+        });
+    }
+
+    [Test]
+    public void NoBoardFilter_HidesNothing()
+    {
+        ChainViewResult view = ChainView.Apply([Entry("a", Stopped, Entry("b", Done))], SearchQuery.Empty, NoFilters, ChainBoardFilter.None);
+
+        Assert.That((view.Shown, view.HiddenByBoard), Is.EqualTo((2, 0)));
+    }
+
     private static ChainEntry Entry(string title, ChainRowFacts facts, params ChainEntry[] children) =>
         new(new SearchableCard(title.Replace(' ', '-'), title, string.Empty, string.Empty, [], [], [], []), facts, children);
 }
