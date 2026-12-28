@@ -46,7 +46,7 @@ public sealed class MergedWorkClearUpTests
         _clearUp = new MergedWorkClearUp(new ProjectWatchShell
         {
             Stores = _fixture.Stores, Cards = () => _cards, IsArchiveShown = () => _isArchiveShown, Links = () => _links, Grants = () => _grants,
-            RequestOf = key => _branches.GetValueOrDefault(key) is { } branch ? new WorktreeRequest(key, branch, "", null, "a-project", Primary, null, null) : null,
+            RequestOf = card => _branches.GetValueOrDefault(card.Key) is { } branch ? new WorktreeRequest(card.Key, branch, "", null, "a-project", Primary, null, null) : null,
             Projects = () => [], LeadOfProject = _ => "lead", IsHeld = _ => false, IsRunning = _running.Contains, LeadOf = _ => "lead", TellLead = (_, text) => _told.Add(text),
             OffThread = (_, work) =>
             {
@@ -146,6 +146,52 @@ public sealed class MergedWorkClearUpTests
         await AssertLeftAlone();
     }
 
+    [TestCase(false, 1)]
+    [TestCase(true, 0)]
+    public async Task ItsReviewCardInTheSameWorktree_HoldsIt_OnlyWhileItRuns(bool isRunning, int cleared)
+    {
+        Add("review");
+        Change("review", card => card with { ChecksFor = "piece", WorkingDirectory = _cards[0].Workstream.WorkingDirectory });
+        _branches.Remove("review");
+        _git.Worktree = _cards[0].Workstream.WorkingDirectory;
+
+        if (isRunning)
+        {
+            _running.Add("review");
+        }
+
+        await _clearUp.Look();
+
+        Assert.That(_git.Deleted, Has.Count.EqualTo(cleared));
+    }
+
+    [TestCase(false, 0)]
+    [TestCase(true, 1)]
+    public async Task AnUnfinishedCardInTheSameWorktree_HoldsIt_UnlessArchived(bool isArchived, int cleared)
+    {
+        Add("second");
+        Change("second", card => card with { IsArchived = isArchived, WorkingDirectory = _cards[0].Workstream.WorkingDirectory });
+        _git.Worktree = _cards[0].Workstream.WorkingDirectory;
+        await _clearUp.Look();
+
+        Assert.That(_git.Deleted, Has.Count.EqualTo(cleared));
+    }
+
+    [Test]
+    public async Task ABranchTheServerWillNotDelete_IsToldAtOnce_AndNotAgain()
+    {
+        _git.RefusesDeletion = true;
+        await _clearUp.Look();
+
+        Assert.That(_told.Single(), Does.Contain("Card piece").And.Contain("the server refused to delete it"));
+
+        await LookLater();
+
+        Assert.That(_told, Has.Count.EqualTo(1));
+        Assert.That(Events("piece"), Is.EqualTo(new[] { CardEventKind.LeftUncleared }));
+        Assert.That(_git.Deleted, Is.Empty, "the clone keeps it, so it is found again");
+    }
+
     [Test]
     public async Task ACardStartedWhileGitWasAsked_KeepsItsBranch()
     {
@@ -204,6 +250,12 @@ public sealed class MergedWorkClearUpTests
         _cards.Add(new BoardSnapshotCard(
             new Workstream(key, $"Card {key}", "#208DD7", false, _git.FolderOn($"owner/{key}"), [], "Carry on.", 0, "New", false, false, false, null, [], null, Nine),
             string.Empty, default, false, false, null, false));
+    }
+
+    private void Change(string key, Func<Workstream, Workstream> change)
+    {
+        int at = _cards.FindIndex(card => card.Key == key);
+        _cards[at] = _cards[at] with { Workstream = change(_cards[at].Workstream) };
     }
 
     private void Accept(string card, DateTimeOffset? at) =>

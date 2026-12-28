@@ -43,7 +43,10 @@ public sealed class MergedBranchClearUp(IGit git)
         return new MergedBranchList(merged, kept);
     }
 
-    /// <summary>Removes a branch's worktrees, then the branch in its clone, then on the server; null when all are gone, else why it stopped.</summary>
+    /// <summary>
+    /// Removes a branch on the server, then its worktrees, then the branch in its clone; null when all are gone, else why it
+    /// stopped. The server goes first, so a refusal leaves the clone and its worktrees to find it by.
+    /// </summary>
     public string? Remove(MergedBranch branch)
     {
         ArgumentNullException.ThrowIfNull(branch);
@@ -57,17 +60,9 @@ public sealed class MergedBranchClearUp(IGit git)
 
         WorktreeClearUp worktrees = new WorktreeClearUp(git);
 
-        foreach (string folder in branch.Worktrees)
+        if (branch.Worktrees.Select(worktrees.WhyKept).OfType<string>().FirstOrDefault() is { } kept)
         {
-            if (worktrees.Remove(new RemovableWorktree(folder, branch.Repo, branch.ClonePath, branch.Branch)) is { } why)
-            {
-                return why;
-            }
-        }
-
-        if (branch.LocalTip is { } local && git.Run(branch.ClonePath, "update-ref", "-d", reference, local) is { Succeeded: false } refused)
-        {
-            return $"{branch.Branch} in {branch.ClonePath} was kept: {refused.FirstErrorLine}";
+            return kept;
         }
 
         if (branch.ServerTip is { } server
@@ -76,7 +71,17 @@ public sealed class MergedBranchClearUp(IGit git)
             return $"{branch.Branch} on the server of {branch.Repo} was kept: the server refused to delete it, or it has moved.";
         }
 
-        return null;
+        foreach (string folder in branch.Worktrees)
+        {
+            if (worktrees.Remove(new RemovableWorktree(folder, branch.Repo, branch.ClonePath, branch.Branch)) is { } why)
+            {
+                return why;
+            }
+        }
+
+        return branch.LocalTip is { } local && git.Run(branch.ClonePath, "update-ref", "-d", reference, local) is { Succeeded: false } refused
+            ? $"{branch.Branch} in {branch.ClonePath} was kept: {refused.FirstErrorLine}"
+            : null;
     }
 
     private void Look(string clone, string branch, string primary, Func<string, bool> isUsedElsewhere, List<MergedBranch> merged, List<string> kept)

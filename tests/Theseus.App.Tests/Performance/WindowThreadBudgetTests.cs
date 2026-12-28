@@ -1,9 +1,14 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
+using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Diagnostics;
+using Theseus.Model.Domain;
+using Theseus.Model.Links;
 using Theseus.Model.Questions;
+using Theseus.Model.Settings;
+using Theseus.Tests.ViewModels;
 
 namespace Theseus.Tests.Performance;
 
@@ -71,6 +76,57 @@ public class WindowThreadBudgetTests
         }
 
         Assert.That(fastest, Is.LessThanOrEqualTo(_allowed), "a command's refresh reads in the background, after the command has returned");
+    }
+
+    [Test]
+    public void TheLooksOverProjects_HoldTheWindowsThread_NoLongerThanTheBudget()
+    {
+        List<Link> accepted = [.. _fixture.Keys.Except(_fixture.LiveKeys).Select(key => new Link($"lk-{key}", LinkKind.ReportsBack, key, "lead",
+            _shell.Fixture.Clock.UtcNow, Link.MadeOnTheBoard, "REPORT.md", _shell.Fixture.Clock.UtcNow))];
+        List<string> projects = [.. Enumerable.Range(0, SyntheticDataFolder.ProjectCount).Select(project => $"project-{project}")];
+        BoardSnapshotSource snapshots = new();
+        _shell.Shell.Snapshots = snapshots;
+        MemorySettingsStore settings = _shell.Fixture.Settings;
+        TheseusSettings before = settings.Settings;
+        settings.Settings = before with
+        {
+            ProjectBranchRules = projects.ToDictionary(project => project, project =>
+                new ProjectBranchGrant(_shell.Fixture.Clock.UtcNow, _shell.Shell.ProjectReadingOf(project)?.File?.PrimaryBranch ?? string.Empty)),
+        };
+        RunABackgroundPass();
+        double clearing = double.MaxValue;
+        double unattended = double.MaxValue;
+        int asked = 0;
+
+        try
+        {
+            for (int look = 0; look < 3; look++)
+            {
+                ProjectWatchShell watched = new BoardWatch(_shell.Shell, _shell.Fixture.Stores, snapshots, settings, () => accepted, () => projects).Shell;
+                watched.OffThread = (_, _) =>
+                {
+                    asked++;
+
+                    return Task.CompletedTask;
+                };
+                Stopwatch held = Stopwatch.StartNew();
+                _shell.Window.Run(() => _ = new MergedWorkClearUp(watched).Look());
+                clearing = Math.Min(clearing, held.Elapsed.TotalMilliseconds);
+                held.Restart();
+                _shell.Window.Run(new UnattendedWork(watched).Look);
+                unattended = Math.Min(unattended, held.Elapsed.TotalMilliseconds);
+            }
+        }
+        finally
+        {
+            settings.Settings = before;
+            _shell.Shell.Snapshots = null;
+        }
+
+        TestContext.Out.WriteLine($"Allowed {_allowed:0} ms: merged work {clearing:0.0}, unattended work {unattended:0.0}, over {snapshots.Current.Cards.Count} cards");
+        Assert.That(asked, Is.EqualTo(3), "each look found finished cards to ask git about");
+        Assert.That(clearing, Is.LessThanOrEqualTo(_allowed), "merged work");
+        Assert.That(unattended, Is.LessThanOrEqualTo(_allowed), "criteria nobody works on");
     }
 
     [Test]

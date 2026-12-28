@@ -1748,19 +1748,22 @@ sequenceDiagram
     Clear->>Clear: still finished? a card started meanwhile is dropped
     loop each merged branch, off the window's thread
         Clear->>Merged: Remove(branch)
+        Merged->>Git: status of each worktree, which must be clean
+        Merged->>Git: push --force-with-lease at the commit checked, deleting it on the server
         Merged->>Git: worktree remove, without force
         Merged->>Git: update-ref -d at the commit checked
-        Merged->>Git: push --force-with-lease at the commit checked, deleting it
     end
     alt nothing is left
         Clear->>Log: Append CardEvent ClearedUp
-    else something is, for the same reason as at the look before
+    else a merged branch would not go, or one is kept for the same reason as at the look before
         Clear->>Log: Append CardEvent LeftUncleared
         Clear->>Lead: told once, several cards in one message
     end
 ```
 
 `MergedBranchClearUp` works a clone at a time and stops at the first thing that will not go, so a worktree with changes
-keeps its branch too. It never looks at a trunk, a primary, or the server's default branch. Each deletion names the commit
+keeps its branch too. The server's branch goes first, so when the server refuses, the clone and worktree are still there to
+find it by. A folder is held by any card still at work in it: a Review or Tests card holds one only while it runs, and an
+archived card holds none. `FinishedCards` reads the board once for each look. The clear-up never looks at a trunk, a primary, or the server's default branch. Each deletion names the commit
 that was checked, so git refuses a branch that has moved since. While the board shows its archive, which sessions run is
 not known, so nothing is looked at.

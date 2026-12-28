@@ -161,6 +161,17 @@ public class MergedBranchClearUpTests
     }
 
     [Test]
+    public void AServerThatRefusesTheDeletion_LeavesTheWorktree_SoItIsFoundAgainWithNoClonesFolder()
+    {
+        Merge();
+        _scratch.Must(Path.Combine(_scratch.Root, "origins", "alpha.git"), "config", "receive.denyDeletes", "true");
+
+        Assert.That(Remove(Find(clones: null)), Does.Contain("the server refused to delete it"));
+        AssertNothingWent();
+        Assert.That(Find(clones: null).Merged.Single().Branch, Is.EqualTo(Branch));
+    }
+
+    [Test]
     public void ALocalBranchThatMovedSinceTheCheck_IsKept_WithItsWorktree()
     {
         Merge();

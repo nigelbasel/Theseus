@@ -74,7 +74,9 @@ public sealed class ProjectsModule(StartupState startup)
             startup.Launcher.LaunchedCard = stageReports.Forget;
         }
 
-        ProjectWatchShell watched = Watched(services, shell);
+        LinkBook links = services.GetRequiredService<LinkBook>();
+        ProjectWatchShell watched = new BoardWatch(shell, services.GetRequiredService<ShellStores>(), services.GetRequiredService<BoardSnapshotSource>(),
+            services.GetRequiredService<SettingsStore>(), () => links.All, () => startup.Launcher?.ReadableProjects?.Invoke() ?? new HashSet<string>()).Shell;
         MergedWorkClearUp clearUp = new MergedWorkClearUp(watched);
         UnattendedWork unattended = new UnattendedWork(watched);
         startup.ProjectLooks = new Timer(_ => startup.Dispatcher.BeginInvoke(() =>
@@ -82,33 +84,5 @@ public sealed class ProjectsModule(StartupState startup)
             unattended.Look();
             _ = clearUp.Look();
         }), null, FirstLookAfter, LookEvery);
-    }
-
-    private ProjectWatchShell Watched(IServiceProvider services, ShellViewModel shell)
-    {
-        BoardSnapshotSource snapshots = services.GetRequiredService<BoardSnapshotSource>();
-        SettingsStore settings = services.GetRequiredService<SettingsStore>();
-
-        return new ProjectWatchShell
-        {
-            Stores = services.GetRequiredService<ShellStores>(),
-            Cards = () => snapshots.Current.Cards,
-            IsArchiveShown = () => shell.Board.ShowArchived || snapshots.Current.ShowsArchive,
-            RequestOf = key => snapshots.Current.Card(key)?.Workstream is { } card && shell.MemberOf(key) is { } member
-                ? shell.WorktreeRequestFor(card with { Project = member.Project, Slug = member.Slug }) : null,
-            Grants = () => settings.Read().ProjectBranchRules,
-            Projects = () => (startup.Launcher?.ReadableProjects?.Invoke() ?? new HashSet<string>())
-                .Select(project => shell.ProjectReadingOf(project)?.File).OfType<Theseus.Model.Projects.ProjectFile>(),
-            LeadOfProject = file => Theseus.Model.Projects.ProjectLead.KeyOf(file, settings.Read().ProjectLeads),
-            IsHeld = key => snapshots.Current.Card(key)?.Workstream is not { } card || new Theseus.Model.Projects.HeldCard(settings.Read())
-                .HoldsWaitsOf(card with { Project = shell.MemberOf(key)?.Project }),
-            Links = () => services.GetRequiredService<LinkBook>().All,
-            IsRunning = shell.Started,
-            LeadOf = shell.CheckCards.LeadOf,
-            TellLead = (card, text) => shell.CheckCards.TellLead(card, text),
-            OffThread = shell.InBackground,
-            Git = shell.Git,
-            Now = () => DateTimeOffset.UtcNow,
-        };
     }
 }

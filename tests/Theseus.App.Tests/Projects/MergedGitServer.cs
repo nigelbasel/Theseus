@@ -11,6 +11,11 @@ internal sealed class MergedGitServer : IGit, IDisposable
 
     public bool IsMerged { get; set; } = true;
 
+    public bool RefusesDeletion { get; set; }
+
+    /// <summary>A worktree the branch is checked out in, or null for none.</summary>
+    public string? Worktree { get; set; }
+
     public int Asked { get; private set; }
 
     public List<string> Deleted { get; } = [];
@@ -36,7 +41,9 @@ internal sealed class MergedGitServer : IGit, IDisposable
 
         return arguments switch
         {
-            ["worktree", "list", ..] => Said($"worktree {workingDirectory}-clone\nbranch refs/heads/main\n"),
+            ["worktree", "list", ..] => Said($"worktree {_root}-clone\nbranch refs/heads/main\n"
+                + (Worktree is null ? string.Empty : $"\nworktree {Worktree}\nbranch refs/heads/owner/piece\n")),
+            [.., "push", _, "origin", _] when RefusesDeletion => new GitResult(1, string.Empty, "refused"),
             ["rev-parse", ..] => Said(Tip),
             [.., "origin", string branch, string primary, "HEAD"] => Said($"{Tip}\t{branch}\n{Tip}\t{primary}\n"),
             ["merge-base", ..] => IsMerged ? Said(string.Empty) : new GitResult(1, string.Empty, string.Empty),

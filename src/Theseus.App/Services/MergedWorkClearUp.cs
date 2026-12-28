@@ -25,9 +25,12 @@ public sealed class MergedWorkClearUp(ProjectWatchShell shell)
     /// <summary>Looks at every finished card that is due. On the window's thread; git runs away from it.</summary>
     public async Task Look()
     {
-        DateTimeOffset now = shell.Now();
-        List<FinishedWork> due = _isLooking || shell.IsArchiveShown() ? [] : [.. shell.Cards().Select(FinishedOf).OfType<FinishedWork>()
-            .Where(work => !(now - _looked.GetValueOrDefault(work.Card, DateTimeOffset.MinValue) < Between))];
+        if (_isLooking || shell.IsArchiveShown())
+        {
+            return;
+        }
+
+        List<FinishedWork> due = Due(new FinishedCards(shell));
 
         if (due.Count == 0)
         {
@@ -38,7 +41,6 @@ public sealed class MergedWorkClearUp(ProjectWatchShell shell)
 
         try
         {
-            due.ForEach(work => _looked[work.Card] = now);
             MergedBranchClearUp clearUp = new MergedBranchClearUp(shell.Git);
             List<string> primaries = [.. shell.Projects().Select(file => file.PrimaryBranch?.Trim()).OfType<string>()];
             List<(FinishedWork Work, MergedBranchList Found)> looked = [];
@@ -51,7 +53,7 @@ public sealed class MergedWorkClearUp(ProjectWatchShell shell)
             });
 
             // Checked again: a card may have been started, or its folder taken up by another, while git was asked.
-            List<(FinishedWork Work, MergedBranchList Found)> still = [.. looked.Where(each => IsStillFinished(each.Work))];
+            List<(FinishedWork Work, MergedBranchList Found)> still = StillFinished(looked);
 
             if (still.Count == 0)
             {
@@ -60,8 +62,8 @@ public sealed class MergedWorkClearUp(ProjectWatchShell shell)
 
             await shell.OffThread("Clearing up merged work…", () =>
             {
-                List<ClearedWork> done = [.. still.Select(each => new ClearedWork(each.Work, each.Found.Merged,
-                    [.. each.Found.Kept, .. each.Found.Merged.Select(clearUp.Remove).OfType<string>()]))];
+                List<ClearedWork> done = [.. still.Select(each => new ClearedWork(each.Work, each.Found.Merged, each.Found.Kept,
+                    [.. each.Found.Merged.Select(clearUp.Remove).OfType<string>()]))];
 
                 return () => Say(done);
             });
@@ -70,6 +72,30 @@ public sealed class MergedWorkClearUp(ProjectWatchShell shell)
         {
             _isLooking = false;
         }
+    }
+
+    private List<FinishedWork> Due(FinishedCards finished)
+    {
+        DateTimeOffset now = shell.Now();
+        List<BoardSnapshotCard> due = [.. finished.All.Where(card => !_cleared.Contains((card.Key, finished.AcceptedUtc(card)))
+            && !(now - _looked.GetValueOrDefault(card.Key, DateTimeOffset.MinValue) < Between))];
+        due.ForEach(card => _looked[card.Key] = now);
+
+        return [.. due.Select(finished.WorkOf).OfType<FinishedWork>()];
+    }
+
+    private List<(FinishedWork Work, MergedBranchList Found)> StillFinished(IReadOnlyList<(FinishedWork Work, MergedBranchList Found)> looked)
+    {
+        if (shell.IsArchiveShown())
+        {
+            return [];
+        }
+
+        FinishedCards now = new FinishedCards(shell);
+        Dictionary<string, BoardSnapshotCard> cards = now.All.ToDictionary(card => card.Key, StringComparer.OrdinalIgnoreCase);
+
+        return [.. looked.Where(each => cards.GetValueOrDefault(each.Work.Card) is { } card && now.WorkOf(card) is { } work
+            && work.AcceptedUtc == each.Work.AcceptedUtc && now.FoldersInUse.IsSubsetOf(each.Work.OthersFolders))];
     }
 
     private void Say(IReadOnlyList<ClearedWork> done)
@@ -98,9 +124,9 @@ public sealed class MergedWorkClearUp(ProjectWatchShell shell)
             bool saidBefore = _leftLast.TryGetValue(card, out string? last) && last == left;
             _leftLast[card] = left;
 
-            // Told only when it still holds at the next look, so work on its way to the primary, or a server out of reach for
-            // a while, is not news.
-            if (!saidBefore || shell.Stores.CardEvents.For(card).LastOrDefault(entry => entry.Kind == CardEventKind.LeftUncleared)?.Text == Left(left))
+            // What was kept is told only when it still holds at the next look, so work on its way to the primary, or a server out of
+            // reach for a while, is not news. What could not be removed is told at once: the next look may not find it.
+            if ((!saidBefore && each.Failed.Count == 0) || shell.Stores.CardEvents.For(card).LastOrDefault(entry => entry.Kind == CardEventKind.LeftUncleared)?.Text == Left(left))
             {
                 continue;
             }
@@ -123,42 +149,5 @@ public sealed class MergedWorkClearUp(ProjectWatchShell shell)
 
     private static string Left(string why) => $"Its branch was not cleared up: {why}";
 
-    private FinishedWork? FinishedOf(BoardSnapshotCard card)
-    {
-        if (AcceptedUtc(card.Key) is not { } accepted || _cleared.Contains((card.Key, accepted)) || !IsAtRest(card)
-            || shell.RequestOf(card.Key) is not { ProjectName: { } project } request
-            || !shell.Grants().TryGetValue(project, out ProjectBranchGrant? grant) || grant.Kind != BranchGrantKind.MergeIntoPrimary
-            || !string.Equals(grant.Primary, request.PrimaryBranch?.Trim(), StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        List<BoardSnapshotCard> others = [.. shell.Cards().Where(other => other.Key != card.Key && !IsAtRest(other))];
-
-        if (others.Any(other => shell.RequestOf(other.Key) is { } theirs && theirs.Branch?.Trim() == request.Branch?.Trim() && theirs.ProjectName == project))
-        {
-            return null;
-        }
-
-        return new FinishedWork(card.Key, card.Title, accepted, request, FoldersOf(card), [.. others.SelectMany(FoldersOf)]);
-    }
-
-    private bool IsStillFinished(FinishedWork work) => !shell.IsArchiveShown()
-        && shell.Cards().FirstOrDefault(card => card.Key == work.Card) is { } card && FinishedOf(card) is { } now
-        && now.AcceptedUtc == work.AcceptedUtc && now.OthersFolders.All(work.OthersFolders.Contains);
-
-    // Neither running nor owed anything more: its session has ended and what it owed is accepted, or its card is done.
-    private bool IsAtRest(BoardSnapshotCard card) => !card.IsLive && !shell.IsRunning(card.Key) && (card.IsDone || AcceptedUtc(card.Key) is not null);
-
-    private DateTimeOffset? AcceptedUtc(string card)
-    {
-        List<Link> owed = [.. shell.Links().Where(link => link is { IsActive: true, Kind: LinkKind.ReportsBack }
-            && string.Equals(link.From, card, StringComparison.OrdinalIgnoreCase))];
-
-        return owed.Count > 0 && owed.All(link => link.SatisfiedUtc is not null) ? owed.Max(link => link.SatisfiedUtc) : null;
-    }
-
     private void Record(string card, CardEventKind kind, string said) => shell.Stores.CardEvents.Append(new CardEvent(shell.Now(), card, said) { Kind = kind });
-
-    private static IReadOnlyList<string> FoldersOf(BoardSnapshotCard card) => [card.Workstream.WorkingDirectory, .. card.Workstream.AddDirectories];
 }

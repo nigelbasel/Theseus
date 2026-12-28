@@ -59,14 +59,17 @@ public sealed class WorktreeClearUp
         return new WorktreeClearUpList(clean, kept);
     }
 
+    /// <summary>Why a worktree must be kept, or null when removing it loses nothing but build output.</summary>
+    public string? WhyKept(string folder) => IsClean(folder) ? null : $"{folder} has uncommitted changes or ignored files now, so it was kept.";
+
     /// <summary>Removes one worktree, checked clean again first; null when removed, else why not.</summary>
     public string? Remove(RemovableWorktree worktree)
     {
         ArgumentNullException.ThrowIfNull(worktree);
 
-        if (!IsClean(worktree.Folder))
+        if (WhyKept(worktree.Folder) is { } why)
         {
-            return $"{worktree.Folder} has uncommitted changes or ignored files now, so it was kept.";
+            return why;
         }
 
         // No --force: git itself refuses a worktree with changes, a second guard behind the check above.

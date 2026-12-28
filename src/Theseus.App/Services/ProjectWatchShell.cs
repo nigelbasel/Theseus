@@ -20,7 +20,7 @@ public sealed class ProjectWatchShell
     public required Func<bool> IsArchiveShown { get; init; }
 
     /// <summary>A project card's row and the machine's folders, or null for a card in no project.</summary>
-    public required Func<string, WorktreeRequest?> RequestOf { get; init; }
+    public required Func<BoardSnapshotCard, WorktreeRequest?> RequestOf { get; init; }
 
     /// <summary>The branch rules the owner granted, by project.</summary>
     public required Func<IReadOnlyDictionary<string, ProjectBranchGrant>> Grants { get; init; }
@@ -47,7 +47,7 @@ public sealed class ProjectWatchShell
     public required Action<string, string> TellLead { get; init; }
 
     /// <summary>Does work away from the window's thread, showing what it is, then applies what it gives back.</summary>
-    public required Func<string, Func<Action>, Task> OffThread { get; init; }
+    public required Func<string, Func<Action>, Task> OffThread { get; set; }
 
     /// <summary>Runs git.</summary>
     public required IGit Git { get; init; }

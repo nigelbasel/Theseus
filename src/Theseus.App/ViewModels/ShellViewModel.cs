@@ -265,7 +265,7 @@ public sealed partial class ShellViewModel : ObservableObject
             () => new Theseus.Model.Setup.ToolsCheck(
                 program => new Theseus.Model.Setup.ToolVersion(_stores.Tools).Of(program),
                 () => Theseus.Model.Instructions.InstalledPlugins.Read(_folders.ClaudeConfig),
-                new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin, new Theseus.Model.Method.BuiltInPlugin(_folders.Install, System.IO.File.Exists).For(new Theseus.Model.Method.MethodMarketplace(settings.Read())) is not null).Run(),
+                new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin, isCarried: _launcher.PluginDirectory?.Invoke() is not null).Run(),
             Refresh);
         FirstRun.FolderTrust = Settings.FolderTrust;
         Settings.OpenProjectHoldouts = OpenProjectHoldouts;
