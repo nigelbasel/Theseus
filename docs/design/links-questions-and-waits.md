@@ -302,7 +302,12 @@ classDiagram
     }
     class ChainView {
         <<static>>
-        +Apply(roots, query, filters)$ ChainViewResult
+        +Apply(roots, query, filters, board)$ ChainViewResult
+    }
+    class ChainBoardFilter {
+        <<record>>
+        +Filter CardFilter
+        +Keeps(card) bool
     }
     class ChainFilters {
         <<record>>
@@ -321,6 +326,7 @@ classDiagram
     ChainRowStates ..> ChainRowFacts
     ChainView ..> ChainEntry
     ChainView ..> ChainFilters
+    ChainView ..> ChainBoardFilter
 ```
 
 A link's state is never stored. `LinkStatus` is built afresh from the book's active links and a `LinkCard` per card,
@@ -328,7 +334,8 @@ the few facts it needs, and works out each link's state, whether a card is ready
 status feeds the card's link line (`LinkLine`), the paragraph a launched session is given about its links
 (`RelatedWorkstreams`), the cards held back from a Start (`WaitingStarts`), and the chains panel's rows
 (`ChainRowStates`, `ChainView`). Keeping one calculation means the card, the panel and the session's `related` reply
-cannot disagree.
+cannot disagree. The panel also follows the board's `CardFilter`, through `ChainBoardFilter`: a card stays only where the
+board shows it undimmed, so the tree, the board and the project view never disagree about what the filter matches.
 
 ### Links: the screens that drive them
 

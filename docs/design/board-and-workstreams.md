@@ -594,7 +594,7 @@ classDiagram
 
 Search text is parsed into words and `#tags`. A card matches when every word is found in one of its fields, and the
 fields include its branches and repo names, so a card can be found by the code it works on. Ticked tags filter by any
-or all. `CardFilter` is the one filter: the board, the project tabs and the project view each ask it what to show, dim
+or all. `CardFilter` is the one filter: the board, the project tabs, the project view and Chains each ask it what to show, dim
 or hide, and none decides for itself. Everything except the screen classes is in `Model/Board`, so the same filter could answer an MCP call. Tags
 belong to the user: they are kept in each card's board entry, cleaned by `TagNames`, and renamed or deleted across every
 card by `BoardTags`. A project card's tags and every tag's colour are kept in the settings.

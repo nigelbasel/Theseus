@@ -105,7 +105,7 @@ menu or its Properties; see [Cards](cards.md).
 that is open now always counts.
 
 The search, the tags, **Worked on**, **Active only** and **Hide the rest** are one filter, and it applies everywhere:
-to the board, to the boxes of [a project's view](project-view.md), and to the project tabs. A tab is dimmed, or hidden,
+to the board, to the boxes of [a project's view](project-view.md), to the project tabs, and to [Chains](chains.md). A tab is dimmed, or hidden,
 by the tags on the project's own card; the tab that is open always stays. A note beside **Active only** says how many
 projects' tabs are hidden.
 
