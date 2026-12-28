@@ -1,13 +1,14 @@
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Projects;
 using Theseus.Model.Settings;
 using Theseus.Model.Worktrees;
 
 namespace Theseus.App.Services;
 
-/// <summary>What <see cref="MergedWorkClearUp"/> reads of the board, and does through it.</summary>
-public sealed class MergedWorkClearUpShell
+/// <summary>What the looks over projects read of the board, and do through it.</summary>
+public sealed class ProjectWatchShell
 {
     /// <summary>The stores, for the cards' events.</summary>
     public required ShellStores Stores { get; init; }
@@ -24,8 +25,14 @@ public sealed class MergedWorkClearUpShell
     /// <summary>The branch rules the owner granted, by project.</summary>
     public required Func<IReadOnlyDictionary<string, ProjectBranchGrant>> Grants { get; init; }
 
-    /// <summary>Every project's primary branch.</summary>
-    public required Func<IEnumerable<string>> Primaries { get; init; }
+    /// <summary>The plan of every project that reads.</summary>
+    public required Func<IEnumerable<ProjectFile>> Projects { get; init; }
+
+    /// <summary>A project's lead card, or null.</summary>
+    public required Func<ProjectFile, string?> LeadOfProject { get; init; }
+
+    /// <summary>Whether the owner holds a card: paused, blocked, archived or stopped by them, or in a project that is.</summary>
+    public required Func<string, bool> IsHeld { get; init; }
 
     /// <summary>Every link.</summary>
     public required Func<IReadOnlyList<Link>> Links { get; init; }

@@ -711,6 +711,9 @@ nothing and no test fails because of the change. After five passes that do not s
 project's lead is told what was last found. The lead fixes it or sends the card back with a note, and Theseus runs another
 pass. You are asked only when the lead says the step needs your decision, and the question says why in the lead's words.
 
+Theseus also tells the lead, once, when an objective is under way and one of its criteria has nobody working on it and
+does not say what it waits for. The lead starts a card for it, says what holds it, or moves it to a later objective.
+
 ```mermaid
 sequenceDiagram
   participant B as Builder card

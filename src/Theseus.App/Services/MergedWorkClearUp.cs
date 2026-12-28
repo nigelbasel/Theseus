@@ -12,7 +12,7 @@ namespace Theseus.App.Services;
 /// project's lead is told why, once.
 /// </summary>
 /// <param name="shell">What it reads of the board, and does through it.</param>
-public sealed class MergedWorkClearUp(MergedWorkClearUpShell shell)
+public sealed class MergedWorkClearUp(ProjectWatchShell shell)
 {
     /// <summary>How long a card is left after a look before it is looked at again.</summary>
     public static readonly TimeSpan Between = TimeSpan.FromHours(1);
@@ -40,7 +40,7 @@ public sealed class MergedWorkClearUp(MergedWorkClearUpShell shell)
         {
             due.ForEach(work => _looked[work.Card] = now);
             MergedBranchClearUp clearUp = new MergedBranchClearUp(shell.Git);
-            List<string> primaries = [.. shell.Primaries()];
+            List<string> primaries = [.. shell.Projects().Select(file => file.PrimaryBranch?.Trim()).OfType<string>()];
             List<(FinishedWork Work, MergedBranchList Found)> looked = [];
             await shell.OffThread("Looking for merged work to clear up…", () =>
             {

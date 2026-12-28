@@ -31,4 +31,7 @@ public enum CardEventKind
 
     /// <summary>Theseus left its branch, and told the project's lead why.</summary>
     LeftUncleared,
+
+    /// <summary>Theseus told it, as a project's lead, of a criterion nobody works on.</summary>
+    ToldUnattended,
 }

@@ -43,11 +43,11 @@ public sealed class MergedWorkClearUpTests
         _whileAsked = () => { };
         Add("piece");
         Accept("piece", Nine.AddHours(-1));
-        _clearUp = new MergedWorkClearUp(new MergedWorkClearUpShell
+        _clearUp = new MergedWorkClearUp(new ProjectWatchShell
         {
             Stores = _fixture.Stores, Cards = () => _cards, IsArchiveShown = () => _isArchiveShown, Links = () => _links, Grants = () => _grants,
             RequestOf = key => _branches.GetValueOrDefault(key) is { } branch ? new WorktreeRequest(key, branch, "", null, "a-project", Primary, null, null) : null,
-            Primaries = () => [Primary], IsRunning = _running.Contains, LeadOf = _ => "lead", TellLead = (_, text) => _told.Add(text),
+            Projects = () => [], LeadOfProject = _ => "lead", IsHeld = _ => false, IsRunning = _running.Contains, LeadOf = _ => "lead", TellLead = (_, text) => _told.Add(text),
             OffThread = (_, work) =>
             {
                 Action apply = work();

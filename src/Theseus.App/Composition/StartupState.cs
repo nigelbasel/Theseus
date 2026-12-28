@@ -209,8 +209,8 @@ public sealed class StartupState
     /// <summary>The look for steps whose work is over while their review and tests are still open.</summary>
     public Timer? FinishedSteps { get; set; }
 
-    /// <summary>The look for finished cards whose merged work may be cleared up.</summary>
-    public Timer? MergedWork { get; set; }
+    /// <summary>The look for merged work to clear up, and for criteria nobody works on.</summary>
+    public Timer? ProjectLooks { get; set; }
 
     /// <summary>The lock strip.</summary>
     public LocksViewModel? Locks { get; set; }
@@ -296,7 +296,7 @@ public sealed class StartupState
 
         DisposeOffThread(StaleStarts);
         DisposeOffThread(FinishedSteps);
-        DisposeOffThread(MergedWork);
+        DisposeOffThread(ProjectLooks);
         DisposeOffThread(LockSweep);
         DisposeOffThread(Mcp);
         Watcher?.Dispose();
