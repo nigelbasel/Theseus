@@ -11,16 +11,13 @@ public static class ChainView
 {
     private static readonly ChainFilters NoFilters = new(false, false, false);
 
-    public static ChainViewResult Apply(IReadOnlyList<ChainEntry> roots, SearchQuery query, ChainFilters filters) =>
-        Apply(roots, query, filters, ChainBoardFilter.None);
-
     /// <summary>What shows for the search, the filters and the board's filter given, and what each would hide on its own.</summary>
-    public static ChainViewResult Apply(IReadOnlyList<ChainEntry> roots, SearchQuery query, ChainFilters filters, ChainBoardFilter board)
+    public static ChainViewResult Apply(IReadOnlyList<ChainEntry> roots, SearchQuery query, ChainFilters filters, ChainBoardFilter? board = null)
     {
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(filters);
-        ArgumentNullException.ThrowIfNull(board);
+        board ??= ChainBoardFilter.None;
 
         CardFilter search = new CardFilter(query, [], TagMatch.Any);
         Dictionary<string, ChainVisibility> visibility = Visibilities(roots, filters, entry => search.Admits(entry.Card) && board.Keeps(entry.Card));
