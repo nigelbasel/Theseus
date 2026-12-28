@@ -223,6 +223,25 @@ public class MergedBranchClearUpTests
         Assert.That(Directory.Exists(_worktree), Is.True);
     }
 
+    [Test]
+    public void AServerThatCannotBeRead_IsSaid_EvenWithNoLocalBranch_AndItsBranchIsFoundOnceItCan()
+    {
+        Merge();
+        _scratch.Must(_clone, "worktree", "remove", _worktree);
+        _scratch.Must(_clone, "branch", "-D", Branch);
+        string origin = _scratch.Must(_clone, "remote", "get-url", "origin").Output.Trim();
+        _scratch.Must(_clone, "remote", "set-url", "origin", Path.Combine(_scratch.Root, "gone.git"));
+
+        Assert.That(Find().IsServerUnread, Is.True);
+
+        _scratch.Must(_clone, "remote", "set-url", "origin", origin);
+        MergedBranchList found = Find();
+
+        Assert.That(found.IsServerUnread, Is.False);
+        Assert.That(Remove(found), Is.Null);
+        Assert.That(OnTheServer(Branch), Is.Null);
+    }
+
     private MergedBranchList Find(string? branch = Branch, IReadOnlyList<string>? cardFolders = null, string? clones = "",
         Func<string, bool>? isPrimary = null, Func<string, bool>? isUsedElsewhere = null) =>
         new MergedBranchClearUp(_scratch.Git).Find(

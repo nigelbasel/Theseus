@@ -6,6 +6,7 @@ using Theseus.App.ViewModels;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Projects;
 using Theseus.Model.Questions;
 using Theseus.Model.Settings;
 using Theseus.Tests.ViewModels;
@@ -94,27 +95,40 @@ public class WindowThreadBudgetTests
                 new ProjectBranchGrant(_shell.Fixture.Clock.UtcNow, _shell.Shell.ProjectReadingOf(project)?.File?.PrimaryBranch ?? string.Empty)),
         };
         RunABackgroundPass();
+        List<ProjectFile> underWay = [.. projects.Select(UnderWay)];
         double clearing = double.MaxValue;
         double unattended = double.MaxValue;
         int asked = 0;
+        int told = 0;
 
         try
         {
-            for (int look = 0; look < 3; look++)
+            ProjectWatchShell watched = new BoardWatch(_shell.Shell, _shell.Fixture.Stores, snapshots, settings, () => accepted, () => projects).Shell with
             {
-                ProjectWatchShell watched = new BoardWatch(_shell.Shell, _shell.Fixture.Stores, snapshots, settings, () => accepted, () => projects).Shell;
-                watched.OffThread = (_, _) =>
+                Projects = () => underWay,
+                LeadOfProject = file => $"lead-of-{file.Name}",
+                IsHeld = _ => false,
+                IsRunning = _ => false,
+                TellLead = (_, _) => told++,
+                OffThread = (_, _) =>
                 {
                     asked++;
 
                     return Task.CompletedTask;
-                };
+                },
+            };
+            UnattendedWork unattendedWork = new(watched);
+
+            for (int look = 0; look < 4; look++)
+            {
                 Stopwatch held = Stopwatch.StartNew();
                 _shell.Window.Run(() => _ = new MergedWorkClearUp(watched).Look());
                 clearing = Math.Min(clearing, held.Elapsed.TotalMilliseconds);
                 held.Restart();
-                _shell.Window.Run(new UnattendedWork(watched).Look);
-                unattended = Math.Min(unattended, held.Elapsed.TotalMilliseconds);
+                _shell.Window.Run(unattendedWork.Look);
+
+                // The first look finds nothing lasting, so it does less than the others.
+                unattended = look == 0 ? unattended : Math.Min(unattended, held.Elapsed.TotalMilliseconds);
             }
         }
         finally
@@ -124,7 +138,8 @@ public class WindowThreadBudgetTests
         }
 
         TestContext.Out.WriteLine($"Allowed {_allowed:0} ms: merged work {clearing:0.0}, unattended work {unattended:0.0}, over {snapshots.Current.Cards.Count} cards");
-        Assert.That(asked, Is.EqualTo(3), "each look found finished cards to ask git about");
+        Assert.That(asked, Is.EqualTo(4), "each look found finished cards to ask git about");
+        Assert.That(told, Is.EqualTo(SyntheticDataFolder.ProjectCount), "each project had a criterion nobody works on");
         Assert.That(clearing, Is.LessThanOrEqualTo(_allowed), "merged work");
         Assert.That(unattended, Is.LessThanOrEqualTo(_allowed), "criteria nobody works on");
     }
@@ -202,6 +217,9 @@ public class WindowThreadBudgetTests
 
         Assert.That(told.CountBy(each => each), Is.Empty);
     }
+
+    private ProjectFile UnderWay(string project) => ProjectFileReader.Read(project,
+        _shell.Shell.ProjectReadingOf(project)!.Text!.Replace(".1: Something", ".1: Something (Under way)", StringComparison.Ordinal)).File!;
 
     private IEnumerable<INotifyPropertyChanged> Shown() =>
         [_shell.Shell, _shell.Shell.Board, .. _shell.Shell.Board.ProjectCards, .. _shell.Shell.Board.Cards, .. _shell.Shell.Board.Cards.Select(card => card.Run)];

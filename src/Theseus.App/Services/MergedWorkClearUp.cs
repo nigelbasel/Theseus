@@ -1,7 +1,5 @@
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
-using Theseus.Model.Links;
-using Theseus.Model.Settings;
 using Theseus.Model.Worktrees;
 
 namespace Theseus.App.Services;
@@ -62,8 +60,8 @@ public sealed class MergedWorkClearUp(ProjectWatchShell shell)
 
             await shell.OffThread("Clearing up merged work…", () =>
             {
-                List<ClearedWork> done = [.. still.Select(each => new ClearedWork(each.Work, each.Found.Merged, each.Found.Kept,
-                    [.. each.Found.Merged.Select(clearUp.Remove).OfType<string>()]))];
+                List<ClearedWork> done = [.. still.Select(each => new ClearedWork(each.Work, each.Found,
+                    [.. each.Found.Merged.Select(branch => (branch, clearUp.Remove(branch)))]))];
 
                 return () => Say(done);
             });
@@ -106,15 +104,19 @@ public sealed class MergedWorkClearUp(ProjectWatchShell shell)
         {
             string card = each.Work.Card;
 
+            if (each.Removed.Count > 0)
+            {
+                Record(card, CardEventKind.ClearedUp, $"Cleared up: its work is merged, so {each.Work.Request.Branch} and its worktree are gone from "
+                    + $"{string.Join(", ", each.Removed)} and the server");
+            }
+
             if (each.Left.Count == 0)
             {
-                _cleared.Add((card, each.Work.AcceptedUtc));
                 _leftLast.Remove(card);
 
-                if (each.Merged.Count > 0)
+                if (!each.Found.IsServerUnread)
                 {
-                    Record(card, CardEventKind.ClearedUp, $"Cleared up: its work is merged, so {each.Work.Request.Branch} and its worktree are gone from "
-                        + $"{string.Join(", ", each.Merged.Select(branch => branch.Repo))} and the server");
+                    _cleared.Add((card, each.Work.AcceptedUtc));
                 }
 
                 continue;

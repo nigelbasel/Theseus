@@ -5,6 +5,9 @@ namespace Theseus.Model.Worktrees;
 /// <param name="Kept">Why it is left, a sentence for each other repo that still has it.</param>
 public sealed record MergedBranchList(IReadOnlyList<MergedBranch> Merged, IReadOnlyList<string> Kept)
 {
+    /// <summary>Whether some repo's server could not be read, so more may be left than is said here.</summary>
+    public bool IsServerUnread { get; init; }
+
     /// <summary>Whether nothing is left of it anywhere.</summary>
     public bool IsEmpty => Merged.Count == 0 && Kept.Count == 0;
 }

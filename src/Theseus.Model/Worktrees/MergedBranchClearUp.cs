@@ -27,6 +27,7 @@ public sealed class MergedBranchClearUp(IGit git)
 
         List<MergedBranch> merged = [];
         List<string> kept = [];
+        bool isServerUnread = false;
 
         if (request.Branch?.Trim() is not { } branch || request.PrimaryBranch?.Trim() is not { } primary
             || !RowRepos.MakesWorktrees(branch) || !RowRepos.MakesWorktrees(primary)
@@ -37,10 +38,10 @@ public sealed class MergedBranchClearUp(IGit git)
 
         foreach (string clone in ClonesOf(request, cardFolders, branch))
         {
-            Look(clone, branch, primary, isUsedElsewhere, merged, kept);
+            isServerUnread |= !Look(clone, branch, primary, isUsedElsewhere, merged, kept);
         }
 
-        return new MergedBranchList(merged, kept);
+        return new MergedBranchList(merged, kept) { IsServerUnread = isServerUnread };
     }
 
     /// <summary>
@@ -84,7 +85,8 @@ public sealed class MergedBranchClearUp(IGit git)
             : null;
     }
 
-    private void Look(string clone, string branch, string primary, Func<string, bool> isUsedElsewhere, List<MergedBranch> merged, List<string> kept)
+    // False when the server could not be read, so what it still holds is not known.
+    private bool Look(string clone, string branch, string primary, Func<string, bool> isUsedElsewhere, List<MergedBranch> merged, List<string> kept)
     {
         string repo = Path.GetFileName(clone);
         string reference = $"refs/heads/{branch}";
@@ -98,7 +100,7 @@ public sealed class MergedBranchClearUp(IGit git)
                 kept.Add($"{branch} in {repo}: its server could not be read.");
             }
 
-            return;
+            return false;
         }
 
         string[] lines = listed.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -109,7 +111,7 @@ public sealed class MergedBranchClearUp(IGit git)
 
         if (local is null && pushed is null)
         {
-            return;
+            return true;
         }
 
         IReadOnlyList<ListedWorktree> worktrees = ListedWorktree.Parse(git.Run(clone, "worktree", "list", "--porcelain").Output);
@@ -120,6 +122,7 @@ public sealed class MergedBranchClearUp(IGit git)
             : folders.FirstOrDefault(isUsedElsewhere) is { } used ? $"another card works in {used}"
             : folders.Any(folder => !git.Run(folder, "rev-parse", "HEAD").Succeeded) ? "its worktree cannot be read"
             : !server.ContainsKey($"refs/heads/{primary}") ? $"the server has no {primary}"
+            : !Fetch(clone, primary) ? $"{primary} could not be fetched from the server"
             : !IsHeldBy(clone, primary, [local, pushed]) ? $"{primary} on the server does not hold every commit of it. If it was squash-merged, delete it by hand"
             : null;
 
@@ -131,15 +134,15 @@ public sealed class MergedBranchClearUp(IGit git)
         {
             kept.Add($"{branch} in {repo}: {why}.");
         }
+
+        return true;
     }
 
-    private bool IsHeldBy(string clone, string primary, IEnumerable<string?> tips)
-    {
-        string tracked = $"refs/remotes/origin/{primary}";
+    private bool Fetch(string clone, string primary) =>
+        git.Run(clone, [.. Unattended, "fetch", "--no-tags", "origin", $"+refs/heads/{primary}:refs/remotes/origin/{primary}"]).Succeeded;
 
-        return git.Run(clone, [.. Unattended, "fetch", "--no-tags", "origin", $"+refs/heads/{primary}:{tracked}"]).Succeeded
-               && tips.OfType<string>().All(tip => git.Run(clone, "merge-base", "--is-ancestor", tip, tracked).Succeeded);
-    }
+    private bool IsHeldBy(string clone, string primary, IEnumerable<string?> tips) =>
+        tips.OfType<string>().All(tip => git.Run(clone, "merge-base", "--is-ancestor", tip, $"refs/remotes/origin/{primary}").Succeeded);
 
     private string? TipOf(string clone, string reference) =>
         git.Run(clone, "rev-parse", "--verify", "--quiet", reference) is { Succeeded: true } tip ? tip.Output.Trim() : null;

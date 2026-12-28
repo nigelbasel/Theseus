@@ -38,7 +38,7 @@ public sealed class TeamPluginUpdate(ISettingsStore settings, string theseusVers
             return $"Your team's method plugin, {name}, could not be updated, so sessions keep the version they have: {updated.Output}";
         }
 
-        settings.Write(settings.Read() with { TeamPluginUpdatedBy = theseusVersion });
+        settings.Update(now => now with { TeamPluginUpdatedBy = theseusVersion });
 
         return null;
     }

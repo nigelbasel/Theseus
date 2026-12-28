@@ -1,5 +1,4 @@
 using Theseus.Model.Domain;
-using Theseus.Model.Links;
 using Theseus.Model.Projects;
 
 namespace Theseus.App.Services;
@@ -22,6 +21,7 @@ public sealed class UnattendedWork(ProjectWatchShell shell)
         }
 
         HashSet<(string Project, string Criterion)> now = [];
+        CardsAtWork atWork = new CardsAtWork(shell);
 
         foreach (ProjectFile file in shell.Projects())
         {
@@ -30,11 +30,17 @@ public sealed class UnattendedWork(ProjectWatchShell shell)
                 continue;
             }
 
-            IReadOnlyList<UnattendedCriterion> found = new UnattendedCriteria(file, IsAtWork).All;
+            IReadOnlyList<UnattendedCriterion> found = new UnattendedCriteria(file, atWork.Has).All;
             now.UnionWith(found.Select(each => (file.Name, each.Text)));
 
             // Told only when it still holds at the next look, so a card between two sessions is not news.
-            Tell(lead, [.. found.Where(each => _before.Contains((file.Name, each.Text)) && !IsTold(lead, each))]);
+            List<UnattendedCriterion> lasting = [.. found.Where(each => _before.Contains((file.Name, each.Text)))];
+
+            if (lasting.Count > 0)
+            {
+                Dictionary<string, DateTimeOffset> told = Told(lead);
+                Tell(lead, [.. lasting.Where(each => !told.TryGetValue(Said(each), out DateTimeOffset at) || each.Cards.Any(card => atWork.LastStartedUtc(card) > at))]);
+            }
         }
 
         _before = now;
@@ -60,14 +66,9 @@ public sealed class UnattendedWork(ProjectWatchShell shell)
         ]));
     }
 
-    private bool IsTold(string lead, UnattendedCriterion criterion) =>
-        shell.Stores.CardEvents.For(lead).LastOrDefault(each => each.Kind == CardEventKind.ToldUnattended && each.Text == Said(criterion)) is { } told
-        && !shell.Cards().Any(card => criterion.Cards.Contains(card.Key, StringComparer.OrdinalIgnoreCase) && card.LastRunStartedUtc > told.AtUtc);
-
-    private bool IsAtWork(string card) => shell.IsRunning(card)
-        || shell.Cards().Any(each => string.Equals(each.Workstream.ChecksFor, card, StringComparison.OrdinalIgnoreCase) && shell.IsRunning(each.Key))
-        || shell.Links().Any(link => link is { IsActive: true, Kind: LinkKind.ReportsBack, LatestReport: not null, SatisfiedUtc: null, ReportIsRejected: false }
-            && string.Equals(link.From, card, StringComparison.OrdinalIgnoreCase));
+    private Dictionary<string, DateTimeOffset> Told(string lead) =>
+        shell.Stores.CardEvents.For(lead).Where(each => each.Kind == CardEventKind.ToldUnattended).GroupBy(each => each.Text, StringComparer.Ordinal)
+            .ToDictionary(each => each.Key, each => each.Max(told => told.AtUtc), StringComparer.Ordinal);
 
     private static string Said(UnattendedCriterion criterion) => $"Told that nobody works on: {criterion.Objective}: {criterion.Text}";
 }

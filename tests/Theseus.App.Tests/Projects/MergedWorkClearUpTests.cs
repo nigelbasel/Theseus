@@ -193,6 +193,47 @@ public sealed class MergedWorkClearUpTests
     }
 
     [Test]
+    public async Task ACardWithTwoRepos_OneMerged_SaysAtOnceWhatWent_AndLaterWhatWasKept()
+    {
+        AddSecondRepo();
+        _git.IsMerged = false;
+        _git.OnlyIn = "two";
+        await _clearUp.Look();
+
+        Assert.That(Events("piece"), Is.EqualTo(new[] { CardEventKind.ClearedUp }));
+        Assert.That(Said("piece"), Does.Contain("owner-piece-one").And.Not.Contain("owner-piece-two"));
+        Assert.That(_told, Is.Empty);
+    }
+
+    [Test]
+    public async Task ACardWithTwoRepos_WhereOneWillNotGo_SaysWhatWent_AndWhatDidNot()
+    {
+        AddSecondRepo();
+        _git.RefusesDeletion = true;
+        _git.OnlyIn = "two";
+        await _clearUp.Look();
+
+        Assert.That(Events("piece"), Is.EqualTo(new[] { CardEventKind.ClearedUp, CardEventKind.LeftUncleared }));
+        Assert.That(Said("piece"), Does.Contain("owner-piece-one").And.Not.Contain("owner-piece-two"));
+        Assert.That(_told.Single(), Does.Contain("owner-piece-two").And.Not.Contain("owner-piece-one"));
+    }
+
+    [Test]
+    public async Task AServerThatCannotBeRead_IsAskedAgain_EvenWithNoLocalBranch()
+    {
+        _git.HasLocalBranch = false;
+        _git.IsUnreadable = true;
+        await _clearUp.Look();
+
+        Assert.That(Events("piece"), Is.Empty);
+
+        _git.IsUnreadable = false;
+        await LookLater();
+
+        Assert.That(Events("piece"), Is.EqualTo(new[] { CardEventKind.ClearedUp }));
+    }
+
+    [Test]
     public async Task ACardStartedWhileGitWasAsked_KeepsItsBranch()
     {
         _whileAsked = () => _running.Add("piece");
@@ -251,6 +292,10 @@ public sealed class MergedWorkClearUpTests
             new Workstream(key, $"Card {key}", "#208DD7", false, _git.FolderOn($"owner/{key}"), [], "Carry on.", 0, "New", false, false, false, null, [], null, Nine),
             string.Empty, default, false, false, null, false));
     }
+
+    private void AddSecondRepo() => Change("piece", card => card with { AddDirectories = [_git.FolderOn("owner/piece", "two")] });
+
+    private string Said(string card) => _fixture.Stores.CardEvents.For(card).First(each => each.Kind == CardEventKind.ClearedUp).Text;
 
     private void Change(string key, Func<Workstream, Workstream> change)
     {

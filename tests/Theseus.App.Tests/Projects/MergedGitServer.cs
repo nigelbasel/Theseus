@@ -13,6 +13,13 @@ internal sealed class MergedGitServer : IGit, IDisposable
 
     public bool RefusesDeletion { get; set; }
 
+    public bool IsUnreadable { get; set; }
+
+    public bool HasLocalBranch { get; set; } = true;
+
+    /// <summary>The one repo that is not merged, or refuses a deletion, as the settings above say; null for every repo.</summary>
+    public string? OnlyIn { get; set; }
+
     /// <summary>A worktree the branch is checked out in, or null for none.</summary>
     public string? Worktree { get; set; }
 
@@ -21,9 +28,9 @@ internal sealed class MergedGitServer : IGit, IDisposable
     public List<string> Deleted { get; } = [];
 
     /// <summary>A folder that has a branch checked out, as its HEAD says.</summary>
-    public string FolderOn(string branch)
+    public string FolderOn(string branch, string repo = "one")
     {
-        string folder = Path.Combine(_root, branch.Replace('/', '-'));
+        string folder = Path.Combine(_root, $"{branch.Replace('/', '-')}-{repo}");
         Directory.CreateDirectory(Path.Combine(folder, ".git"));
         File.WriteAllText(Path.Combine(folder, ".git", "HEAD"), $"ref: refs/heads/{branch}");
 
@@ -39,14 +46,18 @@ internal sealed class MergedGitServer : IGit, IDisposable
             Deleted.Add(arguments[2]["refs/heads/".Length..]);
         }
 
+        string clone = workingDirectory.EndsWith("-clone", StringComparison.Ordinal) ? workingDirectory : $"{workingDirectory}-clone";
+        bool isOdd = OnlyIn is null || clone.EndsWith($"-{OnlyIn}-clone", StringComparison.Ordinal);
+
         return arguments switch
         {
-            ["worktree", "list", ..] => Said($"worktree {_root}-clone\nbranch refs/heads/main\n"
+            ["worktree", "list", ..] => Said($"worktree {clone}\nbranch refs/heads/main\n"
                 + (Worktree is null ? string.Empty : $"\nworktree {Worktree}\nbranch refs/heads/owner/piece\n")),
-            [.., "push", _, "origin", _] when RefusesDeletion => new GitResult(1, string.Empty, "refused"),
-            ["rev-parse", ..] => Said(Tip),
+            [.., "push", _, "origin", _] when RefusesDeletion && isOdd => new GitResult(1, string.Empty, "refused"),
+            ["rev-parse", ..] => HasLocalBranch ? Said(Tip) : new GitResult(1, string.Empty, string.Empty),
+            [.., "ls-remote", "--symref", "origin", _, _, "HEAD"] when IsUnreadable => new GitResult(128, string.Empty, "unreachable"),
             [.., "origin", string branch, string primary, "HEAD"] => Said($"{Tip}\t{branch}\n{Tip}\t{primary}\n"),
-            ["merge-base", ..] => IsMerged ? Said(string.Empty) : new GitResult(1, string.Empty, string.Empty),
+            ["merge-base", ..] => IsMerged || !isOdd ? Said(string.Empty) : new GitResult(1, string.Empty, string.Empty),
             _ => Said(string.Empty),
         };
     }

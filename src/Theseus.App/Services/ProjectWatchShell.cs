@@ -8,7 +8,7 @@ using Theseus.Model.Worktrees;
 namespace Theseus.App.Services;
 
 /// <summary>What the looks over projects read of the board, and do through it.</summary>
-public sealed class ProjectWatchShell
+public sealed record ProjectWatchShell
 {
     /// <summary>The stores, for the cards' events.</summary>
     public required ShellStores Stores { get; init; }
@@ -47,7 +47,7 @@ public sealed class ProjectWatchShell
     public required Action<string, string> TellLead { get; init; }
 
     /// <summary>Does work away from the window's thread, showing what it is, then applies what it gives back.</summary>
-    public required Func<string, Func<Action>, Task> OffThread { get; set; }
+    public required Func<string, Func<Action>, Task> OffThread { get; init; }
 
     /// <summary>Runs git.</summary>
     public required IGit Git { get; init; }
