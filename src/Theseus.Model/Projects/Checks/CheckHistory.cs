@@ -25,6 +25,15 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
     /// <summary>Whether the loop has run its five passes without converging, and the owner has not let it go on, so it stops and asks.</summary>
     public bool HasGivenUp => Passes.Count >= PassLimit && Passes.Count > LetRunOnAfter && !IsConverged && Current is null && ClosedBecause is null;
 
+    /// <summary>How many finished passes there were when the project's lead was given these checks to decide on; 0 when it was not.</summary>
+    public int HandedToLeadAfter { get; init; }
+
+    /// <summary>Why the project's lead asks the owner to decide about these checks, in its words; null when it does not.</summary>
+    public string? OwnerAskedBecause { get; init; }
+
+    /// <summary>Whether checks that gave up wait on the project's lead, which has not asked the owner.</summary>
+    public bool IsWithLead => HasGivenUp && HandedToLeadAfter == Passes.Count && OwnerAskedBecause is null;
+
     /// <summary>Why they were closed before they settled, since the step's work is over; null when they were not.</summary>
     public string? ClosedBecause { get; init; }
 
@@ -51,6 +60,20 @@ public sealed record CheckHistory(IReadOnlyList<CheckPass> Passes, PassInProgres
 
     /// <summary>The findings not yet fixed.</summary>
     public IReadOnlyList<CheckFinding> Open => [.. Findings.Where(each => !IsFixed(each.Pass, each.Finding)).Select(each => each.Finding)];
+
+    /// <summary>The commits between which the finished passes compared the tests.</summary>
+    public EarlierComparisons Compared
+    {
+        get
+        {
+            HashSet<string> open = [.. Open.Where(finding => finding.Kind == FindingKind.TestWeakened).Select(finding => finding.Text)];
+
+            return new EarlierComparisons(
+                [.. Passes.Where(pass => pass.Review.Findings.Any(finding => open.Contains(finding.Text))).SelectMany(pass => pass.Review.ComparedFrom).Distinct()],
+                [.. Passes.SelectMany(pass => pass.Review.ComparedFrom).Distinct()],
+                [.. Passes.Select(pass => pass.Review.ComparedTo).Where(commit => commit.Length > 0).Distinct()]);
+        }
+    }
 
     /// <summary>
     /// Whether a finding is fixed: a later reviewer said so, or a later pass found nothing at all to fix in the whole change.

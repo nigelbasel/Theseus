@@ -59,9 +59,9 @@ public static class QuestionWords
             lines.Add($"Options: {string.Join(" · ", question.Options)}");
         }
 
-        if (!string.IsNullOrWhiteSpace(question.Why))
+        if (question.Reasons is { } reasons)
         {
-            lines.Add($"Why: {question.Why}");
+            lines.Add($"Why: {reasons}");
         }
 
         if (question.IsGuess)

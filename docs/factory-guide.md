@@ -788,13 +788,18 @@ done or can go no further without the owner. A report is a **claim until it is a
 - a short summary, the criteria with their evidence, what was done, and, under **How it works**, the diagrams the
   method asks for;
 - **Decided without the owner**: every choice taken on the "decide and record" rung, with the option passed over;
-- **Waiting on the owner** and **Not done, and why**.
+- **Waiting on the owner**;
+- **Not done, skipped or worked around**: everything asked for that is not there, each with its reason, or "Nothing".
+
+Theseus refuses a report back without that last section, or with nothing under it, and tells the session what is missing. A
+Review, Tests or verifier card's report and a hand-over are not held to it.
 
 Then the session writes its handoff and stops: a finished session does not wait in its slot.
 
 **Needs Theseus.** With Theseus, the session files the report with `report_back`. A report between two steps of one
 objective is accepted by Theseus itself, once its diagrams draw and, for a coding step, once the step's review and
-tests agree. An objective's finished report is the owner's to accept, on the board. Accepting it ticks exactly the
+tests agree. An objective's finished report is the owner's to accept, on the board, where it opens at a summary: the criteria
+claimed, what was not done or worked around, what was decided without the owner, and the review and test figures. Accepting it ticks exactly the
 criteria its `Delivers:` line names, each with the report as its evidence, and marks the objective Done once every one
 of its criteria is ticked. A criterion already ticked keeps its own evidence, and a number the file does not have is
 reported, never guessed at. Theseus keeps each criterion's wording as the report is filed: if the plan is reshaped before
@@ -972,8 +977,8 @@ details in the holdout's `results` folder, and reports only the verdicts. A diff
 change is ready (it calls `now_at` for verify or review, or reports back with no check yet): a **Review** card, which
 reads the diff against the brief, the spec, the repo's rubric and the coding rules, and always checks readability; and
 a **Tests** card, which runs the full suite and the holdout scenarios that name the step, in its own throwaway
-worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix and no test counts against it, and pauses
-the step after five passes that do not settle. Part 3 describes the loop.
+worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix and no test counts against it. After five
+passes that do not settle it pauses the step and hands it to the project's lead. Part 3 describes the loop.
 
 ```mermaid
 flowchart LR
@@ -1411,7 +1416,7 @@ asking; tools that act on other cards ask for permission unless the session runs
 | Gates and asking | `gates`, `accept_spec`, `ask_owner` | The spec gate's state; report an acceptance said in the tab; show a question on the board |
 | Project file | `now_at`, `record_round`, `add_objective`, `set_criteria`, `tick_criterion`, `set_waiting`, `record_decision` | Say which stage it is in; write the structured lines of `project.md` |
 | Plan shape | `move_objective`, `move_criterion`, `merge_criterion`, `remove_criterion`, `merge_objectives`, `remove_objective` | Move, merge or remove an objective or a criterion, never by editing `project.md` |
-| Checks | `record_review`, `record_tests` | A Review or Tests card records its half of a pass |
+| Checks | `record_review`, `record_tests`, `settle_checks` | A Review or Tests card records its half of a pass; the lead decides on a step whose checks did not settle |
 | Reporting | `standup_note` | Tell the owner's morning standup something the records cannot show |
 | Duties | `set_duty`, `duties`, `pause_duty`, `end_duty` | Recurring instructions, kept by Theseus |
 | Locks | `locks`, `lock_acquire`, `lock_release`, and `rule_resource` for the lock arbiter only | Take and give back resources held across many commands; rule on a resource the lock table does not know |
@@ -1419,7 +1424,8 @@ asking; tools that act on other cards ask for permission unless the session runs
 **Asking the owner.** A session that needs an answer asks with Claude Code's question tool **and** calls `ask_owner`
 with the same question, so it shows on its card and in Waits for you; once the question tool has the answer, it calls
 `ask_owner` again to say it is answered. A turn that ends with a question written only as prose looks finished on the
-board. `ask_owner` takes two to four options, each naming an action and its outcome, and tells the session to name every
+board. A session that stopped because the spec and the tests disagree says so with `stopped_because`, and Waits for you shows it as the
+reason. `ask_owner` takes two to four options, each naming an action and its outcome, and tells the session to name every
 card, file or setting by its title or full path and to say which project a card is in. A question whose answers cannot
 be listed is split until they can.
 
@@ -1443,6 +1449,7 @@ sequenceDiagram
   participant R as Review card
   participant X as Tests card
   B->>T: now_at verify or review, change ready
+  T->>T: compares the test files with what they were
   T->>R: makes or starts it, pass n
   T->>X: makes or starts it in a throwaway worktree
   R->>T: record_review: findings by kind, fixed ids
@@ -1468,11 +1475,17 @@ sequenceDiagram
 Figure 34. One step's checks, pass by pass. The builder learns only findings, counts and one-line verdicts, never the
 scenarios.
 
+- **Weakened tests are found by Theseus itself**, before the review starts. It compares the step's test files with the commit
+  its branch was made from, and records each assertion or test deleted, loosened or newly skipped as a finding of its own kind.
+  A test moved unchanged is not one. The builder puts it back, or writes in `implementation.md` that the test expected the
+  wrong thing; the reviewer only judges that note, and without an accepted one the step does not pass. It reads C# (NUnit,
+  xUnit, MSTest), JavaScript and TypeScript (jest, vitest); for any other language the review says the check was not made.
 - The **Review** card is a session that did not write the code. It reads the branch's diff against the step's brief,
-  its spec, the repo's rubric and the coding rules, which its brief carries in full. Whatever the brief says, it checks
+  the version of its spec you accepted, whatever the file says since, the repo's rubric and the coding rules, which its brief carries in full. Whatever the brief says, it checks
   every changed file for clear names and structure, small classes and methods, no partial split, minimal comments, and
-  comments that disagree with the code, restate it or record history or a plan, and it checks the diagrams. Each
-  finding has a kind, so findings can be counted.
+  comments that disagree with the code, restate it or record history or a plan, and it checks the diagrams. It also records
+  what nobody asked for: refactors, disabled tests, features and duplicated code. Each finding has a kind, so findings can be
+  counted.
 - The **Tests** card runs the full suite, then the hidden scenarios whose `Checks:` line names the step. It reads the
   scenarios as a verifier does, writes its details to the holdout's `results` folder, and reports only each scenario's
   name, pass or fail, and one line. It works in a throwaway worktree of the step's own worktree, where it may break the
@@ -1486,7 +1499,10 @@ scenarios.
   what it finds in landed work goes to the project's lead, if it still holds on the primary as it now stands. What has been
   fixed since is kept with the commit that fixed it, and nobody is told. One that cannot settle is closed, and you are asked to accept the
   step's report, which says its review was not settled and what was last found.
-- After five passes that do not settle, the step is paused and one line in Waits for you names what it cannot get past.
+- After five passes that do not settle, the step is paused and the project's lead is woken with what was last found. With
+  `settle_checks` it runs them again after fixing the finding itself, sends the card back with a note, or, only when the
+  step needs the owner's decision, asks him: then one line in Waits for you says why in the lead's words and names what the
+  step cannot get past. When the project has no lead, or its lead is not running, the owner is asked straight away.
 
 The passes are kept in `checks.jsonl` in the step's records folder, and the **Checks** section of its Properties lists
 every one. [Verifying with holdouts](holdouts.md) has the details.
@@ -1507,7 +1523,7 @@ lock script itself, and holds the checks against its records.
 | Review findings, and which of them are fixed | The reviewer's word |
 | A ticked criterion, a report's summary, "done" | The session's word, until you accept the report |
 
-Once a step's review has passed, its report shows the recorded figures beside the Tests card's: "Theseus recorded 4,612
+Once a step's review has passed, its report's summary shows the recorded figures beside the Tests card's: "Theseus recorded 4,612
 run, 0 failed on 1a2b3c4. The Tests card reported 4,612 run, 0 failed." When a command failed first and passed when run
 again on the same commit, the line names the tests that failed.
 

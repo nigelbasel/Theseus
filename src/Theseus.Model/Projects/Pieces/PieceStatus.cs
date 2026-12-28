@@ -109,6 +109,15 @@ public sealed record PieceStatus(StageNodeState State, string Text)
                 };
             }
 
+            if (piece.WaitsOnLeadForChecks)
+            {
+                return new PieceStatus(StageNodeState.Stuck,
+                    $"Stuck: review and tests did not settle after {piece.Checks.Passes.Count} passes, so the project's lead decides what happens. {piece.Checks.Summary}.")
+                {
+                    WhoActs = "The project's lead, which was told what was last found; nothing for you unless it asks.",
+                };
+            }
+
             return new PieceStatus(StageNodeState.Stuck,
                 stuck.IsSessionState ? $"Stuck: {stuck.StatusReason}." : $"Stuck at {stuck.Name}: {stuck.StatusReason}.")
             {

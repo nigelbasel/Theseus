@@ -64,12 +64,23 @@ public sealed class LinksModule(StartupState startup)
             key => shell.FocusCardCommand.Execute(shell.Board.Card(key)), key => NotAQuestion(shell, key), new CardJump(shell).To);
         chains.ReportConfirmed = shell.ReportConfirmed;
         ReportDesk reports = new(DeskShell(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>(), services.GetRequiredService<TestRunBook>()),
-            new SentBackBook(startup.Files.Claim("sent-back.json"), startup.Files.Claim("sent-back.history.jsonl"), services.GetRequiredService<StoreHealth>()));
+            new SentBackBook(startup.Files.Claim("sent-back.json"), startup.Files.Claim("sent-back.history.jsonl"), services.GetRequiredService<StoreHealth>()))
+        {
+            Notes = new PassageNoteBook(startup.Files.Claim("passage-notes.json"), services.GetRequiredService<StoreHealth>()),
+            AskReason = asked => new ReasonWindow(asked) { Owner = startup.ActiveWindow }.Ask(),
+        };
         reports.Show = model => new ReportWindow(model) { Owner = startup.MainWindow }.Show();
         reports.Overviews = OverviewDeskFor(services, shell);
         reports.Overviews.Busy = shell.BusyLine.Begin;
         shell.Reports = reports;
         chains.OpenReport = reports.Open;
+        chains.SpecsSentBack = reports.SpecsSentBack;
+        chains.Decisions = chains.Decisions with
+        {
+            AskReason = asked => reports.AskReason(asked),
+            AskForReport = new AskForReport(shell).Of,
+            SendBack = (id, reason) => _ = reports.SendBackUnread(id, reason),
+        };
         chains.IsOwnersToAccept = reports.IsOwnersToAccept;
         chains.SentBackOf = reports.SentBackLine;
         chains.ProjectTitle = shell.ProjectTitle;

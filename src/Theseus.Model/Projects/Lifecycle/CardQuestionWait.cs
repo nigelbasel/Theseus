@@ -23,5 +23,6 @@ public sealed record CardQuestionWait(string Key, string Title, PermissionPrompt
         InTerminal = Prompt is not null || Question is null,
         Prompt = Prompt is { } stopped ? QuestionWords.Holding(stopped) : null,
         Since = Question?.AskedUtc,
+        StoppedBecause = Prompt is null ? Question?.StoppedBecause : null,
     };
 }

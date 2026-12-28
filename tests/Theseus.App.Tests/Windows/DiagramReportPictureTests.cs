@@ -86,14 +86,14 @@ public class DiagramReportPictureTests
         System.Diagnostics.Stopwatch drawing = System.Diagnostics.Stopwatch.StartNew();
         DateTime until = DateTime.UtcNow.AddMinutes(5);
 
-        while (DateTime.UtcNow < until && (model.DiagramsWaiting > 0 || !DiagramsIn(window).Any()))
+        while (DateTime.UtcNow < until && (!DiagramsIn(window).Any() || DiagramsIn(window).Any(diagram => !diagram.IsResolved)))
         {
             Pump();
             Thread.Sleep(20);
         }
 
         Pump();
-        TestContext.Progress.WriteLine($"Diagrams resolved in {drawing.ElapsedMilliseconds} ms; waiting: {model.DiagramsWaiting}");
+        TestContext.Progress.WriteLine($"Diagrams resolved in {drawing.ElapsedMilliseconds} ms; waiting: {DiagramsIn(window).Count(diagram => !diagram.IsResolved)}");
 
         return window;
     }

@@ -86,12 +86,22 @@ public sealed class CheckTools
             return new ProjectToolOutcome($"Nothing was recorded: this step's review and tests were closed, since {closed}. Stop now.");
         }
 
-        int pass = records.Read().Current?.Pass ?? records.Read().NextPass;
+        PassInProgress? current = records.Read().Current;
+        int pass = current?.Pass ?? records.Read().NextPass;
         CheckPass? finished;
 
         if (name == RecordReview)
         {
-            finished = records.Review(Review(card.Key, commit, pass, arguments) with { IsRechecked = IsRechecked(step, arguments) });
+            if (WhyTestNotesAreWrong(current?.ComparedTests?.Weakened ?? [], arguments, out IReadOnlyList<AcceptedTestNote> accepted) is { } wrong)
+            {
+                return ProjectToolOutcome.Refused(wrong);
+            }
+
+            finished = records.Review(Review(card.Key, commit, pass, arguments) with
+            {
+                IsRechecked = IsRechecked(step, arguments),
+                AcceptedTestNotes = accepted,
+            });
         }
         else
         {
@@ -138,6 +148,44 @@ public sealed class CheckTools
             FixedSince = FixedSince(arguments),
         };
     }
+
+    private static string? WhyTestNotesAreWrong(IReadOnlyList<CheckFinding> weakened, JsonObject arguments, out IReadOnlyList<AcceptedTestNote> accepted)
+    {
+        accepted = [];
+
+        if ((arguments["findings"] as JsonArray ?? []).OfType<JsonObject>().Any(finding =>
+                string.Equals(Text(finding, "kind"), nameof(FindingKind.TestWeakened), StringComparison.OrdinalIgnoreCase)))
+        {
+            return "Only Theseus records a weakened test, from its own comparison. Those it found are findings already; for another, use the kind DisabledTest or Tests.";
+        }
+
+        List<AcceptedTestNote> notes = [];
+
+        foreach ((string id, string why) in TestNotes(arguments))
+        {
+            if (weakened.FirstOrDefault(finding => finding.Id == id) is not { } finding)
+            {
+                return $"accepted_test_notes names {(id.Length == 0 ? "no id" : id)}, which is no weakened test of this pass. Use the ids in the file your brief names.";
+            }
+
+            if (why.Length == 0)
+            {
+                return "Say in accepted_test_notes why each note is right: what the test expected, and why that was wrong.";
+            }
+
+            notes.Add(new AcceptedTestNote(finding.Text, why));
+        }
+
+        accepted = notes;
+
+        return null;
+    }
+
+    private static List<(string Id, string Why)> TestNotes(JsonObject arguments) =>
+    [
+        .. (arguments["accepted_test_notes"] as JsonArray ?? []).OfType<JsonObject>()
+            .Select(note => (Text(note, "id") ?? string.Empty, Text(note, "why") ?? string.Empty)),
+    ];
 
     private static List<ScenarioVerdict> Scenarios(JsonObject arguments)
     {

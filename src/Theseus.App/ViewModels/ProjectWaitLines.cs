@@ -135,9 +135,9 @@ public sealed class ProjectWaitLines
                 new UnavailableCommand(hold),
             (WaitAnswerAction.RunChecksAgain, _) when card is not null => Run(ProjectCommand.SettleChecks, () => _actions.RunChecksAgain(card)),
             (WaitAnswerAction.AcceptAsItStands, _) when card is not null => Run(ProjectCommand.SettleChecks, () =>
-                WithWords("Why accept it as it stands?", question.Question, reason => _actions.AcceptAsItStands(card, reason))),
+                WithWords(new ReasonAsked("Accept as it stands", $"{question.Question} Why accept it as it stands?", "_Accept as it stands"), reason => _actions.AcceptAsItStands(card, reason))),
             (WaitAnswerAction.SendBack, _) when card is not null => Run(ProjectCommand.SettleChecks, () =>
-                WithWords("What should it do?", question.Question, note => _actions.SendBack(card, note))),
+                WithWords(new ReasonAsked("Send it back", $"{question.Question} What should it do?", "_Send it back"), note => _actions.SendBack(card, note))),
             (WaitAnswerAction.StopCard, _) when card is not null => Run(ProjectCommand.SettleChecks, () => _actions.StopStuckCard(card)),
             (WaitAnswerAction.StartChecksAgain, _) when card is not null => _actions.ChecksHold(card) is { } hold
                 ? new UnavailableCommand(hold)
@@ -169,9 +169,9 @@ public sealed class ProjectWaitLines
     }
 
     // Nothing happens without words: he cancelled, or left it empty.
-    private void WithWords(string title, string about, Action<string> act)
+    private void WithWords(ReasonAsked asked, Action<string> act)
     {
-        if (_edits?.AskText?.Invoke(title, about, string.Empty) is { } words && !string.IsNullOrWhiteSpace(words))
+        if (_edits?.AskReason?.Invoke(asked) is { } words && !string.IsNullOrWhiteSpace(words))
         {
             act(words);
         }

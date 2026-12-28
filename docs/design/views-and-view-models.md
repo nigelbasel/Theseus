@@ -1204,6 +1204,7 @@ classDiagram
         +AskProjectProperties Func
         +ConfirmFlaggedStart Func
         +AskText Func
+        +PlanAsks PlanAsks
         +ExplainRefusal Action
     }
     class FrameModule
@@ -1217,6 +1218,9 @@ classDiagram
     DutiesModule ..> ShellViewModel : ShowDutiesWindow, AskDuty, ConfirmDutyDelete
     SessionsModule ..> ShellViewModel : AskChecklist
     LinksModule ..> ReportWindow : the reports' Show
+    LinksModule ..> ReasonWindow : a decision's reason, as typed
+    FrameModule ..> ReasonWindow : PlanAsks.Reason
+    FrameModule ..> AcceptSpecQuestion : Accept, or Send back with a reason
     FrameModule ..> AnswerQuestionWindow
     FrameModule ..> SpecWindow
     DutiesModule ..> DutiesWindow

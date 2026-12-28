@@ -1,3 +1,4 @@
+using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 
 namespace Theseus.Infrastructure.Persistence.Projects;
@@ -42,13 +43,7 @@ public sealed class OverviewRecordFiles : IOverviewRecords
     }
 
     /// <inheritdoc />
-    public void Write(string path, string text)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        File.WriteAllText(temporary, text);
-        File.Move(temporary, path, overwrite: true);
-    }
+    public void Write(string path, string text) => AtomicFile.WriteAllText(path, text, keepsReplaced: false);
 
     /// <inheritdoc />
     public bool HasRemote(string folder)

@@ -23,7 +23,8 @@ public interface ICheckCards
     /// <param name="builder">The building card.</param>
     /// <param name="text">What it is told.</param>
     /// <param name="start">Whether to start it, if it is stopped, so it acts on what it is told.</param>
-    void Tell(string builder, string text, bool start);
+    /// <returns>Whether it reached a running session, or started one with it.</returns>
+    bool Tell(string builder, string text, bool start);
 
     /// <summary>
     /// Tells the lead of the building card's project something for the whole project: with its next turn, waking it when it is
@@ -31,6 +32,9 @@ public interface ICheckCards
     /// </summary>
     /// <returns>False when the project has no lead to tell.</returns>
     bool TellLead(string builder, string text);
+
+    /// <summary>The key of the lead card of the building card's project, or null when it has none.</summary>
+    string? LeadOf(string builder);
 
     /// <summary>Pauses the building card, saying why.</summary>
     void Pause(string builder, string reason);

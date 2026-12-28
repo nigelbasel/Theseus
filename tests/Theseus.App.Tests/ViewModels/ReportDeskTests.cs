@@ -26,6 +26,7 @@ public class ReportDeskTests
     private bool _converged;
     private string? _recorded;
     private readonly List<TestRun> _runs = [];
+    private readonly System.Collections.Concurrent.ConcurrentQueue<int> _runsReadOn = [];
     private readonly HashSet<string> _running = [];
     private WorkstreamRole _role;
     private ProjectFileReading _reading = Reading();
@@ -67,7 +68,7 @@ public class ReportDeskTests
         new($"lk-{from}", LinkKind.ReportsBack, from, "lead", Nine, "board",
             LatestReport: new LinkReport(Nine, "session", $@"C:\work\{from}\REPORT.md", "Done.", "done"));
 
-    private ReportDesk Desk() => new(new ReportDeskShell
+    private ReportDesk Desk(PassageNoteBook? notes = null) => new(new ReportDeskShell
     {
         Links = () => _links,
         OpenFile = _ => { },
@@ -101,14 +102,64 @@ public class ReportDeskTests
         },
         ChecksSummaryOf = _ => null,
         ChecksRecorded = _ => _recorded,
-        RunsOf = _ => _runs,
+        RunsOf = _ =>
+        {
+            _runsReadOn.Enqueue(Environment.CurrentManagedThreadId);
+
+            return _runs;
+        },
         CheckStepOf = key => _coding ? new CheckStepFacts(key, key, key, _folder, string.Empty, string.Empty, Nine) : null,
         ChecksConverged = _ => _converged,
         MemberOf = key => new ProjectMember("p", key),
         ReadingOf = _ => _reading,
         IsRunning = _running.Contains,
         RoleOf = _ => _role,
-    }, new SentBackBook(Path.Combine(_folder, "sent-back.json"), Path.Combine(_folder, "sent-back.history.jsonl")));
+    }, new SentBackBook(Path.Combine(_folder, "sent-back.json"), Path.Combine(_folder, "sent-back.history.jsonl"))) { Notes = notes };
+
+    [TestCase("# First", true)]
+    [TestCase("# Second", false)]
+    public void AReportSentBackFromItsRow_TakesOnlyTheNotesOnWhatItSaysNow(string now, bool hasTheNote)
+    {
+        string document = Path.Combine(_folder, "REPORT.md");
+        File.WriteAllText(document, now);
+        _links = [Report("first") with { LatestReport = new LinkReport(Nine, "session", document, "Done.", "done") }];
+        PassageNoteBook notes = Noted("lk-first");
+
+        Desk(notes).SendBackUnread("lk-first", "Again.").Wait();
+
+        Assert.That(_delivered.Single().Text.Contains("Whose?", StringComparison.Ordinal), Is.EqualTo(hasTheNote));
+        Assert.That(notes.Unsent("lk-first", SpecIdentity.Hash("# First")), Is.Empty);
+    }
+
+    [Test]
+    public void AReportThatCannotBeRead_GoesBackWithoutTheNotes_WhichAreKept_AndSaysSo()
+    {
+        _links = [Report("first") with { LatestReport = new LinkReport(Nine, "session", Path.Combine(_folder, "GONE.md"), "Done.", "done") }];
+        PassageNoteBook notes = Noted("lk-first");
+
+        Desk(notes).SendBackUnread("lk-first", "Again.").Wait();
+
+        Assert.That(_delivered.Single().Text, Does.Contain("Again.").And.Not.Contain("Whose?"));
+        Assert.That(notes.Unsent("lk-first", SpecIdentity.Hash("# First")), Has.Count.EqualTo(1));
+        Assert.That(_notices.Single(), Does.StartWith("Sent back, without the notes you made on the report, since it could not be read. The notes are kept."));
+    }
+
+    [TestCase("# First", true)]
+    [TestCase("# Second", false)]
+    public void ASpecSentBackFromItsQuestion_TakesOnlyTheNotesOnTheVersionAskedAbout(string now, bool hasTheNote)
+    {
+        string reason = Desk(Noted("p/first")).WithNotes(new SpecAtGate("p", "first", SpecIdentity.Hash(now), now, new WorkstreamSource(null)), "Again.");
+
+        Assert.That(reason.Contains("Whose?", StringComparison.Ordinal), Is.EqualTo(hasTheNote));
+    }
+
+    private PassageNoteBook Noted(string document)
+    {
+        PassageNoteBook notes = new(Path.Combine(_folder, "passage-notes.json"));
+        notes.Keep(document, SpecIdentity.Hash("# First"), [new PassageNote("First", string.Empty, "Whose?")]);
+
+        return notes;
+    }
 
     [Test]
     public void AReportBetweenSteps_IsAcceptedByTheseus_WhenItsCardReports_AndIsNotTheUsers()
@@ -194,12 +245,12 @@ public class ReportDeskTests
         _role = WorkstreamRole.Verifier;
         _links = [Report("first")];
         ReportDesk desk = Desk();
-        ReportToRead? shown = null;
-        desk.Show = window => shown = window.Report;
+        bool isShown = false;
+        desk.Show = _ => isShown = true;
         desk.Open("lk-first");
 
-        Assert.That(shown!.Checks, Is.Empty);
-        Assert.That(shown.ChecksToRead, Is.Not.Null);
+        Assert.That(isShown, Is.True);
+        Assert.That(_runsReadOn, Has.None.EqualTo(Environment.CurrentManagedThreadId));
     }
 
     private async Task<string[]> Shown(string linkId)
@@ -210,8 +261,13 @@ public class ReportDeskTests
         desk.Open(linkId);
         await shown!.LoadAsync(_ => "# Report\n");
 
-        return shown.Checks.Split(Environment.NewLine);
+        Assert.That(shown.HasSummary, Is.True, "the summary is what the user decides on, and the checks are only shown there");
+
+        return FiguresIn(shown.Report);
     }
+
+    private static string[] FiguresIn(ReportToRead report) =>
+        [.. report.Summary!("# Report\n").Text.Split("## Review and tests")[1].Split('\n').Where(line => line.StartsWith("- ", StringComparison.Ordinal)).Select(line => line[2..])];
 
     private Link ReportWithDiagram(string from)
     {
@@ -464,6 +520,8 @@ public class ReportDeskTests
         desk.SpecAccepted("first");
         desk.Reported("second");
 
+        Assert.That(desk.SpecsSentBack("first").Single().Reason, Is.EqualTo("split criterion 2"), "a spec has no link to keep it");
+        Assert.That(desk.SpecsSentBack("second"), Is.Empty, "a report's reasons are kept with its link");
         Assert.That(desk.SentBackHistory().Select(sent => (sent.Project, sent.Step, sent.What, sent.Reason)), Is.EquivalentTo(new[]
         {
             ("p", "first", "spec", "split criterion 2"), ("p", "second", "report", "redo the scenarios"),

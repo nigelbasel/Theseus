@@ -54,7 +54,7 @@ public class ProjectChangesShowAtOnceTests
     [Test]
     public void AnAcceptedSpec_StopsWaitingAtOnce()
     {
-        Shell.ConfirmAcceptSpec = _ => true;
+        Shell.ConfirmAcceptSpec = (_, _) => true;
 
         Shell.AcceptSpec(Waiting());
 
@@ -65,7 +65,7 @@ public class ProjectChangesShowAtOnceTests
     public void AcceptingASpecTwice_AsksAndRecordsOnce()
     {
         int asked = 0;
-        Shell.ConfirmAcceptSpec = _ => ++asked > 0;
+        Shell.ConfirmAcceptSpec = (_, _) => ++asked > 0;
         SpecAtGate spec = Waiting();
 
         Shell.AcceptSpec(spec);
@@ -77,7 +77,7 @@ public class ProjectChangesShowAtOnceTests
     [Test]
     public void AReadingBegunBeforeTheChange_DoesNotPutTheOldStateBack()
     {
-        Shell.ConfirmAcceptSpec = _ => true;
+        Shell.ConfirmAcceptSpec = (_, _) => true;
         SpecAtGate spec = Waiting();
         Shell.OpenProject(OneProject);
         Action[] begunBefore = [.. _landings];

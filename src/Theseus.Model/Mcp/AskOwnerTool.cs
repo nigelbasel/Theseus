@@ -73,6 +73,12 @@ public sealed class AskOwnerTool
                     ["description"] = $"{MinOptions} to {MaxOptions} short answers, each naming an action and its outcome; each becomes a button. Answering in his own words is offered below them, as a last resort.",
                 },
                 ["why"] = new JsonObject { ["type"] = "string", ["description"] = "Optional: why you need it, one line." },
+                ["stopped_because"] = new JsonObject
+                {
+                    ["type"] = "string",
+                    ["enum"] = new JsonArray([.. StopReasonName.All.Select(name => (JsonNode)name)]),
+                    ["description"] = "Optional: give it when this is why you stopped. Change neither the spec nor the tests until the owner answers.",
+                },
                 ["answered"] = new JsonObject
                 {
                     ["type"] = "boolean",
@@ -130,10 +136,18 @@ public sealed class AskOwnerTool
             return (OptionsRefused, true);
         }
 
+        StopReason? stopped = OneLine(arguments["stopped_because"]) is { } reason ? Named(reason) : null;
+
+        if (stopped is null && arguments["stopped_because"] is not null)
+        {
+            return ($"stopped_because is one of these, or left out: {string.Join("; ", StopReasonName.All)}. Say any other reason in why.", true);
+        }
+
         if (!_store.Ask(new OwnerQuestion(session.SessionId, question, IsGuess: false, _clock())
             {
                 Options = options,
                 Why = OneLine(arguments["why"]),
+                StoppedBecause = stopped,
             }))
         {
             return (unattended
@@ -153,6 +167,10 @@ public sealed class AskOwnerTool
                 + "Ask the same question here with the question tool now, so he can answer where he is; "
                 + "once it answers you, call ask_owner with answered: true.", false);
     }
+
+    private static StopReason? Named(string reason) => Enum.GetValues<StopReason>()
+        .Where(each => string.Equals(new StopReasonName(each).Said, reason.TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
+        .Select(each => (StopReason?)each).FirstOrDefault();
 
     private static string? OneLine(JsonNode? node)
     {

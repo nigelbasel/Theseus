@@ -57,7 +57,7 @@ public static class ChainRowStates
     {
         ChainRowState.AskingYou => "asking you",
         ChainRowState.Reported => "reported",
-        ChainRowState.ReportLost => "report lost",
+        ChainRowState.ReportLost => "no report handed in",
         ChainRowState.StartAsked => "start asked",
         ChainRowState.Starting => "starting",
         ChainRowState.Running => "running",

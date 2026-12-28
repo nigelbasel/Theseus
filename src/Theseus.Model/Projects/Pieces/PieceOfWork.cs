@@ -116,9 +116,17 @@ public sealed record PieceOfWork(
         }
     }
 
-    /// <summary>Whether its checks hold its card paused and ask the owner what to do: not once its work is over.</summary>
-    public bool AsksAboutStuckChecks => IsCurrentPiece && Card is { IsPausedByChecks: true, IsWorkOver: false }
-                                        && Checks is { HasAny: true, IsUnderway: false, IsConverged: false, ClosedBecause: null };
+    /// <summary>
+    /// Whether its checks hold its card paused and ask the owner what to do: not once its work is over, and not while they wait
+    /// on its project's lead, which asks him only when it needs his decision.
+    /// </summary>
+    public bool AsksAboutStuckChecks => IsHeldByUnsettledChecks && !Checks.IsWithLead;
+
+    /// <summary>Whether its checks hold its card paused while its project's lead decides what happens.</summary>
+    public bool WaitsOnLeadForChecks => IsHeldByUnsettledChecks && Checks.IsWithLead;
+
+    private bool IsHeldByUnsettledChecks => IsCurrentPiece && Card is { IsPausedByChecks: true, IsWorkOver: false }
+                                            && Checks is { HasAny: true, IsUnderway: false, IsConverged: false, ClosedBecause: null };
 
     private string? IdleHalf(WorkstreamRole role, string name) =>
         CheckCards.FirstOrDefault(card => card.Role == role && !card.IsArchived) is not { } card ? $"its {name} card was never made"

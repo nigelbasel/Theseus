@@ -414,7 +414,7 @@ public class McpProjectWorkstreamToolsTests
         _cards[1] = Card("sibling", Project) with { Workstream = Card("sibling", Project).Workstream.WithHold(new CardHold(ChecksHold.Pauser, "It did not settle.", null)) };
 
         Assert.That(Text(Call("pause_workstream", new JsonObject { ["card"] = "sibling" }, "lead-session")),
-            Is.EqualTo("Sibling is paused by its review and tests, and the user is asked what to do."));
+            Is.EqualTo("Sibling is paused by its review and tests, which its project's lead or the owner settles."));
         Assert.That(IsError(Call("resume_workstream", new JsonObject { ["card"] = "sibling" }, "lead-session")), Is.False);
     }
 

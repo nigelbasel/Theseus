@@ -907,6 +907,29 @@ classDiagram
     class CommitsSinceCheck {
         +Of(builder, commit) int?
     }
+    class StepTestChanges {
+        +Of(step) TestComparison
+    }
+    class TestChanges {
+        +Compare() TestComparison
+    }
+    class ComparedTests {
+        +Weakened findings
+        +Landed
+        +Into(review, before) ReviewHalf
+    }
+    class ComparedTestsForReview {
+        +string Text
+    }
+    class EarlierComparisons {
+        +OpenFrom
+        +From
+        +To
+    }
+    class SpecForReview {
+        +string Version
+        +string? Text
+    }
     class CheckTools {
         record_review
         record_tests
@@ -944,6 +967,12 @@ classDiagram
     StalledChecks ..> ChecksHold
     StuckChecks --> StepCheckRecords
     StepChecks ..> CommitsSinceCheck
+    StepChecks ..> StepTestChanges
+    StepTestChanges ..> TestChanges
+    StepCheckRecords --> ComparedTests
+    ComparedTestsForReview --> ComparedTests
+    CheckHistory --> EarlierComparisons
+    StepChecks ..> SpecForReview
     StepCheckRecords ..> CheckHistory
     CheckTools --> StepCheckRecords
 ```
@@ -954,8 +983,85 @@ builder's files. The copy is made afresh whenever the tests start, a resumed pas
 step's worktrees: its folders leave out all its builder's, a start adds none of the row's, and `StartFolders` does not
 move it to the workstream folder that holds them. A pass has two halves, recorded by the two cards through `record_review` and `record_tests`; when both are in, the pass is complete.
 `StepCheckEnd` then tells the builder to finish if the pass is clean, to fix the findings and go round again if not, or,
-after five passes that never converge, pauses the builder and asks the user. The use cases reach the board only through
-`ICheckCards`, implemented over the shell by `BoardCheckCards`.
+after five passes that never converge, pauses the builder and hands the step to the project's lead, recording that in
+`checks-pass.json`. The lead decides with `settle_checks`, which `LeadSettlesChecks` carries out: another pass, the card sent
+back with a note, or the owner asked, in the lead's words. Waits for you shows the step only once the lead has asked, or when
+the project has no lead running to hand it to. The lead's run_again and send_back are refused while what holds the owner's
+same choices holds the card, and a send_back whose note reaches no session, since `ICheckCards.Tell` says it was neither
+given nor started, puts the pause back, leaving only the note for its next start. The use cases reach the board only through `ICheckCards`, implemented over the shell
+by `BoardCheckCards`.
+
+```mermaid
+sequenceDiagram
+    participant Lead as Project's lead
+    participant Tool as SettleChecksTool
+    participant Checks as StepChecks
+    participant Settles as LeadSettlesChecks
+    participant Cards as ICheckCards
+    participant Records as StepCheckRecords
+    Lead->>Tool: settle_checks(card, choice, note)
+    Tool->>Checks: LeadSettles(caller, card, choice, note)
+    Checks->>Settles: WhyNot(step, caller, choice, note)
+    alt run_again or send_back
+        Settles->>Cards: LiftPause(builder)
+        opt send_back
+            Settles->>Cards: Tell(builder, the lead's note, and start it)
+        end
+        opt run_again
+            Checks->>Checks: Asked(builder), so the next pass starts
+        end
+    else ask_owner
+        Settles->>Records: AskOwner(why), so Waits for you shows it in the lead's words
+    end
+```
+
+Before a pass starts, `StepTestChanges` has git compare the step's commits with the commit its branch was made from, and
+`TestChanges` reads the tests on both sides: C# with NUnit, xUnit or MSTest (`CSharpTests`), and JavaScript or TypeScript with
+jest or vitest (`ScriptTests`). An assertion or a test deleted, an assertion loosened, and a test newly skipped are each a
+finding of the kind `TestWeakened`, which `CheckTools` refuses from a reviewer.
+
+```mermaid
+sequenceDiagram
+    participant SC as StepChecks
+    participant TC as StepTestChanges
+    participant SR as StepCheckRecords
+    participant R as Review card
+    participant CT as CheckTools
+    SC->>TC: Of(step), off the window's thread
+    TC-->>SC: weakened, expecting something else, not compared
+    SC->>SR: Begin, then Compared
+    SC->>R: brief: names compared-tests.md, with each weakened test by id, and accepted-spec.md
+    R->>CT: record_review, with accepted_test_notes
+    CT->>SR: Review
+    SR->>SR: ComparedTests.Into: each weakened test with no accepted note is a finding
+```
+
+A test found again elsewhere in the change, with the same name or the same code and everything it asserted, was moved. An
+assertion that expects something else and is as strict is only listed for the reviewer. The builder answers a weakened test by
+putting it back, or by a note in `implementation.md` that the test expected the wrong thing; the reviewer only accepts or
+refuses that note, and one accepted is not asked for again in later passes. What could not be compared, another language or a
+diff git could not make, is said in the review's comments, and settles nothing found before.
+
+The reviewer compares the change with the spec the owner accepted. `AcceptedSpecTexts` keeps each accepted spec's text beside
+its acceptance, so an edit to the file since changes nothing; where the text was not kept and the file has changed, the brief says
+it is not available. What the spec did not ask for has kinds of its own: a refactor, a test disabled, a feature, and
+duplicated code.
+
+`StepCheckStart` writes the accepted text to `accepted-spec.md`, and what comparing the tests found to `compared-tests.md`
+(`ComparedTestsForReview`), in the step's records, and names them in the brief, since a
+brief is given to a session on its command line, which Windows limits. Once a step's work has landed there is nothing to
+compare it with, so what was found stands until the reviewer, checking on the primary branch, names it in `fixed_since`
+with the commit that put the test back. When the branch takes another commit after landing, or takes the primary in, its
+base moves on. A weakening still open is therefore also looked for from the commit it was found from (`EarlierComparisons.OpenFrom`), and
+is settled only when nothing found from there is about the same test and the same original assertion, however that
+assertion or its test is written now.
+
+Work can also land between two passes, so that no pass has seen it. A step's work has landed when a commit an earlier pass
+looked at is in the branch's base, and may have landed when that commit was rewritten and is no longer in the branch. The tests are then compared from every earlier pass's base too. What is weaker since then
+and is no finding is listed for the reviewer, and said in the review, because it may be other work that landed with the
+step's (`Landed`). When no earlier pass could compare anything, the review says that this work was not compared. Theseus
+cannot tell that a step landed work before its first pass, since no pass looked at a commit of it, nor that work landed as a
+squash while the branch still has the commits squashed.
 
 A Tests card's result is held against what Theseus recorded it running ([Locks](locks-guards-and-tool-server.md#recorded-runs)).
 `CheckTools` makes a `TestsClaim` of the result and the card's `RecordedRuns` since the pass before, and refuses it with its
@@ -1816,7 +1922,8 @@ sequenceDiagram
         Ending->>Cards: Tell(builder, nothing here is yours to fix)
         Ending->>Cards: LiftPause(builder), its checks closed
     else five passes, not converged
-        Ending->>Cards: Tell(builder, wait for the user)
+        Ending->>Cards: TellLead(builder, what was last found, settle_checks)
+        Ending->>Cards: Tell(builder, wait for the lead)
         Ending->>Cards: Pause(builder, reason)
     end
     loop every minute, and as a report arrives

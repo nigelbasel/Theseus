@@ -17,6 +17,11 @@ conventions.
 Check every changed file against the method's coding rules too (`${CLAUDE_PLUGIN_ROOT}/method/coding-rules.md`), whatever the repo's own
 conventions say.
 
+**Compare the change with the spec version the owner accepted**, not with a later edit of it, and record as a scope finding
+each refactor nobody asked for, disabled test, feature the spec does not have, and duplicated piece of code. A test whose
+assertions were deleted or loosened, or that is newly skipped, is a finding unless `implementation.md` says why the old test
+expected the wrong thing, and you agree.
+
 **Produces:** `work/<slug>/review.md`: findings, each citing the spec line, the rubric item or the coding rule it
 breaks, with the file and line. A finding is either fixed in code or explicitly accepted by the owner.
 

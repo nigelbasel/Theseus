@@ -74,6 +74,9 @@ Ad hoc work can be promoted to a project. Its handoff becomes the project's firs
 - **Stop patching when the edges keep coming.** When fix passes keep uncovering the next edge in the same place (a
   third pass is the signal), stop: record what is known as limits and propose a feature with a spec instead.
   (resumed-stop P10; guard-mentions and resumed-stop both took three passes.)
+- **Do not special-case tests to make them pass.** No code that knows it is being tested, no answer written in for a
+  test's own input, and no test deleted, loosened or skipped. When a test expects the wrong thing, correct it and say so
+  in implementation.md; when the spec and the tests disagree, change neither, and stop and ask.
 - **New tests go in a new file,** never beside a reproduction test, so "the reproduction test is unchanged since it
   failed" stays a plain diff check. (resumed-stop P9.)
 - **Text a user acts on is checked against its source,** not against the code that prints it: an instruction, the name

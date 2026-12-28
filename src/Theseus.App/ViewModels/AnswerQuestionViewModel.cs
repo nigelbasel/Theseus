@@ -22,7 +22,7 @@ public sealed class AnswerQuestionViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(question);
         CardTitle = cardTitle;
         Question = question.Text;
-        Why = string.IsNullOrWhiteSpace(question.Why) ? null : question.Why;
+        Why = question.Reasons;
         Options = [.. question.Options.Select(option => new AnswerOptionViewModel(option, new Command(_ => Choose(option))))];
         HasTab = hasTab;
         ReachesWhen = reachesWhen;

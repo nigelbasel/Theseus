@@ -90,6 +90,14 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         }
     }
 
+    private static Theseus.Model.Projects.SpecForReview SpecFor(Theseus.Model.Projects.CheckStepFacts step, ShellViewModel shell,
+        Theseus.Model.Projects.SpecAcceptanceStore acceptances)
+    {
+        string? current = shell.ProjectReadingOf(step.Project) is { IsReadable: true } reading ? Theseus.Model.Projects.SpecGates.SpecOf(reading, step.Slug)?.Text : null;
+
+        return acceptances.Texts?.ForReview(acceptances.Latest(step.Project, step.Slug), current) ?? Theseus.Model.Projects.SpecForReview.None;
+    }
+
     /// <summary>
     /// The handler behind every tool. The session a request belongs to is found in the run log, off the UI thread, so a
     /// busy board never keeps a session waiting on a tool call.
@@ -119,6 +127,8 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             () => provider.GetRequiredService<Theseus.Model.Method.MethodInUse>().CodingRules)
         {
             Busy = shell.BusyLine.Begin,
+            TestChangesOf = new StepTestChanges(git).Of,
+            SpecOf = step => SpecFor(step, shell, provider.GetRequiredService<ShellStores>().Acceptances),
             FinishedOf = new FinishedSteps(git, key => snapshots.Current.Card(key), () => provider.GetRequiredService<LinkBook>().All,
                 shell.LastHandedWorkUtc).Of,
             CommitsSinceOf = new CommitsSinceCheck(git, key => snapshots.Current.Card(key)?.Workstream is { } builder ? scratchWorktrees.SourceOf(builder) : null).Of,
@@ -134,6 +144,12 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null, shell.CheckRecords,
             shell.Board.Card, shell, shell.Refresh);
         shell.StuckChecks = shell.StuckChecksAsking(key => _ = checks.Asked(key, onlyIfNeverChecked: false));
+        checks.LeadHoldOf = (builder, choice) => choice switch
+        {
+            Theseus.Model.Projects.UseCases.LeadChecksChoice.RunAgain => shell.StuckChecks.HoldOf(builder),
+            Theseus.Model.Projects.UseCases.LeadChecksChoice.SendBack => shell.StuckChecks.HoldOfWords(builder),
+            _ => null,
+        };
         Theseus.Infrastructure.Platform.Git.ScratchWorktree insideTheDataFolder = new Theseus.Infrastructure.Platform.Git.ScratchWorktree(git,
             new Theseus.Model.Launching.ScratchFolders(Path.Combine(startup.DataDirectory, "scratch")));
         startup.WhenInteractive.Add(() => _ = checks.RemoveEndedScratch(insideTheDataFolder));
@@ -195,8 +211,10 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 arbiter: () => settings.Read().LockArbiterCard)
         {
             CheckTools = checkTools,
+            SettleChecks = new Theseus.Model.Mcp.SettleChecksTool(checks.LeadSettles, new Theseus.Model.Mcp.BoardPatience(Theseus.Model.Mcp.BoardPatience.Default), TellOnBoard),
             Told = TellOnBoard,
             ChecksSummaryOf = shell.ChecksSummaryOf,
+            DocumentTextOf = new ReadableText().Of,
             DiagramFaultsOf = path => FaultsInFileAsync(provider.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>(), path),
             Reported = key =>
             {
