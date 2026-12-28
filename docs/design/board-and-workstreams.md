@@ -1764,6 +1764,6 @@ sequenceDiagram
 `MergedBranchClearUp` works a clone at a time and stops at the first thing that will not go, so a worktree with changes
 keeps its branch too. The server's branch goes first, so when the server refuses, the clone and worktree are still there to
 find it by. A folder is held by any card still at work in it: a Review or Tests card holds one only while it runs, and an
-archived card holds none. `FinishedCards` reads the board once for each look. The clear-up never looks at a trunk, a primary, or the server's default branch. Each deletion names the commit
-that was checked, so git refuses a branch that has moved since. While the board shows its archive, which sessions run is
-not known, so nothing is looked at.
+archived card holds none. `FinishedCards` reads the board once for each look. The clear-up never looks at a trunk, a
+primary, or the server's default branch. Each deletion names the commit that was checked, so git refuses a branch that has
+moved since. While the board shows its archive, which sessions run is not known, so nothing is looked at.
