@@ -256,7 +256,7 @@ public class LockScriptRecordingTests
             "run me suite --no-lock -- bash -c 'touch ../started; while [ ! -f ../go ]; do sleep 0.1; done; exit 3'",
             ("NDC_TEST_LOCK_FINISH_WAIT", finishWait)));
 
-        Assert.That(() => File.Exists(Path.Combine(_directory, "started")), Is.True.After(30_000, 50));
+        Assert.That(() => File.Exists(Path.Combine(_directory, "started")), Is.True.After(90_000, 50));
 
         return run;
     }

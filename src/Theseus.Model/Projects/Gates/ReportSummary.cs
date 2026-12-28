@@ -51,7 +51,9 @@ public sealed class ReportSummary(string report, IReadOnlyList<ReportedCriterion
 
     // A figure carries commands and test names as they were run, so nothing in it may be read as Markdown or end its line.
     private static string AsRecorded(string figure) => string.Concat(string.Join(' ', figure.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
-        .Select(at => MarkdownMarks.Contains(at, StringComparison.Ordinal) ? $"\\{at}" : at.ToString()));
+        .Select(at => MarkdownMarks.Contains(at, StringComparison.Ordinal) ? $"\\{at}" : at.ToString()))
+        // A web address would be read as a link, inside which a backslash is shown, so its colon is escaped too.
+        .Replace("://", "\\://", StringComparison.Ordinal);
 
     private const string MarkdownMarks = "\\`*_[]<>#|~";
 

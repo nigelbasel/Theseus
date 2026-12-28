@@ -61,6 +61,8 @@ public class ReportSummaryTests
     [TestCase("Tests: dotnet test tests\\_unit\\.x **/A.Tests **/B.Tests: 3 run, 0 failed")]
     [TestCase("Tests: 2 failed: Basket_Totals_*Rounded* and [Pending] <ui>")]
     [TestCase("Tests: npm test `ui` | tee out ~ #1")]
+    [TestCase("Tests: npx playwright test --base http://localhost:3000/my_app/#/home: 4 run, 0 failed")]
+    [TestCase("Tests: open <https://localhost/a>")]
     public void AFigure_IsShownAsItWasRecorded(string figure)
     {
         Assert.That(ShownFigures(new ReportSummary(Report, Plan, [figure]).Text), Is.EqualTo(new[] { figure }));
