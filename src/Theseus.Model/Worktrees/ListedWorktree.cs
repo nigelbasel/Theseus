@@ -50,6 +50,27 @@ public sealed record ListedWorktree(string Folder, string? Branch)
     public static string Normal(string folder) =>
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder.Replace('/', Path.DirectorySeparatorChar)));
 
+    /// <summary>Whether that folder is this one, inside it, or holds it, so removing this one would pull it from under whoever works there.</summary>
+    public bool Overlaps(string? other)
+    {
+        if (string.IsNullOrWhiteSpace(other))
+        {
+            return false;
+        }
+
+        try
+        {
+            string theirs = Normal(other) + Path.DirectorySeparatorChar;
+            string own = Folder + Path.DirectorySeparatorChar;
+
+            return theirs.StartsWith(own, StringComparison.OrdinalIgnoreCase) || own.StartsWith(theirs, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Whether this entry is that folder.</summary>
     public bool Is(string other) => string.Equals(Folder, Normal(other), StringComparison.OrdinalIgnoreCase);
 }

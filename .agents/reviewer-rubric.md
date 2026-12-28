@@ -70,6 +70,13 @@ automatically.
 *Breaks if* clean-up matches by name, image or age alone, or removes an unowned container.
 Source: `src/Theseus.Model/Locks/OrphanCleaner.cs`, `UnownedContainers.cs`.
 
+**R7b. A merged workstream's branch goes only when git proves nothing is lost.**
+Theseus removes a finished card's worktree and branches only in a project the owner granted branch rules, with its
+report accepted, no session, and every commit held by the primary on the server; never a trunk or primary, a dirty
+worktree, or a branch that moved since it was checked; never at start-up.
+*Breaks if* anything is removed with force, by name alone, or on what the clone says rather than the server.
+Source: `src/Theseus.Model/Worktrees/MergedBranchClearUp.cs`, `src/Theseus.App/Services/MergedWorkClearUp.cs`.
+
 **R8. Scripts and hooks that cannot use MCP get plain HTTP, and a token goes only to its requester.**
 *Breaks if* a listing exposes another ticket's token.
 Source: `src/Theseus.Model/Locks/LockHttpApi.cs`.

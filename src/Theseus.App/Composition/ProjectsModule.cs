@@ -1,16 +1,22 @@
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.Infrastructure.Persistence.Projects;
+using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Persistence;
+using Theseus.Model.Settings;
 
 namespace Theseus.App.Composition;
 
 /// <summary>Projects: the stages sessions report, and every card's time and events kept against the piece of work it serves.</summary>
 public sealed class ProjectsModule(StartupState startup)
 {
+    // Not as Theseus starts: the owner sees the board as it was left before anything is cleared from it.
+    private static readonly TimeSpan ClearUpFirstAfter = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan ClearUpEvery = TimeSpan.FromMinutes(5);
+
     /// <summary>Registers the projects' objects.</summary>
     public void Register(IServiceCollection services)
     {
@@ -67,5 +73,33 @@ public sealed class ProjectsModule(StartupState startup)
         {
             startup.Launcher.LaunchedCard = stageReports.Forget;
         }
+
+        MergedWorkClearUp clearUp = ClearUp(services, shell);
+        startup.MergedWork = new Timer(_ => startup.Dispatcher.BeginInvoke(() => _ = clearUp.Look()), null, ClearUpFirstAfter, ClearUpEvery);
+    }
+
+    private MergedWorkClearUp ClearUp(IServiceProvider services, ShellViewModel shell)
+    {
+        BoardSnapshotSource snapshots = services.GetRequiredService<BoardSnapshotSource>();
+        SettingsStore settings = services.GetRequiredService<SettingsStore>();
+
+        return new MergedWorkClearUp(new MergedWorkClearUpShell
+        {
+            Stores = services.GetRequiredService<ShellStores>(),
+            Cards = () => snapshots.Current.Cards,
+            IsArchiveShown = () => shell.Board.ShowArchived || snapshots.Current.ShowsArchive,
+            RequestOf = key => snapshots.Current.Card(key)?.Workstream is { } card && shell.MemberOf(key) is { } member
+                ? shell.WorktreeRequestFor(card with { Project = member.Project, Slug = member.Slug }) : null,
+            Grants = () => settings.Read().ProjectBranchRules,
+            Primaries = () => (startup.Launcher?.ReadableProjects?.Invoke() ?? new HashSet<string>())
+                .Select(project => shell.ProjectReadingOf(project)?.File?.PrimaryBranch?.Trim()).OfType<string>(),
+            Links = () => services.GetRequiredService<LinkBook>().All,
+            IsRunning = shell.Started,
+            LeadOf = shell.CheckCards.LeadOf,
+            TellLead = (card, text) => shell.CheckCards.TellLead(card, text),
+            OffThread = shell.InBackground,
+            Git = shell.Git,
+            Now = () => DateTimeOffset.UtcNow,
+        });
     }
 }

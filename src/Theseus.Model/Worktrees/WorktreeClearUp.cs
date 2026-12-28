@@ -7,7 +7,7 @@ namespace Theseus.Model.Worktrees;
 /// <summary>
 /// Clears up an archived card's worktrees (worktree-per-repo AC 14 to 17). Only what can be shown to be the card's is
 /// touched: a worktree in its slug folder, on its row's branch, that no other card still lists. A worktree with
-/// uncommitted changes is never removed, and no branch is ever deleted: removing the worktree leaves its branch and
+/// uncommitted changes is never removed, and no branch is deleted here: removing the worktree leaves its branch and
 /// every commit on it.
 /// </summary>
 public sealed class WorktreeClearUp
@@ -77,7 +77,7 @@ public sealed class WorktreeClearUp
             return $"{worktree.Folder} was kept: {removed.FirstErrorLine}";
         }
 
-        TheseusLog.Information("Removed the worktree {Folder} of {ClonePath}; its branch {Branch} is kept", worktree.Folder, worktree.ClonePath, worktree.Branch);
+        TheseusLog.Information("Removed the worktree {Folder} of {ClonePath}, on {Branch}", worktree.Folder, worktree.ClonePath, worktree.Branch);
 
         RemoveIfEmpty(Path.GetDirectoryName(worktree.Folder));
 

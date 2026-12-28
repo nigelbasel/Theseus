@@ -1,0 +1,228 @@
+using Theseus.App.Services;
+using Theseus.Model.Domain;
+using Theseus.Model.Links;
+using Theseus.Model.Settings;
+using Theseus.Model.Worktrees;
+using Theseus.Tests.ViewModels;
+
+namespace Theseus.Tests.Projects;
+
+/// <summary>When a finished card's merged work is cleared up, and what its project's lead is told of what is not.</summary>
+[TestFixture]
+[Apartment(ApartmentState.STA)]
+public sealed class MergedWorkClearUpTests
+{
+    private const string Primary = "owner/project";
+
+    private static readonly DateTimeOffset Nine = new(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
+
+    private ShellFixture _fixture = null!;
+    private MergedGitServer _git = null!;
+    private List<BoardSnapshotCard> _cards = [];
+    private List<Link> _links = [];
+    private Dictionary<string, ProjectBranchGrant> _grants = [];
+    private Dictionary<string, string> _branches = [];
+    private HashSet<string> _running = [];
+    private List<string> _told = [];
+    private bool _isArchiveShown;
+    private Action _whileAsked = () => { };
+    private MergedWorkClearUp _clearUp = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _fixture = new ShellFixture(Nine);
+        _git = new MergedGitServer();
+        _cards = [];
+        _links = [];
+        _branches = [];
+        _grants = new() { ["a-project"] = new ProjectBranchGrant(Nine.AddDays(-7), Primary) };
+        _running = [];
+        _told = [];
+        _isArchiveShown = false;
+        _whileAsked = () => { };
+        Add("piece");
+        Accept("piece", Nine.AddHours(-1));
+        _clearUp = new MergedWorkClearUp(new MergedWorkClearUpShell
+        {
+            Stores = _fixture.Stores, Cards = () => _cards, IsArchiveShown = () => _isArchiveShown, Links = () => _links, Grants = () => _grants,
+            RequestOf = key => _branches.GetValueOrDefault(key) is { } branch ? new WorktreeRequest(key, branch, "", null, "a-project", Primary, null, null) : null,
+            Primaries = () => [Primary], IsRunning = _running.Contains, LeadOf = _ => "lead", TellLead = (_, text) => _told.Add(text),
+            OffThread = (_, work) =>
+            {
+                Action apply = work();
+                _whileAsked();
+                apply();
+
+                return Task.CompletedTask;
+            },
+            Git = _git, Now = () => _fixture.Clock.UtcNow,
+        });
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _fixture.Dispose();
+        _git.Dispose();
+    }
+
+    [Test]
+    public async Task AFinishedCard_WhoseWorkIsMerged_IsClearedUpOnce_AndItsCardSaysSo()
+    {
+        await _clearUp.Look();
+        int asked = _git.Asked;
+        await LookLater();
+
+        Assert.That(_git.Deleted, Is.EqualTo(new[] { "owner/piece" }));
+        Assert.That(Events("piece"), Is.EqualTo(new[] { CardEventKind.ClearedUp }));
+        Assert.That(_told, Is.Empty);
+        Assert.That(_git.Asked, Is.EqualTo(asked), "not looked at again");
+    }
+
+    [Test]
+    public async Task ACardWithASession_IsLeftAlone()
+    {
+        _running.Add("piece");
+
+        await AssertLeftAlone();
+    }
+
+    [Test]
+    public async Task ACardWhoseReportWaitsForTheOwner_IsLeftAlone()
+    {
+        _links.Clear();
+        Accept("piece", null);
+
+        await AssertLeftAlone();
+    }
+
+    [Test]
+    public async Task ACardThatOwesNoReport_IsLeftAlone()
+    {
+        _links.Clear();
+
+        await AssertLeftAlone();
+    }
+
+    [Test]
+    public async Task AProjectWithNoBranchRules_IsLeftAlone()
+    {
+        _grants.Clear();
+
+        await AssertLeftAlone();
+    }
+
+    [Test]
+    public async Task BranchRulesGrantedForAnotherPrimary_ClearNothing()
+    {
+        _grants["a-project"] = new ProjectBranchGrant(Nine, "owner/another");
+
+        await AssertLeftAlone();
+    }
+
+    [Test]
+    public async Task BranchRulesForPullRequestsIntoTheTrunk_ClearNothing()
+    {
+        _grants["a-project"] = _grants["a-project"] with { Kind = BranchGrantKind.ItemBranches };
+
+        await AssertLeftAlone();
+    }
+
+    [Test]
+    public async Task WhileTheArchiveIsShown_NothingIsClearedUp()
+    {
+        _isArchiveShown = true;
+
+        await AssertLeftAlone();
+    }
+
+    [Test]
+    public async Task ABranchACardStillAtWorkShares_IsLeftAlone()
+    {
+        Add("second");
+        _branches["second"] = "owner/piece";
+
+        await AssertLeftAlone();
+    }
+
+    [Test]
+    public async Task ACardStartedWhileGitWasAsked_KeepsItsBranch()
+    {
+        _whileAsked = () => _running.Add("piece");
+        await _clearUp.Look();
+
+        Assert.That(_git.Asked, Is.GreaterThan(0), "it was looked at");
+        Assert.That(_git.Deleted, Is.Empty);
+    }
+
+    [Test]
+    public async Task WorkThePrimaryDoesNotHold_IsToldToTheLeadOnce_AndOnlyWhenItStillHoldsAtTheNextLook()
+    {
+        _git.IsMerged = false;
+        await _clearUp.Look();
+
+        Assert.That(_told, Is.Empty, "it may be on its way");
+
+        await LookLater();
+        await LookLater();
+
+        Assert.That(_told, Has.Count.EqualTo(1));
+        Assert.That(_told[0], Does.Contain("Card piece").And.Contain("does not hold every commit"));
+        Assert.That(Events("piece"), Is.EqualTo(new[] { CardEventKind.LeftUncleared }));
+        Assert.That(_git.Deleted, Is.Empty);
+    }
+
+    [Test]
+    public async Task SeveralCardsLeft_AreToldInOneMessage()
+    {
+        _git.IsMerged = false;
+        Add("second");
+        Accept("second", Nine.AddHours(-1));
+        await _clearUp.Look();
+        await LookLater();
+
+        Assert.That(_told, Has.Count.EqualTo(1));
+        Assert.That(_told[0], Does.Contain("Card piece").And.Contain("Card second"));
+    }
+
+    [Test]
+    public async Task ACardLookedAtLessThanAnHourAgo_IsNotLookedAt()
+    {
+        _git.IsMerged = false;
+        await _clearUp.Look();
+        int asked = _git.Asked;
+        _fixture.Clock.UtcNow = Nine.AddMinutes(59);
+        await _clearUp.Look();
+
+        Assert.That(_git.Asked, Is.EqualTo(asked));
+    }
+
+    private void Add(string key)
+    {
+        _branches[key] = $"owner/{key}";
+        _cards.Add(new BoardSnapshotCard(
+            new Workstream(key, $"Card {key}", "#208DD7", false, _git.FolderOn($"owner/{key}"), [], "Carry on.", 0, "New", false, false, false, null, [], null, Nine),
+            string.Empty, default, false, false, null, false));
+    }
+
+    private void Accept(string card, DateTimeOffset? at) =>
+        _links.Add(new Link($"lk-{card}", LinkKind.ReportsBack, card, "lead", Nine.AddDays(-1), Link.MadeOnTheBoard, "REPORT.md", at));
+
+    private IEnumerable<CardEventKind> Events(string card) => _fixture.Stores.CardEvents.For(card).Select(each => each.Kind);
+
+    private Task LookLater()
+    {
+        _fixture.Clock.UtcNow = _fixture.Clock.UtcNow.AddHours(1);
+
+        return _clearUp.Look();
+    }
+
+    private async Task AssertLeftAlone()
+    {
+        await _clearUp.Look();
+
+        Assert.That(_git.Asked, Is.Zero);
+        Assert.That(Events("piece"), Is.Empty);
+    }
+}

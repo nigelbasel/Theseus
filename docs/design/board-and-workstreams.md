@@ -89,6 +89,7 @@ in Infrastructure. The board's screens are in `App/ViewModels`, not the ViewMode
 | S20 | [Theseus restarts and migrates the data folder](#s20-theseus-restarts-and-migrates-the-data-folder) | restart |
 | S21 | [The board is published for the tool server](#s21-the-board-is-published-for-the-tool-server) | main |
 | S22 | [The user restores a data folder snapshot](#s22-the-user-restores-a-data-folder-snapshot) | restart |
+| S23 | [A finished card's merged work is cleared up](#s23-a-finished-cards-merged-work-is-cleared-up) | main |
 
 ## The object model
 
@@ -847,6 +848,25 @@ classDiagram
         +Find(worktreesFolder, slug, branch, usedElsewhere) WorktreeClearUpList
         +Remove(worktree) string
     }
+    class MergedBranchClearUp {
+        +Find(request, cardFolders, isPrimary, isUsedElsewhere) MergedBranchList
+        +Remove(branch) string
+    }
+    class MergedBranch {
+        <<record>>
+        +string ClonePath
+        +string Branch
+        +string LocalTip
+        +string ServerTip
+        +Worktrees
+    }
+    class MergedWorkClearUp {
+        +Look() Task
+    }
+    MergedWorkClearUp ..> MergedBranchClearUp
+    MergedBranchClearUp ..> MergedBranch
+    MergedBranchClearUp ..> WorktreeClearUp
+    MergedBranchClearUp --> IGit
     class RemovableWorktree {
         <<record>>
         +string Folder
@@ -892,7 +912,7 @@ classDiagram
 
 A card in a project gets one worktree per repo, all on its row's branch, under the worktrees folder. The project's row
 names the branch and the repos; `CloneLocator` finds each repo's clone in the clones folder. Theseus never clones,
-fetches or pushes here, and never deletes a branch. `GitProcess`, the one `IGit`, sits in `Model/Worktrees` today.
+fetches or pushes to make them. Only `MergedBranchClearUp` deletes a branch ([S23](#s23-a-finished-cards-merged-work-is-cleared-up)). `GitProcess`, the one `IGit`, sits in `Model/Worktrees` today.
 
 `WorktreeStarts`, in `App/ViewModels`, makes a start's worktrees before its sessions open. The app runs the git work off
 the window's thread, so the board answers while it runs, and the cards are handed to `CardStarts` once it is done.
@@ -1709,3 +1729,38 @@ sequenceDiagram
 A restore is never done under a running Theseus, which would save over it from memory. It is recorded and applied at
 the next start, before any store opens. The pending file is removed before anything changes, so a restore that fails is
 not repeated at every start.
+
+### S23. A finished card's merged work is cleared up
+
+```mermaid
+sequenceDiagram
+    participant Timer as ProjectsModule timer
+    participant Clear as MergedWorkClearUp
+    participant Merged as MergedBranchClearUp
+    participant Git as GitProcess
+    participant Log as CardEventLog
+    participant Lead as The project's lead
+    Timer->>Clear: Look(), first 10 minutes after start-up, then every 5
+    Clear->>Clear: cards with no session, an accepted report and branch rules, not looked at for an hour
+    Clear->>Merged: Find(each), off the window's thread
+    Merged->>Git: ls-remote, worktree list, fetch the primary, merge-base --is-ancestor
+    Merged-->>Clear: branches proved merged, and why others are kept
+    Clear->>Clear: still finished? a card started meanwhile is dropped
+    loop each merged branch, off the window's thread
+        Clear->>Merged: Remove(branch)
+        Merged->>Git: worktree remove, without force
+        Merged->>Git: update-ref -d at the commit checked
+        Merged->>Git: push --force-with-lease at the commit checked, deleting it
+    end
+    alt nothing is left
+        Clear->>Log: Append CardEvent ClearedUp
+    else something is, for the same reason as at the look before
+        Clear->>Log: Append CardEvent LeftUncleared
+        Clear->>Lead: told once, several cards in one message
+    end
+```
+
+`MergedBranchClearUp` works a clone at a time and stops at the first thing that will not go, so a worktree with changes
+keeps its branch too. It never looks at a trunk, a primary, or the server's default branch. Each deletion names the commit
+that was checked, so git refuses a branch that has moved since. While the board shows its archive, which sessions run is
+not known, so nothing is looked at.
