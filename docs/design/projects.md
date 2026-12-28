@@ -919,6 +919,9 @@ classDiagram
     }
     class CSharpTests
     class ScriptTests
+    class SharedStops {
+        +AreGainedBy(was, now) bool
+    }
     class ComparedTests {
         +Weakened findings
         +Landed
@@ -958,6 +961,7 @@ classDiagram
     StepChecks ..> CommitsSinceCheck
     StepChecks ..> StepTestChanges
     StepTestChanges ..> TestChanges
+    TestChanges ..> SharedStops
     TestChanges --> ITestLanguage
     ITestLanguage <|.. CSharpTests
     ITestLanguage <|.. ScriptTests
@@ -1016,9 +1020,9 @@ finding of the kind `TestWeakened`, which `CheckTools` refuses from a reviewer.
 strings, and checks that they all close. A file either cannot make sense of is named as not compared. So is one
 whose `#if` conditions changed, or what is under them: which conditions hold depends on the build. Two assertions of one test
 that change places across an `#if` already there are not told apart. A test newly skips when any part of it does: a row of
-data, one of several tests of its name, or a place where it may stop itself. A call of a method named `Assert…`, `expect…` or
-`assert…` is an assertion; other helpers are not known to be. Nor is a test seen to stop early by a `return` or an `if` that
-never holds.
+data, one of several tests of its name, or a place where it may skip itself, in its own body or in code its class shares. A call of a method named `Assert…`, `expect…` or
+`assert…` is an assertion; other helpers are not known to be. Nor is a test seen to stop early by a `return`, an `Assert.Pass()` or an `if` that
+never holds, or a skip in a class of helpers that is new.
 
 ```mermaid
 sequenceDiagram

@@ -25,20 +25,18 @@ internal sealed class CSharpTest(MethodDeclarationSyntax method)
     public WrittenTest Written()
     {
         SyntaxNode body = (SyntaxNode?)method.Body ?? method.ExpressionBody ?? (SyntaxNode)method;
-        CSharpAssertions assertions = new(body);
+        CSharpStops stops = new(method.ExpressionBody?.Expression ?? body);
 
         return new WrittenTest(Name,
-            [.. Rows.Select(Row), .. assertions.Of(_ => true)],
-            Types.SelectMany(On).Concat(On(method)).Any(attribute => !IsRow(attribute) && Skips(attribute)) || assertions.Stops.Any(IsAlwaysReached),
+            [.. Rows.Select(Row), .. new CSharpAssertions(body).Of(_ => true)],
+            Types.SelectMany(On).Concat(On(method)).Any(attribute => !IsRow(attribute) && Skips(attribute)) || stops.AreAlwaysReached,
             new CSharpText(body, NoneApart).Code.Key)
         {
-            SkippedParts = [.. Rows.Where(Skips).Select(row => Row(row).Key), .. assertions.Stops.Where(stop => !IsAlwaysReached(stop)).Select(_ => "a stop")],
+            SkippedParts = [.. Rows.Where(Skips).Select(row => Row(row).Key), .. stops.Places.Select(_ => "a stop")],
         };
     }
 
     private static IReadOnlySet<SyntaxNode> NoneApart => FrozenSet<SyntaxNode>.Empty;
-
-    private bool IsAlwaysReached(InvocationExpressionSyntax stop) => stop.Parent == method.ExpressionBody || (stop.Parent is ExpressionStatementSyntax said && said.Parent == method.Body);
 
     private IEnumerable<TypeDeclarationSyntax> Types => method.Ancestors().OfType<TypeDeclarationSyntax>();
 

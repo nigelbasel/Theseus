@@ -21,31 +21,23 @@ internal sealed class CSharpAssertions(SyntaxNode within)
         return [.. all.Where(counts).Select(each => new TestAssertion(new CSharpText(each, apart).Code))];
     }
 
-    /// <summary>Each call by which a test that runs this leaves itself out.</summary>
-    public IEnumerable<InvocationExpressionSyntax> Stops => Calls.Where(call => IsOnAssert(call) && NameOf(call) is "Ignore" or "Inconclusive" or "Skip");
-
     private IEnumerable<InvocationExpressionSyntax> Calls => within.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>();
 
-    private static bool Asserts(InvocationExpressionSyntax call) => IsOnAssert(call)
-        ? !NameOf(call).StartsWith("Multiple", StringComparison.Ordinal) && NameOf(call) is not ("EnterMultipleScope" or "Ignore" or "Inconclusive" or "Skip")
-        : IsHelper(call) || (call.Expression is MemberAccessExpressionSyntax or MemberBindingExpressionSyntax && IsFluent(NameOf(call)));
+    private static bool Asserts(InvocationExpressionSyntax call)
+    {
+        CSharpCall named = new(call);
 
-    // A method of the tests' own, such as AssertNothingWrong(window).
-    private static bool IsHelper(InvocationExpressionSyntax call) => NameOf(call).StartsWith("Assert", StringComparison.Ordinal);
+        return named.IsOnAssert
+            ? !named.Name.StartsWith("Multiple", StringComparison.Ordinal)
+              && named.Name is not ("EnterMultipleScope" or "Ignore" or "Inconclusive" or "Skip" or "SkipWhen" or "SkipUnless")
+            : IsHelper(named.Name) || (call.Expression is MemberAccessExpressionSyntax or MemberBindingExpressionSyntax && IsFluent(named.Name));
+    }
+
+    // A method of the tests' own, such as AssertNothingWrong(window), and not one that only starts so, such as AssertionsIn(text).
+    private static bool IsHelper(string name) => name.StartsWith("Assert", StringComparison.Ordinal) && !name.Skip("Assert".Length).Take(1).Any(char.IsLower);
 
     private static bool IsFluent(string name) => name == "MustNotHaveHappened"
         || new[] { "Should", "Verify", "Received", "DidNotReceive", "MustHaveHappened" }.Any(start => name.StartsWith(start, StringComparison.Ordinal));
-
-    private static bool IsOnAssert(InvocationExpressionSyntax call) => call.Expression is MemberAccessExpressionSyntax { Expression: var on }
-        && (on as SimpleNameSyntax ?? (on as MemberAccessExpressionSyntax)?.Name)?.Identifier.Text.EndsWith("Assert", StringComparison.Ordinal) == true;
-
-    private static string NameOf(InvocationExpressionSyntax call) => call.Expression switch
-    {
-        MemberAccessExpressionSyntax member => member.Name.Identifier.Text,
-        MemberBindingExpressionSyntax member => member.Name.Identifier.Text,
-        SimpleNameSyntax name => name.Identifier.Text,
-        _ => string.Empty,
-    };
 
     // The rest of the chain a call is in is part of what it asserts.
     private static ExpressionSyntax Whole(ExpressionSyntax call)

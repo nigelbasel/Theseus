@@ -13,6 +13,8 @@ public class CSharpTestsPartlySkippedTests
     private const string Overload = "[Test]\npublic void Totals([Values] int n) { Assert.That(n, Is.Positive); }";
 
     [TestCase(Plain, MayStop)]
+    [TestCase(Plain, "[Test]\npublic void Totals() { throw new IgnoreException(\"slow\"); Assert.That(total, Is.EqualTo(5)); }")]
+    [TestCase(Plain, "[Test]\npublic void Totals() { Assume.That(folder, Is.Not.Null); Assert.That(total, Is.EqualTo(5)); }")]
     [TestCase(MayStop, "[Ignore(\"slow\")]\n" + MayStop)]
     [TestCase(MayStop, "[Test]\npublic void Totals() { Assert.Ignore(\"slow\"); Assert.That(total, Is.EqualTo(5)); }")]
     [TestCase("[TestCase(1, Ignore = \"a\")]\n[TestCase(2)]\npublic void Fits(int n) { }", "[TestCase(1, Ignore = \"a\")]\n[TestCase(2, Ignore = \"b\")]\npublic void Fits(int n) { }")]

@@ -16,6 +16,9 @@ public sealed record WrittenTests(IReadOnlyList<WrittenTest> Tests, IReadOnlyLis
     /// <summary>Why the file could not be read, or null when it was.</summary>
     public string? UnreadBecause { get; }
 
+    /// <summary>The places in the code its tests share where a test may leave itself out, each by the class it is in, or empty in a script.</summary>
+    public IReadOnlyList<string> SharedStops { get; init; } = [];
+
     /// <summary>The compiler conditions in it, the code they leave out, which was not read, and what is under them.</summary>
     public string Conditional { get; init; } = string.Empty;
 }

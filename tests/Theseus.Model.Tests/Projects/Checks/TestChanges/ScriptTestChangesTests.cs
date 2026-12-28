@@ -99,6 +99,29 @@ public class ScriptTestChangesTests
         Assert.That(Compare(Test("expect(total).toBe(5);"), Test("expect(total)\n.not\n.toBe(0);")).Weakenings.Single().What, Does.StartWith("an assertion was loosened"));
     }
 
+    [Test]
+    public void ATestThatNowSkipsItself_IsNowSkipped()
+    {
+        Assert.That(Compare(Test("expect(total).toBe(5);"), Test("ctx.skip(); expect(total).toBe(5);")).Weakenings.Single().What, Is.EqualTo("the test is now skipped"));
+    }
+
+    [Test]
+    public void ASkipPutInTheirSetUp_IsSaid()
+    {
+        string before = "beforeEach((ctx) => { });\n" + Test("expect(total).toBe(5);");
+
+        Assert.That(Compare(before, before.Replace("=> { }", "=> { ctx.skip(); }", StringComparison.Ordinal)).Weakenings.Single().What, Is.EqualTo("it may now skip tests that ran"));
+    }
+
+    [Test]
+    public void TestsNamedByVariables_MovedToAnotherFile_IsNoWeakening()
+    {
+        const string source = "it(one, () => { expect(total).toBe(5); });\nit(two, () => { expect(count).toBe(0); });\n";
+
+        Assert.That(new Theseus.Model.Projects.TestChanges([new TestFileChange("a/x.test.ts", source, string.Empty), new TestFileChange("b/x.test.ts", string.Empty, source)],
+            [new ScriptTests()]).Compare().Weakenings, Is.Empty);
+    }
+
     [TestCase("it.skipIf(isWindows)(")]
     [TestCase("it.runIf(isLinux)(")]
     public void ATestPutUnderACondition_IsNowSkipped(string opening)

@@ -61,6 +61,8 @@ public sealed partial class TestChanges
         List<WrittenTest> newTests = [.. _files.SelectMany(file => file.After.Tests.Where(test => !Has(file.Before, test)))];
         List<string> added = [.. _files.SelectMany(file => Added(file.Before, file.After)).Select(assertion => assertion.Key)];
 
+        SharedStops stops = new([.. _files.Select(file => file.Before)], [.. _files.Select(file => file.After)]);
+
         foreach ((string path, WrittenTests before, WrittenTests after) in _files)
         {
             foreach (IGrouping<string, WrittenTest> named in before.Tests.GroupBy(test => test.Name))
@@ -79,14 +81,15 @@ public sealed partial class TestChanges
                     CompareAssertions(path, was.Name, was.Assertions, now.Assertions, added, weakenings, changed);
                 }
                 // A test that ran and is skipped where it was moved to no longer runs; one skipped already lost nothing.
-                else if (newTests.Where(test => test.IsMovedFrom(was) && !test.IsNewlySkipped(was)).MaxBy(test => test.IsSkipped == was.IsSkipped) is { } moved)
-                {
-                    newTests.Remove(moved);
-                }
-                else
+                else if (named.Count(test => !IsMoved(test, newTests)) > 0)
                 {
                     weakenings.Add(new TestWeakening(was.Name, "the test was deleted", path));
                 }
+            }
+
+            if (stops.AreGainedBy(before, after))
+            {
+                weakenings.Add(new TestWeakening("code its tests share", "it may now skip tests that ran", path));
             }
 
             CompareAssertions(path, "code its tests share", before.Shared, after.Shared, added, weakenings, changed);
@@ -94,6 +97,9 @@ public sealed partial class TestChanges
 
         return new TestComparison(weakenings, changed, _notCompared);
     }
+
+    private static bool IsMoved(WrittenTest was, List<WrittenTest> newTests) =>
+        newTests.Where(test => test.IsMovedFrom(was) && !test.IsNewlySkipped(was)).MaxBy(test => test.IsSkipped == was.IsSkipped) is { } moved && newTests.Remove(moved);
 
     private static void CompareAssertions(string path, string name, IReadOnlyList<TestAssertion> before, IReadOnlyList<TestAssertion> after,
         List<string> added, List<TestWeakening> weakenings, List<string> changed)
