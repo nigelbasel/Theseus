@@ -39,7 +39,7 @@ enforces them. Much of the code is not where that page puts it. This table says 
 | `docs/` | The user help, published as the GitHub Pages site; `architecture.md`, `how-theseus-works.md` and `design/` for anyone changing Theseus | Public. Nothing internal, no work artefacts |
 | `method/` | The method kit, generic: pipelines, project format, coding rules, and `starter/`, the files a new project begins with | Changes to it are reviewed like code. Nothing Theseus-specific |
 | `.agents/` | This repo's own method files: the reviewer rubric | |
-| `.claude-plugin/`, `plugin/` | The `agentic-factory` Claude Code plugin, and the marketplace that lists it. The repo root is the plugin's root, so its hooks run `tools/guards` and `tools/holdout`, its skills read `method/`, and `plugin/scripts` holds its checks, including `diagrams.js` | Nothing copied: `PluginTests` checks every path they name. Generic, like `method/` |
+| `.claude-plugin/`, `plugin/` | The `agentic-factory` Claude Code plugin, and the marketplace that lists it. The repo root is the plugin's root, so its hooks run `tools/guards` and `tools/holdout`, its skills read `method/`, `Theseus.App.csproj` copies it beside the app as `agentic-factory/`, and `plugin/scripts` holds its checks, including `diagrams.js` | Nothing copied: `PluginTests` checks every path they name. Generic, like `method/` |
 | `installer/`, `install.ps1`, `scripts/` | The WiX v6 MSI, the one-step build and install, and the deploy script | CI builds the MSI the same way |
 
 ## Build and test

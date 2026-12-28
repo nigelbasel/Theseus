@@ -11,6 +11,7 @@ using Theseus.Model.Diagnostics;
 using Theseus.Model.Markdown;
 using Theseus.Model.Domain;
 using Theseus.Model.Messaging;
+using Theseus.Model.Method;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Model.Sessions;
@@ -107,6 +108,7 @@ public sealed class FrameModule(StartupState startup)
             chosen => new PluginInstall(chosen, arguments => services.GetRequiredService<IToolRunner>().Run(ToolsCheck.Claude, arguments, PluginInstallPatience)),
             run => Task.Run(run))
         {
+            IsCarried = chosen => services.GetRequiredService<BuiltInPlugin>().For(chosen) is not null,
             ConfirmInstall = commands => new QuestionWindow("Install the method plugin?",
                 $"Theseus will run these Claude Code commands:{Environment.NewLine}{Environment.NewLine}{commands}", "_Install") { Owner = startup.ActiveWindow }.Ask() == true,
         };

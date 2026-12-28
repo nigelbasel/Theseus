@@ -52,6 +52,10 @@ function checkTools() {
 
 // Whether this Claude Code configuration has the plugin installed and enabled, so its hooks run in every session.
 function checkInstalled() {
+    if (fs.existsSync(path.join(root, '..', 'Theseus.exe'))) {
+        report('ok', 'Plugin carried by Theseus', 'every session Theseus starts has it, with nothing installed into Claude Code');
+        return;
+    }
     const listed = run('claude', ['plugin', 'list', '--json']);
     let plugins = [];
     try {

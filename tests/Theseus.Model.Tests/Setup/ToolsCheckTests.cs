@@ -69,6 +69,15 @@ public class ToolsCheckTests
     }
 
     [Test]
+    public void ThePluginTheseusCarries_NeedsNoInstall()
+    {
+        ToolFinding plugin = new ToolsCheck(_ => "2.1.300 (Claude Code)", () => [], "agentic-factory", isCarried: true).Run()[^1];
+
+        Assert.That(plugin.IsOk, Is.True);
+        Assert.That(plugin.Line, Does.Contain("comes with Theseus"));
+    }
+
+    [Test]
     public void OnlyTheSamplePluginInstalled_DoesNotCountAsTheTeamsPlugin()
     {
         ToolsCheck check = new ToolsCheck(_ => "2.1.300 (Claude Code)",

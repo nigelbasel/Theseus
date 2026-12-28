@@ -358,13 +358,13 @@ file's shape, so a `Kit:` line naming `method-v0.2` or `method-v0.3` is read ali
 ## The plugin
 
 The `agentic-factory` plugin is how the method reaches a session. It works in plain Claude Code on Windows, macOS and
-Linux, and sessions that Theseus starts get it too, from the same Claude Code configuration.
-[Getting started](getting-started.md) installs it.
+Linux. Theseus carries the plugin its build was made with and gives it to every session it starts, so nothing is
+installed for those and an update of Theseus updates it. [Getting started](getting-started.md) installs it for the rest.
 
 ```mermaid
 flowchart TB
   M[("method/:<br/>README, coding rules,<br/>pipelines, project format")] --> SR["session-rules.js"]
-  SR -->|"session start,<br/>three parts"| S["A Claude Code session"]
+  SR -->|"session start,<br/>in parts"| S["A Claude Code session"]
   SK["Skills:<br/>a stage each, and commands"] --> S
   S -->|"every tool call"| G{"Trunk guard and<br/>holdout guard"}
   G -->|allowed| T["The tool runs"]
@@ -376,13 +376,15 @@ flowchart TB
 Figure 8. The plugin: the rules go in when a session starts, the skills say how to do each stage, and the guards stand
 on every tool call.
 
-- **Session start.** Three hooks run `plugin/scripts/session-rules.js`, each adding one part to the session, read from
-  `method/` so the rules are written once: the rules that hold everywhere and the branch conventions, with what to do in
-  place of each Theseus tool when the session has none; the decide, record or park ladder; and the coding rules whole.
-  They are three parts because Claude Code caps each hook's output at 10,000 characters.
+- **Session start.** Six hooks run `plugin/scripts/session-rules.js`, each adding one part to the session, read from the
+  method's files so the rules are written once: the rules that hold everywhere and the branch conventions; the decide,
+  record or park ladder; working with the owner, changes and shared machines; the coding rules whole; what to do in
+  place of each Theseus tool when the session has none; and, only in a session Theseus starts as a project's lead, the
+  lead skill. They are separate parts because Claude Code caps each hook's output at 10,000 characters.
 - **Stage skills**: `research`, `spec` (a bug's `rule` too), `plan`, `implement` (a bug's `reproduce` and `fix` too),
   `verify`, and `review` (with `compound`). Each says what its stage produces, what has to be true before moving on,
   and, with Theseus, which `now_at` to call.
+- **The lead skill**, `lead`: how a project's lead plans, staffs, settles checks, merges and hands over.
 - **Commands**: `new-project`, `new-workstream`, `report`, `handoff`, `verifier` and `check`, run as
   `/agentic-factory:<name>`. `check` reports the versions of Claude Code, Node and git, whether the plugin's method files
   are there, whether the guards decide sample calls as they should, and, given a home folder, whether its `project.md`
@@ -1861,8 +1863,7 @@ later, Node and git.
 ```mermaid
 flowchart TB
   A["Install Theseus.msi<br/>from the latest release"] --> B["Set up Theseus opens:<br/>folders, the stop hook,<br/>the guards, folder trust, the tools"]
-  B --> C["Install the<br/>agentic-factory plugin"]
-  C --> D["Tools, Options, Guards:<br/>auto mode's environment"]
+  B --> D["Tools, Options, Guards:<br/>auto mode's environment"]
   D --> F["File, New project:<br/>title, objective,<br/>primary branch"]
   F --> G["Start the project:<br/>its lead card starts first"]
 ```
@@ -1876,12 +1877,10 @@ Figure 42. First steps on a new machine.
    worktrees), the stop hook, the holdout, trunk and tests-lock guards, the base folders kept trusted, and the tools.
    Theseus changes your Claude Code settings only when you agree. **Tools > Set up Theseus…** opens it again. Keep the
    projects folder in a local git repository with no remote, so you keep every version of every spec.
-3. **Install the plugin**, as Getting started shows. Sessions Theseus starts read the same Claude Code configuration,
-   so they get the same rules, skills and guards.
-4. **Write auto mode's environment** in **Tools > Options > Guards** from your source-control hosts, internal domains
+3. **Write auto mode's environment** in **Tools > Options > Guards** from your source-control hosts, internal domains
    and production words, so auto mode treats pushing your own branches as routine. Keep each project's scenarios in a
    private repository of your own, cloned beside the project's home repository as `<repo>-holdout`.
-5. **Make a project** with **File > New project…**, or convert an existing card with **Convert to project…**. Start it:
+4. **Make a project** with **File > New project…**, or convert an existing card with **Convert to project…**. Start it:
    the lead card starts first.
 
 [Getting started](getting-started.md#windows-theseus-and-the-plugin) gives each step in full, including how to do it

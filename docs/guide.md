@@ -68,21 +68,14 @@ settings without showing you the change first and asking.
   Your own pushes are not checked. Until all four are in place, the status bar names the ones missing.
 - **Folder trust.** Claude Code asks you to trust each new folder a session starts in. Theseus keeps a few **base
   folders** trusted, so you are not asked about every new worktree. **Use the defaults** is usually right.
-- **The tools.** It checks for Claude Code, Node, git and the `agentic-factory` plugin, and says what it found. It
-  installs nothing.
+- **The tools.** It checks for Claude Code, Node, git and the method's plugin, and says what it found. The plugin comes
+  with Theseus. If your team publishes its own, name it here, and Theseus offers to install it.
 
 Once you finish or skip it, the setup does not open by itself again. **Tools > Set up Theseus…** opens it whenever you
 like.
 
-Then install the plugin, which carries the method into every session:
-
-```bash
-claude plugin marketplace add nigelbasel/Theseus
-claude plugin install agentic-factory@theseus
-```
-
-Start a new session afterwards, because a session loads its hooks when it starts. In that session, run
-`/agentic-factory:check`. It reports each thing the method needs, one line each, and ends with "Everything the method
+There is no plugin to install: Theseus carries the `agentic-factory` plugin, which brings the method into every session it
+starts, and updating Theseus updates it. In a session started from a card, run `/agentic-factory:check`. It reports each thing the method needs, one line each, and ends with "Everything the method
 needs is in place." or the number missing.
 
 One more step is worth doing. In **Tools > Options > Guards**, enter your source-control hosts, internal domains and
@@ -202,8 +195,13 @@ bar is the first place to look.
 ## Using the method without Theseus
 
 Theseus is a Windows app. On macOS or Linux, or on Windows if you would rather not use it, the method still works: the
-`agentic-factory` plugin carries it into plain Claude Code. Install it with the same two commands as above, then start a
-new session.
+`agentic-factory` plugin carries it into plain Claude Code. Install it with these two commands, then start a
+new session, because a session loads its hooks when it starts:
+
+```bash
+claude plugin marketplace add nigelbasel/Theseus
+claude plugin install agentic-factory@theseus
+```
 
 The plugin gives every session the method's standing rules, its coding rules, a skill for each stage (`research`,
 `spec`, `plan`, `implement`, `verify`, `review`), the commands, and the trunk and holdout guards. The commands do by hand

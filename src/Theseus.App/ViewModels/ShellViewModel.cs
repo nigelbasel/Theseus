@@ -118,6 +118,7 @@ public sealed partial class ShellViewModel : ObservableObject
                 ? ProjectBranchRules.Text(primary, workstream.Slug ?? workstream.Key,
                     ProjectBranchRules.GrantOf(workstream.Project, _settings.Read().ProjectBranchRules)!.Kind)
                 : null;
+        launcher.IsLead = workstream => ProjectLeadKeys().Contains(workstream.Key);
         launcher.UnattendedFor = workstream => UnattendedProjects.IsOn(workstream.Project, _settings.Read().UnattendedProjects);
         _projectReads.Changed += (_, _) => WireProjectChoicesInBackground();
         _theme = settings.Read().Theme;
@@ -264,7 +265,7 @@ public sealed partial class ShellViewModel : ObservableObject
             () => new Theseus.Model.Setup.ToolsCheck(
                 program => new Theseus.Model.Setup.ToolVersion(_stores.Tools).Of(program),
                 () => Theseus.Model.Instructions.InstalledPlugins.Read(_folders.ClaudeConfig),
-                new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin).Run(),
+                new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin, new Theseus.Model.Method.BuiltInPlugin(_folders.Install, System.IO.File.Exists).For(new Theseus.Model.Method.MethodMarketplace(settings.Read())) is not null).Run(),
             Refresh);
         FirstRun.FolderTrust = Settings.FolderTrust;
         Settings.OpenProjectHoldouts = OpenProjectHoldouts;

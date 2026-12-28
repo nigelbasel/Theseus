@@ -128,7 +128,7 @@
                 <TextBlock Text="{Binding Result}" Style="{StaticResource Note}" />
             </StackPanel>
 
-            <!-- The tools: reported; only the method plugin is offered for install. -->
+            <!-- The tools: reported; only a team's own method plugin is offered for install. -->
             <StackPanel x:Name="ToolsStep" Visibility="{Binding IsToolsStep, Converter={StaticResource BoolToVisibility}}">
                 <ItemsControl x:Name="ToolRows" ItemsSource="{Binding Tools}" Focusable="False" AutomationProperties.Name="Tools the method needs">
                     <ItemsControl.ItemContainerStyle>
@@ -162,19 +162,20 @@
                 <!-- The method plugin: where it comes from, and its install, shown before it runs. -->
                 <StackPanel x:Name="MethodPluginRows" DataContext="{Binding MethodPlugin}" Margin="0,8,0,0">
                     <controls:SettingRow Label="Method marketplace" Value="{Binding MarketplaceValue}"
-                                         Explanation="Where your team publishes its method. Left empty, Theseus's own marketplace and its sample method.">
+                                         Explanation="Where your team publishes its method. Left empty, sessions get the sample method that comes with Theseus, and nothing needs installing.">
                         <Button Content="Change…" Style="{StaticResource Action}" Click="OnChangeMethodMarketplace"
                                 AutomationProperties.Name="Change the method marketplace" />
                     </controls:SettingRow>
                     <controls:SettingRow Label="Method plugin" Value="{Binding PluginValue}"
-                                         Explanation="The method plugin's name in that marketplace. Theseus knows an installed plugin by its name alone, so give your team's its own.">
+                                         Explanation="The method plugin's name in that marketplace. Theseus updates your team's plugin after each update of Theseus. It knows an installed plugin by its name alone, so give your team's its own.">
                         <Button Content="Change…" Style="{StaticResource Action}" Click="OnChangeMethodPlugin"
                                 AutomationProperties.Name="Change the method plugin's name" />
                     </controls:SettingRow>
-                    <TextBlock Style="{DynamicResource CaptionText}" Text="Install runs these Claude Code commands, after you agree:" />
+                    <TextBlock Style="{DynamicResource CaptionText}" Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVisibility}}" Text="Install runs these Claude Code commands, after you agree:" />
                     <TextBox Text="{Binding Commands, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap" Margin="0,4,0,8"
+                             Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVisibility}}"
                              AutomationProperties.Name="The install commands" />
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding NeedsInstall, Converter={StaticResource BoolToVisibility}}">
                         <Button x:Name="InstallPluginButton" Content="_Install the plugin…" Style="{StaticResource Action}" Command="{Binding InstallCommand}"
                                 AutomationProperties.Name="Install the method plugin"
                                 ToolTip="Shows the two commands first, and runs them only if you agree." />

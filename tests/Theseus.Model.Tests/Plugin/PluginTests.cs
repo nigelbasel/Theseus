@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Theseus.Model.Guards;
+using Theseus.Model.Launching;
 
 namespace Theseus.Tests.Plugin;
 
@@ -14,7 +15,7 @@ public class PluginTests
 {
     private static readonly string[] Stages = ["research", "spec", "plan", "implement", "verify", "review"];
 
-    private static readonly string[] Commands = ["new-project", "new-workstream", "handoff", "report", "verifier", "check"];
+    private static readonly string[] Commands = ["new-project", "new-workstream", "handoff", "report", "verifier", "check", "lead"];
 
     [Test]
     public void TheMarketplace_ListsThePluginFromTheRepoRoot()
@@ -166,7 +167,43 @@ public class PluginTests
             .Select(hook => hook.GetProperty("args")[1].GetString())
             .ToList();
 
-        Assert.That(parts, Is.EqualTo(new[] { "standing", "ladder", "working", "coding", "theseus" }));
+        Assert.That(parts, Is.EqualTo(new[] { "standing", "ladder", "working", "coding", "theseus", "lead" }));
+    }
+
+    [Test]
+    public void ALeadsSession_HearsTheLeadSkill_WithinClaudeCodesLimit()
+    {
+        string heard = PluginScript.Run("plugin/scripts/session-rules.js", string.Empty, "lead",
+            new Dictionary<string, string> { [SessionEnvironment.LeadVariable] = SessionEnvironment.LeadValue }).ReplaceLineEndings();
+        string skill = File.ReadAllText(PluginScript.Full("plugin/skills/lead/SKILL.md")).ReplaceLineEndings();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(heard.Length, Is.LessThan(10_000), "Claude Code caps each SessionStart hook's output at 10,000 characters");
+            Assert.That(heard, Does.StartWith("# The agentic factory method (method-v").And.Contain("you lead this project"));
+            Assert.That(heard, Does.Contain(skill[skill.IndexOf("## ", StringComparison.Ordinal)..].Trim()), "the same text as the skill");
+        });
+    }
+
+    [Test]
+    public void ASessionThatIsNotTheLeads_HearsNothingOfTheLeadSkill()
+    {
+        Assert.That(PluginScript.Run("plugin/scripts/session-rules.js", string.Empty, "lead"), Is.Empty);
+    }
+
+    [TestCase("## Keep the plan true", "set_waiting", "move_criterion")]
+    [TestCase("## Run the cards", "propose_workstream", "in parallel", "without asking", "never a card on the main board", "table of the cards in your handover")]
+    [TestCase("## Reviews and tests", "settle_checks", "never put to the owner")]
+    [TestCase("## Finish the work", "primary branch", "worktree and branches")]
+    [TestCase("## Ask the owner", "question tool and `ask_owner`", "One decision at a time", "never a plan number", "Mechanical steps are yours")]
+    public void TheLeadSkill_HoldsEachRuleOfALead(string section, params string[] rules)
+    {
+        string skill = File.ReadAllText(PluginScript.Full("plugin/skills/lead/SKILL.md")).ReplaceLineEndings("\n");
+        int start = skill.IndexOf(section, StringComparison.Ordinal);
+        int end = skill.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
+        string text = Regex.Replace(skill[start..(end < 0 ? skill.Length : end)], @"\s+", " ");
+
+        Assert.That(rules.Where(rule => !text.Contains(rule, StringComparison.Ordinal)), Is.Empty);
     }
 
     [Test]

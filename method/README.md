@@ -292,6 +292,7 @@ Further rules for unattended runs:
   - `sed -i` turns a CRLF file into LF, so a one-line edit becomes a whole-file diff.
   - A Windows path written through a heredoc can turn `\b` and `\f` into control characters.
   - An environment variable whose value starts with `/` is rewritten into a Windows path for a native program.
+  - `grep -i` together with `-F` can crash and look like "no match"; drop one of them.
 - **Never rewrite a text file through Windows PowerShell 5.1's `Get-Content`.** It reads UTF-8 without a BOM as ANSI,
   and writing it back double-encodes every non-ASCII character. Use the editor tool, or .NET with an explicit UTF-8
   encoding. Sub-agent briefs carry this rule.

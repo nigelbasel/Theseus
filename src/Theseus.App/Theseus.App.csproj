@@ -50,6 +50,16 @@
                       OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The method plugin this build was made with, whole, so a session Theseus starts needs none installed. -->
+  <ItemGroup>
+    <Content Include="..\..\.claude-plugin\**" Link="agentic-factory\.claude-plugin\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\plugin\**" Link="agentic-factory\plugin\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\method\**" Link="agentic-factory\method\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\tools\guards\**" Link="agentic-factory\tools\guards\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\tools\holdout\**" Link="agentic-factory\tools\holdout\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\tools\diagrams\**" Link="agentic-factory\tools\diagrams\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!--
     The shim is a separate executable that Windows Terminal starts in each tab, so it must sit next
     to the application. A project reference alone copies only the managed assembly, not the apphost.

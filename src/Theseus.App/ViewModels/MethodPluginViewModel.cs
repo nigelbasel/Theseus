@@ -32,6 +32,12 @@ public sealed class MethodPluginViewModel : ObservableObject
     /// <summary>Asks the owner to agree to the commands, shown in full; true to run them. Set by the app.</summary>
     public Func<string, bool>? ConfirmInstall { get; set; }
 
+    /// <summary>Whether Theseus carries this method plugin and gives it to its sessions itself; unset, it carries none.</summary>
+    public Func<MethodMarketplace, bool>? IsCarried { get; init; }
+
+    /// <summary>Whether the plugin must be installed in Claude Code: a team's own.</summary>
+    public bool NeedsInstall => IsCarried?.Invoke(Chosen) != true;
+
     /// <summary>Told once an install has run, whatever came of it, so the tools are read again.</summary>
     public Action? Installed { get; set; }
 
@@ -62,7 +68,7 @@ public sealed class MethodPluginViewModel : ObservableObject
 
     /// <summary>The marketplace as Options shows it.</summary>
     public string MarketplaceValue => string.IsNullOrWhiteSpace(Marketplace)
-        ? $"Theseus's own, {MethodMarketplace.TheseusSource}, with the sample method"
+        ? NeedsInstall ? $"Theseus's own, {MethodMarketplace.TheseusSource}, with the sample method" : "Theseus's own: the sample method, which comes with Theseus"
         : Marketplace;
 
     /// <summary>The plugin's name as Options shows it.</summary>
@@ -128,5 +134,6 @@ public sealed class MethodPluginViewModel : ObservableObject
         Raise(nameof(PluginValue));
         Raise(nameof(Chosen));
         Raise(nameof(Commands));
+        Raise(nameof(NeedsInstall));
     }
 }

@@ -75,7 +75,7 @@ public sealed partial class ShellViewModel
         List<(WorkstreamCardViewModel Card, LiveSessionViewModel Session)> idle, SessionFiles files)
     {
         IReadOnlyList<Link> links = Chains?.AllLinks ?? [];
-        HashSet<string> leads = ProjectLeadKeys();
+        IReadOnlySet<string> leads = ProjectLeadKeys();
         ILookup<string, DateTimeOffset?> handIns = _stores.CardEvents.All().Where(each => each.Instruction is not null)
             .ToLookup(each => each.CardKey, each => (DateTimeOffset?)each.AtUtc, StringComparer.OrdinalIgnoreCase);
 
@@ -212,14 +212,6 @@ public sealed partial class ShellViewModel
         OffThread = read => ReadShown("Looking for finished work…", read),
     });
 
-    private HashSet<string> ProjectLeadKeys()
-    {
-        IReadOnlyDictionary<string, string> chosen = _settings.Read().ProjectLeads;
-
-        return
-        [
-            .. _projectReads.Current.Select(reading => reading.File).OfType<ProjectFile>()
-                .Select(file => ProjectLead.KeyOf(file, chosen)).OfType<string>(),
-        ];
-    }
+    private IReadOnlySet<string> ProjectLeadKeys() =>
+        new ProjectLeads(_projectReads.Current.Select(reading => reading.File).OfType<ProjectFile>(), _settings.Read().ProjectLeads).Keys;
 }
