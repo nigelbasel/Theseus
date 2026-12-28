@@ -203,6 +203,17 @@ public sealed class MergedWorkClearUpTests
         Assert.That(Events("piece"), Is.EqualTo(new[] { CardEventKind.ClearedUp }));
         Assert.That(Said("piece"), Does.Contain("owner-piece-one").And.Not.Contain("owner-piece-two"));
         Assert.That(_told, Is.Empty);
+
+        _git.Gone.Add("one");
+        await LookLater();
+
+        Assert.That(_told.Single(), Does.Contain("owner-piece-two").And.Not.Contain("owner-piece-one"));
+
+        _git.IsMerged = true;
+        await LookLater();
+
+        Assert.That(Events("piece"), Is.EqualTo(new[] { CardEventKind.ClearedUp, CardEventKind.LeftUncleared, CardEventKind.ClearedUp }));
+        Assert.That(_fixture.Stores.CardEvents.For("piece")[^1].Text, Does.Contain("owner-piece-two").And.Not.Contain("owner-piece-one"));
     }
 
     [Test]

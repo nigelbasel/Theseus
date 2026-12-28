@@ -23,6 +23,9 @@ internal sealed class MergedGitServer : IGit, IDisposable
     /// <summary>A worktree the branch is checked out in, or null for none.</summary>
     public string? Worktree { get; set; }
 
+    /// <summary>The repos whose branch has gone, in the clone and on the server.</summary>
+    public HashSet<string> Gone { get; } = [];
+
     public int Asked { get; private set; }
 
     public List<string> Deleted { get; } = [];
@@ -49,13 +52,16 @@ internal sealed class MergedGitServer : IGit, IDisposable
         string clone = workingDirectory.EndsWith("-clone", StringComparison.Ordinal) ? workingDirectory : $"{workingDirectory}-clone";
         bool isOdd = OnlyIn is null || clone.EndsWith($"-{OnlyIn}-clone", StringComparison.Ordinal);
 
+        bool isGone = Gone.Any(repo => clone.EndsWith($"-{repo}-clone", StringComparison.Ordinal));
+
         return arguments switch
         {
             ["worktree", "list", ..] => Said($"worktree {clone}\nbranch refs/heads/main\n"
                 + (Worktree is null ? string.Empty : $"\nworktree {Worktree}\nbranch refs/heads/owner/piece\n")),
             [.., "push", _, "origin", _] when RefusesDeletion && isOdd => new GitResult(1, string.Empty, "refused"),
-            ["rev-parse", ..] => HasLocalBranch ? Said(Tip) : new GitResult(1, string.Empty, string.Empty),
+            ["rev-parse", ..] => HasLocalBranch && !isGone ? Said(Tip) : new GitResult(1, string.Empty, string.Empty),
             [.., "ls-remote", "--symref", "origin", _, _, "HEAD"] when IsUnreadable => new GitResult(128, string.Empty, "unreachable"),
+            [.., "origin", _, string primary, "HEAD"] when isGone => Said($"{Tip}\t{primary}\n"),
             [.., "origin", string branch, string primary, "HEAD"] => Said($"{Tip}\t{branch}\n{Tip}\t{primary}\n"),
             ["merge-base", ..] => IsMerged || !isOdd ? Said(string.Empty) : new GitResult(1, string.Empty, string.Empty),
             _ => Said(string.Empty),
