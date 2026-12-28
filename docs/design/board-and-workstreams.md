@@ -1766,6 +1766,7 @@ sequenceDiagram
 keeps its branch too. The server's branch goes first, so when the server refuses, the clone and worktree are still there to
 find it by. A folder is held by any card still at work in it: a Review or Tests card holds one only while it runs, and an
 archived card holds none. `FinishedCards` reads the board once for each look. The clear-up never looks at a trunk or
-a primary, and keeps a branch that is the server's default. A server that cannot be read is asked again an hour later. Each
+a primary, and keeps a branch that is the server's default. A server that cannot be read is asked again an hour later,
+and a branch about which git leaves any question unanswered is kept. Each
 deletion names the commit that was checked, so git refuses a branch that has moved since. While the board shows its archive,
 which sessions run is not known, so nothing is looked at.

@@ -210,6 +210,35 @@ public class MergedBranchClearUpTests
         AssertKept(Find(), "default branch");
     }
 
+    [TestCase("worktree list", "could not be listed")]
+    [TestCase("rev-parse --verify", "could not be read")]
+    [TestCase("fetch", "could not be fetched")]
+    [TestCase("merge-base", "does not hold every commit")]
+    [TestCase("status", "uncommitted changes")]
+    public void AGitThatFailsOnOneQuestion_KeepsEverything(string question, string because)
+    {
+        Merge();
+        File.WriteAllText(Path.Combine(_worktree, "draft.txt"), "not committed");
+        FailingGit git = new(_scratch.Git, question);
+
+        MergedBranchList found = Find(cardFolders: [], git: git);
+        List<string> left = [.. found.Kept, .. found.Merged.Select(new MergedBranchClearUp(git).Remove).OfType<string>()];
+
+        Assert.That(left.Single(), Does.Contain(because));
+        AssertNothingWent();
+    }
+
+    [Test]
+    public void ACardsFolderWhoseCloneCannotBeFound_IsSaid()
+    {
+        Merge();
+
+        MergedBranchList found = Find(clones: null, git: new FailingGit(_scratch.Git, "worktree list"));
+
+        Assert.That(found.Merged, Is.Empty);
+        Assert.That(found.Kept.Single(), Does.Contain(_worktree).And.Contain("could not be listed"));
+    }
+
     [Test]
     public void AServerThatCannotBeRead_KeepsEverything()
     {
@@ -243,8 +272,8 @@ public class MergedBranchClearUpTests
     }
 
     private MergedBranchList Find(string? branch = Branch, IReadOnlyList<string>? cardFolders = null, string? clones = "",
-        Func<string, bool>? isPrimary = null, Func<string, bool>? isUsedElsewhere = null) =>
-        new MergedBranchClearUp(_scratch.Git).Find(
+        Func<string, bool>? isPrimary = null, Func<string, bool>? isUsedElsewhere = null, IGit? git = null) =>
+        new MergedBranchClearUp(git ?? _scratch.Git).Find(
             new WorktreeRequest("piece", branch, "alpha", null, null, Primary, clones is null ? null : _scratch.Clones, _scratch.Worktrees),
             cardFolders ?? [_worktree], isPrimary ?? (_ => false), isUsedElsewhere ?? (_ => false));
 

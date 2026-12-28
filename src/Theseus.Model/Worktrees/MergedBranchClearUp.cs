@@ -36,7 +36,7 @@ public sealed class MergedBranchClearUp(IGit git)
             return new MergedBranchList(merged, kept);
         }
 
-        foreach (string clone in ClonesOf(request, cardFolders, branch))
+        foreach (string clone in ClonesOf(request, cardFolders, branch, kept))
         {
             isServerUnread |= !Look(clone, branch, primary, isUsedElsewhere, merged, kept);
         }
@@ -90,7 +90,17 @@ public sealed class MergedBranchClearUp(IGit git)
     {
         string repo = Path.GetFileName(clone);
         string reference = $"refs/heads/{branch}";
-        string? local = TipOf(clone, reference);
+        GitResult tip = AskTip(clone, reference);
+
+        // git answers 1 for a branch that is not there; anything else is no answer.
+        if (tip.ExitCode is not (0 or 1))
+        {
+            kept.Add($"{branch} in {repo}: it could not be read.");
+
+            return true;
+        }
+
+        string? local = tip.Succeeded ? tip.Output.Trim() : null;
         GitResult listed = git.Run(clone, [.. Unattended, "ls-remote", "--symref", "origin", reference, $"refs/heads/{primary}", "HEAD"]);
 
         if (!listed.Succeeded)
@@ -114,10 +124,12 @@ public sealed class MergedBranchClearUp(IGit git)
             return true;
         }
 
-        IReadOnlyList<ListedWorktree> worktrees = ListedWorktree.Parse(git.Run(clone, "worktree", "list", "--porcelain").Output);
+        GitResult checkedOut = git.Run(clone, "worktree", "list", "--porcelain");
+        IReadOnlyList<ListedWorktree> worktrees = ListedWorktree.Parse(checkedOut.Output);
         List<string> folders = [.. worktrees.Where(each => each.Branch == branch).Select(each => each.Folder)];
 
-        string? why = isTrunk ? "it is the repo's default branch"
+        string? why = !checkedOut.Succeeded || worktrees.Count == 0 ? "its worktrees could not be listed"
+            : isTrunk ? "it is the repo's default branch"
             : folders.Any(folder => worktrees[0].Is(folder)) ? "it is checked out in the clone itself"
             : folders.FirstOrDefault(isUsedElsewhere) is { } used ? $"another card works in {used}"
             : folders.Any(folder => !git.Run(folder, "rev-parse", "HEAD").Succeeded) ? "its worktree cannot be read"
@@ -144,12 +156,26 @@ public sealed class MergedBranchClearUp(IGit git)
     private bool IsHeldBy(string clone, string primary, IEnumerable<string?> tips) =>
         tips.OfType<string>().All(tip => git.Run(clone, "merge-base", "--is-ancestor", tip, $"refs/remotes/origin/{primary}").Succeeded);
 
-    private string? TipOf(string clone, string reference) =>
-        git.Run(clone, "rev-parse", "--verify", "--quiet", reference) is { Succeeded: true } tip ? tip.Output.Trim() : null;
+    private string? TipOf(string clone, string reference) => AskTip(clone, reference) is { Succeeded: true } tip ? tip.Output.Trim() : null;
 
-    private IEnumerable<string> ClonesOf(WorktreeRequest request, IEnumerable<string> cardFolders, string branch)
+    private GitResult AskTip(string clone, string reference) => git.Run(clone, "rev-parse", "--verify", "--quiet", reference);
+
+    private IEnumerable<string> ClonesOf(WorktreeRequest request, IEnumerable<string> cardFolders, string branch, List<string> kept)
     {
-        IEnumerable<string> fromFolders = cardFolders.Where(folder => folder.Length > 0 && GitBranchReader.Read(folder) == branch).Select(CloneOf).OfType<string>();
+        List<string> fromFolders = [];
+
+        foreach (string folder in cardFolders.Where(folder => folder.Length > 0 && GitBranchReader.Read(folder) == branch))
+        {
+            if (CloneOf(folder) is { } clone)
+            {
+                fromFolders.Add(clone);
+            }
+            else
+            {
+                kept.Add($"{branch} in {folder}: its worktrees could not be listed.");
+            }
+        }
+
         IEnumerable<string> fromRow = [];
 
         if (!string.IsNullOrWhiteSpace(request.ClonesFolder))
