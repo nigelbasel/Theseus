@@ -60,6 +60,18 @@ public class McpAskOwnerToolTests
         Assert.That(_changes, Is.EqualTo(1));
     }
 
+    [TestCase("Start objective 4.7 now?", "Start it", null)]
+    [TestCase("Start the login now?", "Leave it to phase 3", null)]
+    [TestCase("Start the login now?", "Start it", "It would tick criterion 2")]
+    public void APlanNumber_InAQuestionAnOptionOrAReason_IsRefused_SayingToUseTheTitle(string question, string option, string? why)
+    {
+        JsonNode result = Call(new JsonObject { ["question"] = question, ["options"] = new JsonArray(option, "Wait"), ["why"] = why });
+
+        Assert.That(result["isError"]!.GetValue<bool>(), Is.True);
+        Assert.That(Text(result), Does.Contain("title"));
+        Assert.That(_store.Read(SessionId), Is.Null, "the owner is shown nothing");
+    }
+
     [Test]
     public void TheReply_TellsTheSessionToAskInItsTabToo()
     {

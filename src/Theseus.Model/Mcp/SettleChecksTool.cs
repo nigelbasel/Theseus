@@ -57,7 +57,7 @@ public sealed class SettleChecksTool
                 ["note"] = new JsonObject
                 {
                     ["type"] = "string",
-                    ["description"] = "For send_back: what the card should do. For ask_owner: why the owner must decide, in a sentence he can read with no context.",
+                    ["description"] = "For send_back: what the card should do. For ask_owner: why the owner must decide, in a sentence he can read with no context, naming anything in the plan by its title.",
                 },
             },
             ["required"] = new JsonArray("card", "choice"),
