@@ -79,7 +79,7 @@ public sealed partial class TestChanges
                     CompareAssertions(path, was.Name, was.Assertions, now.Assertions, added, weakenings, changed);
                 }
                 // A test that ran and is skipped where it was moved to no longer runs; one skipped already lost nothing.
-                else if (newTests.FirstOrDefault(test => test.IsMovedFrom(was) && !test.IsNewlySkipped(was)) is { } moved)
+                else if (newTests.Where(test => test.IsMovedFrom(was) && !test.IsNewlySkipped(was)).MaxBy(test => test.IsSkipped == was.IsSkipped) is { } moved)
                 {
                     newTests.Remove(moved);
                 }

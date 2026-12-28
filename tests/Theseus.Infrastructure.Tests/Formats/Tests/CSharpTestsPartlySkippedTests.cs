@@ -32,6 +32,23 @@ public class CSharpTestsPartlySkippedTests
     }
 
     [Test]
+    public void ASkippedAndARunningTestOfOneName_BothMoved_AreEachMatchedWithTheirOwn()
+    {
+        string skipped = "[Ignore(\"slow\")]\n" + Plain;
+
+        TestComparison compared = new TestChanges(
+            [
+                new TestFileChange("tests/ATests.cs", Class("ATests", skipped), string.Empty),
+                new TestFileChange("tests/BTests.cs", Class("BTests", Plain), string.Empty),
+                new TestFileChange("tests/CTests.cs", string.Empty, Class("CTests", Plain)),
+                new TestFileChange("tests/DTests.cs", string.Empty, Class("DTests", skipped)),
+            ],
+            [new CSharpTests()]).Compare();
+
+        Assert.That(compared.Weakenings, Is.Empty);
+    }
+
+    [Test]
     public void AnAssertionMovedToATestThatMayStop_WasDeleted()
     {
         const string Emptied = "[Test]\npublic void Totals() { }";
@@ -53,5 +70,7 @@ public class CSharpTestsPartlySkippedTests
     private static TestComparison Compare(string before, string after) =>
         new TestChanges([new TestFileChange("tests/BasketTests.cs", File(before), File(after))], [new CSharpTests()]).Compare();
 
-    private static string File(string tests) => $"public class BasketTests\n{{\n{tests}\n}}\n";
+    private static string File(string tests) => Class("BasketTests", tests);
+
+    private static string Class(string name, string tests) => $"public class {name}\n{{\n{tests}\n}}\n";
 }

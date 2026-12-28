@@ -16,8 +16,7 @@ internal sealed class CSharpTest(MethodDeclarationSyntax method)
     public bool IsTest => On(method).Any(attribute => NameOf(attribute) is var name && (name is "Test" or "TestCase" or "TestCaseSource" or "TestMethod" or "DataTestMethod"
         || name.EndsWith("Fact", StringComparison.Ordinal) || name.EndsWith("Theory", StringComparison.Ordinal)));
 
-    /// <summary>The rows of data it runs on.</summary>
-    public IEnumerable<AttributeSyntax> Rows => On(method).Where(IsRow);
+    private IEnumerable<AttributeSyntax> Rows => On(method).Where(IsRow);
 
     /// <summary>Its name, with those of the types it is in.</summary>
     public string Name => string.Join('.', Types.Reverse().Select(type => type.Identifier.Text).Append(method.Identifier.Text));

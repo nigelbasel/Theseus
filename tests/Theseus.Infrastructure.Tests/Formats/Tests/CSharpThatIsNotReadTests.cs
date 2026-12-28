@@ -73,6 +73,25 @@ public class CSharpThatIsNotReadTests
         Assert.That(Compare(With(before), With(after)).NotCompared.Single(), Does.Contain("#if"));
     }
 
+    [TestCase("[Test]\n#if !CI\n[Ignore(\"desk\")]\n[Category(\"slow\")]\n#endif", "[Test]\n[Ignore(\"desk\")]\n#if !CI\n[Category(\"slow\")]\n#endif")]
+    [TestCase("[Category(\"a\")]\n[Test]\n#if !CI\n[Category(\"slow\")]\n#endif", "[Category(\"a\")]\n#if !CI\n[Test]\n[Category(\"slow\")]\n#endif")]
+    [TestCase("[TestCaseSource(\"A\")]\n[TestCaseSource(\"B\")]\n#if !CI\n[Category(\"slow\")]\n#endif", "[TestCaseSource(\"A\")]\n#if !CI\n[TestCaseSource(\"B\")]\n[Category(\"slow\")]\n#endif")]
+    public void AnAttributeMovedAcrossAConditionAlreadyThere_IsSaid(string before, string after)
+    {
+        const string method = "\npublic void Totals()\n{\nAssert.That(total, Is.EqualTo(5));\n}";
+
+        Assert.That(Compare(With(before + method), With(after + method)).NotCompared.Single(), Does.Contain("#if"));
+    }
+
+    [Test]
+    public void AnAttributeOfTheClassMovedAcrossAConditionAlreadyThere_IsSaid()
+    {
+        const string before = "#if !CI\n[Ignore(\"desk\")]\n[Category(\"slow\")]\n#endif\n";
+        const string after = "[Ignore(\"desk\")]\n#if !CI\n[Category(\"slow\")]\n#endif\n";
+
+        Assert.That(Compare(before + Source, after + Source).NotCompared.Single(), Does.Contain("#if"));
+    }
+
     [Test]
     public void AConditionPutRoundAnAssertion_IsSaid()
     {
