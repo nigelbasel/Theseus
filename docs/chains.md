@@ -42,8 +42,9 @@ Jira key, tag, branch or repository; **Esc** clears it. **Filter ▾** (**Alt+Do
 Each says how many cards it hides on its own; **Clear filters** turns them all off.
 
 The board's filter applies here too: its search, tags, **Worked on** and **Active only** leave in the tree only the cards
-the board shows, with the cards above them, and a project with none of them goes. The line over the tree says how many
-the board's filter hides. Clear it on the board to see every chain again.
+the board shows, with the cards above them, and a project with none of them goes. A tag on a project's own card counts
+for every card in it, as it does for the project's box and tab. The line over the tree says how many the board's filter
+hides; when it hides every chain, the line says so, and the filter is cleared on the board, not here.
 
 **Waiting for you** lists the proposals waiting for you (**Proposed**), the reports and hand-overs waiting for you to
 read and accept (**Needs you**), and the rest of what waits on you. See

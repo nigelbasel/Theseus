@@ -31,6 +31,7 @@ public class ChainsFollowTheBoardFilterTests
         _chains = new ChainsViewModel(book, () => [.. _fixture.Board.Cards], () => "briefs", () => { }, _ => { });
         _chains.FollowBoard(_fixture.Board);
         _chains.Update();
+        _chains.ClearFiltersCommand.Execute(null);
     }
 
     [TearDown]
@@ -81,8 +82,35 @@ public class ChainsFollowTheBoardFilterTests
         Assert.Multiple(() =>
         {
             Assert.That(Rows(_chains.Roots).Where(row => !row.IsGroup).Select(row => row.IsShown), Is.All.False);
-            Assert.That(_chains.AllHiddenText, Is.EqualTo("Every chain is hidden by your filters"));
+            Assert.That(_chains.AllHiddenText, Is.EqualTo("Every chain is hidden by the board's filter: clear it on the board to see them"));
+            Assert.That(_chains.CanClearWhatHides, Is.False, "Clear filters clears only the panel's own, so it is not offered");
         });
+    }
+
+    [Test]
+    public void ShowingTheArchive_DropsActiveOnly_ForChainsAsForTheBoard()
+    {
+        BoardFixture fixture = new BoardFixture().With("old-lead").With("old-child").Archive("old-lead").Archive("old-child");
+        fixture.Board.Refresh();
+        LinkBook book = new LinkBook(new LinkStateStore(Path.Combine(_directory, "archive-links.json")), new FixedClock(Nine));
+        book.Add(LinkKind.HandsOver, "old-lead", "old-child");
+        ChainsViewModel chains = new ChainsViewModel(book, () => [.. fixture.Board.Cards], () => "briefs", () => { }, _ => { });
+        chains.FollowBoard(fixture.Board);
+        chains.ClearFiltersCommand.Execute(null);
+        fixture.Board.Search.ActiveOnly = true;
+
+        fixture.Board.ShowArchived = true;
+        chains.Update();
+
+        Assert.That(Rows(chains.Roots).Select(row => row.IsShown), Is.Not.Empty.And.All.True);
+    }
+
+    [Test]
+    public void TheReadyList_FollowsTheBoardsFilterToo()
+    {
+        _fixture.Board.Search.Text = "build";
+
+        Assert.That(_chains.ShownReady.Select(node => node.Key), Has.None.EqualTo("old-lead").And.None.EqualTo("lead"));
     }
 
     private void InProject(string key, string project)

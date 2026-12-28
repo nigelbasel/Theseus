@@ -50,6 +50,7 @@ public sealed class ChainsViewModel : ObservableObject
     private readonly List<ChainNodeViewModel> _groups = [];
     private ChainViewResult _view = new(new Dictionary<string, ChainVisibility>(), 0, 0, 0, 0, 0, 0, []);
     private ChainBoardFilter _boardFilter = ChainBoardFilter.None;
+    private Func<ChainBoardFilter> _boardFilterOf = () => ChainBoardFilter.None;
     private Command? _clearSearch;
     private Command? _clearFilters;
 
@@ -130,34 +131,46 @@ public sealed class ChainsViewModel : ObservableObject
         }
     }
 
-    /// <summary>The board's filter, which the tree follows as the board and the project view do.</summary>
-    public ChainBoardFilter BoardFilter
-    {
-        get => _boardFilter;
-        set
-        {
-            _boardFilter = value;
-            ApplyView();
-        }
-    }
-
-    /// <summary>Follows the board's filter from now on.</summary>
+    /// <summary>Follows the board's filter from now on, as the board and the project view do.</summary>
     public void FollowBoard(BoardViewModel board)
     {
         ArgumentNullException.ThrowIfNull(board);
 
-        BoardFilter = FilterOf(board);
+        _boardFilterOf = () => FilterOf(board);
         board.Search.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(BoardSearchViewModel.Filter))
             {
-                BoardFilter = FilterOf(board);
+                ApplyView();
             }
         };
+        board.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(BoardViewModel.ShowArchived))
+            {
+                ApplyView();
+            }
+        };
+        ApplyView();
     }
 
-    private static ChainBoardFilter FilterOf(BoardViewModel board) =>
-        new(board.Filter, key => board.Card(key) is { } card ? board.Filtering.Filterable(card) : null);
+    // Read afresh on each view, since Show archived changes the board's filter without the search saying so.
+    private static ChainBoardFilter FilterOf(BoardViewModel board)
+    {
+        CardFilter filter = board.Filter;
+
+        if (!filter.IsOn && !filter.HidesAnything)
+        {
+            return ChainBoardFilter.None;
+        }
+
+        Dictionary<string, WorkstreamCardViewModel> cards = board.Cards.ToDictionary(card => card.Key, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, IReadOnlyList<string>> projectTags =
+            board.ProjectCards.ToDictionary(project => project.Name, project => project.Tags, StringComparer.OrdinalIgnoreCase);
+
+        return new ChainBoardFilter(filter, key => cards.TryGetValue(key, out WorkstreamCardViewModel? card) ? board.Filtering.Filterable(card) : null,
+            project => projectTags.TryGetValue(project, out IReadOnlyList<string>? tags) ? tags : []);
+    }
 
     /// <summary>Whether a start of the card, by key, waits for the owner's Allow. Set by the app; null means none does.</summary>
     public Func<string, bool>? StartAsked { get; set; }
@@ -257,9 +270,13 @@ public sealed class ChainsViewModel : ObservableObject
         : string.Empty;
 
     /// <summary>Said in place of the tree when the filters alone hide every chain (criterion 10).</summary>
-    public string AllHiddenText => SearchQuery.Parse(_searchText).IsEmpty && (_filters.Count > 0 || _boardFilter.Narrows) && _view.Total > 0 && _view.Shown == 0
-        ? "Every chain is hidden by your filters"
+    public string AllHiddenText => !SearchQuery.Parse(_searchText).IsEmpty || _view.Total == 0 || _view.Shown != 0 ? string.Empty
+        : _filters.Count > 0 ? "Every chain is hidden by your filters"
+        : _boardFilter.Narrows ? "Every chain is hidden by the board's filter: clear it on the board to see them"
         : string.Empty;
+
+    /// <summary>Whether Clear filters beside that line can bring a chain back: only the panel's own filters are its to clear.</summary>
+    public bool CanClearWhatHides => _filters.Count > 0;
 
     /// <summary>The Ready cards the panel's search keeps (criterion 4).</summary>
     public ObservableCollection<ChainNodeViewModel> ShownReady { get; } = [];
@@ -970,6 +987,7 @@ public sealed class ChainsViewModel : ObservableObject
     private void ApplyView()
     {
         SearchQuery query = SearchQuery.Parse(_searchText);
+        _boardFilter = _boardFilterOf();
         ChainViewResult view = ChainView.Apply(_entries, query, _filters, _boardFilter);
 
         foreach ((string? key, ChainNodeViewModel? node) in _shown)
@@ -1009,6 +1027,7 @@ public sealed class ChainsViewModel : ObservableObject
         Raise(nameof(FilterHelpText));
         Raise(nameof(NoMatchText));
         Raise(nameof(AllHiddenText));
+        Raise(nameof(CanClearWhatHides));
     }
 
     // A search unfolds the rows above its matches for as long as it lasts, and the folds go back as they were when it is
