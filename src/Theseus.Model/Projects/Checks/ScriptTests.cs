@@ -30,7 +30,10 @@ public sealed partial class ScriptTests : ITestLanguage
             bool isLeftOut = someRunAlone && !test.IsAlone && !around.Any(block => block.IsAlone);
             shared.AddRange(AssertionsIn(code, sharedFrom, Math.Max(sharedFrom, test.Start)));
             tests.Add(new WrittenTest(string.Join(" > ", around.Append(test).Select(block => block.Name)), AssertionsIn(code, test.Start, test.End),
-                test.IsSkipped || around.Any(block => block.IsSkipped) || isLeftOut, code.Between(test.Body, test.End).Key));
+                test.IsSkipped || around.Any(block => block.IsSkipped) || isLeftOut, code.Between(test.Body, test.End).Key)
+            {
+                SkippedParts = [.. around.Append(test).Where(block => block.MayBeSkipped).Select(_ => "a condition")],
+            });
             sharedFrom = Math.Max(sharedFrom, test.End);
         }
 
@@ -61,7 +64,7 @@ public sealed partial class ScriptTests : ITestLanguage
         string word = match.Groups["word"].Value;
 
         return new Block(said, word.EndsWith("describe", StringComparison.Ordinal) || word == "suite", match.Index, Math.Min(name + said.Length + 2, end), end,
-            word.StartsWith('x') || Skip().IsMatch(how), word.StartsWith('f') || how.Contains(".only", StringComparison.Ordinal));
+            word.StartsWith('x') || Skip().IsMatch(how), word.StartsWith('f') || how.Contains(".only", StringComparison.Ordinal), MaySkip().IsMatch(how));
     }
 
     // One inside another is an assertion of its own, and no part of that other.
@@ -102,7 +105,7 @@ public sealed partial class ScriptTests : ITestLanguage
 
     private static bool Continues(ScriptCode code, int at) => code.SkipSpace(at) is var next && next < code.Shape.Length && code.Shape[next] == '.';
 
-    private sealed record Block(string Name, bool IsGroup, int Start, int Body, int End, bool IsSkipped, bool IsAlone);
+    private sealed record Block(string Name, bool IsGroup, int Start, int Body, int End, bool IsSkipped, bool IsAlone, bool MayBeSkipped);
 
     [GeneratedRegex(@"\.(?:[cm]?[jt]s|[jt]sx)$", RegexOptions.IgnoreCase)]
     private static partial Regex Extension();
@@ -116,9 +119,12 @@ public sealed partial class ScriptTests : ITestLanguage
     [GeneratedRegex(@"\.\s*(?:skip|todo)\b")]
     private static partial Regex Skip();
 
+    [GeneratedRegex(@"\.\s*(?:skipIf|runIf)\b")]
+    private static partial Regex MaySkip();
+
     [GeneratedRegex(@"\G(?<quote>[""'`])(?<text>(?:\\.|(?!\k<quote>).)*)", RegexOptions.Singleline)]
     private static partial Regex Quoted();
 
-    [GeneratedRegex(@"(?:\bawait\s+)?(?<![\w.$])(?:expect(?:\s*\.\s*(?:soft|poll))?\s*\(|assert(?:\s*\.\s*\w+)?\s*\()")]
+    [GeneratedRegex(@"(?:\bawait\s+)?(?<![\w.$]|function\s+)(?:(?:expect|assert)[A-Z]\w*\s*\(|expect(?:\s*\.\s*(?:soft|poll))?\s*\(|assert(?:\s*\.\s*\w+)?\s*\()")]
     private static partial Regex Expected();
 }

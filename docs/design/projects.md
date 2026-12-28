@@ -1015,7 +1015,10 @@ finding of the kind `TestWeakened`, which `CheckTools` refuses from a reviewer.
 `CSharpTests` is in Infrastructure and reads C# with the compiler's own parser. `ScriptTests` finds its way by brackets and
 strings, and checks that they all close. A file either cannot make sense of is named as not compared. So is one
 whose `#if` conditions changed, or what is under them: which conditions hold depends on the build. Two assertions of one test
-that change places across an `#if` already there are not told apart.
+that change places across an `#if` already there are not told apart. A test newly skips when any part of it does: a row of
+data, one of several tests of its name, or a place where it may stop itself. A call of a method named `Assert…`, `expect…` or
+`assert…` is an assertion; other helpers are not known to be. Nor is a test seen to stop early by a `return` or an `if` that
+never holds.
 
 ```mermaid
 sequenceDiagram

@@ -65,13 +65,13 @@ public sealed partial class TestChanges
         {
             foreach (IGrouping<string, WrittenTest> named in before.Tests.GroupBy(test => test.Name))
             {
-                WrittenTest was = Together(named);
+                WrittenTest was = new([.. named]);
 
                 if (Has(after, was))
                 {
-                    WrittenTest now = Together(after.Tests.Where(test => test.Name == was.Name));
+                    WrittenTest now = new([.. after.Tests.Where(test => test.Name == was.Name)]);
 
-                    if (now.IsSkipped && !was.IsSkipped)
+                    if (now.IsNewlySkipped(was))
                     {
                         weakenings.Add(new TestWeakening(was.Name, "the test is now skipped", path));
                     }
@@ -79,7 +79,7 @@ public sealed partial class TestChanges
                     CompareAssertions(path, was.Name, was.Assertions, now.Assertions, added, weakenings, changed);
                 }
                 // A test that ran and is skipped where it was moved to no longer runs; one skipped already lost nothing.
-                else if (newTests.FirstOrDefault(test => test.IsMovedFrom(was) && (!test.IsSkipped || was.IsSkipped)) is { } moved)
+                else if (newTests.FirstOrDefault(test => test.IsMovedFrom(was) && !test.IsNewlySkipped(was)) is { } moved)
                 {
                     newTests.Remove(moved);
                 }
@@ -136,21 +136,13 @@ public sealed partial class TestChanges
 
     private static bool Has(WrittenTests file, WrittenTest named) => file.Tests.Any(test => test.Name == named.Name);
 
-    // What a skipped test asserts is never checked, so nothing can have been moved there.
+    // What a test that may be skipped asserts is not always checked, so nothing can have been moved there.
     private static IEnumerable<TestAssertion> Added(WrittenTests before, WrittenTests after) =>
     [
-        .. after.Tests.Where(test => !test.IsSkipped).GroupBy(test => test.Name).SelectMany(named =>
+        .. after.Tests.Where(test => !test.IsSkipped && test.SkippedParts.Count == 0).GroupBy(test => test.Name).SelectMany(named =>
             Without([.. named.SelectMany(test => test.Assertions)], [.. before.Tests.Where(test => test.Name == named.Key).SelectMany(test => test.Assertions)])),
         .. Without(after.Shared, before.Shared),
     ];
-
-    private static WrittenTest Together(IEnumerable<WrittenTest> tests)
-    {
-        List<WrittenTest> all = [.. tests];
-
-        return new WrittenTest(all[0].Name, [.. all.SelectMany(test => test.Assertions)], all.Any(test => test.IsSkipped),
-            string.Concat(all.Select(test => test.Body)));
-    }
 
     private static List<TestAssertion> Without(IReadOnlyList<TestAssertion> all, IReadOnlyList<TestAssertion> those)
     {

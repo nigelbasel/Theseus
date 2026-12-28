@@ -21,14 +21,17 @@ internal sealed class CSharpAssertions(SyntaxNode within)
         return [.. all.Where(counts).Select(each => new TestAssertion(new CSharpText(each, apart).Code))];
     }
 
-    /// <summary>Whether a test that runs this can stop itself, passing or left out.</summary>
-    public bool StopsTheTest => Calls.Any(call => IsOnAssert(call) && NameOf(call) is "Ignore" or "Inconclusive" or "Skip");
+    /// <summary>Each call by which a test that runs this leaves itself out.</summary>
+    public IEnumerable<InvocationExpressionSyntax> Stops => Calls.Where(call => IsOnAssert(call) && NameOf(call) is "Ignore" or "Inconclusive" or "Skip");
 
     private IEnumerable<InvocationExpressionSyntax> Calls => within.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>();
 
     private static bool Asserts(InvocationExpressionSyntax call) => IsOnAssert(call)
         ? !NameOf(call).StartsWith("Multiple", StringComparison.Ordinal) && NameOf(call) is not ("EnterMultipleScope" or "Ignore" or "Inconclusive" or "Skip")
-        : call.Expression is MemberAccessExpressionSyntax or MemberBindingExpressionSyntax && IsFluent(NameOf(call));
+        : IsHelper(call) || (call.Expression is MemberAccessExpressionSyntax or MemberBindingExpressionSyntax && IsFluent(NameOf(call)));
+
+    // A method of the tests' own, such as AssertNothingWrong(window).
+    private static bool IsHelper(InvocationExpressionSyntax call) => NameOf(call).StartsWith("Assert", StringComparison.Ordinal);
 
     private static bool IsFluent(string name) => name == "MustNotHaveHappened"
         || new[] { "Should", "Verify", "Received", "DidNotReceive", "MustHaveHappened" }.Any(start => name.StartsWith(start, StringComparison.Ordinal));
@@ -40,6 +43,7 @@ internal sealed class CSharpAssertions(SyntaxNode within)
     {
         MemberAccessExpressionSyntax member => member.Name.Identifier.Text,
         MemberBindingExpressionSyntax member => member.Name.Identifier.Text,
+        SimpleNameSyntax name => name.Identifier.Text,
         _ => string.Empty,
     };
 

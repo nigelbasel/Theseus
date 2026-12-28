@@ -196,6 +196,14 @@ public class CSharpTestChangesTests
         Assert.That(compared.Weakenings.Single().What, Is.EqualTo("the test was deleted"));
     }
 
+    [TestCase("AssertNothingWrong(total);")]
+    [TestCase("this.AssertNothingWrong(total);")]
+    [TestCase("Baskets.AssertNothingWrong<int>(total);")]
+    public void ACallOfTheTestsOwnAssertionTakenOut_WasDeleted(string call)
+    {
+        Assert.That(Compare(Test(call), Test(string.Empty)).Weakenings.Single().What, Is.EqualTo($"an assertion was deleted: `{call.TrimEnd(';')}`"));
+    }
+
     [Test]
     public void ATestSkippedAlready_MovedToAnotherFile_IsNoWeakening()
     {

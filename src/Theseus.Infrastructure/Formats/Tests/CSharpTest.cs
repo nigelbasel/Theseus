@@ -16,6 +16,9 @@ internal sealed class CSharpTest(MethodDeclarationSyntax method)
     public bool IsTest => On(method).Any(attribute => NameOf(attribute) is var name && (name is "Test" or "TestCase" or "TestCaseSource" or "TestMethod" or "DataTestMethod"
         || name.EndsWith("Fact", StringComparison.Ordinal) || name.EndsWith("Theory", StringComparison.Ordinal)));
 
+    /// <summary>The rows of data it runs on.</summary>
+    public IEnumerable<AttributeSyntax> Rows => On(method).Where(IsRow);
+
     /// <summary>Its name, with those of the types it is in.</summary>
     public string Name => string.Join('.', Types.Reverse().Select(type => type.Identifier.Text).Append(method.Identifier.Text));
 
@@ -26,19 +29,23 @@ internal sealed class CSharpTest(MethodDeclarationSyntax method)
         CSharpAssertions assertions = new(body);
 
         return new WrittenTest(Name,
-            [.. On(method).Where(IsRow).Select(Row), .. assertions.Of(_ => true)],
-            Types.SelectMany(On).Concat(On(method)).Any(Skips) || assertions.StopsTheTest,
-            new CSharpText(body, NoneApart).Code.Key);
+            [.. Rows.Select(Row), .. assertions.Of(_ => true)],
+            Types.SelectMany(On).Concat(On(method)).Any(attribute => !IsRow(attribute) && Skips(attribute)) || assertions.Stops.Any(IsAlwaysReached),
+            new CSharpText(body, NoneApart).Code.Key)
+        {
+            SkippedParts = [.. Rows.Where(Skips).Select(row => Row(row).Key), .. assertions.Stops.Where(stop => !IsAlwaysReached(stop)).Select(_ => "a stop")],
+        };
     }
 
     private static IReadOnlySet<SyntaxNode> NoneApart => FrozenSet<SyntaxNode>.Empty;
+
+    private bool IsAlwaysReached(InvocationExpressionSyntax stop) => stop.Parent == method.ExpressionBody || (stop.Parent is ExpressionStatementSyntax said && said.Parent == method.Body);
 
     private IEnumerable<TypeDeclarationSyntax> Types => method.Ancestors().OfType<TypeDeclarationSyntax>();
 
     private static IEnumerable<AttributeSyntax> On(MemberDeclarationSyntax member) => member.AttributeLists.SelectMany(list => list.Attributes);
 
-    /// <summary>Whether the attribute is a row of data the test runs on.</summary>
-    public static bool IsRow(AttributeSyntax attribute) => NameOf(attribute) is "TestCase" or "InlineData" or "DataRow";
+    private static bool IsRow(AttributeSyntax attribute) => NameOf(attribute) is "TestCase" or "InlineData" or "DataRow";
 
     private static bool Skips(AttributeSyntax attribute) => NameOf(attribute) is "Ignore" or "Explicit"
         || Arguments(attribute).Any(argument => SaysItIsSkipped(argument) && !argument.Expression.IsKind(SyntaxKind.FalseLiteralExpression));
