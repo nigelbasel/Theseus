@@ -83,7 +83,7 @@ public sealed partial class TestChanges
                 }
                 else if (!named.All(moved.Has))
                 {
-                    weakenings.Add(new TestWeakening(named.Key, "the test was deleted", path));
+                    weakenings.Add(new TestWeakening(named.Key, TestWeakening.Deleted, path));
                 }
             }
 

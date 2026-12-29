@@ -39,6 +39,9 @@ public sealed class CheckTools
     /// <summary>Whether a step's work is in the primary, so what is found in it must still hold there. Runs git. Unset, no step's is.</summary>
     public Func<CheckStepFacts, bool>? HasLanded { get; init; }
 
+    /// <summary>A file's text by its full path, or null when there is none, to find a test a note says was moved. Unset, no such note is accepted.</summary>
+    public Func<string, string?> ReadFile { get; init; } = _ => null;
+
     /// <summary>The tools' names.</summary>
     public IReadOnlyList<string> Names { get; } = [RecordReview, RecordTests];
 
@@ -87,7 +90,7 @@ public sealed class CheckTools
 
         IReadOnlyList<AcceptedTestNote> accepted = [];
 
-        if (name == RecordReview && WhyTestNotesAreWrong(current?.ComparedTests?.Weakened ?? [], arguments, out accepted) is { } wrong)
+        if (name == RecordReview && WhyTestNotesAreWrong(current?.ComparedTests?.Weakened ?? [], arguments, step.Worktree, ReadFile, out accepted) is { } wrong)
         {
             return ProjectToolOutcome.Refused(wrong);
         }
@@ -132,7 +135,8 @@ public sealed class CheckTools
         };
     }
 
-    private static string? WhyTestNotesAreWrong(IReadOnlyList<CheckFinding> weakened, JsonObject arguments, out IReadOnlyList<AcceptedTestNote> accepted)
+    private static string? WhyTestNotesAreWrong(IReadOnlyList<CheckFinding> weakened, JsonObject arguments, string worktree,
+        Func<string, string?> read, out IReadOnlyList<AcceptedTestNote> accepted)
     {
         accepted = [];
 
@@ -144,7 +148,7 @@ public sealed class CheckTools
 
         List<AcceptedTestNote> notes = [];
 
-        foreach ((string id, string why) in TestNotes(arguments))
+        foreach ((string id, string why, string movedTo, string testNow) in TestNotes(arguments))
         {
             if (weakened.FirstOrDefault(finding => finding.Id == id) is not { } finding)
             {
@@ -153,7 +157,19 @@ public sealed class CheckTools
 
             if (why.Length == 0)
             {
-                return "Say in accepted_test_notes why each note is right: what the test expected, and why that was wrong.";
+                return "Say in accepted_test_notes why each note is right: what the test expected, and why that was wrong, or, for a test moved, that you read "
+                    + "both and it asserts the same.";
+            }
+
+            if (movedTo.Length > 0 || testNow.Length > 0)
+            {
+                if (new MovedTest(movedTo, testNow).WhyNotThere(finding, worktree, read) is { } notThere)
+                {
+                    return notThere;
+                }
+
+                notes.Add(new AcceptedTestNote(finding.Text, why) { MovedTo = $"{movedTo}, {testNow}" });
+                continue;
             }
 
             notes.Add(new AcceptedTestNote(finding.Text, why));
@@ -164,10 +180,11 @@ public sealed class CheckTools
         return null;
     }
 
-    private static List<(string Id, string Why)> TestNotes(JsonObject arguments) =>
+    private static List<(string Id, string Why, string MovedTo, string TestNow)> TestNotes(JsonObject arguments) =>
     [
         .. (arguments["accepted_test_notes"] as JsonArray ?? []).OfType<JsonObject>()
-            .Select(note => (Text(note, "id") ?? string.Empty, Text(note, "why") ?? string.Empty)),
+            .Select(note => (Text(note, "id") ?? string.Empty, Text(note, "why") ?? string.Empty, Text(note, "moved_to") ?? string.Empty,
+                Text(note, "test_now") ?? string.Empty)),
     ];
 
     private static List<ScenarioVerdict> Scenarios(JsonObject arguments)

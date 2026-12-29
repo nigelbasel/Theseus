@@ -755,14 +755,17 @@ public sealed partial class McpHandler
                     ["accepted_test_notes"] = new JsonObject
                     {
                         ["type"] = "array",
-                        ["description"] = "The weakened tests in the file your brief names whose note in implementation.md rightly says the test expected the wrong thing. The others stand as findings.",
+                        ["description"] = "The weakened tests in the file your brief names whose note in implementation.md rightly says the test expected the wrong thing, "
+                            + "or that it was moved unchanged to where you read it asserting the same. The others stand as findings.",
                         ["items"] = new JsonObject
                         {
                             ["type"] = "object",
                             ["properties"] = new JsonObject
                             {
                                 ["id"] = Property("Its id in that file, such as 1.T2."),
-                                ["why"] = Property("What the test expected, and why that was wrong."),
+                                ["why"] = Property("What the test expected, and why that was wrong; for a test moved, that you read both and it asserts the same."),
+                                ["moved_to"] = Property("For a test moved unchanged: its file now, from the worktree's root, such as tests/Totals/BasketTotalsTests.cs."),
+                                ["test_now"] = Property("For a test moved unchanged: its name in that file, with its class, such as BasketTotalsTests.TotalIsFive."),
                             },
                             ["required"] = new JsonArray("id", "why"),
                         },

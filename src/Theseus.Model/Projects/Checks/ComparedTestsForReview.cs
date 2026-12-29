@@ -15,7 +15,9 @@ public sealed record ComparedTestsForReview(ComparedTests Compared, string BaseB
             yield return string.Empty;
             yield return "Theseus compared the test files with the commit the branch was made from, and these check less than they did. Each is a finding already, "
                 + "so do not raise it. For each, read implementation.md: only when the builder's note there says the test expected the wrong thing, and it did, "
-                + "give the id in accepted_test_notes with why. With no such note, or one that is wrong, leave it out and it stands:";
+                + "give the id in accepted_test_notes with why. When the note says the test was moved unchanged and names where it is now, read it there: "
+                + "only when it is there and asserts the same, give the id with moved_to, its file, test_now, its name there, and why. "
+                + "With no such note, or one that is wrong, leave it out and it stands:";
 
             foreach (CheckFinding finding in Compared.Weakened)
             {
