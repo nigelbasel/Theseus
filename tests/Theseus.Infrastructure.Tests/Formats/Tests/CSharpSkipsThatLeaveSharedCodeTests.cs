@@ -93,6 +93,15 @@ public class CSharpSkipsThatLeaveSharedCodeTests
             Is.EqualTo(new[] { "BasketTests.Pulls: the test is now skipped" }));
     }
 
+    [TestCase("public class Fixture { }\n", "public class BasketTests : Fixture\n{\n")]
+    [TestCase("public partial class BasketTests { }\n", "public partial class BasketTests\n{\n")]
+    public void OutOfAnAttributeOnItsBaseClassOrItsOtherHalf_IsNoWeakening(string marked, string opening)
+    {
+        string attribute = $"public class NeedsDockerAttribute : Attribute\n{{\npublic void BeforeTest(ITest test) {{ {Check} }}\n}}\n";
+
+        Assert.That(Compare((opening + Totals + "}\n", opening + SetUp(Check) + Totals + "}\n"), ("[NeedsDocker]\n" + marked, marked), (attribute, "")), Is.Empty);
+    }
+
     [TestCase("Shop", true)]
     [TestCase("Shop.Baskets", true)]
     [TestCase("Shop.Prices", false)]

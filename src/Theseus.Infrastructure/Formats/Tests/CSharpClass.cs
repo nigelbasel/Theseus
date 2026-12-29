@@ -13,14 +13,14 @@ internal sealed class CSharpClass(TypeDeclarationSyntax type)
     /// <summary>Whether it is an attribute, whose members run for each test it is put on.</summary>
     public bool IsAttribute => type.Identifier.Text.EndsWith("Attribute", StringComparison.Ordinal);
 
-    /// <summary>What leads from it to other code: its base classes, and, when it sets up a namespace, that namespace to it.</summary>
+    /// <summary>What leads from it to other code: its base classes and its attributes, and, when it sets up a namespace, that namespace to it.</summary>
     public IEnumerable<SharedPiece> Pieces
     {
         get
         {
-            yield return new SharedPiece(type.Identifier.Text, Bases, []);
+            yield return new SharedPiece(type.Identifier.Text, Bases.Concat(new CSharpAttributes(type).Names).ToHashSet(), []);
 
-            if (NamesOn(type).Contains("SetUpFixture"))
+            if (new CSharpAttributes(type).Names.Contains("SetUpFixture"))
             {
                 yield return new SharedPiece(EveryTestIn + Namespaces(type)[^1], new HashSet<string> { type.Identifier.Text }, []);
             }
@@ -30,16 +30,14 @@ internal sealed class CSharpClass(TypeDeclarationSyntax type)
     /// <summary>The names by which a test in it runs code without calling it: what it is built on, the attributes on both, and its namespaces.</summary>
     public IEnumerable<string> NamesRoundATest(MethodDeclarationSyntax test) =>
     [
-        .. Bases, .. NamesOn(type), .. NamesOn(test), .. Namespaces(type).Select(name => EveryTestIn + name),
+        .. Bases, .. new CSharpAttributes(type).Names, .. new CSharpAttributes(test).Names, .. Namespaces(type).Select(name => EveryTestIn + name),
         .. type.Modifiers.Any(SyntaxKind.PartialKeyword) ? [type.Identifier.Text] : Array.Empty<string>(),
     ];
 
-    private HashSet<string> Bases => type.BaseList is { } list ? [.. Names(list)] : [];
+    /// <summary>Every name in the list of what it is built on.</summary>
+    public IReadOnlySet<string> Bases => type.BaseList is { } list ? Names(list).ToHashSet() : [];
 
     private static IEnumerable<string> Names(SyntaxNode node) => node.DescendantTokens().Where(token => token.IsKind(SyntaxKind.IdentifierToken)).Select(token => token.Text);
-
-    private static HashSet<string> NamesOn(MemberDeclarationSyntax member) =>
-        [.. member.AttributeLists.SelectMany(list => list.Attributes).SelectMany(attribute => Names(attribute.Name).SelectMany(name => new[] { name, $"{name}Attribute" }))];
 
     // From the one that holds every test, whose name is empty, to its own.
     private static List<string> Namespaces(SyntaxNode node)

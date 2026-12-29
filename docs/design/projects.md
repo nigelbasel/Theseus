@@ -1044,18 +1044,21 @@ jest or vitest (`ScriptTests`). An assertion or a test deleted, an assertion loo
 finding of the kind `TestWeakened`, which `CheckTools` refuses from a reviewer.
 
 `CSharpTests` is in Infrastructure and reads C# with the compiler's own parser. `ScriptTests` finds its way by brackets and
-strings, and checks that they all close. A file either cannot make sense of is named as not compared. So is one
-whose `#if` conditions changed, or what is under them: which conditions hold depends on the build. Two assertions of one test
-that change places across an `#if` already there are not told apart. A test newly skips when any part of it does: a row of
-data, one of several tests of its name, or a place where it may skip itself, in its own body or in the shared code it runs:
-its set-up, and what it calls in its file (`SharedCode`). Such a place is known by its code and the `if` round it, so moving
-one between a test and its shared code changes nothing for a test that already had it. A test also had what code in
-other files of the change held, when names lead to it from the test through the files as they were (`StopsAcrossFiles`): a helper it called, a base
-class, the other half of a partial class, an attribute, the set-up of its namespace, or a hook in a script with no test. Shared code that no test in its file
-runs is compared by itself, since the tests that run it are in other files, and only for a skip that is new to the change. A call of a method named `Assert…`, `expect…` or
-`assert…` is an assertion; other helpers are not known to be. Nor is a test seen to stop early by a `return`, an `Assert.Pass()` or an `if` that
-never holds, a skip in a file of helpers that is new, a skip in shared code made unconditional, or one skip exchanged for
-another.
+strings, and checks that they all close. A file either cannot make sense of is named as not compared. So is one whose `#if`
+conditions changed, or what is under them: which conditions hold depends on the build. Two assertions of one test that
+change places across an `#if` already there are not told apart. A test newly skips when any part of it does: a row of data,
+one of several tests of its name, or a place where it may skip itself, in its own body or in the shared code it runs: its
+set-up, and what it calls in its file (`SharedCode`). Such a place is known by its code and the `if` round it, so moving one
+between a test and its shared code changes nothing for a test that already had it. A test also had what code in other files
+of the change held, when names lead to it from the test through the files as they were (`StopsAcrossFiles`): a helper it
+called, a base class, the other half of a partial class, an attribute, the set-up of its namespace, or a hook in a script
+with no test. Some routes are not followed, so a check moved from one into a test that had it is called a new skip: an
+attribute or a set-up of the whole assembly, a `using` that renames a class, and in a script a default import or a function
+renamed as it is exported again. Shared code that no test in its file runs is compared by itself, since the tests that run
+it are in other files, and only for a skip that is new to the change. A call of a method named `Assert…`, `expect…` or
+`assert…` is an assertion; other helpers are not known to be. Nor is a test seen to stop early by a `return`, an
+`Assert.Pass()` or an `if` that never holds, a skip in a file of helpers that is new, a skip in shared code made
+unconditional, or one skip exchanged for another.
 
 ```mermaid
 sequenceDiagram

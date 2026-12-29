@@ -45,7 +45,7 @@ internal sealed class CSharpSharedCode
         {
             if (types.Add(type.Identifier.Text))
             {
-                HashSet<string> bases = type.BaseList is { } list ? WordsIn(list) : [];
+                IReadOnlySet<string> bases = new CSharpClass(type).Bases;
 
                 foreach (TypeDeclarationSyntax other in _classes.Where(other => bases.Contains(other.Identifier.Text)))
                 {
@@ -78,14 +78,11 @@ internal sealed class CSharpSharedCode
         _ => false,
     };
 
-    private static HashSet<string> WordsIn(SyntaxNode node) => [.. node.DescendantTokens().Where(token => token.IsKind(SyntaxKind.IdentifierToken)).Select(token => token.Text)];
-
     private static bool IsRunWithItsClass(MemberDeclarationSyntax member) =>
         IsSetUp(member) || member.Ancestors().OfType<TypeDeclarationSyntax>().Take(1).Any(type => new CSharpClass(type).IsAttribute);
 
     private static bool IsSetUp(MemberDeclarationSyntax member) => member is ConstructorDeclarationSyntax or BaseFieldDeclarationSyntax
-        || (member is MethodDeclarationSyntax method && (method.Identifier.Text == "InitializeAsync" || method.AttributeLists.SelectMany(list => list.Attributes)
-            .Any(attribute => WordsIn(attribute.Name).Any(word => SetUpAttributes.Any(name => word == name || word == name + "Attribute")))));
+        || (member is MethodDeclarationSyntax method && (method.Identifier.Text == "InitializeAsync" || new CSharpAttributes(method).Names.Overlaps(SetUpAttributes)));
 
     private static string NameOf(MemberDeclarationSyntax member) => member switch
     {
