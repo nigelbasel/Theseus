@@ -159,6 +159,9 @@ public sealed record TheseusSettings(
     /// <summary>The method plugin's name in that marketplace. Empty: <c>agentic-factory</c>.</summary>
     public string MethodPlugin { get; init; } = string.Empty;
 
+    /// <summary>The version of Theseus that last brought a team's own method plugin up to date; empty when none has.</summary>
+    public string TeamPluginUpdatedBy { get; init; } = string.Empty;
+
     /// <summary>
     /// The base folders Theseus keeps trusted in Claude Code, each as one plain-folder record that covers every folder under
     /// it (objective 1.3f). Choosing them is the consent; there is no switch. Null until first set, when they

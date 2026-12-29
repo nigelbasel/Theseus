@@ -182,7 +182,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(workstream);
 
         return new LaunchInputs(RelatedFor?.Invoke(workstream.Key), RelatedSinceFrom?.Invoke(workstream.Key), BranchRulesFor?.Invoke(workstream),
-            ReadableProjects?.Invoke(), RunModeOf(workstream), PieceFor?.Invoke(workstream));
+            ReadableProjects?.Invoke(), RunModeOf(workstream), PieceFor?.Invoke(workstream), IsLead?.Invoke(workstream) == true);
     }
 
     /// <summary>
@@ -289,7 +289,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         if (headless)
         {
             return new LaunchOutcome(LaunchHeadless(workstream, launching, sessionId, mode, claudePath, opening, resume ? fullOpening : null, handoff,
-                settings, reason, memory, inputs.Piece), null, null);
+                settings, reason, memory, inputs), null, null);
         }
 
         // Which window this tab joins is the whole of grouping: same name, same window; a name
@@ -304,6 +304,8 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         {
             Settings = SettingsFor(workstream, sessionId, memory),
             ScratchFolder = ScratchFolder,
+            IsLead = inputs.IsLead,
+            PluginDirectory = PluginDirectory?.Invoke(),
         };
 
         WorkstreamLaunchPlan plan = WorkstreamLaunchPlanner.Plan(request, _clock.UtcNow.AddMinutes(2));
@@ -370,6 +372,11 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     /// <summary>The folder the steps' scratch worktrees are made in, given to each Tests card's session; null gives none.</summary>
     public string? ScratchFolder { get; set; }
 
+    /// <summary>Whether a card leads its project, asked at each start; null for none.</summary>
+    public Func<Workstream, bool>? IsLead { get; set; }
+
+    /// <summary>The folder of the plugin Theseus carries, asked at each start, or null while the machine's own is used.</summary>
+    public Func<string?>? PluginDirectory { get; set; }
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _pipe.DisposeAsync();
@@ -377,13 +384,15 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     // Built exactly as a tab's launch is, so a headless run keeps the Theseus tools, its folders, its resume and its
     // handoff; only the process differs.
     private string LaunchHeadless(Workstream workstream, Workstream launching, string sessionId, LaunchMode mode, string claudePath, string opening,
-        string? openingIfReminted, string handoff, TheseusSettings settings, RunReason reason, string? memory, string? piece)
+        string? openingIfReminted, string handoff, TheseusSettings settings, RunReason reason, string? memory, LaunchInputs inputs)
     {
         WorkstreamLaunchRequest request = new WorkstreamLaunchRequest(launching, Guid.NewGuid().ToString("N"), sessionId, mode, claudePath,
             string.Empty, _launcherPath, _pipeName, string.Empty, opening, McpConfigFor?.Invoke(sessionId), openingIfReminted)
         {
             Settings = SettingsFor(workstream, sessionId, memory),
             ScratchFolder = ScratchFolder,
+            IsLead = inputs.IsLead,
+            PluginDirectory = PluginDirectory?.Invoke(),
         };
 
         LaunchSpec spec = WorkstreamLaunchPlanner.Plan(request, _clock.UtcNow).Ticket.Spec;
@@ -400,7 +409,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
             workstream.Title, workstream.ColorHex, _clock.UtcNow, null, null, null, null,
             SessionExitReason.Unknown));
 
-        Headless!.Submit(new HeadlessSubmission(workstream, spec, reason, stopText) { Piece = piece });
+        Headless!.Submit(new HeadlessSubmission(workstream, spec, reason, stopText) { Piece = inputs.Piece });
 
         return sessionId;
     }

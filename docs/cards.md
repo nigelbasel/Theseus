@@ -91,7 +91,8 @@ properties is yours to tick, and is kept by Theseus, never in `project.md`. It c
 when you tick it; if the plan later names another, it gives nothing until you tick it again, and a trunk such as `main`
 can never be granted. While it is ticked, each card of the project is told at its start that it may make its own branch
 off the primary branch, named after its records folder, push it, and merge it back once its suite passes and its review
-is done, and still to ask before any Jira item, pull request into the trunk, force push, deleted branch, or anything
+is done, that Theseus removes its branch and worktree once its report is accepted
+([Your projects and folders](project-layout.md#when-its-work-is-merged)), and still to ask before any Jira item, pull request into the trunk, force push, deleted branch, or anything
 outside the project's repositories. Such a card shows **project branch rules**, with the date you ticked it in its
 tooltip. Untick it and its cards ask again from their next start; a session resumed after that is told the rules are
 withdrawn. **New project** has the same box, ticked to begin with, so a project you start there is granted unless you

@@ -1,3 +1,5 @@
+using Theseus.Model.Questions;
+
 namespace Theseus.Model.Projects.UseCases;
 
 /// <summary>
@@ -44,9 +46,12 @@ public sealed class LeadSettlesChecks
             return $"The owner is already asked to decide about {step.Title} ({asked}): wait for him.";
         }
 
-        return choice != LeadChecksChoice.RunAgain && string.IsNullOrWhiteSpace(words)
-            ? choice == LeadChecksChoice.SendBack ? "Give a note saying what the card should do." : "Say why the owner must decide, in a sentence he can read with no context."
-            : null;
+        if (choice != LeadChecksChoice.RunAgain && string.IsNullOrWhiteSpace(words))
+        {
+            return choice == LeadChecksChoice.SendBack ? "Give a note saying what the card should do." : "Say why the owner must decide, in a sentence he can read with no context.";
+        }
+
+        return choice == LeadChecksChoice.AskOwner ? new PlanNumbers().WhyRefused(words) : null;
     }
 
     /// <summary>

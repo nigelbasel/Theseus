@@ -221,7 +221,7 @@ public sealed class NewWorkstreamViewModel : ObservableObject
     /// the proposer's row. Returns the card's key, or why it could not be made; what is being typed in an open composer
     /// is left alone.
     /// </summary>
-    public ProposalApproval CreateFromProposal(Workstream parent, WorkstreamProposal proposal, bool startNow, bool bySession = false)
+    public ProposalApproval CreateFromProposal(Workstream parent, WorkstreamProposal proposal, bool startNow, bool bySession = false, ProposedMembers? members = null)
     {
         ArgumentNullException.ThrowIfNull(parent);
         ArgumentNullException.ThrowIfNull(proposal);
@@ -232,6 +232,12 @@ public sealed class NewWorkstreamViewModel : ObservableObject
         }
 
         string key = WorkstreamKey.Unique(proposal.Request.Title, TakenKeys());
+
+        if (members?.Place(proposal, key) is { } notPlaced)
+        {
+            return ProposalApproval.Refused(notPlaced);
+        }
+
         IReadOnlyList<string> stages = _stages();
         IReadOnlyList<string> areas = _areas();
         string area = parent.Area is { } own && areas.Contains(own) ? own : areas.FirstOrDefault() ?? string.Empty;
@@ -242,7 +248,17 @@ public sealed class NewWorkstreamViewModel : ObservableObject
             _colours.Allocate(new ColourAllocationState(ColoursInUse(), [])), parent.WorkingDirectory, [], null,
             DateTimeOffset.Now.ToString("s"), ProposalPrompt.For(proposal.Request));
 
-        _plans.Write(key, plan);
+        try
+        {
+            _plans.Write(key, plan);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            members?.TakeBack(key);
+
+            throw;
+        }
+
         _created(new NewWorkstream(key, stages.FirstOrDefault() ?? string.Empty, area, startNow, parent.Key, reportTo, proposal.Id, bySession));
 
         return ProposalApproval.Made(key);

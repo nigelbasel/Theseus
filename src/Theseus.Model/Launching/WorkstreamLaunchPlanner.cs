@@ -25,7 +25,8 @@ public static class WorkstreamLaunchPlanner
             McpConfig = request.McpConfig,
             Settings = request.Settings,
             PromptIfReminted = request.OpeningIfReminted,
-            Environment = EnvironmentOf(workstream, request.ScratchFolder),
+            Environment = EnvironmentOf(workstream, request.ScratchFolder, request.IsLead),
+            PluginDirectory = request.PluginDirectory,
         };
 
         TerminalTabRequest tab = new TerminalTabRequest(
@@ -43,7 +44,7 @@ public static class WorkstreamLaunchPlanner
     }
 
     // A Tests card also gets its step's scratch worktree, which Theseus makes before it starts.
-    private static Dictionary<string, string> EnvironmentOf(Workstream workstream, string? scratchFolder)
+    private static Dictionary<string, string> EnvironmentOf(Workstream workstream, string? scratchFolder, bool isLead)
     {
         Dictionary<string, string> environment = new Dictionary<string, string>(RoleEnvironment.For(workstream.Role))
         {
@@ -53,6 +54,11 @@ public static class WorkstreamLaunchPlanner
         if (workstream is { Role: WorkstreamRole.Tester, ChecksFor: { } builder } && scratchFolder is not null)
         {
             environment[ScratchFolders.Variable] = new ScratchFolders(scratchFolder).For(builder);
+        }
+
+        if (isLead)
+        {
+            environment[SessionEnvironment.LeadVariable] = SessionEnvironment.LeadValue;
         }
 
         return environment;

@@ -57,6 +57,21 @@ public class MethodPluginViewModelTests
     }
 
     [Test]
+    public void TheMethodTheseusCarries_NeedsNoInstall_UntilATeamSetsItsOwn()
+    {
+        MethodPluginViewModel model = new(_settings, chosen => new PluginInstall(chosen, _ => new ToolRun(true, string.Empty)), run => Task.FromResult(run()))
+        {
+            IsCarried = chosen => chosen.IsTheseusOwn,
+        };
+
+        Assert.That((model.NeedsInstall, model.MarketplaceValue), Is.EqualTo((false, "Theseus's own: the sample method, which comes with Theseus")));
+
+        model.Marketplace = "team/method";
+
+        Assert.That(model.NeedsInstall, Is.True);
+    }
+
+    [Test]
     public void Declined_NothingIsRun()
     {
         MethodPluginViewModel model = Model(agrees: false);

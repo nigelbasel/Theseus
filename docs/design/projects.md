@@ -82,6 +82,7 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | [Accepting a report](#accepting-a-report) | delivered criteria ticked, the objective marked Done |
 | [Sending a report back](#sending-a-report-back) | the link reopened and the card told |
 | [A session asks to start a paused card](#a-session-asks-to-start-a-paused-card) | the user allows, refuses, or the request lapses |
+| [A criterion nobody works on is told to the lead](#a-criterion-nobody-works-on-is-told-to-the-lead) | found at two looks, told once |
 | [A card is named by two projects](#a-card-is-named-by-two-projects) | the clash and keeping it in one |
 | [Showing the measures](#showing-the-measures) | figures worked out in the background |
 | [Making the overview report](#making-the-overview-report) | Markdown, then a PDF printed offline |
@@ -835,6 +836,13 @@ classDiagram
     ProjectClosing ..> ProjectClosures
     ProjectClosing ..> ProjectRun : stops through it
     StartRequestBook --> StartRequestStatus
+    class UnattendedWork {
+        +Look()
+    }
+    class UnattendedCriteria {
+        +All
+    }
+    UnattendedWork ..> UnattendedCriteria
 ```
 
 `ProjectRun` turns Start and Stop on a project into the set of cards to start or stop. `ProjectStart` decides from the
@@ -2091,6 +2099,31 @@ sequenceDiagram
 
 Sessions in a project may start each other's cards, but not one the user paused: that becomes a request the user
 answers, and the requester learns the answer from its events.
+
+### A criterion nobody works on is told to the lead
+
+```mermaid
+sequenceDiagram
+    participant Timer as ProjectsModule timer
+    participant Work as UnattendedWork
+    participant Un as UnattendedCriteria
+    participant Log as CardEventLog
+    participant Lead as The project's lead
+    loop each project whose lead the owner does not hold
+        Timer->>Work: Look(), first 10 minutes after start-up, then every 5
+        Work->>Un: All(the plan, which cards are at work)
+        Un-->>Work: unticked, under way, no Waiting note, no card at work
+        alt found at the look before too, and not told since a card last ran on it
+            Work->>Log: Append CardEvent ToldUnattended, on the lead's card
+            Work->>Lead: one message, by objective and criterion title
+        else new, or told already
+            Work->>Work: remembered for the next look
+        end
+    end
+```
+
+A card is at work while its session runs, its review or tests run, or its report waits to be accepted. It answers for
+the objective its current piece serves, not for one it has moved on from.
 
 ### A card is named by two projects
 

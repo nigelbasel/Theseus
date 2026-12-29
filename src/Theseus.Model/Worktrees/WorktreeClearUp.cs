@@ -7,7 +7,7 @@ namespace Theseus.Model.Worktrees;
 /// <summary>
 /// Clears up an archived card's worktrees (worktree-per-repo AC 14 to 17). Only what can be shown to be the card's is
 /// touched: a worktree in its slug folder, on its row's branch, that no other card still lists. A worktree with
-/// uncommitted changes is never removed, and no branch is ever deleted: removing the worktree leaves its branch and
+/// uncommitted changes is never removed, and no branch is deleted here: removing the worktree leaves its branch and
 /// every commit on it.
 /// </summary>
 public sealed class WorktreeClearUp
@@ -59,14 +59,17 @@ public sealed class WorktreeClearUp
         return new WorktreeClearUpList(clean, kept);
     }
 
+    /// <summary>Why a worktree must be kept, or null when removing it loses nothing but build output.</summary>
+    public string? WhyKept(string folder) => IsClean(folder) ? null : $"{folder} has uncommitted changes or ignored files now, so it was kept.";
+
     /// <summary>Removes one worktree, checked clean again first; null when removed, else why not.</summary>
     public string? Remove(RemovableWorktree worktree)
     {
         ArgumentNullException.ThrowIfNull(worktree);
 
-        if (!IsClean(worktree.Folder))
+        if (WhyKept(worktree.Folder) is { } why)
         {
-            return $"{worktree.Folder} has uncommitted changes or ignored files now, so it was kept.";
+            return why;
         }
 
         // No --force: git itself refuses a worktree with changes, a second guard behind the check above.
@@ -77,7 +80,7 @@ public sealed class WorktreeClearUp
             return $"{worktree.Folder} was kept: {removed.FirstErrorLine}";
         }
 
-        TheseusLog.Information("Removed the worktree {Folder} of {ClonePath}; its branch {Branch} is kept", worktree.Folder, worktree.ClonePath, worktree.Branch);
+        TheseusLog.Information("Removed the worktree {Folder} of {ClonePath}, on {Branch}", worktree.Folder, worktree.ClonePath, worktree.Branch);
 
         RemoveIfEmpty(Path.GetDirectoryName(worktree.Folder));
 

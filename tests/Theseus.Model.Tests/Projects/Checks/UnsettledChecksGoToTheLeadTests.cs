@@ -104,6 +104,18 @@ public class UnsettledChecksGoToTheLeadTests
     }
 
     [Test]
+    public void TheLeadAskingForTheOwnersDecision_ByAPlanNumber_IsRefused_WhileANoteToTheCardMayHoldOne()
+    {
+        GiveUp();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Lead.WhyNot(Step, "lead", LeadChecksChoice.AskOwner, "Criterion 2 needs your decision."), Does.Contain("title"));
+            Assert.That(Lead.WhyNot(Step, "lead", LeadChecksChoice.SendBack, "Finish criterion 2."), Is.Null);
+        });
+    }
+
+    [Test]
     public void TheLeadSendingTheCardBack_EndsItsPause_AndGivesItTheNote()
     {
         GiveUp();

@@ -33,6 +33,9 @@ public sealed record MethodMarketplace
     /// <summary>The plugin's name, which an installed plugin is known by.</summary>
     public string Plugin { get; }
 
+    /// <summary>Whether this is Theseus's own sample method, which Theseus carries, and not one a team publishes.</summary>
+    public bool IsTheseusOwn => string.Equals(Source, TheseusSource, StringComparison.OrdinalIgnoreCase) && Plugin == TheseusPlugin;
+
     /// <summary>The arguments to Claude Code that add the marketplace, then install the plugin from it, in order.</summary>
     public IReadOnlyList<IReadOnlyList<string>> InstallArguments =>
     [

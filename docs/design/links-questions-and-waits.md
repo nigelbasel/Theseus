@@ -302,7 +302,12 @@ classDiagram
     }
     class ChainView {
         <<static>>
-        +Apply(roots, query, filters)$ ChainViewResult
+        +Apply(roots, query, filters, board)$ ChainViewResult
+    }
+    class ChainBoardFilter {
+        <<record>>
+        +Filter CardFilter
+        +Keeps(card) bool
     }
     class ChainFilters {
         <<record>>
@@ -321,6 +326,7 @@ classDiagram
     ChainRowStates ..> ChainRowFacts
     ChainView ..> ChainEntry
     ChainView ..> ChainFilters
+    ChainView ..> ChainBoardFilter
 ```
 
 A link's state is never stored. `LinkStatus` is built afresh from the book's active links and a `LinkCard` per card,
@@ -328,7 +334,8 @@ the few facts it needs, and works out each link's state, whether a card is ready
 status feeds the card's link line (`LinkLine`), the paragraph a launched session is given about its links
 (`RelatedWorkstreams`), the cards held back from a Start (`WaitingStarts`), and the chains panel's rows
 (`ChainRowStates`, `ChainView`). Keeping one calculation means the card, the panel and the session's `related` reply
-cannot disagree.
+cannot disagree. The panel also follows the board's `CardFilter`, through `ChainBoardFilter`: a card stays only where the
+board shows it undimmed, so the tree, the board and the project view never disagree about what the filter matches.
 
 ### Links: the screens that drive them
 
@@ -968,7 +975,6 @@ classDiagram
         <<record>>
         +Key
         +Refusal
-        +Shortfall
     }
     class ProposalStateStore
     class ProposalRow {
@@ -1107,6 +1113,7 @@ sequenceDiagram
     participant PB as ProposalBook
     participant Shell as ShellViewModel
     participant New as NewWorkstreamViewModel
+    participant Members as ProposedMembers
     S->>H: propose_workstream(..., objective, slug, start_now)
     H->>H: the card's project: MemberOf, else the board snapshot
     alt the project is not read yet
@@ -1122,10 +1129,12 @@ sequenceDiagram
     H->>Shell: CreateForSession(proposal, startNow), on the window's thread
     Shell->>Shell: Approve(proposal, startNow, bySession)
     Shell->>New: CreateFromProposal(parent, proposal, startNow, bySession)
-    New->>Shell: created, then FollowedOn, Approved with bySession, so PB.Create
-    alt the row could not be written
-        Shell-->>H: ProposalApproval with Shortfall, card ad hoc
-    else cannot be made, or an IO failure
+    New->>Members: Place(proposal, key), writing the row in project.md
+    opt the row was written
+        New->>Shell: created, then FollowedOn, Approved with bySession, so PB.Create
+        Shell->>Members: Join(card)
+    end
+    alt the project cannot take it, or an IO failure
         Shell-->>H: ProposalApproval.Refused
         H->>PB: Withdraw(card, session, id), unless a repeat
         H-->>S: "Nothing was made: ..."
@@ -1135,6 +1144,7 @@ sequenceDiagram
     end
 ```
 
+The row is written before the card, so a project that cannot take the card leaves nothing on the main board.
 In a project the session runs the project, so its proposal makes the card at once under an objective, with no cap, and
 is recorded as made by its session (`MadeBySession`). The card's project comes from the project files' membership
 (`MemberOf`), the same lookup the project tools use and the shell's `ProposersProject` asks first, so all three agree

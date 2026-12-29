@@ -1,16 +1,22 @@
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.Infrastructure.Persistence.Projects;
+using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Persistence;
+using Theseus.Model.Settings;
 
 namespace Theseus.App.Composition;
 
 /// <summary>Projects: the stages sessions report, and every card's time and events kept against the piece of work it serves.</summary>
 public sealed class ProjectsModule(StartupState startup)
 {
+    // Not as Theseus starts: the owner sees the board as it was left before anything is cleared from it.
+    private static readonly TimeSpan FirstLookAfter = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan LookEvery = TimeSpan.FromMinutes(5);
+
     /// <summary>Registers the projects' objects.</summary>
     public void Register(IServiceCollection services)
     {
@@ -67,5 +73,16 @@ public sealed class ProjectsModule(StartupState startup)
         {
             startup.Launcher.LaunchedCard = stageReports.Forget;
         }
+
+        LinkBook links = services.GetRequiredService<LinkBook>();
+        ProjectWatchShell watched = new BoardWatch(shell, services.GetRequiredService<ShellStores>(), services.GetRequiredService<BoardSnapshotSource>(),
+            services.GetRequiredService<SettingsStore>(), () => links.All, () => startup.Launcher?.ReadableProjects?.Invoke() ?? new HashSet<string>()).Shell;
+        MergedWorkClearUp clearUp = new MergedWorkClearUp(watched);
+        UnattendedWork unattended = new UnattendedWork(watched);
+        startup.ProjectLooks = new Timer(_ => startup.Dispatcher.BeginInvoke(() =>
+        {
+            unattended.Look();
+            _ = clearUp.Look();
+        }), null, FirstLookAfter, LookEvery);
     }
 }

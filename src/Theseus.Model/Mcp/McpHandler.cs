@@ -1723,11 +1723,8 @@ public sealed partial class McpHandler
         string starting = startNow ? "Its session is starting." : "It does not start until you call start_workstream.";
         List<string> lines = new List<string>
         {
-            made.Shortfall is { } shortfall
-                ? $"Created {request.Title} as {made.Key}, linked from this workstream, but not in {project}: {shortfall}. "
-                  + $"It is ad hoc until the user adds it to the project. {starting}"
-                : $"Created {request.Title} as {made.Key} under objective {request.Objective} of {project}, linked from this workstream, "
-                  + $"its row in the project file. {starting}",
+            $"Created {request.Title} as {made.Key} under objective {request.Objective} of {project}, linked from this workstream, "
+            + $"its row in the project file. {starting}",
         };
 
         if (proposal.Warnings.Count > 0)
@@ -1760,9 +1757,7 @@ public sealed partial class McpHandler
             return;
         }
 
-        Told?.Invoke(session.WorkstreamKey, made.Shortfall is { } shortfall
-            ? $"{proposal.Request.Title} was made as {made.Key}, but not in its project: {shortfall}."
-            : $"{proposal.Request.Title} was made as {made.Key}, linked from this workstream.");
+        Told?.Invoke(session.WorkstreamKey, $"{proposal.Request.Title} was made as {made.Key}, linked from this workstream.");
     }
 
     private static Task<ProposalApproval> OnBoard(Func<Task<ProposalApproval>> call)
