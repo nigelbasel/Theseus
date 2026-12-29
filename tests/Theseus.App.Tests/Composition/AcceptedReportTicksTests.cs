@@ -3,12 +3,10 @@ using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.Composition;
 using Theseus.App.ViewModels;
-using Theseus.Model.Diagnostics;
 using Theseus.Model.Links;
-using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
-using Theseus.Model.Settings;
 using Theseus.Tests.Projects;
+using Theseus.Tests.ViewModels;
 
 namespace Theseus.Tests.Composition;
 
@@ -20,22 +18,26 @@ public sealed class AcceptedReportTicksTests
 
     private string _root = string.Empty;
     private TestProjectsFolder _projects = null!;
+    private ShellFixture _fixture = null!;
 
     [SetUp]
     public void SetUp()
     {
         _root = Directory.CreateTempSubdirectory("theseus-accepted-report-").FullName;
         _projects = TestProjectsFolder.Create();
+        _fixture = new ShellFixture(new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero));
+        _fixture.Settings.Settings = _fixture.Settings.Settings with { ProjectsFolder = _projects.Folder };
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
     }
 
     [TearDown]
     public void TearDown()
     {
-        _projects.Dispose();
+        _fixture.Dispose();
 
         try
         {
+            _projects.Dispose();
             Directory.Delete(_root, recursive: true);
         }
         catch (IOException)
@@ -50,12 +52,13 @@ public sealed class AcceptedReportTicksTests
             "## Phase 1: Sell (Under way)\n\n### Objective 1.1: A till (Under way)\n- [ ] It opens.\n- [ ] It adds up.\n\n**Pipeline:** freeform\n"
             + "| Workstream | Slug | Branch | Repos |\n|---|---|---|---|\n| till | till | owner/till | shop |\n"));
         string document = _projects.Write($"{Project}/work/till/REPORT.md", "# Report\n\nDelivers: 1.1.2");
-        StartupState startup = StartupOver(_root);
-        await using ServiceProvider services = new TheseusComposition(startup).Services().BuildServiceProvider();
-        SettingsStore settings = services.GetRequiredService<SettingsStore>();
-        settings.Write(settings.Read() with { ProjectsFolder = _projects.Folder });
+        StartupState startup = TemporaryStartup.Over(_root);
+        ShellViewModel shell = _fixture.Shell;
+
+        // The app's own shell reads this machine's Claude Code sessions and attaches to their consoles.
+        IServiceCollection registered = new TheseusComposition(startup).Services().AddSingleton(shell);
+        await using ServiceProvider services = registered.BuildServiceProvider();
         new LinksModule(startup).Wire(services);
-        ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
         shell.Reconcile.Run();
         PumpUntil(() => shell.ProjectReadingOf(Project) is { IsReadable: true }, "the project never read");
         LinkBook book = services.GetRequiredService<LinkBook>();
@@ -78,30 +81,14 @@ public sealed class AcceptedReportTicksTests
     private static IReadOnlyList<ProjectCriterion> Criteria(ShellViewModel shell) =>
         shell.ProjectReadingOf(Project)!.File!.Objectives[0].Criteria;
 
-    private static void PumpUntil(Func<bool> done, string otherwise)
+    private void PumpUntil(Func<bool> done, string otherwise)
     {
         Assert.That(() =>
         {
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+            _fixture.Dispatcher.RunAll();
 
             return done();
         }, Is.True.After(10000, 10), otherwise);
     }
-
-    private static StartupState StartupOver(string root)
-    {
-        StepLog stepLog = new((_, _) => { }, (_, _) => { });
-        ShellFolders folders = new(root, root, Sub(root, "claude"), Path.Combine(root, "claude.json"), Sub(root, "stops"),
-            Sub(root, "tells"), Sub(root, "questions"), Sub(root, "prompts"), Sub(root, "projects"), Sub(root, "holdouts"),
-            Path.Combine(root, "claude-settings.json"));
-
-        return new StartupState(null, Dispatcher.CurrentDispatcher, root, folders, new StepTimer(TimeProvider.System, stepLog), stepLog)
-        {
-            Current = TheseusSettings.Default with { PlanDirectory = Sub(root, "plans") },
-            LauncherPath = Path.Combine(root, "Theseus.Launcher.exe"),
-            Snapshots = new DataSnapshots(root),
-        };
-    }
-
-    private static string Sub(string root, string name) => Directory.CreateDirectory(Path.Combine(root, name)).FullName;
 }

@@ -48,7 +48,7 @@ public sealed class CompositionGraphTests
     [Test]
     public async Task EveryRegisteredService_CanBeBuilt()
     {
-        StartupState startup = StartupOver(_root);
+        StartupState startup = TemporaryStartup.Over(_root);
         IServiceCollection services = new TheseusComposition(startup).Services();
         await using ServiceProvider provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
         List<string> failed = [];
@@ -76,7 +76,7 @@ public sealed class CompositionGraphTests
     [Test]
     public void EachServiceType_IsRegisteredOnce()
     {
-        IServiceCollection services = new TheseusComposition(StartupOver(_root)).Services();
+        IServiceCollection services = new TheseusComposition(TemporaryStartup.Over(_root)).Services();
 
         IEnumerable<string> twice = services.GroupBy(descriptor => descriptor.ServiceType)
             .Where(group => group.Count() > 1)
@@ -88,7 +88,7 @@ public sealed class CompositionGraphTests
     [Test]
     public async Task TheCardsTime_IsReadOffTheWindowsThread_AndAddsUpToTheTimeWindows()
     {
-        StartupState startup = StartupOver(_root);
+        StartupState startup = TemporaryStartup.Over(_root);
         await using ServiceProvider provider = new TheseusComposition(startup).Services().BuildServiceProvider();
         new TimeModule(startup, new ProjectsModule(startup)).WireTimeWindow(provider);
         ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
@@ -141,7 +141,7 @@ public sealed class CompositionGraphTests
     [Test]
     public async Task AReportFiled_CanTellHowItsCriteriaRead()
     {
-        StartupState startup = StartupOver(_root);
+        StartupState startup = TemporaryStartup.Over(_root);
         await using ServiceProvider provider = new TheseusComposition(startup).Services().BuildServiceProvider();
         new ServerModule(startup, new TimeModule(startup, new ProjectsModule(startup))).WireHandler(provider);
 
@@ -151,7 +151,7 @@ public sealed class CompositionGraphTests
     [Test]
     public async Task TheTimeWindowsRecords_AreReadOffTheWindowsThread()
     {
-        StartupState startup = StartupOver(_root);
+        StartupState startup = TemporaryStartup.Over(_root);
         await using ServiceProvider provider = new TheseusComposition(startup).Services().BuildServiceProvider();
         new TimeModule(startup, new ProjectsModule(startup)).WireTimeWindow(provider);
         ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
@@ -169,20 +169,4 @@ public sealed class CompositionGraphTests
     }
 
     private static double?[] Hours(TimeRow row) => [row[TimeMeasure.Attended].Value, row[TimeMeasure.Machine].Value];
-
-    private static StartupState StartupOver(string root)
-    {
-        StepLog stepLog = new((_, _) => { }, (_, _) => { });
-        ShellFolders folders = new(root, root, Sub(root, "claude"), Path.Combine(root, "claude.json"), Sub(root, "stops"),
-            Sub(root, "tells"), Sub(root, "questions"), Sub(root, "prompts"), Sub(root, "projects"), Sub(root, "holdouts"),
-            Path.Combine(root, "claude-settings.json"));
-
-        return new StartupState(null, Dispatcher.CurrentDispatcher, root, folders, new StepTimer(TimeProvider.System, stepLog), stepLog)
-        {
-            Current = TheseusSettings.Default with { PlanDirectory = Sub(root, "plans") },
-            LauncherPath = Path.Combine(root, "Theseus.Launcher.exe"),
-        };
-    }
-
-    private static string Sub(string root, string name) => Directory.CreateDirectory(Path.Combine(root, name)).FullName;
 }
