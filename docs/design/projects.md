@@ -979,7 +979,9 @@ after five passes that never converge, pauses the builder and hands the step to 
 back with a note, or the owner asked, in the lead's words. Waits for you shows the step only once the lead has asked, or when
 the project has no lead running to hand it to. The lead's run_again and send_back are refused while what holds the owner's
 same choices holds the card, and a send_back whose note reaches no session, since `ICheckCards.Tell` says it was neither
-given nor started, puts the pause back, leaving only the note for its next start. The use cases reach the board only through `ICheckCards`, implemented over the shell
+given nor started, puts the pause back, leaving only the note for its next start. Once the owner is asked, the lead may still
+run_again or send_back when it gives his answer from its own tab as `owners_answer`: `StepCheckRecords.OwnerAnswered` takes his
+question out of Waits for you, and the step is the lead's again, even when the note then reaches no session. The use cases reach the board only through `ICheckCards`, implemented over the shell
 by `BoardCheckCards`.
 
 ```mermaid
@@ -990,10 +992,13 @@ sequenceDiagram
     participant Settles as LeadSettlesChecks
     participant Cards as ICheckCards
     participant Records as StepCheckRecords
-    Lead->>Tool: settle_checks(card, choice, note)
-    Tool->>Checks: LeadSettles(caller, card, choice, note)
-    Checks->>Settles: WhyNot(step, caller, choice, note)
+    Lead->>Tool: settle_checks(card, choice, note, owners_answer)
+    Tool->>Checks: LeadSettles(caller, card, choice, note, owners_answer)
+    Checks->>Settles: WhyNot(step, caller, choice, note, owners_answer)
     alt run_again or send_back
+        opt the owner was asked and answered in the lead's tab
+            Settles->>Records: OwnerAnswered, so his question leaves Waits for you
+        end
         Settles->>Cards: LiftPause(builder)
         opt send_back
             Settles->>Cards: Tell(builder, the lead's note, and start it)

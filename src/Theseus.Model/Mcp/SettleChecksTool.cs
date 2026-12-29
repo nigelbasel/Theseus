@@ -19,15 +19,18 @@ public sealed class SettleChecksTool
         ["ask_owner"] = LeadChecksChoice.AskOwner,
     };
 
-    private readonly Func<string, string, LeadChecksChoice, string, Task<ProjectToolOutcome>> _settle;
+    private readonly Func<string, string, LeadChecksChoice, string, string, Task<ProjectToolOutcome>> _settle;
     private readonly BoardPatience _patience;
     private readonly Action<string, string> _told;
 
     /// <summary>Creates the tool.</summary>
-    /// <param name="settle">Carries out a choice on the board: by the caller's key, the building card's key, the choice and the lead's words; what came of it.</param>
+    /// <param name="settle">
+    /// Carries out a choice on the board: by the caller's key, the building card's key, the choice, the lead's words and the owner's
+    /// answer given in the lead's tab; what came of it.
+    /// </param>
     /// <param name="patience">How long a call waits for the board.</param>
     /// <param name="told">Tells a card something later, by key, when the board was too busy to answer at once.</param>
-    public SettleChecksTool(Func<string, string, LeadChecksChoice, string, Task<ProjectToolOutcome>> settle, BoardPatience patience, Action<string, string> told)
+    public SettleChecksTool(Func<string, string, LeadChecksChoice, string, string, Task<ProjectToolOutcome>> settle, BoardPatience patience, Action<string, string> told)
     {
         _settle = settle;
         _patience = patience;
@@ -41,7 +44,8 @@ public sealed class SettleChecksTool
         ["description"] = "For a project's lead only: decide what happens to a step paused because its review and tests did not settle. "
                           + "run_again: its pause ends and another pass runs, on the work as it is committed (fix it yourself and commit first, if that is what it needs). "
                           + "send_back: its pause ends and its card works on your note. "
-                          + "ask_owner: only when it needs the owner's decision; it stays paused and he is asked, in your words.",
+                          + "ask_owner: only when it needs the owner's decision; it stays paused and he is asked, in your words. "
+                          + "When he answers you in your tab, give his answer as owners_answer with run_again or send_back: his question then leaves his Waits.",
         ["inputSchema"] = new JsonObject
         {
             ["type"] = "object",
@@ -58,6 +62,11 @@ public sealed class SettleChecksTool
                 {
                     ["type"] = "string",
                     ["description"] = "For send_back: what the card should do. For ask_owner: why the owner must decide, in a sentence he can read with no context, naming anything in the plan by its title.",
+                },
+                ["owners_answer"] = new JsonObject
+                {
+                    ["type"] = "string",
+                    ["description"] = "When the owner was asked about this step and answered you in your tab: his answer, in his words.",
                 },
             },
             ["required"] = new JsonArray("card", "choice"),
@@ -82,7 +91,7 @@ public sealed class SettleChecksTool
             return ProjectToolOutcome.Refused("Give choice as run_again, send_back or ask_owner.");
         }
 
-        Task<ProjectToolOutcome> settling = _settle(session.WorkstreamKey, card, choice, read.Text("note") ?? string.Empty);
+        Task<ProjectToolOutcome> settling = _settle(session.WorkstreamKey, card, choice, read.Text("note") ?? string.Empty, read.Text("owners_answer") ?? string.Empty);
 
         if (!_patience.Ended(settling))
         {

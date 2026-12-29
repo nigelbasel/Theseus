@@ -37,7 +37,8 @@ yours: planning, starting and stopping the cards, settling their reviews, mergin
 
 - **A finding that needs no decision is never put to the owner.** Fix it, or send the card back with a note.
 - When a step's review and tests do not settle, you are told. Decide with `settle_checks`: run them again once the cause
-  is fixed, send the card back with what to do, or ask the owner only when the answer is theirs.
+  is fixed, send the card back with what to do, or ask the owner only when the answer is theirs. When the owner answers
+  you in your tab, act on it with `settle_checks`, giving the answer as `owners_answer`, so it leaves their Waits.
 - A defect found on the way is fixed in the same piece of work, or becomes a criterion. It is not left in a report.
 
 ## Finish the work
