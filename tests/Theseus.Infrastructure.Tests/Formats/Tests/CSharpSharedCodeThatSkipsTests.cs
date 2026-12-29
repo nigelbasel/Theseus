@@ -17,10 +17,10 @@ public class CSharpSharedCodeThatSkipsTests
     [TestCase("private void Ready() { }\n", "private void Ready() { throw new IgnoreException(\"slow\"); }\n")]
     [TestCase("private void Ready() { }\n", "private void Ready() { Assume.That(folder, Is.Not.Null); }\n")]
     [TestCase("private void Ready() { }\n", "private void Ready() { Assert.SkipUnless(isReady, \"slow\"); }\n")]
-    [TestCase(Skips, Skips + "private void Ready() { Assert.Ignore(\"slow\"); }\n")]
+    [TestCase(Skips, Skips + "private void Ready() { Assert.Ignore(\"docker\"); }\n")]
     public void ASkipPutInIt_IsSaid(string before, string after)
     {
-        Assert.That(Compare(("tests/A.cs", Class(before + Test), Class(after + Test))), Is.EqualTo(new[] { "it may now skip tests that ran" }));
+        Assert.That(Compare(("tests/A.cs", Class(before + Test), Class(after + Test))), Is.EqualTo(new[] { "the test is now skipped" }));
     }
 
     [Test]
@@ -35,7 +35,7 @@ public class CSharpSharedCodeThatSkipsTests
     [Test]
     public void ASkipPutInAClassAsItIsMoved_IsSaid()
     {
-        Assert.That(Compare(("tests/A.cs", Class(SetUp + Test), ""), ("tests/B.cs", "", Class(Skips + Test))), Is.EqualTo(new[] { "it may now skip tests that ran" }));
+        Assert.That(Compare(("tests/A.cs", Class(SetUp + Test), ""), ("tests/B.cs", "", Class(Skips + Test))), Is.EqualTo(new[] { "the test was deleted" }));
     }
 
     [Test]

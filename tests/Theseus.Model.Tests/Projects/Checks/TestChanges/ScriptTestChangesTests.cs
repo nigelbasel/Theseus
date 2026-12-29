@@ -110,7 +110,7 @@ public class ScriptTestChangesTests
     {
         string before = "beforeEach((ctx) => { });\n" + Test("expect(total).toBe(5);");
 
-        Assert.That(Compare(before, before.Replace("=> { }", "=> { ctx.skip(); }", StringComparison.Ordinal)).Weakenings.Single().What, Is.EqualTo("it may now skip tests that ran"));
+        Assert.That(Compare(before, before.Replace("=> { }", "=> { ctx.skip(); }", StringComparison.Ordinal)).Weakenings.Single().What, Is.EqualTo("the test is now skipped"));
     }
 
     [Test]

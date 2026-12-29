@@ -7,23 +7,24 @@ namespace Theseus.Model.Projects;
 /// <param name="Body">Its code without its layout, by which a renamed test is known.</param>
 public sealed record WrittenTest(string Name, IReadOnlyList<TestAssertion> Assertions, bool IsSkipped, string Body)
 {
-    /// <summary>What of it does not always run, when it is not skipped whole: a row of data by its key, or a place where it may stop itself.</summary>
+    /// <summary>What of its own does not always run, when it is not skipped whole: a row of data by its key, or a place where it may leave itself out.</summary>
     public IReadOnlyList<string> SkippedParts { get; init; } = [];
 
-    /// <summary>Tests of one name, taken as one.</summary>
-    public WrittenTest(IReadOnlyList<WrittenTest> tests)
-        : this(tests[0].Name, [.. tests.SelectMany(test => test.Assertions)], tests.All(test => test.IsSkipped), string.Concat(tests.Select(test => test.Body)))
-    {
-        SkippedParts = [.. tests.SelectMany(test => test.IsSkipped ? ["a test of this name"] : test.SkippedParts)];
-    }
+    /// <summary>The places, other than its own, where code it shares with other tests may leave it out.</summary>
+    public IReadOnlyList<string> SharedStops { get; init; } = [];
+
+    /// <summary>Its own name, without its class or its describe blocks.</summary>
+    public string OwnName => Name[(Name.LastIndexOfAny(['.', '>']) + 1)..].Trim();
 
     /// <summary>Whether something of this no longer always runs that did in the test it was.</summary>
-    public bool IsNewlySkipped(WrittenTest was)
+    /// <param name="was">The test it was.</param>
+    /// <param name="movedStops">The places that leave tests out which were moved out of shared code, and so were there already.</param>
+    public bool IsNewlySkipped(WrittenTest was, IReadOnlySet<string> movedStops)
     {
         ArgumentNullException.ThrowIfNull(was);
 
         return !was.IsSkipped
-               && (IsSkipped || SkippedParts.Count > was.SkippedParts.Count
+               && (IsSkipped || SkippedParts.Concat(SharedStops).Count(part => !movedStops.Contains(part)) > was.SkippedParts.Count + was.SharedStops.Count
                    || SkippedParts.Except(was.SkippedParts).Any(part => was.Assertions.Any(assertion => assertion.Key == part)));
     }
 
@@ -37,6 +38,4 @@ public sealed record WrittenTest(string Name, IReadOnlyList<TestAssertion> Asser
         return other.Assertions.All(assertion => asserted.Remove(assertion.Key))
                && (OwnName == other.OwnName || Body == other.Body);
     }
-
-    private string OwnName => Name[(Name.LastIndexOfAny(['.', '>']) + 1)..].Trim();
 }

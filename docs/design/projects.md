@@ -919,8 +919,15 @@ classDiagram
     }
     class CSharpTests
     class ScriptTests
-    class SharedStops {
-        +AreGainedBy(was, now) bool
+    class MovedTests {
+        +Has(test) bool
+    }
+    class TestsOfOneName {
+        +AreNewlySkipped(movedStops) bool
+    }
+    class SharedCode {
+        +Helpers
+        +StopsReachedBy(words, setUps)
     }
     class ComparedTests {
         +Weakened findings
@@ -961,7 +968,10 @@ classDiagram
     StepChecks ..> CommitsSinceCheck
     StepChecks ..> StepTestChanges
     StepTestChanges ..> TestChanges
-    TestChanges ..> SharedStops
+    TestChanges ..> MovedTests
+    TestChanges ..> TestsOfOneName
+    CSharpTests ..> SharedCode
+    ScriptTests ..> SharedCode
     TestChanges --> ITestLanguage
     ITestLanguage <|.. CSharpTests
     ITestLanguage <|.. ScriptTests
@@ -1020,9 +1030,13 @@ finding of the kind `TestWeakened`, which `CheckTools` refuses from a reviewer.
 strings, and checks that they all close. A file either cannot make sense of is named as not compared. So is one
 whose `#if` conditions changed, or what is under them: which conditions hold depends on the build. Two assertions of one test
 that change places across an `#if` already there are not told apart. A test newly skips when any part of it does: a row of
-data, one of several tests of its name, or a place where it may skip itself, in its own body or in code its class shares. A call of a method named `Assert…`, `expect…` or
+data, one of several tests of its name, or a place where it may skip itself, in its own body or in the shared code it runs:
+its set-up, and what it calls in its file (`SharedCode`). Such a place is known by its code and the `if` round it, so moving
+one between a test and its shared code changes nothing for a test that already had it. Shared code that no test in its file
+runs is compared by itself, since the tests that run it are in other files. A call of a method named `Assert…`, `expect…` or
 `assert…` is an assertion; other helpers are not known to be. Nor is a test seen to stop early by a `return`, an `Assert.Pass()` or an `if` that
-never holds, or a skip in a class of helpers that is new.
+never holds, a skip in a file of helpers that is new, a skip in shared code made unconditional, or one skip exchanged for
+another.
 
 ```mermaid
 sequenceDiagram

@@ -58,51 +58,54 @@ public sealed partial class TestChanges
     {
         List<TestWeakening> weakenings = [];
         List<string> changed = [];
-        List<WrittenTest> newTests = [.. _files.SelectMany(file => file.After.Tests.Where(test => !Has(file.Before, test)))];
-        List<string> added = [.. _files.SelectMany(file => Added(file.Before, file.After)).Select(assertion => assertion.Key)];
-
-        SharedStops stops = new([.. _files.Select(file => file.Before)], [.. _files.Select(file => file.After)]);
+        HashSet<string> movedStops = [.. _files.SelectMany(file => StopsOf(file.Before.Helpers).Except(StopsOf(file.After.Helpers)))];
+        MovedTests moved = new([.. _files.SelectMany(file => file.Before.Tests.Where(test => !Has(file.After, test)))],
+            [.. _files.SelectMany(file => file.After.Tests.Where(test => !Has(file.Before, test)))], movedStops);
+        List<string> added = [.. _files.SelectMany(file => Added(file.Before, file.After, mayBeSkipped: false)).Select(assertion => assertion.Key)];
+        List<string> addedWhereSkipped = [.. _files.SelectMany(file => Added(file.Before, file.After, mayBeSkipped: true)).Select(assertion => assertion.Key)];
 
         foreach ((string path, WrittenTests before, WrittenTests after) in _files)
         {
             foreach (IGrouping<string, WrittenTest> named in before.Tests.GroupBy(test => test.Name))
             {
-                WrittenTest was = new([.. named]);
+                List<WrittenTest> now = [.. after.Tests.Where(test => test.Name == named.Key)];
 
-                if (Has(after, was))
+                if (now.Count > 0)
                 {
-                    WrittenTest now = new([.. after.Tests.Where(test => test.Name == was.Name)]);
-
-                    if (now.IsNewlySkipped(was))
+                    if (new TestsOfOneName([.. named], now).AreNewlySkipped(movedStops))
                     {
-                        weakenings.Add(new TestWeakening(was.Name, "the test is now skipped", path));
+                        weakenings.Add(new TestWeakening(named.Key, "the test is now skipped", path));
                     }
 
-                    CompareAssertions(path, was.Name, was.Assertions, now.Assertions, added, weakenings, changed);
+                    // What a test that may be skipped asserted loses nothing in another that may be.
+                    List<string>[] places = named.All(test => test.SkippedParts.Count > 0) ? [addedWhereSkipped, added] : [added];
+                    CompareAssertions(path, named.Key, [.. named.SelectMany(test => test.Assertions)], [.. now.SelectMany(test => test.Assertions)], places, weakenings, changed);
                 }
-                // A test that ran and is skipped where it was moved to no longer runs; one skipped already lost nothing.
-                else if (named.Count(test => !IsMoved(test, newTests)) > 0)
+                else if (!named.All(moved.Has))
                 {
-                    weakenings.Add(new TestWeakening(was.Name, "the test was deleted", path));
+                    weakenings.Add(new TestWeakening(named.Key, "the test was deleted", path));
                 }
             }
 
-            if (stops.AreGainedBy(before, after))
+            foreach (WrittenHelper helper in after.Helpers.Where(helper => !helper.IsReached && MayNowSkip(helper, before)))
             {
-                weakenings.Add(new TestWeakening("code its tests share", "it may now skip tests that ran", path));
+                weakenings.Add(new TestWeakening($"{helper.Name}, which tests share", "it may now skip tests that ran", path));
             }
 
-            CompareAssertions(path, "code its tests share", before.Shared, after.Shared, added, weakenings, changed);
+            CompareAssertions(path, "code its tests share", before.Shared, after.Shared, [added], weakenings, changed);
         }
 
         return new TestComparison(weakenings, changed, _notCompared);
     }
 
-    private static bool IsMoved(WrittenTest was, List<WrittenTest> newTests) =>
-        newTests.Where(test => test.IsMovedFrom(was) && !test.IsNewlySkipped(was)).MaxBy(test => test.IsSkipped == was.IsSkipped) is { } moved && newTests.Remove(moved);
+    private static IEnumerable<string> StopsOf(IReadOnlyList<WrittenHelper> helpers) => helpers.SelectMany(helper => helper.Stops);
+
+    // Which tests run it is not known, so only a place that was nowhere in the change before counts, in code that was there.
+    private bool MayNowSkip(WrittenHelper helper, WrittenTests before) => before.Helpers.FirstOrDefault(was => was.Name == helper.Name) is { } was
+        && helper.Stops.Count > was.Stops.Count && helper.Stops.Except(_files.SelectMany(file => file.Before.Stops)).Any();
 
     private static void CompareAssertions(string path, string name, IReadOnlyList<TestAssertion> before, IReadOnlyList<TestAssertion> after,
-        List<string> added, List<TestWeakening> weakenings, List<string> changed)
+        IReadOnlyList<List<string>> added, List<TestWeakening> weakenings, List<string> changed)
     {
         List<TestAssertion> came = Without(after, before);
 
@@ -111,7 +114,7 @@ public sealed partial class TestChanges
             if (Replacement(was, came) is { } now)
             {
                 came.Remove(now);
-                added.Remove(now.Key);
+                _ = added.Any(place => place.Remove(now.Key));
 
                 if (now.IsLooserThan(was))
                 {
@@ -122,7 +125,7 @@ public sealed partial class TestChanges
                     changed.Add($"{path}, {name}: `{was.Text}` became `{now.Text}`");
                 }
             }
-            else if (!added.Remove(was.Key))
+            else if (!added.Any(place => place.Remove(was.Key)))
             {
                 weakenings.Add(new TestWeakening(name, $"an assertion was deleted: `{was.Text}`", path) { Assertion = was.Text });
             }
@@ -143,11 +146,11 @@ public sealed partial class TestChanges
     private static bool Has(WrittenTests file, WrittenTest named) => file.Tests.Any(test => test.Name == named.Name);
 
     // What a test that may be skipped asserts is not always checked, so nothing can have been moved there.
-    private static IEnumerable<TestAssertion> Added(WrittenTests before, WrittenTests after) =>
+    private static IEnumerable<TestAssertion> Added(WrittenTests before, WrittenTests after, bool mayBeSkipped) =>
     [
-        .. after.Tests.Where(test => !test.IsSkipped && test.SkippedParts.Count == 0).GroupBy(test => test.Name).SelectMany(named =>
+        .. after.Tests.Where(test => !test.IsSkipped && test.SkippedParts.Count > 0 == mayBeSkipped).GroupBy(test => test.Name).SelectMany(named =>
             Without([.. named.SelectMany(test => test.Assertions)], [.. before.Tests.Where(test => test.Name == named.Key).SelectMany(test => test.Assertions)])),
-        .. Without(after.Shared, before.Shared),
+        .. mayBeSkipped ? [] : Without(after.Shared, before.Shared),
     ];
 
     private static List<TestAssertion> Without(IReadOnlyList<TestAssertion> all, IReadOnlyList<TestAssertion> those)

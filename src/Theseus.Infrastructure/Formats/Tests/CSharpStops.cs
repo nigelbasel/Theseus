@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -6,12 +7,21 @@ namespace Theseus.Infrastructure.Formats.Tests;
 /// <summary>The places in parsed C# by which a test that runs them leaves itself out.</summary>
 internal sealed class CSharpStops(SyntaxNode within)
 {
-    /// <summary>Each of them, in order.</summary>
-    public IReadOnlyList<SyntaxNode> Places => [.. within.DescendantNodesAndSelf().Where(node => IsUnconditional(node) || IsConditional(node))];
+    /// <summary>Each of them once, by its code and the condition round it.</summary>
+    public IReadOnlyList<string> Keys => [.. Places.Select(KeyOf).Distinct()];
+
+    private IReadOnlyList<SyntaxNode> Places => [.. within.DescendantNodesAndSelf().Where(node => IsUnconditional(node) || IsConditional(node))];
 
     /// <summary>Whether one of them is a statement of the body itself, so that every run stops there.</summary>
     public bool AreAlwaysReached => Places.Where(IsUnconditional).Any(place =>
         place.Parent == within || (place.Parent is ExpressionStatementSyntax said && said.Parent == within) || (place == within && place is ExpressionSyntax));
+
+    private string KeyOf(SyntaxNode place) =>
+        place.Ancestors().TakeWhile(around => around != within.Parent).OfType<IfStatementSyntax>().FirstOrDefault() is { } around
+            ? $"if ({TextOf(around.Condition)}) {TextOf(place)}"
+            : TextOf(place);
+
+    private static string TextOf(SyntaxNode node) => new CSharpText(node, FrozenSet<SyntaxNode>.Empty).Code.Key;
 
     private static bool IsUnconditional(SyntaxNode node) => node switch
     {

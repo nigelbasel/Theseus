@@ -27,15 +27,13 @@ public sealed class CSharpTests : ITestLanguage
         List<CSharpTest> tests = [.. file.DescendantNodes().OfType<MethodDeclarationSyntax>().Select(method => new CSharpTest(method)).Where(method => method.IsTest)];
         HashSet<MethodDeclarationSyntax> methods = [.. tests.Select(test => test.Method)];
 
-        return new WrittenTests([.. tests.Select(test => test.Written())],
-            new CSharpAssertions(file).Of(IsShared))
+        CSharpSharedCode shared = new(file, methods);
+
+        return new WrittenTests([.. tests.Select(test => test.Written(shared))],
+            new CSharpAssertions(file).Of(assertion => !assertion.Ancestors().OfType<MethodDeclarationSyntax>().Any(methods.Contains)))
         {
-            SharedStops = [.. new CSharpStops(file).Places.Where(IsShared).Select(GroupOf)],
+            Helpers = shared.Helpers,
             Conditional = new CSharpConditions(file).Of(tests),
         };
-
-        bool IsShared(SyntaxNode node) => !node.Ancestors().OfType<MethodDeclarationSyntax>().Any(methods.Contains);
     }
-
-    private static string GroupOf(SyntaxNode node) => string.Join('.', node.Ancestors().OfType<TypeDeclarationSyntax>().Reverse().Select(type => type.Identifier.Text));
 }

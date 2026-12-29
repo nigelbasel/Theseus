@@ -22,6 +22,15 @@ public class CSharpTestsOfOneNameMovedTests
         Assert.That(Moved(One + Other, One + Other, "ShopTests"), Is.Empty);
     }
 
+    [TestCase("BasketTests")]
+    [TestCase("ShopTests")]
+    public void OneThatAssertsAllTheOtherDoesAndMore_WrittenFirstWhereTheyAreMoved_IsNoWeakening(string into)
+    {
+        const string more = "[Test]\npublic void Totals(int n) { Assert.That(total, Is.EqualTo(5)); Assert.That(n, Is.Positive); }\n";
+
+        Assert.That(Moved(One + more, more + One, into), Is.Empty);
+    }
+
     [TestCase(One)]
     [TestCase(Other)]
     public void OnlyOneOfThemMoved_WasDeleted(string moved)

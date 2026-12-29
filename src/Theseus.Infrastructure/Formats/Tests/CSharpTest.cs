@@ -22,7 +22,7 @@ internal sealed class CSharpTest(MethodDeclarationSyntax method)
     public string Name => string.Join('.', Types.Reverse().Select(type => type.Identifier.Text).Append(method.Identifier.Text));
 
     /// <summary>The test, to be compared.</summary>
-    public WrittenTest Written()
+    public WrittenTest Written(CSharpSharedCode shared)
     {
         SyntaxNode body = (SyntaxNode?)method.Body ?? method.ExpressionBody ?? (SyntaxNode)method;
         CSharpStops stops = new(method.ExpressionBody?.Expression ?? body);
@@ -32,7 +32,8 @@ internal sealed class CSharpTest(MethodDeclarationSyntax method)
             Types.SelectMany(On).Concat(On(method)).Any(attribute => !IsRow(attribute) && Skips(attribute)) || stops.AreAlwaysReached,
             new CSharpText(body, NoneApart).Code.Key)
         {
-            SkippedParts = [.. Rows.Where(Skips).Select(row => Row(row).Key), .. stops.Places.Select(_ => "a stop")],
+            SkippedParts = [.. Rows.Where(Skips).Select(row => Row(row).Key), .. stops.Keys],
+            SharedStops = [.. shared.StopsReachedBy(method).Except(stops.Keys)],
         };
     }
 

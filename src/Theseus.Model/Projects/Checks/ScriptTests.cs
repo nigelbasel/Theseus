@@ -22,7 +22,9 @@ public sealed partial class ScriptTests : ITestLanguage
         bool someRunAlone = blocks.Any(block => block.IsAlone);
         List<WrittenTest> tests = [];
         List<TestAssertion> shared = [];
-        List<string> sharedStops = [];
+        List<(int Start, int End)> groups = [.. blocks.Where(block => block.IsGroup).Select(block => (block.Start, block.End))];
+        ScriptStops stops = new(code);
+        ScriptSharedCode common = new(code, at => blocks.Any(block => !block.IsGroup && block.Start <= at && at < block.End));
         int sharedFrom = 0;
 
         foreach (Block test in blocks.Where(block => !block.IsGroup))
@@ -30,22 +32,19 @@ public sealed partial class ScriptTests : ITestLanguage
             List<Block> around = [.. blocks.Where(block => block.IsGroup && block.Start < test.Start && block.End >= test.End)];
             bool isLeftOut = someRunAlone && !test.IsAlone && !around.Any(block => block.IsAlone);
             shared.AddRange(AssertionsIn(code, sharedFrom, Math.Max(sharedFrom, test.Start)));
-            sharedStops.AddRange(StopsIn(code, sharedFrom, Math.Max(sharedFrom, test.Start)));
             tests.Add(new WrittenTest(string.Join(" > ", around.Append(test).Select(block => block.Name)), AssertionsIn(code, test.Start, test.End),
                 test.IsSkipped || around.Any(block => block.IsSkipped) || isLeftOut, code.Between(test.Body, test.End).Key)
             {
-                SkippedParts = [.. around.Append(test).Where(block => block.MayBeSkipped).Select(_ => "a condition"), .. StopsIn(code, test.Body, test.End)],
+                SkippedParts = [.. around.Append(test).Where(block => block.MayBeSkipped).Select(_ => "a condition"), .. stops.In(test.Body, test.End)],
+                SharedStops = [.. common.StopsReachedBy(test.Start, test.End, groups).Except(stops.In(test.Body, test.End))],
             });
             sharedFrom = Math.Max(sharedFrom, test.End);
         }
 
         shared.AddRange(AssertionsIn(code, sharedFrom, code.Shape.Length));
-        sharedStops.AddRange(StopsIn(code, sharedFrom, code.Shape.Length));
 
-        return new WrittenTests(tests, shared) { SharedStops = sharedStops };
+        return new WrittenTests(tests, shared) { Helpers = common.Helpers };
     }
-
-    private static IEnumerable<string> StopsIn(ScriptCode code, int from, int to) => Stop().Matches(code.Shape[from..to]).Select(_ => string.Empty);
 
     private static Block? BlockAt(ScriptCode code, Match match)
     {
@@ -123,9 +122,6 @@ public sealed partial class ScriptTests : ITestLanguage
 
     [GeneratedRegex(@"\.\s*(?:skip|todo)\b")]
     private static partial Regex Skip();
-
-    [GeneratedRegex(@"(?<![\w.$])(?:this|ctx|context|t)\s*\.\s*skip\s*\(")]
-    private static partial Regex Stop();
 
     [GeneratedRegex(@"\.\s*(?:skipIf|runIf)\b")]
     private static partial Regex MaySkip();
