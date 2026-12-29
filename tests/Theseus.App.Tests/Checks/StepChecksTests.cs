@@ -487,7 +487,7 @@ public class StepChecksTests
         StepChecks checks = Checks(new WindowOnlyCards(_window));
         checks.LeadHoldOf = (_, _) => "Bug fixing is stopped: let it run by starting it, then try again.";
 
-        Theseus.Model.Mcp.ProjectToolOutcome outcome = checks.LeadSettles("lead", "builder", choice, "Rename it.").Result;
+        Theseus.Model.Mcp.ProjectToolOutcome outcome = checks.LeadSettles("lead", "builder", choice, "Rename it.", string.Empty).Result;
 
         Assert.Multiple(() =>
         {
