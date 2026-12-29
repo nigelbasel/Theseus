@@ -1,5 +1,6 @@
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Guards;
+using Theseus.ViewModels.Primitives;
 
 namespace Theseus.App.ViewModels;
 
@@ -19,8 +20,8 @@ public sealed class GuardViewModel : ObservableObject
     {
         _installation = installation;
         _state = installation.State();
-        InstallCommand = new Command(_ => Show(_installation.Install()));
-        UndoCommand = new Command(_ => Show(_installation.Undo()), _ => _state.CanUndo, this);
+        InstallCommand = new AsyncCommand(_ => Act(_installation.Install, "Installing and checking it…"), Failed);
+        UndoCommand = new AsyncCommand(_ => Act(_installation.Undo, "Putting back the copies…"), Failed, _ => _state.CanUndo, this);
         AddHookCommand = new Command(_ => AddHook(), _ => !_state.HookIsRegistered, this);
     }
 
@@ -59,10 +60,10 @@ public sealed class GuardViewModel : ObservableObject
     }
 
     /// <summary>Install: copies this Theseus's guard into place and checks it took.</summary>
-    public Command InstallCommand { get; }
+    public AsyncCommand InstallCommand { get; }
 
     /// <summary>Undo: puts back the copies the last install replaced.</summary>
-    public Command UndoCommand { get; }
+    public AsyncCommand UndoCommand { get; }
 
     /// <summary>Adds the missing hook entry, after showing the change.</summary>
     public Command AddHookCommand { get; }
@@ -74,6 +75,15 @@ public sealed class GuardViewModel : ObservableObject
         Result = string.Empty;
         RaiseState();
     }
+
+    // Installing runs the guard to check it, which a loaded machine can take a minute over, so it is never on the window's thread.
+    private async Task Act(Func<GuardOutcome> act, string doing)
+    {
+        Result = doing;
+        Show(await Task.Run(act));
+    }
+
+    private void Failed(Exception failure) => Result = $"It could not be finished: {failure.Message}";
 
     private void AddHook()
     {
