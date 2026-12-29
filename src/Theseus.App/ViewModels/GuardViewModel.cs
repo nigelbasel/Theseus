@@ -14,15 +14,16 @@ public sealed class GuardViewModel : ObservableObject
     private readonly GuardInstallation _installation;
     private GuardState _state;
     private string _result = string.Empty;
+    private bool _isBusy;
 
     /// <summary>Creates the row over a guard in a Claude Code configuration folder.</summary>
     public GuardViewModel(GuardInstallation installation)
     {
         _installation = installation;
         _state = installation.State();
-        InstallCommand = new AsyncCommand(_ => Act(_installation.Install, "Installing and checking it…"), Failed);
-        UndoCommand = new AsyncCommand(_ => Act(_installation.Undo, "Putting back the copies…"), Failed, _ => _state.CanUndo, this);
-        AddHookCommand = new Command(_ => AddHook(), _ => !_state.HookIsRegistered, this);
+        InstallCommand = new AsyncCommand(_ => Act(_installation.Install, "Installing and checking it…"), Failed, _ => !IsBusy, this);
+        UndoCommand = new AsyncCommand(_ => Act(_installation.Undo, "Putting back the copies…"), Failed, _ => !IsBusy && _state.CanUndo, this);
+        AddHookCommand = new Command(_ => AddHook(), _ => !IsBusy && !_state.HookIsRegistered, this);
     }
 
     /// <summary>Asks the owner to agree to a change, shown in full; true to make it. Set by the app.</summary>
@@ -59,6 +60,13 @@ public sealed class GuardViewModel : ObservableObject
         private set => Set(ref _result, value);
     }
 
+    /// <summary>True while Install or Undo runs; the row's other actions wait for it, since each changes the same files.</summary>
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set => Set(ref _isBusy, value);
+    }
+
     /// <summary>Install: copies this Theseus's guard into place and checks it took.</summary>
     public AsyncCommand InstallCommand { get; }
 
@@ -79,8 +87,16 @@ public sealed class GuardViewModel : ObservableObject
     // Installing runs the guard to check it, which a loaded machine can take a minute over, so it is never on the window's thread.
     private async Task Act(Func<GuardOutcome> act, string doing)
     {
+        IsBusy = true;
         Result = doing;
-        Show(await Task.Run(act));
+        try
+        {
+            Show(await Task.Run(act));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     private void Failed(Exception failure) => Result = $"It could not be finished: {failure.Message}";

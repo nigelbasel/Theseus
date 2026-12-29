@@ -163,6 +163,9 @@ function checkPush(rest, folder, cwd) {
     }
 
     const targets = pushed.length > 0 ? pushed.map(branchOf) : [currentBranch(folder, cwd)];
+    if (targets[0] === '' && gitWasSlow) {
+        ask('git did not answer in time which branch this push is on, so it may be the trunk: the owner decides.');
+    }
     const trunk = targets.find(target => TRUNKS.has(target.toLowerCase()));
 
     if (trunk) {

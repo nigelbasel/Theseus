@@ -42,6 +42,20 @@ public class TrunkGuardSlowGitTests
     }
 
     [Test]
+    public void APushNamingNoBranch_WhenGitDoesNotSayWhichBranchInTime_IsAskedAbout()
+    {
+        GuardRun slow = new("tools/guards/trunk-guard.js", TimeSpan.FromMilliseconds(1));
+
+        Assert.That(slow.Reason("Bash", "git push", cwd: _repo), Does.StartWith("git did not answer in time which branch"));
+    }
+
+    [Test]
+    public void APushNamingNoBranch_OnTheTrunk_IsRefusedWhenGitAnswers()
+    {
+        Assert.That(new GuardRun("tools/guards/trunk-guard.js").Decision("Bash", "git push", cwd: _repo), Is.EqualTo("deny"));
+    }
+
+    [Test]
     public void AMergedBranch_WhenGitAnswers_IsDeletedWithoutAsking()
     {
         Assert.That(new GuardRun("tools/guards/trunk-guard.js").Decision("Bash", "git branch -d team/merged", cwd: _repo), Is.Null);
