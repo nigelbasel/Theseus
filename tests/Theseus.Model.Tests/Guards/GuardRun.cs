@@ -8,6 +8,8 @@ namespace Theseus.Tests.Guards;
 /// <param name="script">The guard's path from the repo root, such as <c>tools/guards/trunk-guard.js</c>.</param>
 public sealed class GuardRun(string script)
 {
+    private static readonly TimeSpan GitPatience = TimeSpan.FromMinutes(5);
+
     /// <summary>The decision the guard gave, "deny" or "ask", or null when it let the call through.</summary>
     public string? Decision(string tool, string value, string field = "command", string? cwd = null)
     {
@@ -27,16 +29,26 @@ public sealed class GuardRun(string script)
         return decision.RootElement.GetProperty("hookSpecificOutput").GetProperty("permissionDecision").GetString();
     }
 
-    /// <summary>Runs git in a folder and waits for it.</summary>
+    /// <summary>Runs git in a folder until it ends, however long a loaded machine makes it take, and fails the test when git fails.</summary>
     public static void Git(string folder, params string[] arguments)
     {
-        ProcessStartInfo start = new ProcessStartInfo("git") { WorkingDirectory = folder, UseShellExecute = false };
+        ProcessStartInfo start = new ProcessStartInfo("git") { WorkingDirectory = folder, UseShellExecute = false, RedirectStandardError = true };
         foreach (string argument in arguments)
         {
             start.ArgumentList.Add(argument);
         }
 
         using Process process = Process.Start(start)!;
-        process.WaitForExit(30_000);
+        Task<string> errors = process.StandardError.ReadToEndAsync();
+
+        if (!process.WaitForExit(GitPatience))
+        {
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit();
+            Assert.Fail($"git {string.Join(' ', arguments)} did not end within {GitPatience.TotalMinutes:0} minutes.");
+        }
+
+        process.WaitForExit();
+        Assert.That(process.ExitCode, Is.Zero, $"git {string.Join(' ', arguments)} failed: {errors.Result}");
     }
 }
