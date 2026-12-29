@@ -81,6 +81,27 @@ public class CSharpSkipsThatMoveTests
         Assert.That(Compare(Class("BasketTests", old), Class("BasketTests", old + $"private void Ready() {{ {Check} }}\n" + Method("Pulls", $"Ready(); {Asserts}"))), Is.Empty);
     }
 
+    [TestCase("page.Ready();")]
+    [TestCase("page?.Ready();")]
+    [TestCase("int Ready = 1;")]
+    public void ACheckAddedForANewTest_NamedAsSomethingElseAnOldTestUses_IsNoWeakening(string use)
+    {
+        string old = Method("Totals", $"{use} {Asserts}");
+
+        Assert.That(Compare(Class("BasketTests", old), Class("BasketTests", old + $"private void Ready() {{ {Check} }}\n" + Method("Pulls", $"Ready(); {Asserts}"))), Is.Empty);
+    }
+
+    [TestCase("Ready();")]
+    [TestCase("this.Ready();")]
+    [TestCase("BasketTests.Ready();")]
+    [TestCase("Run(Ready);")]
+    public void ACheckPutInAMethodATestCalls_IsSaidHoweverItIsCalled(string call)
+    {
+        string before = Class("BasketTests", "private void Ready() { }\n" + Method("Totals", $"{call} {Asserts}"));
+
+        Assert.That(Compare(before, before.Replace("Ready() { }", $"Ready() {{ {Check} }}", StringComparison.Ordinal)), Is.EqualTo(new[] { "BasketTests.Totals: the test is now skipped" }));
+    }
+
     [Test]
     public void ACheckInTheSetUpOfABaseClass_IsSaidOfItsTests()
     {

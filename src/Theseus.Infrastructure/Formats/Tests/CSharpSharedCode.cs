@@ -21,7 +21,7 @@ internal sealed class CSharpSharedCode
     {
         _members = [.. file.DescendantNodes().OfType<MemberDeclarationSyntax>()
             .Where(member => member is BaseMethodDeclarationSyntax or BasePropertyDeclarationSyntax or BaseFieldDeclarationSyntax && !tests.Contains(member))
-            .Select(member => (member, new SharedPiece(NameOf(member), WordsIn(member), new CSharpStops(member).Keys)))];
+            .Select(member => (member, new SharedPiece(NameOf(member), CallsIn(member), new CSharpStops(member).Keys)))];
         _code = new SharedCode([.. _members.Select(each => each.Piece)]);
     }
 
@@ -48,9 +48,28 @@ internal sealed class CSharpSharedCode
             }
         }
 
-        return _code.StopsReachedBy(WordsIn((SyntaxNode?)test.Body ?? test.ExpressionBody ?? (SyntaxNode)test),
+        return _code.StopsReachedBy(CallsIn(test),
             [.. _members.Where(each => IsSetUp(each.Member) && types.Contains(TypeOf(each.Member))).Select(each => each.Piece)]);
     }
+
+    // A name asked of another object, as in page.Open(), is not the Open of the class it is written in.
+    private static HashSet<string> CallsIn(MemberDeclarationSyntax member)
+    {
+        HashSet<string> own = [.. member.Ancestors().OfType<TypeDeclarationSyntax>().Take(1).SelectMany(type => type.Members).OfType<MethodDeclarationSyntax>().Select(method => method.Identifier.Text)];
+        HashSet<string> types = [.. member.SyntaxTree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>().Select(type => type.Identifier.Text)];
+        SyntaxNode code = member is MethodDeclarationSyntax method ? (SyntaxNode?)method.Body ?? method.ExpressionBody ?? (SyntaxNode)method : member;
+
+        return [.. code.DescendantTokens().Where(token => token.IsKind(SyntaxKind.IdentifierToken) && token.Parent is not (VariableDeclaratorSyntax or ParameterSyntax)
+            && !(own.Contains(token.Text) && IsAskedOfAnother(token.Parent, types))).Select(token => token.Text)];
+    }
+
+    private static bool IsAskedOfAnother(SyntaxNode? name, IReadOnlySet<string> types) => name?.Parent switch
+    {
+        MemberAccessExpressionSyntax access => access.Name == name && access.Expression is not (ThisExpressionSyntax or BaseExpressionSyntax)
+            && !(access.Expression is IdentifierNameSyntax on && types.Contains(on.Identifier.Text)),
+        MemberBindingExpressionSyntax => true,
+        _ => false,
+    };
 
     private static HashSet<string> WordsIn(SyntaxNode node) => [.. node.DescendantTokens().Where(token => token.IsKind(SyntaxKind.IdentifierToken)).Select(token => token.Text)];
 

@@ -37,6 +37,15 @@ public class ScriptSkipsThatMoveTests
     }
 
     [Test]
+    public void ACheckAddedForANewTest_NamedAsSomethingElseAnOldTestUses_IsNoWeakening()
+    {
+        string old = With("page.ready();");
+        string added = With("ready(ctx);").Replace("totals", "pulls", StringComparison.Ordinal);
+
+        Assert.That(Compare(("a.test.ts", old, $"function ready(ctx) {{ {Check} }}\n{old}{added}")), Is.Empty);
+    }
+
+    [Test]
     public void OneTestsCheckOfTwo_PutInAHook_IsSaidOfTheOther()
     {
         string other = Totals.Replace("totals", "empties", StringComparison.Ordinal);

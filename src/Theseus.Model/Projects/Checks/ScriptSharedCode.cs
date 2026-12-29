@@ -61,6 +61,7 @@ public sealed partial class ScriptSharedCode
     [GeneratedRegex(@"(?<![\w.$])(?:function\s*\*?\s*(?<name>[\w$]+)|(?:const|let|var)\s+(?<name>[\w$]+)\s*=\s*(?=(?:async\b\s*)?(?:function\b|\(|[\w$]+\s*=>)))")]
     private static partial Regex Function();
 
-    [GeneratedRegex(@"[\w$]+")]
+    // What is asked of an object, as in page.open(), is not a function of the script.
+    [GeneratedRegex(@"(?<![\w$]|(?<!\.\.)\.\s*)[\w$]+")]
     private static partial Regex Word();
 }
