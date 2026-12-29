@@ -3,6 +3,7 @@ using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Markdown;
 using Theseus.Model.Projects;
+using Theseus.Tests.Duties;
 using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.ViewModels;
@@ -352,6 +353,26 @@ public class ReportDeskTests
         Desk().Confirmed(link);
 
         Assert.That(_plan, Does.Contain("- [x] One."));
+    }
+
+    [Test]
+    public void TheUsersAcceptOnTheBoard_TicksTheCriterionTheReportDelivered_WithTheReportAsItsEvidence()
+    {
+        _plan = Plan("- [ ] One.\n- [ ] Two.");
+        string document = Path.Combine(_folder, "REPORT.md");
+        File.WriteAllText(document, "# Report\n\nDelivers: 1.1.2");
+        LinkBook book = new(new LinkStateStore(Path.Combine(_folder, "links.json")), new DutyTestClock(Nine));
+        ChainsViewModel board = new(book, () => [], () => string.Empty, () => { }, _ => { }) { ReportConfirmed = Desk().Confirmed };
+        book.Add(LinkKind.HandsOver, "lead", "first");
+        Link reportsBack = book.Add(LinkKind.ReportsBack, "first", "lead", output: document).Link!;
+        book.Report("first", "session-1", [], document, "Done.", "done");
+        Assert.That(_plan, Does.Contain("- [ ] Two."), "a report alone ticks nothing");
+
+        Assert.That(board.Confirm(reportsBack.Id), Is.Null);
+
+        IReadOnlyList<ProjectCriterion> criteria = ProjectFileReader.Read("p", _plan).File!.Objectives[0].Criteria;
+        Assert.That(criteria.Select(criterion => criterion.IsTicked), Is.EqualTo(new[] { false, true }));
+        Assert.That(criteria[1].Evidence, Is.EqualTo($"{document}, accepted 2026-12-04"));
     }
 
     [Test]
