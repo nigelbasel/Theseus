@@ -18,7 +18,7 @@ public sealed partial class ScriptSharedCode
 
         _source = source;
         _hooks = [.. Hook().Matches(source.Shape).Where(match => !isInTest(match.Index))
-            .Select(match => (match.Index, PieceAt(match.Value.TrimEnd('(', ' '), match.Index, source.Close(match.Index + match.Length - 1))))];
+            .Select(match => (match.Index, PieceAt($"a {match.Groups["name"].Value}", match.Index + match.Length, source.Close(match.Index + match.Length - 1)) with { RunElsewhereBy = null }))];
         _code = new SharedCode([.. _hooks.Select(hook => hook.Piece), .. Function().Matches(source.Shape).Where(match => !isInTest(match.Index))
             .Select(match => PieceAt(match.Groups["name"].Value, match.Index, EndOfFunction(match.Index + match.Length)))]);
     }
@@ -26,16 +26,19 @@ public sealed partial class ScriptSharedCode
     /// <summary>Each part of it by name, once every test has been asked for.</summary>
     public IReadOnlyList<WrittenHelper> Helpers => _code.Helpers;
 
-    /// <summary>The places where what a test shares may leave it out.</summary>
+    /// <summary>The places where it may leave out a test in another file, by the name such a test runs it by.</summary>
+    public ILookup<string, string> StopsElsewhere => _code.StopsElsewhere;
+
+    /// <summary>What a test runs of it.</summary>
     /// <param name="from">Where the test starts.</param>
     /// <param name="to">Where it ends.</param>
     /// <param name="groups">Where each describe block starts and ends.</param>
-    public IReadOnlyList<string> StopsReachedBy(int from, int to, IReadOnlyList<(int Start, int End)> groups) => _code.StopsReachedBy(WordsIn(from, to),
+    public SharedReach ReachedBy(int from, int to, IReadOnlyList<(int Start, int End)> groups) => _code.ReachedBy(WordsIn(from, to),
         [.. _hooks.Where(hook => groups.Where(group => group.Start < hook.Start && hook.Start < group.End).All(group => group.Start < from && from < group.End)).Select(hook => hook.Piece)]);
 
     private SharedPiece PieceAt(string name, int from, int to) => new(name, WordsIn(from, to), new ScriptStops(_source).In(from, to));
 
-    private HashSet<string> WordsIn(int from, int to) => [.. Word().Matches(_source.Shape[from..to]).Select(match => match.Value)];
+    private HashSet<string> WordsIn(int from, int to) => [.. Word().Matches(_source.Shape[from..to]).Select(match => string.Concat(match.Value.Where(letter => !char.IsWhiteSpace(letter))))];
 
     // A function ends with its braces; one written as an arrow without them ends with its statement.
     private int EndOfFunction(int from)
@@ -55,13 +58,13 @@ public sealed partial class ScriptSharedCode
         return at;
     }
 
-    [GeneratedRegex(@"(?<![\w.$])(?:beforeEach|beforeAll|afterEach|afterAll|before|after)\s*\(")]
+    [GeneratedRegex(@"(?<![\w.$])(?<name>beforeEach|beforeAll|afterEach|afterAll|before|after)\s*\(")]
     private static partial Regex Hook();
 
     [GeneratedRegex(@"(?<![\w.$])(?:function\s*\*?\s*(?<name>[\w$]+)|(?:const|let|var)\s+(?<name>[\w$]+)\s*=\s*(?=(?:async\b\s*)?(?:function\b|\(|[\w$]+\s*=>)))")]
     private static partial Regex Function();
 
     // What is asked of an object, as in page.open(), is not a function of the script.
-    [GeneratedRegex(@"(?<![\w$]|(?<!\.\.)\.\s*)[\w$]+")]
+    [GeneratedRegex(@"(?:(?<!\.\.)\.\s*)?[\w$]+")]
     private static partial Regex Word();
 }

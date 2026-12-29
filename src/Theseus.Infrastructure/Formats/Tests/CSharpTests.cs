@@ -33,6 +33,7 @@ public sealed class CSharpTests : ITestLanguage
             new CSharpAssertions(file).Of(assertion => !assertion.Ancestors().OfType<MethodDeclarationSyntax>().Any(methods.Contains)))
         {
             Helpers = shared.Helpers,
+            StopsElsewhere = shared.StopsElsewhere,
             Conditional = new CSharpConditions(file).Of(tests),
         };
     }

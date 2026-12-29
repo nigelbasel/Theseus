@@ -46,6 +46,28 @@ public class ScriptSkipsThatMoveTests
     }
 
     [Test]
+    public void AHookMovedToAFileOfOtherTests_IsSaidOfThem()
+    {
+        string other = Totals.Replace("totals", "empties", StringComparison.Ordinal);
+
+        Assert.That(Compare(("a.test.ts", Hook + Totals, Totals), ("b.test.ts", "beforeEach(() => { });\n" + other, Hook + other)), Is.EqualTo(new[] { "empties: the test is now skipped" }));
+    }
+
+    [TestCase("ready(ctx);")]
+    [TestCase("helpers.ready(ctx);")]
+    public void OutOfAFunctionOfAnotherFile_IntoTheTestThatCalledIt_IsNoWeakening(string call) => Assert.That(
+        Compare(("ready.test.ts", "export function ready(ctx) { " + Check + " }\n", ""), ("a.test.ts", With(call), With(Check))), Is.Empty);
+
+    [Test]
+    public void ANewDescribeBlockWhoseHookSkips_BesideOneWithAHookOfItsOwn_IsNoWeakening()
+    {
+        string old = "describe('basket', () => {\nbeforeEach(() => { start(); });\n" + Totals + "});\n";
+        string added = "describe('docker', () => {\n" + Hook + Totals + "});\n";
+
+        Assert.That(Compare(("a.test.ts", old, old + added)), Is.Empty);
+    }
+
+    [Test]
     public void OneTestsCheckOfTwo_PutInAHook_IsSaidOfTheOther()
     {
         string other = Totals.Replace("totals", "empties", StringComparison.Ordinal);

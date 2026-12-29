@@ -4,8 +4,7 @@ namespace Theseus.Model.Projects;
 public sealed class TestsOfOneName(IReadOnlyList<WrittenTest> before, IReadOnlyList<WrittenTest> after)
 {
     /// <summary>Whether one of them no longer always runs that did.</summary>
-    /// <param name="movedStops">The places that leave tests out which were moved out of shared code.</param>
-    public bool AreNewlySkipped(IReadOnlySet<string> movedStops) => Pairs().Any(pair => pair.Now.IsNewlySkipped(pair.Was, movedStops));
+    public bool AreNewlySkipped => Pairs().Any(pair => pair.Now.IsNewlySkipped(pair.Was));
 
     private List<(WrittenTest Was, WrittenTest Now)> Pairs()
     {

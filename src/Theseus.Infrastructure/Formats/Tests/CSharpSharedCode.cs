@@ -21,17 +21,21 @@ internal sealed class CSharpSharedCode
     {
         _members = [.. file.DescendantNodes().OfType<MemberDeclarationSyntax>()
             .Where(member => member is BaseMethodDeclarationSyntax or BasePropertyDeclarationSyntax or BaseFieldDeclarationSyntax && !tests.Contains(member))
-            .Select(member => (member, new SharedPiece(NameOf(member), CallsIn(member), new CSharpStops(member).Keys)))];
+            .Select(member => (member, new SharedPiece(NameOf(member), CallsIn(member), new CSharpStops(member).Keys) { RunElsewhereBy = IsSetUp(member) ? TypeOf(member) : NameOf(member) }))];
         _code = new SharedCode([.. _members.Select(each => each.Piece)]);
     }
 
     /// <summary>Each part of it by name, once every test has been asked for.</summary>
     public IReadOnlyList<WrittenHelper> Helpers => _code.Helpers;
 
-    /// <summary>The places where what a test shares may leave it out.</summary>
-    public IReadOnlyList<string> StopsReachedBy(MethodDeclarationSyntax test)
+    /// <summary>The places where it may leave out a test in another file, by the name such a test runs it by.</summary>
+    public ILookup<string, string> StopsElsewhere => _code.StopsElsewhere;
+
+    /// <summary>What a test runs of it.</summary>
+    public SharedReach ReachedBy(MethodDeclarationSyntax test)
     {
         HashSet<string> types = [];
+        HashSet<string> allBases = [];
         Queue<TypeDeclarationSyntax> next = new(test.Ancestors().OfType<TypeDeclarationSyntax>().Take(1));
 
         while (next.TryDequeue(out TypeDeclarationSyntax? type))
@@ -39,6 +43,7 @@ internal sealed class CSharpSharedCode
             if (types.Add(type.Identifier.Text))
             {
                 HashSet<string> bases = type.BaseList is { } list ? WordsIn(list) : [];
+                allBases.UnionWith(bases);
 
                 foreach (TypeDeclarationSyntax other in type.SyntaxTree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>()
                              .Where(other => bases.Contains(other.Identifier.Text)))
@@ -48,8 +53,10 @@ internal sealed class CSharpSharedCode
             }
         }
 
-        return _code.StopsReachedBy(CallsIn(test),
+        SharedReach reach = _code.ReachedBy(CallsIn(test),
             [.. _members.Where(each => IsSetUp(each.Member) && types.Contains(TypeOf(each.Member))).Select(each => each.Piece)]);
+
+        return reach with { Names = reach.Names.Concat(allBases).ToHashSet() };
     }
 
     // A name asked of another object, as in page.Open(), is not the Open of the class it is written in.
@@ -59,8 +66,8 @@ internal sealed class CSharpSharedCode
         HashSet<string> types = [.. member.SyntaxTree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>().Select(type => type.Identifier.Text)];
         SyntaxNode code = member is MethodDeclarationSyntax method ? (SyntaxNode?)method.Body ?? method.ExpressionBody ?? (SyntaxNode)method : member;
 
-        return [.. code.DescendantTokens().Where(token => token.IsKind(SyntaxKind.IdentifierToken) && token.Parent is not (VariableDeclaratorSyntax or ParameterSyntax)
-            && !(own.Contains(token.Text) && IsAskedOfAnother(token.Parent, types))).Select(token => token.Text)];
+        return [.. code.DescendantTokens().Where(token => token.IsKind(SyntaxKind.IdentifierToken) && token.Parent is not (VariableDeclaratorSyntax or ParameterSyntax))
+            .Select(token => own.Contains(token.Text) && IsAskedOfAnother(token.Parent, types) ? $".{token.Text}" : token.Text)];
     }
 
     private static bool IsAskedOfAnother(SyntaxNode? name, IReadOnlySet<string> types) => name?.Parent switch

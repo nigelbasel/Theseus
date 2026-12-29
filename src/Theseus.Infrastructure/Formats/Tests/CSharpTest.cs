@@ -26,6 +26,7 @@ internal sealed class CSharpTest(MethodDeclarationSyntax method)
     {
         SyntaxNode body = (SyntaxNode?)method.Body ?? method.ExpressionBody ?? (SyntaxNode)method;
         CSharpStops stops = new(method.ExpressionBody?.Expression ?? body);
+        SharedReach reach = shared.ReachedBy(method);
 
         return new WrittenTest(Name,
             [.. Rows.Select(Row), .. new CSharpAssertions(body).Of(_ => true)],
@@ -33,7 +34,8 @@ internal sealed class CSharpTest(MethodDeclarationSyntax method)
             new CSharpText(body, NoneApart).Code.Key)
         {
             SkippedParts = [.. Rows.Where(Skips).Select(row => Row(row).Key), .. stops.Keys],
-            SharedStops = [.. shared.StopsReachedBy(method).Except(stops.Keys)],
+            SharedStops = [.. reach.Stops.Except(stops.Keys)],
+            Names = reach.Names,
         };
     }
 

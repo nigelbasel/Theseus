@@ -13,20 +13,27 @@ public sealed record WrittenTest(string Name, IReadOnlyList<TestAssertion> Asser
     /// <summary>The places, other than its own, where code it shares with other tests may leave it out.</summary>
     public IReadOnlyList<string> SharedStops { get; init; } = [];
 
+    /// <summary>Every name that it, and the shared code it runs, mention.</summary>
+    public IReadOnlySet<string> Names { get; init; } = new HashSet<string>();
+
+    /// <summary>The places where code it runs in other files of the change may leave it out.</summary>
+    public IReadOnlyList<string> StopsElsewhere { get; init; } = [];
+
     /// <summary>Its own name, without its class or its describe blocks.</summary>
     public string OwnName => Name[(Name.LastIndexOfAny(['.', '>']) + 1)..].Trim();
 
     /// <summary>Whether something of this no longer always runs that did in the test it was.</summary>
     /// <param name="was">The test it was.</param>
-    /// <param name="movedStops">The places that leave tests out which were moved out of shared code, and so were there already.</param>
-    public bool IsNewlySkipped(WrittenTest was, IReadOnlySet<string> movedStops)
+    public bool IsNewlySkipped(WrittenTest was)
     {
         ArgumentNullException.ThrowIfNull(was);
 
         return !was.IsSkipped
-               && (IsSkipped || SkippedParts.Concat(SharedStops).Count(part => !movedStops.Contains(part)) > was.SkippedParts.Count + was.SharedStops.Count
+               && (IsSkipped || Stops.Count() > was.Stops.Concat(was.StopsElsewhere.Except(was.Stops).Intersect(Stops)).Count()
                    || SkippedParts.Except(was.SkippedParts).Any(part => was.Assertions.Any(assertion => assertion.Key == part)));
     }
+
+    private IEnumerable<string> Stops => SkippedParts.Concat(SharedStops);
 
     /// <summary>Whether this is another test moved or renamed: the same code, or the same name and everything the other asserted.</summary>
     public bool IsMovedFrom(WrittenTest other)

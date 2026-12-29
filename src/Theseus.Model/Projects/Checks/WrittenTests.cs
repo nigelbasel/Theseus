@@ -19,6 +19,9 @@ public sealed record WrittenTests(IReadOnlyList<WrittenTest> Tests, IReadOnlyLis
     /// <summary>The code its tests share, by name.</summary>
     public IReadOnlyList<WrittenHelper> Helpers { get; init; } = [];
 
+    /// <summary>The places where the code its tests share may leave out a test in another file, by the name such a test runs that code by.</summary>
+    public ILookup<string, string> StopsElsewhere { get; init; } = Array.Empty<string>().ToLookup(stop => stop);
+
     /// <summary>Every place where a test in it, or one that runs its shared code, may be left out.</summary>
     public IEnumerable<string> Stops => Tests.SelectMany(test => test.SkippedParts.Concat(test.SharedStops)).Concat(Helpers.SelectMany(helper => helper.Stops));
 

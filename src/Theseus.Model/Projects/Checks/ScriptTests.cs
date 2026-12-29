@@ -32,18 +32,20 @@ public sealed partial class ScriptTests : ITestLanguage
             List<Block> around = [.. blocks.Where(block => block.IsGroup && block.Start < test.Start && block.End >= test.End)];
             bool isLeftOut = someRunAlone && !test.IsAlone && !around.Any(block => block.IsAlone);
             shared.AddRange(AssertionsIn(code, sharedFrom, Math.Max(sharedFrom, test.Start)));
+            SharedReach reach = common.ReachedBy(test.Start, test.End, groups);
             tests.Add(new WrittenTest(string.Join(" > ", around.Append(test).Select(block => block.Name)), AssertionsIn(code, test.Start, test.End),
                 test.IsSkipped || around.Any(block => block.IsSkipped) || isLeftOut, code.Between(test.Body, test.End).Key)
             {
                 SkippedParts = [.. around.Append(test).Where(block => block.MayBeSkipped).Select(_ => "a condition"), .. stops.In(test.Body, test.End)],
-                SharedStops = [.. common.StopsReachedBy(test.Start, test.End, groups).Except(stops.In(test.Body, test.End))],
+                SharedStops = [.. reach.Stops.Except(stops.In(test.Body, test.End))],
+                Names = reach.Names,
             });
             sharedFrom = Math.Max(sharedFrom, test.End);
         }
 
         shared.AddRange(AssertionsIn(code, sharedFrom, code.Shape.Length));
 
-        return new WrittenTests(tests, shared) { Helpers = common.Helpers };
+        return new WrittenTests(tests, shared) { Helpers = common.Helpers, StopsElsewhere = common.StopsElsewhere };
     }
 
     private static Block? BlockAt(ScriptCode code, Match match)

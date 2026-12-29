@@ -58,13 +58,13 @@ public sealed partial class TestChanges
     {
         List<TestWeakening> weakenings = [];
         List<string> changed = [];
-        HashSet<string> movedStops = [.. _files.SelectMany(file => StopsOf(file.Before.Helpers).Except(StopsOf(file.After.Helpers)))];
-        MovedTests moved = new([.. _files.SelectMany(file => file.Before.Tests.Where(test => !Has(file.After, test)))],
-            [.. _files.SelectMany(file => file.After.Tests.Where(test => !Has(file.Before, test)))], movedStops);
+        List<(string Path, WrittenTests Before, WrittenTests After)> files = [.. _files.Select(file => (file.Path, WithStopsElsewhere(file.Before), file.After))];
+        MovedTests moved = new([.. files.SelectMany(file => file.Before.Tests.Where(test => !Has(file.After, test)))],
+            [.. files.SelectMany(file => file.After.Tests.Where(test => !Has(file.Before, test)))]);
         List<string> added = [.. _files.SelectMany(file => Added(file.Before, file.After, mayBeSkipped: false)).Select(assertion => assertion.Key)];
         List<string> addedWhereSkipped = [.. _files.SelectMany(file => Added(file.Before, file.After, mayBeSkipped: true)).Select(assertion => assertion.Key)];
 
-        foreach ((string path, WrittenTests before, WrittenTests after) in _files)
+        foreach ((string path, WrittenTests before, WrittenTests after) in files)
         {
             foreach (IGrouping<string, WrittenTest> named in before.Tests.GroupBy(test => test.Name))
             {
@@ -72,7 +72,7 @@ public sealed partial class TestChanges
 
                 if (now.Count > 0)
                 {
-                    if (new TestsOfOneName([.. named], now).AreNewlySkipped(movedStops))
+                    if (new TestsOfOneName([.. named], now).AreNewlySkipped)
                     {
                         weakenings.Add(new TestWeakening(named.Key, "the test is now skipped", path));
                     }
@@ -98,7 +98,10 @@ public sealed partial class TestChanges
         return new TestComparison(weakenings, changed, _notCompared);
     }
 
-    private static IEnumerable<string> StopsOf(IReadOnlyList<WrittenHelper> helpers) => helpers.SelectMany(helper => helper.Stops);
+    private WrittenTests WithStopsElsewhere(WrittenTests file) => file with
+    {
+        Tests = [.. file.Tests.Select(test => test with { StopsElsewhere = [.. _files.SelectMany(each => test.Names.SelectMany(name => each.Before.StopsElsewhere[name])).Distinct()] })],
+    };
 
     // Which tests run it is not known, so only a place that was nowhere in the change before counts, in code that was there.
     private bool MayNowSkip(WrittenHelper helper, WrittenTests before) => before.Helpers.FirstOrDefault(was => was.Name == helper.Name) is { } was
