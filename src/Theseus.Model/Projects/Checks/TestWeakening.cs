@@ -6,6 +6,9 @@ namespace Theseus.Model.Projects;
 /// <param name="Path">The test's file.</param>
 public sealed record TestWeakening(string Test, string What, string Path)
 {
+    /// <summary>What was done to a test deleted whole.</summary>
+    public const string Deleted = "the test was deleted";
+
     /// <summary>The assertion as it was before the change; null when it is the whole test that was deleted or skipped.</summary>
     public string? Assertion { get; init; }
 

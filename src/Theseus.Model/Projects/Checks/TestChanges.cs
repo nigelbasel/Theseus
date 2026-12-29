@@ -69,7 +69,7 @@ public sealed partial class TestChanges
                 }
                 else
                 {
-                    weakenings.Add(new TestWeakening(was.Name, "the test was deleted", path));
+                    weakenings.Add(new TestWeakening(was.Name, TestWeakening.Deleted, path));
                 }
             }
 

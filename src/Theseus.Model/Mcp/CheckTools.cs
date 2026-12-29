@@ -90,7 +90,7 @@ public sealed class CheckTools
 
         IReadOnlyList<AcceptedTestNote> accepted = [];
 
-        if (name == RecordReview && WhyTestNotesAreWrong(current?.ComparedTests?.Weakened ?? [], arguments, Worktree(step), ReadFile, out accepted) is { } wrong)
+        if (name == RecordReview && WhyTestNotesAreWrong(current?.ComparedTests?.Weakened ?? [], arguments, step.Worktree, ReadFile, out accepted) is { } wrong)
         {
             return ProjectToolOutcome.Refused(wrong);
         }
@@ -134,8 +134,6 @@ public sealed class CheckTools
             FixedSince = FixedSince(arguments),
         };
     }
-
-    private string Worktree(CheckStepFacts step) => step.Worktree.Length > 0 ? step.Worktree : _cardOf(step.Builder)?.WorkingDirectory ?? string.Empty;
 
     private static string? WhyTestNotesAreWrong(IReadOnlyList<CheckFinding> weakened, JsonObject arguments, string worktree,
         Func<string, string?> read, out IReadOnlyList<AcceptedTestNote> accepted)

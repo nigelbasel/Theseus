@@ -11,7 +11,7 @@ public class MovedTestNoteTests
 {
     private const string NewFile = "tests/Totals/BasketTotalsTests.cs";
     private static readonly DateTimeOffset Nine = new(2026, 12, 29, 9, 0, 0, TimeSpan.Zero);
-    private static readonly TestWeakening Deleted = new("BasketTests.TotalIsFive", "the test was deleted", "tests/BasketTests.cs");
+    private static readonly TestWeakening Deleted = new("BasketTests.TotalIsFive", TestWeakening.Deleted, "tests/BasketTests.cs");
 
     private string _folder = null!;
     private string _worktree = null!;
@@ -75,6 +75,47 @@ public class MovedTestNoteTests
 
         Assert.That(outcome.IsError, Is.True);
         Assert.That(outcome.Text, Does.Contain("where it was"));
+    }
+
+    [TestCase("./tests/BasketTests.cs", "TotalIsFive")]
+    [TestCase("Tests\\BasketTests.cs", "basketTests.TotalIsFive")]
+    public void ANoteNamingTheTestWhereItWas_IsRefused_HoweverItIsSpelled(string file, string test)
+    {
+        Directory.CreateDirectory(Path.Combine(_worktree, "tests"));
+        File.WriteAllText(Path.Combine(_worktree, "tests", "BasketTests.cs"), "public void TotalIsFive() { }\n");
+
+        Assert.That(Record(Note(file, test)).Text, Does.Contain("where it was"));
+    }
+
+    [Test]
+    public void ANoteNamingATestWhoseNameOnlyStartsTheSame_IsRefused()
+    {
+        Assert.That(Record(Note(NewFile, "BasketTotalsTests.TotalIs")).IsError, Is.True);
+    }
+
+    [Test]
+    public void ANoteThatATestWasMoved_CannotClearOneThatWasOnlyLoosened()
+    {
+        File.WriteAllText(Path.Combine(_worktree, NewFile), "public void TotalIsTen() { }\n");
+        new StepCheckRecords(_folder).Compared(new TestComparison(
+            [new TestWeakening("BasketTests.TotalIsTen", "an assertion was loosened from `Is.EqualTo(10)` to `Is.GreaterThan(0)`", "tests/BasketTests.cs")], [], []));
+
+        ProjectToolOutcome outcome = Record(Note(NewFile, "BasketTotalsTests.TotalIsTen"));
+
+        Assert.That(outcome.IsError, Is.True);
+        Assert.That(outcome.Text, Does.Contain("not a test Theseus found deleted"));
+    }
+
+    [TestCase("Basket > totals five when two and three", false)]
+    [TestCase("Basket > totals six when two and three", true)]
+    public void AScriptTestsName_IsLookedForWhole(string test, bool isRefused)
+    {
+        File.WriteAllText(Path.Combine(_worktree, "tests", "Totals", "basket.test.ts"),
+            "describe('Basket', () => {\n  it('totals five when two and three', () => expect(total(2, 3)).toBe(5));\n});\n");
+        new StepCheckRecords(_folder).Compared(new TestComparison(
+            [new TestWeakening("Basket > totals five when two and three", TestWeakening.Deleted, "tests/basket.test.ts")], [], []));
+
+        Assert.That(Record(Note("tests/Totals/basket.test.ts", test)).IsError, Is.EqualTo(isRefused));
     }
 
     [Test]
