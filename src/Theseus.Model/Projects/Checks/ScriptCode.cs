@@ -1,10 +1,12 @@
+using System.Text.RegularExpressions;
+
 namespace Theseus.Model.Projects;
 
 /// <summary>
 /// JavaScript or TypeScript source with its comments blanked out, and again with its strings, templates and regular
 /// expressions blanked out too, each as long as the source, so a place found in one is the same place in the others.
 /// </summary>
-public sealed class ScriptCode
+public sealed partial class ScriptCode
 {
     private readonly char[] _code;
     private readonly char[] _shape;
@@ -56,6 +58,22 @@ public sealed class ScriptCode
 
     /// <summary>Part of the source, with parts of that left out.</summary>
     public CodeText Between(int from, int to, IReadOnlyList<(int From, int To)> apart) => new(Pieces(from, to, apart));
+
+    /// <summary>Every name outside some parts of the source; one asked of an object, as in page.open(), starts with a dot.</summary>
+    public IEnumerable<string> NamesOutside(IReadOnlyList<(int Start, int End)> parts)
+    {
+        int at = 0;
+
+        foreach ((int start, int end) in parts.Append((Shape.Length, Shape.Length)).OrderBy(part => part.Item1))
+        {
+            foreach (Match name in Name().Matches(Shape[at..Math.Max(at, start)]))
+            {
+                yield return string.Concat(name.Value.Where(letter => !char.IsWhiteSpace(letter)));
+            }
+
+            at = Math.Max(at, end);
+        }
+    }
 
     /// <summary>Just past the bracket that closes the one at a place, or the end when none does.</summary>
     public int Close(int open)
@@ -130,6 +148,9 @@ public sealed class ScriptCode
 
         return open.TryPop(out int left) ? $"a bracket on line {LineOf(left)} is not closed" : null;
     }
+
+    [GeneratedRegex(@"(?:(?<!\.\.)\.\s*)?[\w$]+")]
+    private static partial Regex Name();
 
     private static bool IsPair(char open, char close) => (open, close) is ('(', ')') or ('[', ']') or ('{', '}');
 

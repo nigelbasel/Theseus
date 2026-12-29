@@ -9,11 +9,6 @@ public sealed class SharedCode(IReadOnlyList<SharedPiece> pieces)
     public IReadOnlyList<WrittenHelper> Helpers =>
         [.. pieces.GroupBy(piece => piece.Name).Select(named => new WrittenHelper(named.Key, StopsIn(From([.. named])), named.Any(_reached.Contains)))];
 
-    /// <summary>The places where it may leave out a test in another file, by the name such a test runs it by.</summary>
-    public ILookup<string, string> StopsElsewhere =>
-        pieces.Where(piece => piece.RunElsewhereBy is not null).GroupBy(piece => piece.RunElsewhereBy ?? piece.Name)
-            .SelectMany(named => StopsIn(From([.. named])).Select(stop => (Name: named.Key, Stop: stop))).ToLookup(each => each.Name, each => each.Stop);
-
     /// <summary>The shared code a test runs.</summary>
     /// <param name="words">Every name the test mentions.</param>
     /// <param name="setUps">What is run for it without being called.</param>

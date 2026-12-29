@@ -24,7 +24,7 @@ public sealed partial class ScriptTests : ITestLanguage
         List<TestAssertion> shared = [];
         List<(int Start, int End)> groups = [.. blocks.Where(block => block.IsGroup).Select(block => (block.Start, block.End))];
         ScriptStops stops = new(code);
-        ScriptSharedCode common = new(code, at => blocks.Any(block => !block.IsGroup && block.Start <= at && at < block.End));
+        ScriptSharedCode common = new(code, [.. blocks.Where(block => !block.IsGroup).Select(block => (block.Start, block.End))], groups);
         int sharedFrom = 0;
 
         foreach (Block test in blocks.Where(block => !block.IsGroup))
@@ -45,7 +45,7 @@ public sealed partial class ScriptTests : ITestLanguage
 
         shared.AddRange(AssertionsIn(code, sharedFrom, code.Shape.Length));
 
-        return new WrittenTests(tests, shared) { Helpers = common.Helpers, StopsElsewhere = common.StopsElsewhere };
+        return new WrittenTests(tests, shared) { Helpers = common.Helpers, Pieces = common.Pieces };
     }
 
     private static Block? BlockAt(ScriptCode code, Match match)

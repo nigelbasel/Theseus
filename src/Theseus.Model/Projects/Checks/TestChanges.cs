@@ -58,7 +58,8 @@ public sealed partial class TestChanges
     {
         List<TestWeakening> weakenings = [];
         List<string> changed = [];
-        List<(string Path, WrittenTests Before, WrittenTests After)> files = [.. _files.Select(file => (file.Path, WithStopsElsewhere(file.Before), file.After))];
+        StopsAcrossFiles stops = new([.. _files.Select(file => file.Before)]);
+        List<(string Path, WrittenTests Before, WrittenTests After)> files = [.. _files.Select(file => (file.Path, WithStopsElsewhere(file.Before, stops), file.After))];
         MovedTests moved = new([.. files.SelectMany(file => file.Before.Tests.Where(test => !Has(file.After, test)))],
             [.. files.SelectMany(file => file.After.Tests.Where(test => !Has(file.Before, test)))]);
         List<string> added = [.. _files.SelectMany(file => Added(file.Before, file.After, mayBeSkipped: false)).Select(assertion => assertion.Key)];
@@ -98,9 +99,9 @@ public sealed partial class TestChanges
         return new TestComparison(weakenings, changed, _notCompared);
     }
 
-    private WrittenTests WithStopsElsewhere(WrittenTests file) => file with
+    private static WrittenTests WithStopsElsewhere(WrittenTests file, StopsAcrossFiles stops) => file with
     {
-        Tests = [.. file.Tests.Select(test => test with { StopsElsewhere = [.. _files.SelectMany(each => test.Names.SelectMany(name => each.Before.StopsElsewhere[name])).Distinct()] })],
+        Tests = [.. file.Tests.Select(test => test with { StopsElsewhere = stops.ReachedBy(test.Names) })],
     };
 
     // Which tests run it is not known, so only a place that was nowhere in the change before counts, in code that was there.
