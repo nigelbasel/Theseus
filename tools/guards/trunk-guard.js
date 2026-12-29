@@ -20,9 +20,10 @@ const path = require('path');
 
 const SHELLS = new Set(['Bash', 'PowerShell']);
 // Every git question shares one budget, inside the 20 seconds the hook allows the whole guard: on a loaded machine one
-// slow answer can use what a quick one leaves.
-const GIT_BUDGET_MS = 15000;
+// slow answer can use what a quick one leaves. A machine whose hook allows more can say so.
+const GIT_BUDGET_MS = Number(process.env.TRUNK_GUARD_GIT_BUDGET_MS) || 15000;
 const startedAt = Date.now();
+let gitWasSlow = false;
 const TRUNKS = new Set(['main', 'master', 'trunk']);
 
 function decide(decision, reason) {
@@ -81,8 +82,13 @@ function currentBranch(folder, cwd) {
 }
 
 function runGit(folder, cwd, args) {
-    return execFileSync('git', ['-C', repository(folder, cwd), ...args],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: Math.max(1, startedAt + GIT_BUDGET_MS - Date.now()) });
+    try {
+        return execFileSync('git', ['-C', repository(folder, cwd), ...args],
+            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: Math.max(1, startedAt + GIT_BUDGET_MS - Date.now()) });
+    } catch (failure) {
+        gitWasSlow = gitWasSlow || failure.code === 'ETIMEDOUT';
+        throw failure;
+    }
 }
 
 function inATrunk(commit, folder, cwd) {
@@ -127,6 +133,9 @@ function checkDeletion(branches, tipOf, folder, cwd, where) {
         const tip = tipOf(branch);
         return !tip || !inATrunk(tip, folder, cwd);
     });
+    if (unmerged.length > 0 && gitWasSlow) {
+        ask(`git did not answer in time whether the trunk holds ${unmerged.join(', ')}, so deleting it is the owner's call.`);
+    }
     if (unmerged.length > 0 || branches.length === 0) {
         ask(`Deleting ${where} branch whose work is not in the trunk is the owner's call: ${unmerged.join(', ') || 'no branch named'}.`);
     }
