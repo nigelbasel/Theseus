@@ -158,6 +158,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             () => DateTimeOffset.UtcNow)
         {
             HasLanded = step => checks.FinishedOf(step) is { HasLanded: true },
+            ReadFile = path => File.Exists(path) ? File.ReadAllText(path) : null,
         };
         checkTools.PassFinished += key =>
         {

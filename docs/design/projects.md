@@ -1029,8 +1029,11 @@ sequenceDiagram
 
 A test found again elsewhere in the change, with the same name or the same code and everything it asserted, was moved. An
 assertion that expects something else and is as strict is only listed for the reviewer. The builder answers a weakened test by
-putting it back, or by a note in `implementation.md` that the test expected the wrong thing; the reviewer only accepts or
-refuses that note, and one accepted is not asked for again in later passes. What could not be compared, another language or a
+putting it back, or by a note in `implementation.md` that the test expected the wrong thing, or that it was moved unchanged and
+where it is now, for a move Theseus did not see. The reviewer only accepts or refuses that note, and one accepted is not asked for
+again in later passes. A move is accepted only with the test's file and name now: `MovedTest` refuses one whose file is not in
+the step's worktree, has no test by that name, or is where the test was, and the reviewer reads it there to see that it asserts
+the same. What could not be compared, another language or a
 diff git could not make, is said in the review's comments, and settles nothing found before.
 
 The reviewer compares the change with the spec the owner accepted. `AcceptedSpecTexts` keeps each accepted spec's text beside

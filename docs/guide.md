@@ -704,7 +704,8 @@ two cards beneath it:
 
 Before the review starts, Theseus itself compares the step's test files with what they were. Each assertion or test deleted,
 loosened or newly skipped is a finding until the builder puts it back, or the reviewer accepts the builder's note that the test
-expected the wrong thing.
+expected the wrong thing. When Theseus reads a test as deleted that was only moved, the builder's note says where it is now, and
+the reviewer accepts it after reading it there and finding it asserts the same.
 
 If either finds something, the builder is told what to fix, and Theseus runs another pass. It repeats until a pass finds
 nothing and no test fails because of the change. After five passes that do not settle, the step is paused and the
