@@ -69,12 +69,8 @@ public sealed class LeadSettlesChecks
         ArgumentNullException.ThrowIfNull(step);
 
         StepCheckRecords records = _records(step.RecordsFolder);
-        string onHisAnswer = string.IsNullOrWhiteSpace(ownersAnswer) ? string.Empty : $" Done on the owner's answer, \"{ownersAnswer.Trim()}\", so his question leaves Waits for you on the board.";
-
-        if (onHisAnswer.Length > 0)
-        {
-            records.OwnerAnswered();
-        }
+        bool answersHim = !string.IsNullOrWhiteSpace(ownersAnswer) && records.Read().OwnerAskedBecause is not null;
+        string onHisAnswer = answersHim ? $" Done on the owner's answer, \"{ownersAnswer.Trim()}\", so his question leaves Waits for you on the board." : string.Empty;
 
         if (choice == LeadChecksChoice.AskOwner)
         {
@@ -97,6 +93,11 @@ public sealed class LeadSettlesChecks
         {
             CheckHistory history = records.Read();
             _cards.Pause(step.Builder, $"Review and tests did not settle after {history.Passes.Count} passes: {history.Sticking}");
+
+            if (answersHim)
+            {
+                records.OwnerAnswered();
+            }
 
             return new LeadSettlement($"Your note could not be given to {step.Title} now, as no running session took it and it could not be started: "
                                       + "its card says why. It stays paused and still waits on you, and the note is read when it next starts. "

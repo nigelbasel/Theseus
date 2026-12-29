@@ -87,6 +87,17 @@ public class LeadSettlesOnTheOwnersAnswerTests
     }
 
     [Test]
+    public void AnAnswerGivenWhenHeWasNotAsked_SettlesTheStep_WithoutSayingHisQuestionLeftHisWaits()
+    {
+        Records.LetRunOn();
+        Records.HandToLead();
+
+        LeadSettlement settled = Lead.Run(Step, LeadChecksChoice.RunAgain, string.Empty, ownersAnswer: Answer);
+
+        Assert.That(settled.Text, Does.Not.Contain(Answer));
+    }
+
+    [Test]
     public void TheOwnersAnswer_DoesNotLetTheLeadAskHimAgain()
     {
         Assert.That(Lead.WhyNot(Step, "lead", LeadChecksChoice.AskOwner, "Again?", ownersAnswer: Answer), Does.Contain("already asked"));
