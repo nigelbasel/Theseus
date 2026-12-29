@@ -4,10 +4,6 @@ using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.ViewModels;
 
-/// <summary>
-/// The plan's reading notes are a section of their own: the project view's first phase is phase 1, with no empty phase
-/// for the notes, before and after Theseus writes the plan.
-/// </summary>
 [TestFixture]
 public class PlanReadingNotesTests
 {
@@ -39,6 +35,14 @@ public class PlanReadingNotesTests
 
         Assert.That(written, Does.Contain("- [x] One.").And.Contain(Notes));
         Assert.That(HeadingsOf(written), Is.EqualTo(HeadingsOf(Plan)));
+    }
+
+    [Test]
+    public void ThePhaseStrip_HasNoCellForTheNotes()
+    {
+        ProjectFileReading reading = ProjectFileReader.Read("p", Plan);
+
+        Assert.That(new ProjectViews(_folder).Of(reading, []).PhaseStrip.Select(cell => cell.Phase.Number), Is.EqualTo(new[] { 1, 2 }));
     }
 
     private IReadOnlyList<string> HeadingsOf(string plan)
