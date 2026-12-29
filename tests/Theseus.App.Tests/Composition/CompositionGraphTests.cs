@@ -4,11 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.Composition;
 using Theseus.App.ViewModels;
 using Theseus.Model.Attention;
-using Theseus.Model.Diagnostics;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Model.Reporting.Time;
-using Theseus.Model.Settings;
 using Theseus.Tests.Projects;
 
 namespace Theseus.Tests.Composition;
