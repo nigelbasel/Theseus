@@ -1,5 +1,6 @@
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Locks;
 using Theseus.Model.Markdown;
 using Theseus.Model.Projects;
 
@@ -64,6 +65,12 @@ public sealed class ReportDeskShell
 
     /// <summary>What the user is told of a card whose review and tests were closed before they settled, or null.</summary>
     public Func<string, string?> ChecksUnsettled { get; init; } = _ => null;
+
+    /// <summary>A card's tests as Theseus recorded them beside what its Tests card reported, once its review has passed; null before.</summary>
+    public Func<string, string?> ChecksRecorded { get; init; } = _ => null;
+
+    /// <summary>What Theseus recorded a card running, which a verifier's report is shown under.</summary>
+    public Func<string, IReadOnlyList<TestRun>> RunsOf { get; init; } = _ => [];
 
     /// <summary>The project a card belongs to, or null.</summary>
     public required Func<string, ProjectMember?> MemberOf { get; init; }
