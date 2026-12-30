@@ -1,6 +1,7 @@
+using Theseus.Infrastructure.Formats.Tests;
 using Theseus.Model.Projects;
 
-namespace Theseus.Tests.Projects.Checks;
+namespace Theseus.Tests.Formats.Tests;
 
 /// <summary>What Theseus says a change did to tests written in C#.</summary>
 [TestFixture]
@@ -91,6 +92,24 @@ public class CSharpTestChangesTests
         Assert.That(read.Shared, Is.Empty);
     }
 
+    [TestCase("Assert.Collection(items, one => { Assert.Equal(1, one.Id); Assert.Equal(\"a\", one.Name); });", "Assert.Equal(\"a\", one.Name);")]
+    [TestCase("Assert.That(() => { Assert.That(one, Is.EqualTo(1)); Assert.That(two, Is.EqualTo(2)); }, Throws.Nothing);", "Assert.That(two, Is.EqualTo(2));")]
+    public void AnAssertionTakenOutOfAnother_WasDeleted(string before, string inner)
+    {
+        TestComparison compared = Compare(Test(before), Test(before.Replace(inner, string.Empty, StringComparison.Ordinal)));
+
+        Assert.That(compared.Weakenings.Select(weakening => weakening.What), Has.One.StartsWith($"an assertion was deleted: `{inner.TrimEnd(';')}`"));
+    }
+
+    [TestCase("total.Should().Be(5);", "total\n.Should()\n.NotBeNull();")]
+    [TestCase("total.Should().Be(5);", "total.\nShould().\nNotBeNull();")]
+    [TestCase("Assert.That(total, Is.EqualTo(5));", "Assert.That(total, Is\n.Not\n.Null);")]
+    [TestCase("Assert.That(total, Is.GreaterThan(5).And.LessThan(9));", "Assert.That(total, Is\n.GreaterThan(5)\n.Or\n.LessThan(9));")]
+    public void ALooserAssertionOverSeveralLines_WasLoosened(string before, string after)
+    {
+        Assert.That(Compare(Test(before), Test(after)).Weakenings.Single().What, Does.StartWith("an assertion was loosened"));
+    }
+
     [Test]
     public void AnAssertionCommentedOut_WasDeleted()
     {
@@ -158,7 +177,7 @@ public class CSharpTestChangesTests
         TestComparison compared = new TestChanges([
             new TestFileChange(Path, test, string.Empty),
             new TestFileChange("tests/Shop.Tests/TotalTests.cs", string.Empty, test.Replace("BasketTests", "TotalTests", StringComparison.Ordinal)),
-        ]).Compare();
+        ], [new CSharpTests()]).Compare();
 
         Assert.That(compared.Weakenings, Is.Empty);
     }
@@ -172,9 +191,39 @@ public class CSharpTestChangesTests
             new TestFileChange(Path, Test(Body), string.Empty),
             new TestFileChange("tests/Shop.Tests/TotalTests.cs", string.Empty,
                 Test(Body, "[Test, Ignore(\"slow\")]").Replace("BasketTests", "TotalTests", StringComparison.Ordinal)),
-        ]).Compare();
+        ], [new CSharpTests()]).Compare();
 
         Assert.That(compared.Weakenings.Single().What, Is.EqualTo("the test was deleted"));
+    }
+
+    [TestCase("AssertionsIn(total);")]
+    [TestCase("AssertionCount(total);")]
+    [TestCase("basket.Assertions(total);")]
+    public void ACallWhoseNameOnlyStartsLikeAnAssertionTakenOut_IsNoWeakening(string call)
+    {
+        Assert.That(Compare(Test(call), Test(string.Empty)).Weakenings, Is.Empty);
+    }
+
+    [TestCase("AssertNothingWrong(total);")]
+    [TestCase("this.AssertNothingWrong(total);")]
+    [TestCase("Baskets.AssertNothingWrong<int>(total);")]
+    public void ACallOfTheTestsOwnAssertionTakenOut_WasDeleted(string call)
+    {
+        Assert.That(Compare(Test(call), Test(string.Empty)).Weakenings.Single().What, Is.EqualTo($"an assertion was deleted: `{call.TrimEnd(';')}`"));
+    }
+
+    [Test]
+    public void ATestSkippedAlready_MovedToAnotherFile_IsNoWeakening()
+    {
+        const string Body = "Assert.That(total, Is.EqualTo(5));";
+        const string Skipped = "[Test, Ignore(\"slow\")]";
+
+        TestComparison compared = new TestChanges([
+            new TestFileChange("tests/A/SlowTests.cs", Test(Body, Skipped), string.Empty),
+            new TestFileChange("tests/B/SlowTests.cs", string.Empty, Test(Body, Skipped)),
+        ], [new CSharpTests()]).Compare();
+
+        Assert.That(compared.Weakenings, Is.Empty);
     }
 
     [Test]
@@ -217,12 +266,12 @@ public class CSharpTestChangesTests
     [Test]
     public void ATestInALanguageTheseusDoesNotRead_IsSaidNotToHaveBeenCompared()
     {
-        TestComparison compared = new TestChanges([new TestFileChange("tests/test_basket.py", "assert total == 5", "assert total")]).Compare();
+        TestComparison compared = new TestChanges([new TestFileChange("tests/test_basket.py", "assert total == 5", "assert total")], [new CSharpTests()]).Compare();
 
         Assert.That(compared.NotCompared.Single(), Does.Contain("tests/test_basket.py"));
     }
 
-    private static TestComparison Compare(string before, string after) => new TestChanges([new TestFileChange(Path, before, after)]).Compare();
+    private static TestComparison Compare(string before, string after) => new TestChanges([new TestFileChange(Path, before, after)], [new CSharpTests()]).Compare();
 
     private static string Test(string body, string attributes = "[Test]") =>
         $"public class BasketTests\n{{\n    {attributes}\n    public void TotalIsFive()\n    {{\n        {body}\n    }}\n}}";

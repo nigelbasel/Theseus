@@ -15,20 +15,24 @@ public sealed partial class TestAssertion
     private const string Argument = @"(?:""(?:[^""\\]|\\.)*""|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|(?<=\w)<[\w\s.,?<>\[\]]*>(?=\s*[({])|[^(),""'`{}\[\]]|\{(?:[^{}]|\{[^{}]*\})*\}|\[(?:[^\[\]]|\[[^\[\]]*\])*\]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*";
 
     /// <summary>Reads an assertion from its source.</summary>
-    /// <param name="source">Its code, with any comment taken out.</param>
-    public TestAssertion(string source)
+    public TestAssertion(CodeText code)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(code);
 
-        Text = Space().Replace(source, " ").Trim().TrimEnd(';');
-        Demand = DemandOf(Text);
+        Text = code.OneLine;
+        Key = code.Key;
+        Bare = QuotedText().Replace(Text, "\"\"");
+        Demand = DemandOf(Bare);
     }
 
     /// <summary>The assertion on one line.</summary>
     public string Text { get; }
 
     /// <summary>The assertion however it is laid out, by which it is known to be the same one.</summary>
-    public string Key => SpaceBesideASymbol().Replace(Text, string.Empty);
+    public string Key { get; }
+
+    // Without what its strings say, which demands nothing by its words.
+    private string Bare { get; }
 
     private int Demand { get; }
 
@@ -47,7 +51,7 @@ public sealed partial class TestAssertion
 
         return Demand < before.Demand
                || (Demand == before.Demand
-                   && (Count(And(), Text) < Count(And(), before.Text) || Count(Or(), Text) > Count(Or(), before.Text)
+                   && (Count(And(), Bare) < Count(And(), before.Bare) || Count(Or(), Bare) > Count(Or(), before.Bare)
                        || HasWiderBound(before) || HasShorterPart(before)));
     }
 
@@ -82,17 +86,11 @@ public sealed partial class TestAssertion
         Demand == PartOfAValue && Quoted().Match(Text) is { Success: true } now && Quoted().Match(before.Text) is { Success: true } then
         && now.Value.Length < then.Value.Length && then.Groups["text"].Value.Contains(now.Groups["text"].Value, StringComparison.Ordinal);
 
-    private IEnumerable<double> Bounds(Regex bound) => bound.Matches(Text)
+    private IEnumerable<double> Bounds(Regex bound) => bound.Matches(Bare)
         .Select(match => double.TryParse(match.Groups["number"].Value.Replace("_", string.Empty, StringComparison.Ordinal), NumberStyles.Float,
             CultureInfo.InvariantCulture, out double number) ? number : 0);
 
     private static int Count(Regex part, string text) => part.Count(text);
-
-    [GeneratedRegex(@"\s(?!\w)|(?<!\w)\s")]
-    private static partial Regex SpaceBesideASymbol();
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Space();
 
     [GeneratedRegex(@"^(?:await\s+)?(?:(?:\w*Assert|assert)(?:\s*\.\s*\w+)?\s*(?:<[^(]*>)?\s*\((?<subject>" + Argument + @")|expect\s*\((?<subject>(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)|(?<subject>.+?)\.(?:Should|Verify))")]
     private static partial Regex SubjectOf();
@@ -111,6 +109,9 @@ public sealed partial class TestAssertion
 
     [GeneratedRegex(@"\bIs\.(?:True|False)\b|\bAssert\.(?:Is)?(?:True|False)\s*\(|^(?:await\s+)?Assert\.That\s*\((?!.*\b(?:Is|Does|Has|Throws|Contains)\.)|\bBe(?:True|False)\s*\(|\.toBe\s*\(\s*(?:true|false)\s*\)|\bassert(?:\.is(?:True|False))?\s*\(")]
     private static partial Regex IsCondition();
+
+    [GeneratedRegex("""(?:@\$?|\$@)"(?:[^"]|"")*"|(?<raw>"{3,}).*?\k<raw>|(?<quote>["'`])(?:\\.|(?!\k<quote>).)*\k<quote>""", RegexOptions.Singleline)]
+    private static partial Regex QuotedText();
 
     [GeneratedRegex(@"!=|(?<![=<>\w])[<>]=?(?![>\w])|\.(?:Contains|StartsWith|EndsWith|Any|includes|some|startsWith|endsWith)\s*\(")]
     private static partial Regex Compares();

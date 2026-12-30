@@ -127,7 +127,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             () => provider.GetRequiredService<Theseus.Model.Method.MethodInUse>().CodingRules)
         {
             Busy = shell.BusyLine.Begin,
-            TestChangesOf = new StepTestChanges(git).Of,
+            TestChangesOf = new StepTestChanges(git, [new Theseus.Infrastructure.Formats.Tests.CSharpTests(), new Theseus.Model.Projects.ScriptTests()]).Of,
             SpecOf = step => SpecFor(step, shell, provider.GetRequiredService<ShellStores>().Acceptances),
             FinishedOf = new FinishedSteps(git, key => snapshots.Current.Card(key), () => provider.GetRequiredService<LinkBook>().All,
                 shell.LastHandedWorkUtc).Of,
