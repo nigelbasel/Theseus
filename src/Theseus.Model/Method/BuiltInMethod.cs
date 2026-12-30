@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace Theseus.Model.Method;
 
-/// <summary>The method files this build carries, from the repo's <c>method/</c>, for when no method is installed.</summary>
+/// <summary>The method files this build carries, from the repo's <c>method/</c>, for when no method is found.</summary>
 public sealed class BuiltInMethod
 {
     private const string Prefix = "Theseus.Model.BuiltIn/";

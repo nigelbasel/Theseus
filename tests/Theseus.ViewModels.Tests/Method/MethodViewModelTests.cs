@@ -74,7 +74,8 @@ public class MethodViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(fakes.Model.HasFolder, Is.False);
-            Assert.That(fakes.Model.FolderText, Does.StartWith("Theseus does not know where your method is."));
+            Assert.That(fakes.Model.FolderText, Is.EqualTo("Theseus does not know where your method is. Choose the folder that holds method "
+                + "and plugin, such as your clone of Theseus, or install your team's method plugin from Tools › Set up Theseus…"));
             Assert.That(fakes.Model.Parts, Is.Empty);
         });
     }
