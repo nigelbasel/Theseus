@@ -8,6 +8,11 @@ namespace Theseus.Tests.Worktrees;
 /// </summary>
 public sealed class ScratchRepos : IDisposable
 {
+    // A full suite's load has kept a local push past the minute the app allows a query, which left a test half set up.
+    private static readonly TimeSpan GitCap = TimeSpan.FromMinutes(5);
+
+    private static readonly TimeSpan FolderRelease = TimeSpan.FromMinutes(1);
+
     public ScratchRepos()
     {
         Root = Path.Combine(Path.GetTempPath(), $"theseus-worktrees-{Guid.NewGuid():N}");
@@ -23,7 +28,7 @@ public sealed class ScratchRepos : IDisposable
 
     public string Worktrees { get; }
 
-    public IGit Git { get; } = new GitProcess();
+    public IGit Git { get; } = new GitProcess(queryCap: GitCap);
 
     /// <summary>Makes a repo with one commit on main, pushed to its origin, and returns its clone.</summary>
     public string Repo(string name)
@@ -90,6 +95,20 @@ public sealed class ScratchRepos : IDisposable
             File.SetAttributes(file, FileAttributes.Normal);
         }
 
-        Directory.Delete(Root, recursive: true);
+        // A git stopped at its cap, or a virus scanner, can hold a file a little after the call returns.
+        DateTime giveUp = DateTime.UtcNow + FolderRelease;
+
+        while (true)
+        {
+            try
+            {
+                Directory.Delete(Root, recursive: true);
+                return;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && DateTime.UtcNow < giveUp)
+            {
+                Thread.Sleep(TimeSpan.FromMilliseconds(250));
+            }
+        }
     }
 }
