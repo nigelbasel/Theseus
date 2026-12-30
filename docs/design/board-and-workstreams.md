@@ -1190,10 +1190,10 @@ sequenceDiagram
     New->>Col: Allocate(ColourAllocationState(colours in use, none freed))
     Col-->>New: ColourHex
     User->>New: title, prompt, folder, stage, area, then CreateCommand
+    New->>New: close, keeping what was typed
     Note over New,Plans: off the window's thread
-    New->>Plans: Keys()
-    New->>New: key = WorkstreamKey.Unique(title, taken keys)
-    New->>Plans: Write(key, SessionPlan(NextOrder(), title, colour, cwd, prompt))
+    New->>Plans: AddNew(SessionPlan(NextOrder(), title, colour, cwd, prompt), taken keys)
+    Plans-->>New: key, one that no plan has
     New->>Shell: created(NewWorkstream(key, stage, area, startNow, parent, reportTo))
     Shell->>Shell: Refresh()
     Shell->>Board: Place(key, stage, area)
@@ -1209,8 +1209,9 @@ sequenceDiagram
 
 A card exists once its plan file does. The composer writes the plan first, because that is the half the session reads;
 the board's entry is written when the card is placed in the chosen stage and area. The composer opens with suggestions
-from the plans as last read; the names taken are read again as the card is made, so it never writes over a plan the board
-has not read yet. A proposal approved into a card takes
+from the plans as last read. Create closes it at once; if the card cannot be made it comes back with what was typed and
+says why, and until then no other can be opened. `AddNew` chooses the key and writes the plan as one step, so it never
+writes over another card's plan. A proposal approved into a card takes
 the same path through `NewWorkstreamViewModel.CreateFromProposal`, which is drawn on
 [Links, questions and waits](links-questions-and-waits.md).
 
@@ -1490,7 +1491,7 @@ sequenceDiagram
     User->>Tags: Rename(from, to) in Options
     Tags->>Tags: Change every card and project card carrying it
     Tags->>Settings: move the colour to the new name
-    Tags->>Board: Search.RetypeTag(from, to), Refresh()
+    Tags->>Board: Search.RetypeTag(from, to), ShowSaved()
 ```
 
 A tag lives on each card's board entry, never in a plan file, so a session rewriting its plan cannot drop it. The names

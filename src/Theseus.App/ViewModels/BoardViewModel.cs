@@ -1700,6 +1700,13 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>The cards with these keys that are on the board.</summary>
     public IReadOnlyList<WorkstreamCardViewModel> CardsOf(IEnumerable<string> keys) => [.. keys.Select(Card).OfType<WorkstreamCardViewModel>()];
 
+    /// <summary>Saves a card whose details have just been written to its plan, which the board then shows without reading it.</summary>
+    public void PersistDetails(WorkstreamCardViewModel card)
+    {
+        Persist(card);
+        LastPlans = LastPlans?.WithDetails(card.Workstream);
+    }
+
     /// <summary>Writes one card back to the board file.</summary>
     public void Persist(WorkstreamCardViewModel card)
     {

@@ -1514,7 +1514,6 @@ public sealed partial class ShellViewModel
     private void CreateFrom(LiveSessionViewModel session)
     {
         IReadOnlyList<string> taken = [.. _plans.Keys(), .. Chains?.TakenKeys ?? []];
-        string key = WorkstreamKey.Unique(session.Name, taken);
 
         List<string> inUse = taken
             .Select(existing => _plans.TryRead(existing)?.Color)
@@ -1529,8 +1528,7 @@ public sealed partial class ShellViewModel
             session.SessionId, _clock.UtcNow.ToLocalTime().ToString("s"),
             $"Continue the {session.Name} work. Read the session's own notes before changing anything.");
 
-        _plans.Write(key, plan);
-        Board.ShowWritten(key);
+        Board.ShowWritten(_plans.AddNew(plan, taken));
 
         Notice = $"Created {session.Name} and adopted the running session.";
     }

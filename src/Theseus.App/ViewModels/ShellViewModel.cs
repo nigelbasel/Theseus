@@ -214,7 +214,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Drawer = new DetailDrawerViewModel(plans, runs, _stores.WorkflowRuns,
             card =>
             {
-                Board.Persist(card);
+                Board.PersistDetails(card);
                 Refresh();
             },
             (card, archived) =>
@@ -286,7 +286,6 @@ public sealed partial class ShellViewModel : ObservableObject
             () => [.. Board.Areas],
             created =>
             {
-                string? into = TakeNewIntoProject();
                 Board.ShowWritten(created.Key);
                 Board.Place(created.Key, created.Stage, created.Area);
 
@@ -312,7 +311,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
                 string? joined = ProposedMembers.Join(card);
 
-                if (into is not null && approved is null)
+                if (created.IntoProject is { } into && approved is null)
                 {
                     AddToProject(card, into);
                 }
@@ -358,12 +357,11 @@ public sealed partial class ShellViewModel : ObservableObject
             },
             () => Chains?.TakenKeys ?? [],
             () => _settings.Read().BriefFolderName)
-        { PlansAsRead = () => Board.LastPlans, OffThread = ReadShown, Refused = NotMade };
+        { PlansAsRead = () => Board.LastPlans, OpensInto = TakeNewOpening, OffThread = ReadShown, Refused = NotMade };
 
-        NewWorkstream.PropertyChanged += OnNewWorkstreamChanged;
         SpawnFollowOnCommand = _commands.Track(new Command(
             parameter => NewWorkstream.OpenFollowOn(((WorkstreamCardViewModel)parameter!).Workstream),
-            parameter => parameter is WorkstreamCardViewModel { IsArchived: false }, this));
+            parameter => parameter is WorkstreamCardViewModel { IsArchived: false } && NewWorkstream.OpenCommand.CanExecute(null), this));
 
         Instructions = new InstructionsViewModel();
 

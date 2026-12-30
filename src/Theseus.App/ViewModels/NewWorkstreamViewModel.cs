@@ -28,7 +28,9 @@ public sealed class NewWorkstreamViewModel : ObservableObject
     private string _area = string.Empty;
     private bool _startNow = true;
     private bool _isOpen;
-    private int _openings;
+    private bool _isMaking;
+    private string? _intoProject;
+    private string _whyNotMade = string.Empty;
     private Workstream? _parent;
     private bool _reportBack;
 
@@ -60,7 +62,7 @@ public sealed class NewWorkstreamViewModel : ObservableObject
         _areas = areas;
         _created = created;
 
-        OpenCommand = new Command(_ => Open(), _ => !IsOpen, this);
+        OpenCommand = new Command(_ => Open(), _ => !IsOpen && !IsMaking, this);
         CloseCommand = new Command(_ => IsOpen = false);
         CreateCommand = new AsyncCommand(_ => CreateAsync(), CouldNotCreate, _ => CanCreate, this);
     }
@@ -71,7 +73,7 @@ public sealed class NewWorkstreamViewModel : ObservableObject
     /// <summary>Hides the composer without creating anything.</summary>
     public Command CloseCommand { get; }
 
-    /// <summary>Writes the plan file and closes.</summary>
+    /// <summary>Closes and makes the card in the background; the composer comes back, as it was, when that fails.</summary>
     public AsyncCommand CreateCommand { get; }
 
     /// <summary>The plans as last read, which the suggestions come from; null before any reading. Unset, they are read in place.</summary>
@@ -90,6 +92,23 @@ public sealed class NewWorkstreamViewModel : ObservableObject
 
     /// <summary>Told what to say when making the workstream fails, and the failure itself.</summary>
     public Action<string, Exception>? Refused { get; init; }
+
+    /// <summary>The project the composer is being opened from, which its card joins.</summary>
+    public Func<string?>? OpensInto { get; init; }
+
+    /// <summary>Whether a card is being made, so what was typed is kept until it is known to be saved.</summary>
+    public bool IsMaking
+    {
+        get => _isMaking;
+        private set => Set(ref _isMaking, value);
+    }
+
+    /// <summary>Why the last press of Create made nothing; empty when it did not fail.</summary>
+    public string WhyNotMade
+    {
+        get => _whyNotMade;
+        private set => Set(ref _whyNotMade, value);
+    }
 
     /// <summary>Whether the composer is showing.</summary>
     public bool IsOpen
@@ -268,7 +287,12 @@ public sealed class NewWorkstreamViewModel : ObservableObject
 
         try
         {
-            _plans.Write(key, plan);
+            if (!_plans.TryAdd(key, plan))
+            {
+                members?.TakeBack(key);
+
+                return ProposalApproval.Refused($"Another card took the name {key} at the same moment. Try again.");
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -284,8 +308,9 @@ public sealed class NewWorkstreamViewModel : ObservableObject
 
     private void Open()
     {
-        _openings++;
         _parent = null;
+        _intoProject = OpensInto?.Invoke();
+        WhyNotMade = string.Empty;
         IReadOnlyDictionary<string, SessionPlan> plans = PlansNow();
         _taken = [.. plans.Keys, .. _takenKeys()];
         Raise(nameof(CanCreate));
@@ -334,36 +359,39 @@ public sealed class NewWorkstreamViewModel : ObservableObject
         return existing?.Key ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     }
 
-    // The names taken are read again here: a plan written since the board was last read must never be written over.
     private async Task CreateAsync()
     {
         string title = Title;
-        int opening = _openings;
         Workstream? parent = _parent;
         string? reportFolder = parent is not null && ReportBack ? _briefFolderName() : null;
         IReadOnlyCollection<string> alsoTaken = _takenKeys();
         SessionPlan plan = new SessionPlan(0, title.Trim(), ColourHex, WorkingDirectory.Trim(), [], null,
             DateTimeOffset.Now.ToString("s"), Prompt.Trim());
-        NewWorkstream unnamed = new(string.Empty, Stage, Area, StartNow, parent?.Key);
+        NewWorkstream unnamed = new(string.Empty, Stage, Area, StartNow, parent?.Key, IntoProject: _intoProject);
 
         Action Write()
         {
-            string key = WorkstreamKey.Unique(title, [.. _plans.Keys(), .. alsoTaken]);
-            _plans.Write(key, plan with { Order = _plans.NextOrder() });
+            string key = _plans.AddNew(plan with { Order = _plans.NextOrder() }, alsoTaken);
             NewWorkstream made = unnamed with
             {
                 Key = key,
                 ReportTo = reportFolder is null ? null : BriefFolder.ReportPath(parent!.WorkingDirectory, reportFolder, key),
             };
 
-            return () =>
-            {
-                IsOpen = IsOpen && opening != _openings;
-                SetUp(made, title);
-            };
+            return () => SetUp(made, title);
         }
 
-        await OffThread("Making the new workstream…", Write);
+        IsMaking = true;
+        IsOpen = false;
+
+        try
+        {
+            await OffThread($"Making {title.Trim()}…", Write);
+        }
+        finally
+        {
+            IsMaking = false;
+        }
     }
 
     private void SetUp(NewWorkstream made, string title)
@@ -378,7 +406,12 @@ public sealed class NewWorkstreamViewModel : ObservableObject
         }
     }
 
-    private void CouldNotCreate(Exception failure) => Refused?.Invoke($"{Title.Trim()} was not made: {failure.Message}", failure);
+    private void CouldNotCreate(Exception failure)
+    {
+        WhyNotMade = $"{Title.Trim()} was not made: {failure.Message}";
+        Refused?.Invoke(WhyNotMade, failure);
+        IsOpen = true;
+    }
 
     private IReadOnlyList<string> TakenKeys() => [.. _plans.Keys(), .. _takenKeys()];
 

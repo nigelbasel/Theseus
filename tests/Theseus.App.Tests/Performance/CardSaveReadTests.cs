@@ -111,6 +111,20 @@ public class CardSaveReadTests
         AssertNoPlanWasRead();
     }
 
+    [Test]
+    public void AChangedPrompt_StaysChanged_WhenAnotherCardIsArchivedStraightAfter()
+    {
+        Shell.SelectCardCommand.Execute(Card("card-00"));
+        Shell.Drawer.EditSetupCommand.Execute(null);
+        Shell.Drawer.Prompt = "Do something else.";
+
+        _window.Run(() => Shell.Drawer.SaveCommand.Execute(null));
+        Press(() => Shell.ArchiveCardCommand.Execute(Card("card-01")));
+
+        Assert.That(Card("card-00").Workstream.Prompt, Is.EqualTo("Do something else."));
+        AssertNoPlanWasRead();
+    }
+
     [TestCase(nameof(WorkstreamCardViewModel.PauseCommand))]
     [TestCase(nameof(WorkstreamCardViewModel.ToggleBlockedCommand))]
     [TestCase(nameof(WorkstreamCardViewModel.ToggleReopenTomorrowCommand))]

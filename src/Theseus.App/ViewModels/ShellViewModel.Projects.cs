@@ -600,10 +600,8 @@ public sealed partial class ShellViewModel
         }
         string? project = card.Workstream.Project;
         ScenarioWriterCard writer = WriterFor(project, card.Title, holdout.Folder);
-        string key = WorkstreamKey.Unique(writer.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
-
-        _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, writer.Title, card.Workstream.ColorHex,
-            writer.WorkingDirectory, writer.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), writer.Prompt));
+        string key = _plans.AddNew(new SessionPlan(_plans.Keys().Count + 1, writer.Title, card.Workstream.ColorHex,
+            writer.WorkingDirectory, writer.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), writer.Prompt), Chains?.TakenKeys ?? []);
 
         Board.ShowWritten(key);
         Board.Place(key, card.Column, card.Workstream.Area);
@@ -734,10 +732,8 @@ public sealed partial class ShellViewModel
         string holdout = HoldoutOf(card).Folder;
 
         VerifierCard verifier = VerifierCard.For(card.Workstream, holdout, _clock.UtcNow.ToLocalTime(), RecordsFolder(card.Workstream));
-        string key = WorkstreamKey.Unique(verifier.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
-
-        _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, verifier.Title, card.Workstream.ColorHex,
-            verifier.WorkingDirectory, verifier.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), verifier.Prompt));
+        string key = _plans.AddNew(new SessionPlan(_plans.Keys().Count + 1, verifier.Title, card.Workstream.ColorHex,
+            verifier.WorkingDirectory, verifier.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), verifier.Prompt), Chains?.TakenKeys ?? []);
 
         Board.ShowWritten(key);
         Board.Place(key, card.Column, card.Workstream.Area);
@@ -851,10 +847,8 @@ public sealed partial class ShellViewModel
     private async void StartLead(string project, string title, string home)
     {
         ProjectLeadCard lead = ProjectLeadCard.For(title.Length > 0 ? title : project, home);
-        string key = WorkstreamKey.Unique(lead.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
-
-        _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, lead.Title, ProjectCardViewModel.NoColour, lead.WorkingDirectory, [],
-            null, _clock.UtcNow.ToLocalTime().ToString("s"), lead.Prompt));
+        string key = _plans.AddNew(new SessionPlan(_plans.Keys().Count + 1, lead.Title, ProjectCardViewModel.NoColour, lead.WorkingDirectory, [],
+            null, _clock.UtcNow.ToLocalTime().ToString("s"), lead.Prompt), Chains?.TakenKeys ?? []);
         Board.ShowWritten(key);
 
         if (Board.Card(key) is not { } card)

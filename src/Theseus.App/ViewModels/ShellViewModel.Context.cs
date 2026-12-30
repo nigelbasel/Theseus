@@ -12,7 +12,6 @@ public sealed partial class ShellViewModel
     private KanbanViewModel? _allProjectsView;
     private bool _isAllProjectsOpen;
     private string? _newOpening;
-    private string? _newIntoProject;
     private ReasonedCommand? _openAllProjects;
     private ReasonedCommand? _newInContext;
     private ProjectMenuCommands? _projectMenu;
@@ -165,22 +164,12 @@ public sealed partial class ShellViewModel
         Chains?.WaitingForYou.Show(Board.Cards, TabFilter.All);
     }
 
-    /// <summary>The project a New made from a project's tab goes into, taken once by the card it made.</summary>
-    private string? TakeNewIntoProject()
+    /// <summary>The project whose tab New workstream is being opened from, taken once by that opening.</summary>
+    private string? TakeNewOpening()
     {
-        string? project = _newIntoProject;
-        _newIntoProject = null;
+        string? project = _newOpening;
+        _newOpening = null;
 
         return project;
-    }
-
-    /// <summary>Remembers, as New workstream opens, whether it was opened from a project's tab.</summary>
-    private void OnNewWorkstreamChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(NewWorkstreamViewModel.IsOpen) && NewWorkstream.IsOpen)
-        {
-            _newIntoProject = _newOpening;
-            _newOpening = null;
-        }
     }
 }
