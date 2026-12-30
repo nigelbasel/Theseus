@@ -18,7 +18,8 @@ Theseus reads a folder that holds `method/` and `plugin/`:
 
 For either copy, the window says that an update replaces it, along with any edits you make there.
 
-If none is there, the window says so and offers **Choose folder…**.
+If none is there, usually because your team's plugin is not installed yet, the window says so and offers **Choose folder…**.
+**Tools > Set up Theseus…** installs the plugin, at its tools step.
 
 The same method is what Theseus applies: the coding rules every Review card is given, the project format an updater
 card is given, and the starter a new project begins with all come from it. Only when none of these is found, or the

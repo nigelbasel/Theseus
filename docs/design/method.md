@@ -244,7 +244,7 @@ sequenceDiagram
   VM->>MF: Find()
   MF-->>VM: null (no setting, the team's plugin not installed)
   VM->>VM: ShowNoFolder: Parts cleared
-  VM-->>User: "Theseus does not know where your method is. Choose the folder…"
+  VM-->>User: "Theseus does not know where your method is. Choose the folder…, or install your team's method plugin…"
 ```
 
 ### M3 A method file changes while the window is open
