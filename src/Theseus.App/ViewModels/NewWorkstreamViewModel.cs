@@ -62,7 +62,7 @@ public sealed class NewWorkstreamViewModel : ObservableObject
         _areas = areas;
         _created = created;
 
-        OpenCommand = new Command(_ => Open(), _ => !IsOpen && !IsMaking, this);
+        OpenCommand = new Command(_ => Open(), _ => WhyItCannotOpen is null, this);
         CloseCommand = new Command(_ => IsOpen = false);
         CreateCommand = new AsyncCommand(_ => CreateAsync(), CouldNotCreate, _ => CanCreate, this);
     }
@@ -100,8 +100,20 @@ public sealed class NewWorkstreamViewModel : ObservableObject
     public bool IsMaking
     {
         get => _isMaking;
-        private set => Set(ref _isMaking, value);
+        private set
+        {
+            if (Set(ref _isMaking, value))
+            {
+                CanOpenChanged();
+            }
+        }
     }
+
+    /// <summary>Told when whether the composer can be opened may have changed, for the commands elsewhere that open it.</summary>
+    public Action CanOpenChanged { get; init; } = () => { };
+
+    /// <summary>Why the composer cannot be opened now, or null when it can.</summary>
+    public string? WhyItCannotOpen => IsOpen ? "New workstream is open" : IsMaking ? "The last new workstream is still being made" : null;
 
     /// <summary>Why the last press of Create made nothing; empty when it did not fail.</summary>
     public string WhyNotMade
@@ -114,7 +126,13 @@ public sealed class NewWorkstreamViewModel : ObservableObject
     public bool IsOpen
     {
         get => _isOpen;
-        set => Set(ref _isOpen, value);
+        set
+        {
+            if (Set(ref _isOpen, value))
+            {
+                CanOpenChanged();
+            }
+        }
     }
 
     /// <summary>The card heading and the tab title.</summary>

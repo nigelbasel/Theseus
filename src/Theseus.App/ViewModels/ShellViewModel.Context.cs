@@ -74,7 +74,7 @@ public sealed partial class ShellViewModel
             _newOpening = IsProjectOpen ? _openProjectName : null;
             NewWorkstream.OpenCommand.Execute(null);
         },
-        _ => NewWorkstream.OpenCommand.CanExecute(null) ? null : "New workstream is open", this));
+        _ => NewWorkstream.WhyItCannotOpen, this));
 
     /// <summary>New's words on the toolbar.</summary>
     public string NewInContextToolTip => IsProjectOpen
@@ -106,7 +106,7 @@ public sealed partial class ShellViewModel
     /// <summary>New workstream in this project…, on the Project menu.</summary>
     public ReasonedCommand ProjectNewWorkstreamCommand => _projectNew ??= _commands.Track(new ReasonedCommand(_ => NewInContextCommand.Execute(null),
         _ => ViewToggle.WhyNoProject(IsProjectViewShown, IsAllProjectsOpen)
-             ?? (NewWorkstream.OpenCommand.CanExecute(null) ? null : "New workstream is open"), this));
+             ?? NewWorkstream.WhyItCannotOpen, this));
 
     public ViewMenuCommands ViewMenu => _viewMenu ??= new ViewMenuCommands(_commands, this, () => IsBoardShown, (FoldAllCommand, ExpandAllCommand),
         () => IsProjectOpen ? ProjectView : null, () => Chains, () => Locks);

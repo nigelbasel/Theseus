@@ -224,6 +224,8 @@ classDiagram
         +PathFor(key) string
         +TryRead(key) SessionPlan
         +Write(key, plan)
+        +TryAdd(key, plan) bool
+        +AddNew(plan, alsoTaken) string
         +Update(key, change)
         +UpdateOrKeep(key, change) Exception
         +Delete(key)
@@ -1195,7 +1197,7 @@ sequenceDiagram
     New->>Plans: AddNew(SessionPlan(NextOrder(), title, colour, cwd, prompt), taken keys)
     Plans-->>New: key, one that no plan has
     New->>Shell: created(NewWorkstream(key, stage, area, startNow, parent, reportTo))
-    Shell->>Shell: Refresh()
+    Shell->>Board: ShowWritten(key)
     Shell->>Board: Place(key, stage, area)
     Board->>Board: card.Workstream with Column and Area resolved
     Board->>Store: Persist: Read, CardDocument.Write, Write(sidecars)
@@ -1690,7 +1692,7 @@ sequenceDiagram
     participant H as McpHandler
     participant S as Session
     Rec->>Shell: the "snapshot" step, after sessions and projects are read
-    Shell->>Read: new BoardSnapshotReading(handoffs, all workstreams, writerProject, MemberOf, now)
+    Shell->>Read: new BoardSnapshotReading(cards with known handoffs, all workstreams, writerProject, MemberOf, now)
     Note over Rec,Read: Read() runs off the window's thread
     Read-->>Shell: BoardSnapshot(cards with lifecycle, live, handoff)
     Shell->>Src: Publish(snapshot)

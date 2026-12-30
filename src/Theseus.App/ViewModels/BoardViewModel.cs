@@ -12,6 +12,8 @@ namespace Theseus.App.ViewModels;
 public sealed class BoardViewModel : ObservableObject
 {
     private readonly ISessionPlanFiles _plans;
+    private readonly Lock _remembering = new();
+    private PlanReading? _lastPlans;
     private readonly IBoardRepository _board;
     private readonly CardDocument _documents = new();
     private readonly ISettingsStore _settings;
@@ -34,7 +36,7 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>Creates the board over its stores.</summary>
     public BoardViewModel(ISessionPlanFiles plans, IBoardRepository board, ISettingsStore settings)
     {
-        _plans = plans;
+        _plans = Plans = new RememberedPlans(plans, Remember);
         _board = board;
         _settings = settings;
         _showArchived = settings.Read().ShowArchived;
@@ -502,8 +504,7 @@ public sealed class BoardViewModel : ObservableObject
     {
         if (_plans.TryRead(key) is { } plan)
         {
-            PlanReading last = LastPlans ?? ReadPlans();
-            Apply(new PlanReading(new Dictionary<string, SessionPlan>(last.Plans, StringComparer.OrdinalIgnoreCase) { [key] = plan }, last.Unreadable));
+            Apply((LastPlans ?? ReadPlans()).With(key, plan));
         }
 
         RefreshRest();
@@ -538,15 +539,43 @@ public sealed class BoardViewModel : ObservableObject
         return new PlanReading(plans, unreadable);
     }
 
-    /// <summary>The plans as last read for the board.</summary>
-    public PlanReading? LastPlans { get; private set; }
+    /// <summary>The plan files, for everything that writes one: the board remembers each plan written through these.</summary>
+    public ISessionPlanFiles Plans { get; }
+
+    /// <summary>The plans as last read for the board, with those written since.</summary>
+    public PlanReading? LastPlans
+    {
+        get
+        {
+            lock (_remembering)
+            {
+                return _lastPlans;
+            }
+        }
+    }
+
+    private void Remember(string key, SessionPlan plan)
+    {
+        lock (_remembering)
+        {
+            _lastPlans = _lastPlans?.With(key, plan);
+        }
+    }
+
+    private void Remember(PlanReading reading)
+    {
+        lock (_remembering)
+        {
+            _lastPlans = reading;
+        }
+    }
 
     /// <summary>Rebuilds the board from a reading of the plans and the sidecars.</summary>
     public void Apply(PlanReading reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
 
-        LastPlans = reading;
+        Remember(reading);
         int unreadable = reading.Unreadable;
         IReadOnlyList<Workstream> assembled = WorkstreamAssembler.Assemble(reading.Plans, _board.Read());
         Everything = assembled;
@@ -1658,7 +1687,7 @@ public sealed class BoardViewModel : ObservableObject
 
         if (LastPlans is { } last)
         {
-            LastPlans = last.Without(card.Key);
+            Remember(last.Without(card.Key));
         }
 
         ShowSaved();
@@ -1699,13 +1728,6 @@ public sealed class BoardViewModel : ObservableObject
 
     /// <summary>The cards with these keys that are on the board.</summary>
     public IReadOnlyList<WorkstreamCardViewModel> CardsOf(IEnumerable<string> keys) => [.. keys.Select(Card).OfType<WorkstreamCardViewModel>()];
-
-    /// <summary>Saves a card whose details have just been written to its plan, which the board then shows without reading it.</summary>
-    public void PersistDetails(WorkstreamCardViewModel card)
-    {
-        Persist(card);
-        LastPlans = LastPlans?.WithDetails(card.Workstream);
-    }
 
     /// <summary>Writes one card back to the board file.</summary>
     public void Persist(WorkstreamCardViewModel card)

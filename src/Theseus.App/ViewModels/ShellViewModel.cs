@@ -59,7 +59,6 @@ public sealed partial class ShellViewModel : ObservableObject
         SessionsViewModel sessions,
         ISettingsStore settings,
         LaunchCoordinator launcher,
-        ISessionPlanFiles plans,
         IRunLog runs,
         ISessionTodoReader todos,
         ITabColourAllocator colours,
@@ -84,7 +83,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Sessions = sessions;
         _settings = settings;
         _launcher = launcher;
-        _plans = plans;
+        _plans = board.Plans;
         _colours = colours;
         _pullRequests = new PullRequestResolver(new GitRemoteReader());
 
@@ -211,10 +210,10 @@ public sealed partial class ShellViewModel : ObservableObject
         ArchiveCardCommand = _commands.Track(new Command(ArchiveCard,
             parameter => parameter is WorkstreamCardViewModel { IsLive: false }, this));
 
-        Drawer = new DetailDrawerViewModel(plans, runs, _stores.WorkflowRuns,
+        Drawer = new DetailDrawerViewModel(_plans, runs, _stores.WorkflowRuns,
             card =>
             {
-                Board.PersistDetails(card);
+                Board.Persist(card);
                 Refresh();
             },
             (card, archived) =>
@@ -281,7 +280,7 @@ public sealed partial class ShellViewModel : ObservableObject
             }
         };
 
-        NewWorkstream = new NewWorkstreamViewModel(plans, colours,
+        NewWorkstream = new NewWorkstreamViewModel(_plans, colours,
             () => [.. Board.Stages],
             () => [.. Board.Areas],
             created =>
@@ -357,7 +356,7 @@ public sealed partial class ShellViewModel : ObservableObject
             },
             () => Chains?.TakenKeys ?? [],
             () => _settings.Read().BriefFolderName)
-        { PlansAsRead = () => Board.LastPlans, OpensInto = TakeNewOpening, OffThread = ReadShown, Refused = NotMade };
+        { PlansAsRead = () => Board.LastPlans, CanOpenChanged = _commands.RaiseAll, OpensInto = TakeNewOpening, OffThread = ReadShown, Refused = NotMade };
 
         SpawnFollowOnCommand = _commands.Track(new Command(
             parameter => NewWorkstream.OpenFollowOn(((WorkstreamCardViewModel)parameter!).Workstream),
@@ -475,4 +474,5 @@ public sealed partial class ShellViewModel : ObservableObject
     // The cards shown, as they are, then every other card on disk (archived, or hidden by the archive view) as not
     // running, so the tools can answer about any card (review of 1.1e PR 3, finding 10).
     private Dictionary<WorkstreamCardViewModel, string>? _published;
+    private readonly KnownHandoffs _handoffs = new();
 }

@@ -1344,7 +1344,7 @@ sequenceDiagram
         Shell->>Shell: Remember(card, session id)
     else a running session no card has
         User->>Sessions: New workstream from this session
-        Shell->>Plans: Write(key, plan with the session id)
+        Shell->>Plans: AddNew(plan with the session id, taken keys)
     end
     Shell->>Shell: Refresh()
 ```

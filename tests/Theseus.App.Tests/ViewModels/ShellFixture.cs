@@ -97,7 +97,7 @@ internal sealed class ShellFixture : IDisposable
         Launcher = new LaunchCoordinator(Sink, new FakeTerminals(), new FakeClaude(this), new FakeSessionIds(), _runs, Clock,
             $"theseus-test-{Guid.NewGuid():N}", launcher, Settings, Processes);
         BoardViewModel board = new(_plans, _board, Settings);
-        Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _plans, _runs,
+        Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _runs,
             new FakeTodos(), new FakeColours(), new RunEndings(now), Folders, Stores, Clock, window ?? Dispatcher);
     }
 

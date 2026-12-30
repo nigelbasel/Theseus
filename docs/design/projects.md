@@ -1707,7 +1707,7 @@ sequenceDiagram
         Shell->>Starter: Start(folder, details)
         Starter-->>Shell: the project's home, with project.md
         Shell->>Shell: GrantAtStart, branch rules
-        Shell->>Plans: Write(lead card)
+        Shell->>Plans: AddNew(lead card, taken keys)
         Shell->>Row: Add(home, project, lead, repos)
         Shell->>Shell: StartMany(lead)
     end

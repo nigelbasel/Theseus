@@ -715,6 +715,13 @@ puts that one plan on the board at once with the others as last read, and asks f
 that saves only the board's own entries, such as Archive or a tag's rename, lays the board out from the plans as last
 read (`ShowSaved`) and reads none.
 
+A card's handover notes are found by searching its folders, so the refresh finds them in the background and
+`KnownHandoffs` keeps them. The window's thread uses only what was found: a card whose title or folders changed since is
+left out of the shared-notes checks until the next pass has searched for it.
+
+Everything that writes a plan writes it through `BoardViewModel.Plans`, so the plans as last read (`LastPlans`) hold each
+plan written since, and laying the board out from them never shows what a plan said before the write.
+
 ### Work in the background is shown
 
 ```mermaid

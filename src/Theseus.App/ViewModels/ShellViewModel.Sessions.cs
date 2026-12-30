@@ -808,8 +808,7 @@ public sealed partial class ShellViewModel
 
         Steps.Time("chains", () => Chains?.Update());
 
-        Dictionary<WorkstreamCardViewModel, string> handoffs = Board.Cards.ToDictionary(card => card,
-            card => reading?.HandoffOf(card.Key, card.Workstream) ?? HandoffPath.For(card.Workstream));
+        Dictionary<WorkstreamCardViewModel, string> handoffs = _handoffs.Take(reading).Of(Board.Cards);
 
         HashSet<string> busy = BusyCards(byCard);
 
@@ -818,7 +817,7 @@ public sealed partial class ShellViewModel
             ResolveSharedHandoffs(handoffs, busy);
             SyncClashes(handoffs);
             new HandoffRenameOffers(handoffs, busy).Show();
-            PublishSnapshot(handoffs);
+            PublishSnapshot(_handoffs.OrEmpty(Board.Cards));
         });
         Steps.Time("endings", () => CloseFinishedSessions(files));
 

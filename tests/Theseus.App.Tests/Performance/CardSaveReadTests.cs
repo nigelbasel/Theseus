@@ -159,7 +159,12 @@ public class CardSaveReadTests
         _fixture.Plans.Write("brand-new", _fixture.Plans.TryRead("card-00")! with { Prompt = "Another session's." });
 
         Press(() => Shell.NewWorkstream.CreateCommand.Execute(null));
-        Settle();
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            Settle();
+
+            return !Shell.NewWorkstream.IsMaking;
+        }, TimeSpan.FromSeconds(30)), Is.True, "the workstream was never made");
 
         Assert.That((_fixture.Plans.TryRead("brand-new")!.Prompt, _fixture.Plans.TryRead("brand-new-2")?.Prompt),
             Is.EqualTo(("Another session's.", "Carry on.")));
