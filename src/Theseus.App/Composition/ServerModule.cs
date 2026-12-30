@@ -160,6 +160,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             HasLanded = step => checks.FinishedOf(step) is { HasLanded: true },
             RunsOf = provider.GetRequiredService<TestRunBook>().Of,
             ReadFile = ReadIfThere,
+            CodeOf = key => snapshots.Current.Card(key)?.Workstream is { } builder ? scratchWorktrees.SourceOf(builder) : null,
         };
         checkTools.PassFinished += key =>
         {
