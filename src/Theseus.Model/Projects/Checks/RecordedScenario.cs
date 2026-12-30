@@ -4,7 +4,8 @@ namespace Theseus.Model.Projects;
 
 /// <summary>A hidden scenario's result as its runs give it: the latest run of each of its commands.</summary>
 /// <param name="Replaced">How many runs of a faulty command the session replaced.</param>
-public sealed record RecordedScenario(string Name, IReadOnlyList<TestRun> Runs, int Replaced)
+/// <param name="FailedFirst">How many runs failed before the same command passed on the same commit.</param>
+public sealed record RecordedScenario(string Name, IReadOnlyList<TestRun> Runs, int Replaced, int FailedFirst)
 {
     /// <summary>Whether every one of its commands passed.</summary>
     public bool Passed => Runs.All(run => run.Passed);
@@ -13,6 +14,7 @@ public sealed record RecordedScenario(string Name, IReadOnlyList<TestRun> Runs, 
     public string Note => string.Join(", ", new[]
     {
         Runs.Any(run => run.HasUncommittedChanges) ? "with files changed from the commit" : null,
+        FailedFirst == 0 ? null : $"after {FailedFirst} earlier {(FailedFirst == 1 ? "run" : "runs")} failed",
         Replaced == 0 ? null : $"after {Replaced} faulty {(Replaced == 1 ? "run was" : "runs were")} replaced",
     }.OfType<string>());
 

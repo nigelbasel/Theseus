@@ -38,7 +38,12 @@ public sealed class RecordedRuns
             .. runs.Where(run => run.Scenario is not null).GroupBy(run => run.Scenario!, StringComparer.OrdinalIgnoreCase)
                 .Select(scenario => new RecordedScenario(scenario.Key,
                     [.. scenario.GroupBy(run => run.CommandKey, StringComparer.Ordinal).Select(same => same.Last()).Where(run => !replaced.Contains(run.Id))],
-                    scenario.Count(run => replaced.Contains(run.Id)))),
+                    scenario.Count(run => replaced.Contains(run.Id)),
+                    scenario.Count(run => !replaced.Contains(run.Id) && PassedWhenRunAgain(run, scenario)))),
         ];
     }
+
+    private static bool PassedWhenRunAgain(TestRun run, IEnumerable<TestRun> scenario) =>
+        !run.Passed && run.Commit is { } commit
+        && scenario.Any(later => later.Passed && later.StartedUtc > run.StartedUtc && later.CommandKey == run.CommandKey && later.IsOn(commit));
 }

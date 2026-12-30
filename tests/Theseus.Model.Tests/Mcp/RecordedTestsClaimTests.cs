@@ -419,6 +419,39 @@ public class RecordedTestsClaimTests
         Assert.That(Report(1, 0, OnPrimary).IsError, Is.True);
     }
 
+    [Test]
+    public void AScenarioRunAgainUntilItPassed_SaysHowOftenItFailed_AndNeverItsCommand()
+    {
+        Ran("hidden", 1, [], counted: false, scenario: "sign-in");
+        Ran("hidden", null, [], counted: false, scenario: "sign-in");
+        Ran("hidden", 0, [], counted: false, scenario: "sign-in");
+
+        Assert.That(Report(1, 0, OnPrimary).IsError, Is.False);
+        Assert.That(Kept.Scenarios.Single().Source, Is.EqualTo("recorded by Theseus, after 2 earlier runs failed"));
+        Assert.That(new RecordedRuns(_runs).Scenarios.Single().Words, Is.EqualTo("passed, after 2 earlier runs failed"));
+    }
+
+    [Test]
+    public void AScenarioThatFailedOnTheTestedCommit_AndPassesOnThePrimary_WasNotRunAgainUntilItPassed()
+    {
+        Ran("hidden", 1, [], counted: false, scenario: "sign-in");
+        Ran("hidden", 0, [], commit: Primary, counted: false, scenario: "sign-in");
+
+        Assert.That(Report(1, 0, OnPrimary).IsError, Is.False);
+        Assert.That(Kept.Scenarios.Single().Source, Is.EqualTo("recorded by Theseus"));
+    }
+
+    [Test]
+    public void AScenarioRunAgainUntilItPassed_StillSaysSo_OnceItPassesOnThePrimaryToo()
+    {
+        Ran("hidden", 1, [], counted: false, scenario: "sign-in");
+        Ran("hidden", 0, [], counted: false, scenario: "sign-in");
+        Ran("hidden", 0, [], commit: Primary, counted: false, scenario: "sign-in");
+
+        Assert.That(Report(1, 0, OnPrimary).IsError, Is.False);
+        Assert.That(Kept.Scenarios.Single().Source, Is.EqualTo("recorded by Theseus, after 1 earlier run failed"));
+    }
+
     private static void OnPrimary(JsonObject arguments)
     {
         arguments["scenarios"] = Verdict("sign-in", true);

@@ -70,8 +70,8 @@ folder, so it outlives a restart.
   command needs that. It is refused for a command that needs something shared, such as a container suite or a solution
   build.
 - **`--scenario "<name>"`** is for a Tests card or a verifier: the command decides that hidden scenario, and exit code 0
-  means it passed. Theseus keeps the name, the counts and the exit code, and never the command or the tests' names. Give it
-  to `queue` and to `run --token` alike.
+  means it passed. Theseus keeps the name, the counts and the exit code, and never the command or the tests' names. When a
+  command failed and passed when run again on the same commit, you are told how many runs failed first. Give it to `queue` and to `run --token` alike.
 - **`--replaces <run>`** is for a command that was wrong, such as a mistyped project: the right command, run with it, stands
   in the place of the run it names. You are shown that a run was replaced. A suite's run whose tests finished cannot be replaced; a hidden
   scenario's run can be replaced however it ended. The right command must run on the same commit.

@@ -1531,7 +1531,7 @@ lock script itself, and holds the checks against its records.
 
 Once a step's review has passed, its report's summary shows the recorded figures beside the Tests card's: "Theseus recorded 4,612
 run, 0 failed on 1a2b3c4. The Tests card reported 4,612 run, 0 failed." When a command failed first and passed when run
-again on the same commit, the line names the tests that failed.
+again on the same commit, the line names the tests that failed. A hidden scenario's line gives only how many runs failed first.
 
 Only test runs on the commit as it is count: a run with files changed proves nothing about the commit. A hidden scenario
 may need a scratch test in the tree, so one run with files changed is kept, and says so. A command that wrote no result file

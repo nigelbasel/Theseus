@@ -1087,7 +1087,8 @@ names it with `--replaces`, and then it is among the `Notes` the user reads. Com
 and make the recorded counts the least the report may give. What is kept is the half with
 its `RecordedTests` beside it, null when nothing was recorded, and `CheckHistory.RecordedBesideReported` puts the two side by
 side for the report window once the review has passed. A hidden scenario is a `RecordedScenario`, from the exit codes of its
-commands; the verdict may be worse than the record and never better.
+commands; the verdict may be worse than the record and never better, and its `Note` counts the runs that failed before the same
+command passed on the same commit.
 
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
 there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one
