@@ -16,6 +16,8 @@ using Theseus.Tests.Duties;
 using Theseus.ViewModels.Ports;
 using Theseus.Infrastructure.Persistence.Projects;
 using Theseus.Tests.Projects;
+using Theseus.Model.Projects;
+using Theseus.Tests.Performance;
 
 namespace Theseus.Tests.ViewModels;
 
@@ -80,14 +82,15 @@ internal sealed class ShellFixture : IDisposable
                 ProjectsFolder = projects,
             };
         }
-        _plans = new CountingPlans(new PlanStore(Settings.Settings.PlanDirectory));
+        _plans = new CountingPlans(Reads.Over<ISessionPlanFiles>(new PlanStore(Settings.Settings.PlanDirectory)));
         _board = new CountingBoard(new BoardStore(Path.Combine(Folders.Data, "board.json")));
         _runs = new CountingRuns(new RunLog(Path.Combine(Folders.Data, "runs.jsonl")));
-        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, new ProjectFilesOnDisk(),
+        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, Reads.Over<IProjectReadings>(new ProjectFilesOnDisk()),
             new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)),
             new Theseus.Model.Method.MethodInUse(new Theseus.Model.Method.MethodFolder(() => string.Empty, () => null),
                 new Theseus.Infrastructure.Persistence.Method.MethodFolderText(), new Theseus.Model.Method.BuiltInMethod()),
             new NoTools());
+        Stores.StopRequests = Reads.Over(Stores.StopRequests);
         string launcher = Path.Combine(Folders.Install, "Theseus.Launcher.exe");
         File.WriteAllText(launcher, string.Empty);
 
@@ -99,6 +102,9 @@ internal sealed class ShellFixture : IDisposable
     }
 
     public StoreHealth Health { get; } = new();
+
+    /// <summary>Slows the stores that go to disk at each read, and notes the reads made on the window's thread.</summary>
+    public WatchedReads Reads { get; } = new();
 
     /// <summary>The shell under test.</summary>
     public ShellViewModel Shell { get; }
@@ -316,6 +322,8 @@ internal sealed class ShellFixture : IDisposable
         public SessionPlan? TryRead(string key) => Read(() => inner.TryRead(key));
 
         public void Write(string key, SessionPlan plan) => Count(() => inner.Write(key, plan));
+
+        public bool TryAdd(string key, SessionPlan plan) => Count(() => inner.TryAdd(key, plan));
 
         public void Update(string key, Func<SessionPlan, SessionPlan> change) => Count(() => inner.Update(key, change));
 
