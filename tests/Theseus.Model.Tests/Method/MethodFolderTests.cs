@@ -13,14 +13,14 @@ public class MethodFolderTests
     }
 
     [Test]
-    public void TheInstalledPlugin_IsUsedOtherwise_AndSaidToBeACopy()
+    public void TheCarriedOrInstalledPlugin_IsUsedOtherwise_AndSaidToBeACopy()
     {
         MethodLocation found = new MethodFolder(() => " ", () => @"C:\plugin").Find()!;
 
         Assert.Multiple(() =>
         {
             Assert.That(found, Is.EqualTo(new MethodLocation(@"C:\plugin", true)));
-            Assert.That(found.Said, Does.Contain("replaced when the plugin updates"));
+            Assert.That(found.Said, Does.Contain("edits here are replaced when Theseus or its method plugin updates"));
         });
     }
 
