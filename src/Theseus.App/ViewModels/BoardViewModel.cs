@@ -497,7 +497,12 @@ public sealed class BoardViewModel : ObservableObject
     /// </summary>
     public void ShowWritten(string key)
     {
-        _plans.Look(key);
+        // A plan written through this board is remembered as it is written; only one written past it has to be read.
+        if (LastPlans?.Plans.ContainsKey(key) != true)
+        {
+            _plans.Look(key);
+        }
+
         ShowSaved();
         RefreshRest();
     }

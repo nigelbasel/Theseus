@@ -24,6 +24,9 @@ public static class TerminalFocus
 
     private const int SwRestore = 9;
 
+    // Held while a terminal is brought forward or typed into, so that keys meant for one never land in another.
+    internal static readonly Lock Front = new();
+
     /// <summary>
     /// Brings the terminal hosting the given Claude Code process to the front, and selects its tab
     /// when the tab can be identified.
@@ -37,6 +40,14 @@ public static class TerminalFocus
     /// </param>
     /// <returns>What was achieved, so the caller can say so honestly.</returns>
     public static FocusOutcome FocusSession(int claudeProcessId, string? tabTitle = null)
+    {
+        lock (Front)
+        {
+            return Focused(claudeProcessId, tabTitle);
+        }
+    }
+
+    private static FocusOutcome Focused(int claudeProcessId, string? tabTitle)
     {
         IReadOnlyList<ProcessSnapshotEntry> snapshot = ProcessSnapshot.Capture();
         int? terminal = ProcessAncestry.TerminalOf(snapshot, claudeProcessId);

@@ -329,43 +329,58 @@ public sealed partial class ShellViewModel
         string problem = ProblemOf(reading);
         ProjectUpdaterCard updater = ProjectUpdaterCard.For(name, folder, problem, ProjectStarter.ShapeText(_stores.Method.ProjectFormat));
         WorkstreamCardViewModel? earlier = UpdaterOf(reading);
-        string key = earlier?.Key ?? WorkstreamKey.Unique(updater.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
 
-        if (_plans.TryRead(key) is null)
+        if (earlier is null)
         {
-            _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, updater.Title, ProjectCardViewModel.NoColour, updater.WorkingDirectory, [],
-                null, _clock.UtcNow.ToLocalTime().ToString("s"), updater.Prompt));
-        }
+            _ = NewCards.Make($"update:{name}", new SessionPlan(0, updater.Title, ProjectCardViewModel.NoColour, updater.WorkingDirectory, [],
+                null, _clock.UtcNow.ToLocalTime().ToString("s"), updater.Prompt), card => StartUpdater(card, isNew: true, updater, reading));
 
-        _plans.Update(key, plan => plan with { Prompt = updater.Prompt });
-        Board.ShowWritten(key);
-
-        if (Board.Card(key) is not { } card)
-        {
             return;
         }
 
+        _ = Presses.Run($"update:{name}", $"Telling {earlier.Title} what to put right…", () =>
+        {
+            _plans.Update(earlier.Key, plan => plan with { Prompt = updater.Prompt });
+
+            return () =>
+            {
+                Board.ShowWritten(earlier.Key);
+                StartUpdater(earlier, isNew: false, updater, reading);
+            };
+        }, why => Warn($"{earlier.Title} was not started: {why}"));
+    }
+
+    private void StartUpdater(WorkstreamCardViewModel card, bool isNew, ProjectUpdaterCard updater, ProjectFileReading reading)
+    {
         if (card.Workstream.Role != ProjectUpdaterCard.Role)
         {
             card.Workstream = card.Workstream with { Role = ProjectUpdaterCard.Role };
             Board.Persist(card);
-            TheseusLog.Information("Created {Updater} to update the project file of {Project}", key, name);
+            TheseusLog.Information("Created {Updater} to update the project file of {Project}", card.Key, reading.Name);
         }
 
         // A start again resumes its conversation, which never sees the rewritten prompt, so it is told the problem of now.
         Workstream start = card.Workstream with
         {
             Prompt = updater.Prompt,
-            StartInstruction = earlier is null ? null : $"{updater.Prompt.Split(Environment.NewLine)[0]} Bring it into the shape your opening prompt gave, as before.",
+            StartInstruction = isNew ? null : $"{updater.Prompt.Split(Environment.NewLine)[0]} Bring it into the shape your opening prompt gave, as before.",
         };
 
-        if (StartForSession([start], "UpdateProjectFile") is { } notStarted)
+        StartForPress(start, "UpdateProjectFile", notStarted =>
         {
-            Warn(notStarted);
+            if (notStarted is not null)
+            {
+                Warn($"{start.Title} did not start: {notStarted}");
 
-            return;
-        }
+                return;
+            }
 
+            UpdaterStarted(reading.Name, reading);
+        });
+    }
+
+    private void UpdaterStarted(string name, ProjectFileReading reading)
+    {
         TheseusSettings settings = _settings.Read();
         _settings.Write(settings with
         {
@@ -594,32 +609,29 @@ public sealed partial class ShellViewModel
     {
         HoldoutLocation holdout = HoldoutOf(card);
 
-        if (holdout.IsDefault && !holdout.Ensure())
-        {
-            Warn($"{holdout.Folder} could not be made a git repository (is git installed?); the scenarios there will have no history.");
-        }
         string? project = card.Workstream.Project;
         ScenarioWriterCard writer = WriterFor(project, card.Title, holdout.Folder);
-        string key = _plans.AddNew(new SessionPlan(_plans.Keys().Count + 1, writer.Title, card.Workstream.ColorHex,
-            writer.WorkingDirectory, writer.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), writer.Prompt), Chains?.TakenKeys ?? []);
+        bool hasHistory = true;
 
-        Board.ShowWritten(key);
-        Board.Place(key, card.Column, card.Workstream.Area);
-
-        if (Board.Card(key) is not { } created)
+        _ = NewCards.Make($"scenarios:{project ?? card.Key}", new SessionPlan(0, writer.Title, card.Workstream.ColorHex,
+            writer.WorkingDirectory, writer.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), writer.Prompt), created =>
         {
-            Warn($"{writer.Title} was written but is not on the board; refresh and try again.");
+            Board.Place(created.Key, card.Column, card.Workstream.Area);
 
-            return;
-        }
+            // Its project is kept on the card, so each start aims it at the project's holdout folder of that day (item 7b).
+            created.Workstream = created.Workstream with { Role = ScenarioWriterCard.Role, Project = project };
+            Board.Persist(created);
+            TheseusLog.Information("Created {Writer} to write holdout scenarios in {Folder}", created.Key, holdout.Folder);
 
-        // Its project is kept on the card, so each start aims it at the project's holdout folder of that day (item 7b).
-        created.Workstream = created.Workstream with { Role = ScenarioWriterCard.Role, Project = project };
-        Board.Persist(created);
-        TheseusLog.Information("Created {Writer} to write holdout scenarios in {Folder}", key, holdout.Folder);
-
-        // Theseus starts what it makes; nothing is left for the owner to start.
-        StartMany([created.Workstream], explain: !quietly);
+            // Theseus starts what it makes; nothing is left for the owner to start.
+            StartMany([created.Workstream], explain: !quietly, ended: _ =>
+            {
+                if (!hasHistory)
+                {
+                    Extend($"{Notice} {holdout.Folder} could not be made a git repository (is git installed?); the scenarios there will have no history.".TrimStart());
+                }
+            });
+        }, first: () => hasHistory = !holdout.IsDefault || holdout.Ensure());
     }
 
     /// <summary>
@@ -694,22 +706,11 @@ public sealed partial class ShellViewModel
         return updated;
     }
 
-    /// <summary>Independent check…: makes this card's verifier and starts it.</summary>
-    private void VerifyWithHoldouts(WorkstreamCardViewModel card)
-    {
-        if (MakeVerifier(card) is { } made)
-        {
-            StartVerifier(made);
-        }
-    }
-
     /// <summary>
-    /// Makes a verifier card for this card, or says why not: a follow-on in the checked card's folder with the holdout clone
-    /// in reach, role verifier, linked both ways, with its fixed brief (verifier-card AC 7, 9 and 10). It starts nothing.
+    /// Independent check…: makes a verifier card for this card and starts it, or says why not: a follow-on in the checked
+    /// card's folder with the holdout clone in reach, role verifier, linked both ways, with its fixed brief.
     /// </summary>
-    /// <param name="card">The build.</param>
-    /// <param name="quietly">Whether a refusal is only logged: Theseus making one itself opens no dialog nobody asked for.</param>
-    private WorkstreamCardViewModel? MakeVerifier(WorkstreamCardViewModel card, bool quietly = false)
+    private void VerifyWithHoldouts(WorkstreamCardViewModel card)
     {
         // Worked out at the press, not taken from the last refresh, so a second press never makes a second verifier for the
         // same build.
@@ -717,50 +718,36 @@ public sealed partial class ShellViewModel
 
         if (WhyCannotVerify(card) is { } reason)
         {
-            if (quietly)
-            {
-                TheseusLog.Information("Made no verifier for {Workstream} itself: {Reason}", card.Key, reason);
-            }
-            else
-            {
-                Refuse($"Can't make a verifier for {card.Title} yet", $"{reason}.");
-            }
+            Refuse($"Can't make a verifier for {card.Title} yet", $"{reason}.");
 
-            return null;
+            return;
         }
 
         string holdout = HoldoutOf(card).Folder;
 
         VerifierCard verifier = VerifierCard.For(card.Workstream, holdout, _clock.UtcNow.ToLocalTime(), RecordsFolder(card.Workstream));
-        string key = _plans.AddNew(new SessionPlan(_plans.Keys().Count + 1, verifier.Title, card.Workstream.ColorHex,
-            verifier.WorkingDirectory, verifier.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), verifier.Prompt), Chains?.TakenKeys ?? []);
-
-        Board.ShowWritten(key);
-        Board.Place(key, card.Column, card.Workstream.Area);
-
-        // Without the card there is no role to give it, and a card with no role must not be linked as a verifier
-        // (verifier-card attempt 1, C10).
-        if (Board.Card(key) is not { } created)
+        _ = NewCards.Make($"verify:{card.Key}", new SessionPlan(0, verifier.Title, card.Workstream.ColorHex,
+            verifier.WorkingDirectory, verifier.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), verifier.Prompt), created =>
         {
-            Warn($"{verifier.Title} was written but is not on the board, so it was not made a verifier; refresh and try again.");
-            TheseusLog.Warning("Created {Verifier} but could not find its card to make it a verifier", key);
+            SetUpVerifier(card, created, verifier);
+            StartVerifier(created);
+        });
+    }
 
-            return null;
-        }
-
+    private void SetUpVerifier(WorkstreamCardViewModel card, WorkstreamCardViewModel created, VerifierCard verifier)
+    {
+        Board.Place(created.Key, card.Column, card.Workstream.Area);
         created.Workstream = verifier.Apply(created.Workstream);
         Board.Persist(created);
 
-        Chains?.FollowedOn(card.Key, key, verifier.ReportPath);
+        Chains?.FollowedOn(card.Key, created.Key, verifier.ReportPath);
         RefreshStandingVerifiers();
         SetVerifyTexts(card);
         WriteVerifierRow(card, created);
 
         WireProjectChoices();
 
-        TheseusLog.Information("Created {Verifier} to verify {Workstream} with the holdout scenarios", key, card.Key);
-
-        return created;
+        TheseusLog.Information("Created {Verifier} to verify {Workstream} with the holdout scenarios", created.Key, card.Key);
     }
 
     /// <summary>
@@ -836,33 +823,27 @@ public sealed partial class ShellViewModel
 
     private void NewProject()
     {
-        if (AskNewProject?.Invoke(string.Empty, string.Empty, null) is { } details && StartProject(details) is { } home)
+        if (AskNewProject?.Invoke(string.Empty, string.Empty, null) is { } details)
         {
-            StartLead(details.Name, details.Title, home);
-            SayGrant();
+            StartProject(details, home => StartLead(details.Name, details.Title, home));
         }
     }
 
     // Theseus starts what it makes: a project made empty has no card for its Start to start.
-    private async void StartLead(string project, string title, string home)
+    private void StartLead(string project, string title, string home)
     {
         ProjectLeadCard lead = ProjectLeadCard.For(title.Length > 0 ? title : project, home);
-        string key = _plans.AddNew(new SessionPlan(_plans.Keys().Count + 1, lead.Title, ProjectCardViewModel.NoColour, lead.WorkingDirectory, [],
-            null, _clock.UtcNow.ToLocalTime().ToString("s"), lead.Prompt), Chains?.TakenKeys ?? []);
-        Board.ShowWritten(key);
+        _ = NewCards.Make($"lead:{project}", new SessionPlan(0, lead.Title, ProjectCardViewModel.NoColour, lead.WorkingDirectory, [],
+            null, _clock.UtcNow.ToLocalTime().ToString("s"), lead.Prompt), card => AddLead(card, project, home));
+    }
 
-        if (Board.Card(key) is not { } card)
-        {
-            Warn($"Project {project} was started, but its lead card {lead.Title} is not on the board; refresh and try again.");
-
-            return;
-        }
-
+    private async void AddLead(WorkstreamCardViewModel lead, string project, string home)
+    {
         await ReadShown($"Adding {lead.Title} to {project}…", () =>
         {
             try
             {
-                new ProjectFirstRow(_stores.Projects).Add(home, project, card.Key, ProposalRow.ReadOnlyRepos, null);
+                new ProjectFirstRow(_stores.Projects).Add(home, project, lead.Key, ProposalRow.ReadOnlyRepos, null);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ProjectEditRefusedException)
             {
@@ -871,49 +852,44 @@ public sealed partial class ShellViewModel
 
             return () =>
             {
-                FirstRowAdded(project);
-                TheseusLog.Information("Created {Lead} to lead project {Project}", key, project);
+                ProjectWritten(project);
+                TheseusLog.Information("Created {Lead} to lead project {Project}", lead.Key, project);
                 Notice = $"Started project {project} in {home}, with {lead.Title} as its lead, starting now.";
-                StartMany([card.Workstream]);
+                StartMany([lead.Workstream], ended: _ => SayGrant());
             };
         });
     }
 
-    private void FirstRowAdded(string project)
+    private void ProjectWritten(string project)
     {
         _projectReads.MarkStale(project);
-        WireProjects();
+        _ = ReadShown("Reading the projects…", ReadProjects());
     }
 
-    /// <summary>Starts a project from the starter and returns its reading-to-be's folder, or null with a notice.</summary>
-    private string? StartProject(NewProjectDetails details)
+    /// <summary>Starts a project from the starter in the background, and gives its home folder to <paramref name="started"/>.</summary>
+    private void StartProject(NewProjectDetails details, Action<string> started)
     {
         string folder = ProjectsFolderPath.Normalize(_settings.Read().ProjectsFolder);
 
-        if (ProjectStarter.Refusal(folder, details.Name) is { } refusal)
+        _ = Presses.Run("New project", $"Starting project {details.Name}…", () =>
         {
-            Warn(refusal);
+            if (ProjectStarter.Refusal(folder, details.Name) is { } refusal)
+            {
+                return () => Warn(refusal);
+            }
 
-            return null;
-        }
-
-        try
-        {
             string home = ProjectStarter.Start(folder, details, _stores.Method.StarterProject);
             TheseusLog.Information("Started project {Project} in {Folder}", details.Name, home);
-            Notice = $"Started project {details.Name} in {home}. Its project card is on the board.";
-            _grantSaid = GrantAtStart(details);
-            _projectReads.MarkStale(details.Name);
-            WireProjects();
+            string granted = GrantAtStart(details);
 
-            return home;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            Fail($"Project {details.Name} could not be started: {exception.Message}");
-
-            return null;
-        }
+            return () =>
+            {
+                Notice = $"Started project {details.Name} in {home}. Its project card is on the board.";
+                _grantSaid = granted;
+                ProjectWritten(details.Name);
+                started(home);
+            };
+        }, why => Fail($"Project {details.Name} could not be started: {why}"));
     }
 
     // Written before the lead card starts, so the lead is told the rules at its first start; what it says is added to the
@@ -931,16 +907,14 @@ public sealed partial class ShellViewModel
         }
 
         string primary = details.PrimaryBranch.Trim();
+        ProjectBranchGrant grant = new(_clock.UtcNow.ToLocalTime(), primary);
 
         try
         {
-            TheseusSettings settings = _settings.Read();
-            Dictionary<string, ProjectBranchGrant> rules = new Dictionary<string, ProjectBranchGrant>(settings.ProjectBranchRules, StringComparer.OrdinalIgnoreCase)
+            _settings.Update(now => now with
             {
-                [details.Name] = new ProjectBranchGrant(_clock.UtcNow.ToLocalTime(), primary),
-            };
-
-            _settings.Write(settings with { ProjectBranchRules = rules });
+                ProjectBranchRules = new Dictionary<string, ProjectBranchGrant>(now.ProjectBranchRules, StringComparer.OrdinalIgnoreCase) { [details.Name] = grant },
+            });
             TheseusLog.Information("Branch rules for {Project} granted by the owner in New project", details.Name);
 
             return $"Its workstreams may branch, push and merge into {primary} without asking.";
@@ -1070,15 +1044,18 @@ public sealed partial class ShellViewModel
     /// Convert to project… on a card (1.1c AC 7): a new project named after the card, the card as the first row of its
     /// first objective, and its handoff copied in as the project's first record.
     /// </summary>
-    private async void ConvertToProject(WorkstreamCardViewModel card)
+    private void ConvertToProject(WorkstreamCardViewModel card)
     {
         string name = ProjectMembership.IsSlug(card.Key) ? card.Key : string.Empty;
 
-        if (AskNewProject?.Invoke(name, card.Title, RowGuessOf(card)) is not { } details || StartProject(details) is not { } home)
+        if (AskNewProject?.Invoke(name, card.Title, RowGuessOf(card)) is { } details)
         {
-            return;
+            StartProject(details, home => AddAsFirst(card, details, home));
         }
+    }
 
+    private async void AddAsFirst(WorkstreamCardViewModel card, NewProjectDetails details, string home)
+    {
         await ReadShown($"Making {card.Title} project {details.Name}…", () =>
         {
             try
@@ -1090,7 +1067,7 @@ public sealed partial class ShellViewModel
 
                 return () =>
                 {
-                    FirstRowAdded(details.Name);
+                    ProjectWritten(details.Name);
                     Notice = $"{card.Title} is now project {details.Name}, as its first workstream. Fill in its project.md.{copied}";
                     SayGrant();
                 };

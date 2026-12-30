@@ -38,7 +38,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
             said($"{waiting.Workstream.Title} is already starting.");
         }
 
-        if (inPlace || OffThread is not { } off || starts.All(start => start.OnTheWindowsThread))
+        if (inPlace || OffThread is not { } off)
         {
             foreach (CardStart start in starts)
             {
@@ -72,7 +72,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
 
             try
             {
-                outcome = start.OnTheWindowsThread ? start.Open() : await off(start.Open);
+                outcome = await off(start.Open);
             }
             catch (Exception failure) when (failure is not OutOfMemoryException)
             {

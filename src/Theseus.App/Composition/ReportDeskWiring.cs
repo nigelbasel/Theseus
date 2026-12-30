@@ -25,7 +25,7 @@ internal sealed class ReportDeskWiring(ShellViewModel shell, ChainsViewModel cha
         Links = () => chains.AllLinks,
         OpenFile = shell.OpenFile,
         Notice = shell.Say,
-        TitleOf = key => shell.Board.Card(key)?.Title ?? key,
+        TitleOf = key => shell.Board.Stored(key)?.Title ?? key,
         AcceptBetweenSteps = chains.AcceptBetweenSteps,
         Confirm = chains.Confirm,
         Reject = chains.Reject,
@@ -38,17 +38,17 @@ internal sealed class ReportDeskWiring(ShellViewModel shell, ChainsViewModel cha
         LogFor = shell.LogFor,
         Deliver = shell.Deliver,
         ChecksSummaryOf = shell.ChecksSummaryOf,
-        CheckStepOf = key => shell.Board.Card(key) is { } card ? shell.CheckStepOf(card.Workstream) : null,
-        ChecksConverged = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
+        CheckStepOf = key => shell.Board.Stored(key) is { } card ? shell.CheckStepOf(card) : null,
+        ChecksConverged = key => shell.Board.Stored(key) is { } card && shell.CheckStepOf(card) is { } step
                                  && shell.CheckRecords.Of(step.RecordsFolder).Read().IsConverged,
-        ChecksUnsettled = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
+        ChecksUnsettled = key => shell.Board.Stored(key) is { } card && shell.CheckStepOf(card) is { } step
             ? shell.CheckRecords.Of(step.RecordsFolder).Read().Unsettled : null,
-        ChecksRecorded = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
+        ChecksRecorded = key => shell.Board.Stored(key) is { } card && shell.CheckStepOf(card) is { } step
             ? shell.CheckRecords.Of(step.RecordsFolder).Read().RecordedBesideReported : null,
         RunsOf = runs.Of,
         MemberOf = shell.MemberOf,
         ReadingOf = shell.ProjectReadingOf,
         IsRunning = key => shell.Started(key) && shell.Board.Card(key)?.Run.IsStopping != true,
-        RoleOf = key => shell.Board.Card(key)?.Workstream.Role ?? WorkstreamRole.None,
+        RoleOf = key => shell.Board.Stored(key)?.Role ?? WorkstreamRole.None,
     };
 }

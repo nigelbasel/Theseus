@@ -38,6 +38,14 @@ public static class TabNudge
     public static NudgeOutcome Nudge(int claudeProcessId, string? tabTitle, string marker,
         bool interruptFirst = false)
     {
+        lock (TerminalFocus.Front)
+        {
+            return Typed(claudeProcessId, tabTitle, marker, interruptFirst);
+        }
+    }
+
+    private static NudgeOutcome Typed(int claudeProcessId, string? tabTitle, string marker, bool interruptFirst)
+    {
         if (TerminalFocus.FocusSession(claudeProcessId, tabTitle) is not FocusOutcome.TabSelected)
         {
             TheseusLog.Warning("Nothing was typed: the tab for process {Pid} could not be confirmed", claudeProcessId);
