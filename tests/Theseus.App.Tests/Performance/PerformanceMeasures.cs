@@ -110,8 +110,9 @@ internal sealed class PerformanceMeasures : IDisposable
     }
 
     /// <summary>
-    /// A fixed piece of work that budgets are expressed in units of: serialising and parsing runs in memory. It does no
-    /// file work, whose cost swings with the disk cache from run to run, far more than the code being measured.
+    /// The shared fixed piece of work that a budget is expressed in units of, for every measure that names no calibration of
+    /// its own: serialising and parsing runs in memory. It does no file work, whose cost swings with the disk cache from run
+    /// to run, far more than the in-memory code those measures time.
     /// </summary>
     public static Measure Calibration()
     {
