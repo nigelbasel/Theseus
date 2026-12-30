@@ -688,6 +688,7 @@ public sealed partial class ShellViewModel
         };
     }
 
+    private readonly KnownHandoffs _handoffs = new();
     private void SyncLifecycles(LifecycleReading? reading)
     {
         DateTimeOffset now = _clock.UtcNow.ToLocalTime();
@@ -808,17 +809,16 @@ public sealed partial class ShellViewModel
 
         Steps.Time("chains", () => Chains?.Update());
 
-        Dictionary<WorkstreamCardViewModel, string> handoffs = Board.Cards.ToDictionary(card => card,
-            card => reading?.HandoffOf(card.Key, card.Workstream) ?? HandoffPath.For(card.Workstream));
+        Dictionary<WorkstreamCardViewModel, string> handoffs = _handoffs.Take(reading).Of(Board.Cards);
 
         HashSet<string> busy = BusyCards(byCard);
 
         Steps.Time("handoffs", () =>
         {
             ResolveSharedHandoffs(handoffs, busy);
-            SyncClashes(handoffs);
+            SyncClashes(_handoffs.OrEmpty(Board.Cards));
             new HandoffRenameOffers(handoffs, busy).Show();
-            PublishSnapshot(handoffs);
+            PublishSnapshot(_handoffs.OrEmpty(Board.Cards));
         });
         Steps.Time("endings", () => CloseFinishedSessions(files));
 
@@ -1514,7 +1514,6 @@ public sealed partial class ShellViewModel
     private void CreateFrom(LiveSessionViewModel session)
     {
         IReadOnlyList<string> taken = [.. _plans.Keys(), .. Chains?.TakenKeys ?? []];
-        string key = WorkstreamKey.Unique(session.Name, taken);
 
         List<string> inUse = taken
             .Select(existing => _plans.TryRead(existing)?.Color)
@@ -1529,8 +1528,7 @@ public sealed partial class ShellViewModel
             session.SessionId, _clock.UtcNow.ToLocalTime().ToString("s"),
             $"Continue the {session.Name} work. Read the session's own notes before changing anything.");
 
-        _plans.Write(key, plan);
-        Board.ShowWritten(key);
+        Board.ShowWritten(_plans.AddNew(plan, taken));
 
         Notice = $"Created {session.Name} and adopted the running session.";
     }

@@ -18,7 +18,7 @@ public sealed partial class ShellViewModel
     public Func<string, string, string, bool>? ConfirmProjectClose { get; set; }
 
     private ProjectClosing Closer => new(_settings, Board.OnBoard, project => Runner.Stop(project), Duties,
-        key => Board.SetArchived(Board.Card(key)!, true), keys => Board.Restore(keys),
+        keys => Board.SetArchived([.. keys.Select(Board.Card).OfType<WorkstreamCardViewModel>()], true), keys => Board.Restore(keys),
         (caption, question, action) => ConfirmProjectClose?.Invoke(caption, question, action) == true,
         text => Notice = text, () => _clock.UtcNow)
     {

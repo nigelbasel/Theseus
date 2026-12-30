@@ -15,8 +15,8 @@ public sealed class BoardSnapshotReading
     private readonly DateTimeOffset _taken;
 
     /// <summary>
-    /// Takes the shown cards with their handover notes, and every workstream the board holds, each placed in its project by
-    /// <paramref name="memberOf"/> as the shown cards are.
+    /// Takes the shown cards with their handover notes, empty where not known, and every workstream the board holds, each
+    /// placed in its project by <paramref name="memberOf"/> as the shown cards are.
     /// </summary>
     public BoardSnapshotReading(IReadOnlyDictionary<WorkstreamCardViewModel, string> handoffs, IEnumerable<Workstream> all,
         Func<Workstream, string?> writerProject, Func<string, ProjectMember?> memberOf, DateTimeOffset taken)
@@ -38,10 +38,10 @@ public sealed class BoardSnapshotReading
         _taken = taken;
     }
 
-    /// <summary>The whole snapshot, with the handover notes of the cards not shown found now.</summary>
+    /// <summary>The whole snapshot, with the handover notes not known yet found now.</summary>
     public BoardSnapshot Read() => new(
     [
-        .. _shown,
+        .. _shown.Select(card => card.Handoff.Length == 0 ? card with { Handoff = HandoffPath.For(card.Workstream) } : card),
         .. _hidden.Select(workstream => new BoardSnapshotCard(workstream, HandoffPath.For(workstream), SessionLifecycle.NotStarted, false, false, null, false)),
     ],
     _taken)

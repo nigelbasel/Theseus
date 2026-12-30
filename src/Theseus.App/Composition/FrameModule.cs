@@ -48,7 +48,7 @@ public sealed class FrameModule(StartupState startup)
         {
             return new ShellViewModel(provider.GetRequiredService<BoardViewModel>(), provider.GetRequiredService<SessionsViewModel>(),
                 provider.GetRequiredService<SettingsStore>(), provider.GetRequiredService<LaunchCoordinator>(),
-                provider.GetRequiredService<PlanStore>(), provider.GetRequiredService<RunLog>(),
+                provider.GetRequiredService<RunLog>(),
                 new SessionTodoReader(SessionTodoReader.DefaultDirectory), new TabColourAllocator(),
                 new RunEndings(DateTimeOffset.UtcNow),
                 startup.Folders, provider.GetRequiredService<ShellStores>(), new SystemClock(),

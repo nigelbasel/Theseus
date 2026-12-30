@@ -13,6 +13,7 @@ namespace Theseus.Tests.Performance;
 public class CommandBudgetTests
 {
     private const int Presses = 3;
+    private static readonly TimeSpan StoreReadTakes = TimeSpan.FromMilliseconds(150);
 
     private SyntheticDataFolder _fixture = null!;
     private StagedShell _shell = null!;
@@ -73,6 +74,29 @@ public class CommandBudgetTests
         string said = $"{name}: {string.Join("; ", presses)}";
         TestContext.Out.WriteLine(said);
         Assert.That(presses.Any(press => press.IsWithinBudget), Is.True, said);
+    }
+
+    [TestCaseSource(nameof(Measured))]
+    public void ACommand_ReadsNoStore_OnTheWindowsThread(string name)
+    {
+        Prepare(new CommandBudgetList().Entries[name]);
+        (ICommand command, object? parameter) = Pressable(name);
+        WatchedReads reads = _shell.Fixture.Reads;
+        _shell.Settle();
+        reads.OnTheWindow.Clear();
+        reads.Takes = StoreReadTakes;
+
+        try
+        {
+            _shell.Window.Run(() => command.Execute(parameter));
+            _shell.Settle();
+        }
+        finally
+        {
+            reads.Takes = TimeSpan.Zero;
+        }
+
+        Assert.That(reads.OnTheWindow, Is.Empty, name);
     }
 
     private ShellViewModel Shell => _shell.Shell;

@@ -885,7 +885,7 @@ sequenceDiagram
     else may verify
         Shell->>HC: LocationOf(card.Workstream)
         Shell->>VC: For(card, holdout, now, records folder)
-        Shell->>Plans: Write(key, SessionPlan with the brief)
+        Shell->>Plans: AddNew(SessionPlan with the brief, taken keys)
         Shell->>Board: Place(key, column, area), then Persist(VC.Apply)
         Shell->>Chains: FollowedOn(card, verifier, VC.ReportPath)
         Shell->>Shell: WriteVerifierRow, StartVerifier
@@ -1056,7 +1056,7 @@ sequenceDiagram
         Shell->>PB: Find(id), still pending?
         Shell->>Shell: WhyCannotApprove, project row writable?
         Shell->>New: CreateFromProposal(parent, proposal, startNow)
-        New->>New: ISessionPlanFiles.Write(key, plan with ProposalPrompt)
+        New->>New: ISessionPlanFiles.TryAdd(key, plan with ProposalPrompt), refused if the key was just taken
         New->>Shell: created(key, parent, reportTo, proposalId)
         Shell->>Chains: FollowedOn(parent, key, reportTo)
         Shell->>PV: Approved(proposalId, key)

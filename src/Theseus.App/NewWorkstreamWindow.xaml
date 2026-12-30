@@ -45,6 +45,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0" Focusable="False">
@@ -125,8 +126,20 @@
             </StackPanel>
         </ScrollViewer>
 
+        <TextBox Grid.Row="1" Text="{Binding NewWorkstream.WhyNotMade, Mode=OneWay}" Margin="0,12,0,0" TextWrapping="Wrap"
+                 Foreground="{DynamicResource CriticalTextBrush}">
+            <TextBox.Style>
+                <Style TargetType="TextBox" BasedOn="{StaticResource ReadText}">
+                    <Style.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBox.Style>
+        </TextBox>
         <!-- Create is accented but not the default: Enter in the title would otherwise create the card before its prompt is written (W45). -->
-        <DockPanel x:Name="Footer" Grid.Row="1" Margin="0,16,0,0" LastChildFill="False">
+        <DockPanel x:Name="Footer" Grid.Row="2" Margin="0,16,0,0" LastChildFill="False">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                 <CheckBox Content="Open a tab _now" VerticalAlignment="Center"
                           IsChecked="{Binding NewWorkstream.StartNow}" />

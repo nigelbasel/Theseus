@@ -75,10 +75,7 @@ public sealed partial class ShellViewModel
         List<WorkstreamCardViewModel> quiet = chosen.Where(card => !card.IsLive).ToList();
         bool restoring = Board.ShowArchived;
 
-        foreach (WorkstreamCardViewModel? card in quiet)
-        {
-            Board.SetArchived(card, !restoring);
-        }
+        Board.SetArchived(quiet, !restoring);
 
         Refresh();
 
@@ -252,7 +249,7 @@ public sealed partial class ShellViewModel
     /// <summary>Makes the moves <see cref="SharedHandoffs.Plan"/> decides (handoff-names AC 1 to 4).</summary>
     private void ResolveSharedHandoffs(Dictionary<WorkstreamCardViewModel, string> handoffs, HashSet<string> busy)
     {
-        IReadOnlyList<HandoffMove> moves = SharedHandoffs.Plan(
+        IReadOnlyList<HandoffMove> moves = Board.Cards.Any(card => !handoffs.ContainsKey(card)) ? [] : SharedHandoffs.Plan(
             [.. handoffs.Select(entry => new HandoffCard(entry.Key.Key, entry.Key.Title, entry.Value,
                 !string.IsNullOrWhiteSpace(entry.Key.Workstream.StatusDocumentPath), busy.Contains(entry.Key.Key)))],
             File.Exists, GitWorkingTree.ContainsPublishable, DateOnly.FromDateTime(_clock.UtcNow.LocalDateTime));

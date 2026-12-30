@@ -223,13 +223,12 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        foreach (string key in due)
+        List<WorkstreamCardViewModel> cards = [.. due.Select(Board.Card).OfType<WorkstreamCardViewModel>().Where(card => !card.IsArchived)];
+        Board.SetArchived(cards, true);
+
+        foreach (WorkstreamCardViewModel card in cards)
         {
-            if (Board.Card(key) is { IsArchived: false } card)
-            {
-                Board.SetArchived(card, true);
-                TheseusLog.Information("Archived {Verifier}, cleared up", key);
-            }
+            TheseusLog.Information("Archived {Verifier}, cleared up", card.Key);
         }
 
         _settings.Write(_settings.Read() with { VerifierClearUp = clearUp.Record });
@@ -297,10 +296,7 @@ public sealed partial class ShellViewModel
 
     private void RestoreClearedCards(VerifierClearUp clearUp, string project)
     {
-        foreach (WorkstreamCardViewModel? card in clearUp.Archived.Select(Board.Card).OfType<WorkstreamCardViewModel>().Where(card => card.IsArchived))
-        {
-            Board.SetArchived(card, false);
-        }
+        Board.SetArchived([.. clearUp.Archived.Select(Board.Card).OfType<WorkstreamCardViewModel>().Where(card => card.IsArchived)], false);
 
         foreach (Link link in clearUp.Before)
         {

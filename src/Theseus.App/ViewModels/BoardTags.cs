@@ -185,7 +185,7 @@ public sealed class BoardTags
         }
 
         _board.Search.RetypeTag(from, to);
-        _board.Refresh();
+        _board.ShowSaved();
         Changed?.Invoke();
 
         return count;
@@ -206,7 +206,7 @@ public sealed class BoardTags
 
         _board.Search.TickedTags.Remove(tag);
         _board.Search.RetypeTag(tag, null);
-        _board.Refresh();
+        _board.ShowSaved();
         Changed?.Invoke();
 
         return count;
