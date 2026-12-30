@@ -688,6 +688,7 @@ public sealed partial class ShellViewModel
         };
     }
 
+    private readonly KnownHandoffs _handoffs = new();
     private void SyncLifecycles(LifecycleReading? reading)
     {
         DateTimeOffset now = _clock.UtcNow.ToLocalTime();
@@ -815,7 +816,7 @@ public sealed partial class ShellViewModel
         Steps.Time("handoffs", () =>
         {
             ResolveSharedHandoffs(handoffs, busy);
-            SyncClashes(handoffs);
+            SyncClashes(_handoffs.OrEmpty(Board.Cards));
             new HandoffRenameOffers(handoffs, busy).Show();
             PublishSnapshot(_handoffs.OrEmpty(Board.Cards));
         });

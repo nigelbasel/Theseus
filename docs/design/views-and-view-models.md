@@ -717,10 +717,11 @@ read (`ShowSaved`) and reads none.
 
 A card's handover notes are found by searching its folders, so the refresh finds them in the background and
 `KnownHandoffs` keeps them. The window's thread uses only what was found: a card whose title or folders changed since is
-left out of the shared-notes checks until the next pass has searched for it.
+left out of Rename handover until the next pass has searched for it, and no card is given a file of its own meanwhile.
 
-Everything that writes a plan writes it through `BoardViewModel.Plans`, so the plans as last read (`LastPlans`) hold each
-plan written since, and laying the board out from them never shows what a plan said before the write.
+Everything that writes a plan writes it through `BoardViewModel.Plans` (`RememberedPlans`), which keeps the plans as last
+read (`LastPlans`) with each plan written since. A reading knows which writes came before it, so one still under way when a
+plan is written gives way to that write when it lands, and the board never shows what a plan said before it.
 
 ### Work in the background is shown
 

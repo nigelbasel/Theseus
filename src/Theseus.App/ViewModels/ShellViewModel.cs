@@ -474,5 +474,4 @@ public sealed partial class ShellViewModel : ObservableObject
     // The cards shown, as they are, then every other card on disk (archived, or hidden by the archive view) as not
     // running, so the tools can answer about any card (review of 1.1e PR 3, finding 10).
     private Dictionary<WorkstreamCardViewModel, string>? _published;
-    private readonly KnownHandoffs _handoffs = new();
 }

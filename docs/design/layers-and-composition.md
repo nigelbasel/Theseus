@@ -442,7 +442,7 @@ classDiagram
     ShellViewModel --> BoardViewModel
     ShellViewModel --> SessionsViewModel
     ShellViewModel --> LaunchCoordinator
-    ShellViewModel --> PlanStore
+    BoardViewModel --> PlanStore : through RememberedPlans
     ShellViewModel --> RunLog
     ShellViewModel --> SettingsStore
     ShellViewModel --> IUiDispatcher

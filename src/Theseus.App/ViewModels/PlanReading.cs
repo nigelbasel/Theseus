@@ -7,14 +7,6 @@ namespace Theseus.App.ViewModels;
 /// <param name="Unreadable">How many plan files could not be read.</param>
 public sealed record PlanReading(IReadOnlyDictionary<string, SessionPlan> Plans, int Unreadable)
 {
-    /// <summary>The reading with <paramref name="plan"/> under <paramref name="key"/>, as just written.</summary>
-    public PlanReading With(string key, SessionPlan plan) =>
-        this with { Plans = new Dictionary<string, SessionPlan>(Plans, StringComparer.OrdinalIgnoreCase) { [key] = plan } };
-
-    /// <summary>The reading without the plan under <paramref name="key"/>, such as one just deleted.</summary>
-    public PlanReading Without(string key) => this with
-    {
-        Plans = Plans.Where(plan => !string.Equals(plan.Key, key, StringComparison.OrdinalIgnoreCase))
-            .ToDictionary(StringComparer.OrdinalIgnoreCase),
-    };
+    /// <summary>How many writes <see cref="RememberedPlans"/> had seen when the reading began: any later one is newer than it.</summary>
+    public long WritesBefore { get; init; }
 }

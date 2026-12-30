@@ -297,6 +297,8 @@ classDiagram
         +For(cardKey) IReadOnlyList~CardEvent~
     }
     PlanStore ..|> ISessionPlanFiles
+    RememberedPlans ..|> ISessionPlanFiles
+    RememberedPlans --> PlanStore : writes, then remembers
     BoardStore ..|> IBoardRepository
     BoardStore ..|> IDeferredWrite
     BoardWrittenAtOnce ..|> IBoardRepository

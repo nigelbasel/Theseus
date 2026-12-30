@@ -22,7 +22,7 @@ public sealed class CardReasons(WorkstreamCardViewModel card, string? cannotLaun
     public string ExitSession => $"{card.Title} has no session waiting to exit";
 
     /// <summary>Why Spawn follow-on is off.</summary>
-    public string SpawnFollowOn => $"{card.Title} cannot hand over to a new card just now";
+    public string SpawnFollowOn => card.IsArchived ? $"{card.Title} is archived: restore it first" : "Another new workstream is open or still being made";
 
     /// <summary>Why Rename handover is off.</summary>
     public string RenameHandoff
