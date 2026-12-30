@@ -84,6 +84,8 @@ internal sealed class CommandStates(StagedShell staged)
                 Shell.CloseProjectCommand.Execute(null);
             }
 
+            Shell.Board.ShowArchived = false;
+
             foreach (WorkstreamCardViewModel card in Shell.Board.Cards)
             {
                 card.IsSelected = false;

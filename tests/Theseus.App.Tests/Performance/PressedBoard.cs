@@ -16,13 +16,13 @@ internal sealed class PressedBoard(SyntheticDataFolder folder) : IDisposable
     {
         string state = new CommandBudgetList().Entries[name];
 
-        if (_state == state && IsStillIn(state) && Pressable(name) is { } ready)
+        if (_state == state && Tried(() => IsStillIn(state)) && Pressable(name) is { } ready)
         {
             return ready;
         }
 
         // An earlier press may have used up what this one needs, such as the only project, so the board is then made again.
-        if (_shell is not null && _state != state && Reached(state) && Pressable(name) is { } reached)
+        if (_shell is not null && Tried(() => Reach(state)) && Pressable(name) is { } reached)
         {
             return reached;
         }
@@ -41,16 +41,14 @@ internal sealed class PressedBoard(SyntheticDataFolder folder) : IDisposable
         _state = null;
     }
 
-    private bool Reached(string state)
+    private static bool Tried(Func<bool> attempt)
     {
         // What fails here only says the board has to be made again, so it is kept out of the test's own result.
         using (new TestExecutionContext.IsolatedContext())
         {
             try
             {
-                Reach(state);
-
-                return true;
+                return attempt();
             }
             catch (Exception)
             {
@@ -59,12 +57,14 @@ internal sealed class PressedBoard(SyntheticDataFolder folder) : IDisposable
         }
     }
 
-    private void Reach(string state)
+    private bool Reach(string state)
     {
         _state = null;
         _root = CommandStates.All[state](new CommandStates(Shell));
         Assert.That(IsStillIn(state), Is.True, state);
         _state = state;
+
+        return true;
     }
 
     // The board and an open project are put back between presses rather than made again; every other state is as it was left.
