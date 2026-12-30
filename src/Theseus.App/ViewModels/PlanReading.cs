@@ -5,4 +5,12 @@ namespace Theseus.App.ViewModels;
 /// <summary>Every plan file that could be read, by key, and how many could not, as read off the window's thread.</summary>
 /// <param name="Plans">The plans, by key.</param>
 /// <param name="Unreadable">How many plan files could not be read.</param>
-public sealed record PlanReading(IReadOnlyDictionary<string, SessionPlan> Plans, int Unreadable);
+public sealed record PlanReading(IReadOnlyDictionary<string, SessionPlan> Plans, int Unreadable)
+{
+    /// <summary>The reading without the plan under <paramref name="key"/>, such as one just deleted.</summary>
+    public PlanReading Without(string key) => this with
+    {
+        Plans = Plans.Where(plan => !string.Equals(plan.Key, key, StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(StringComparer.OrdinalIgnoreCase),
+    };
+}

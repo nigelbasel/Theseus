@@ -130,6 +130,12 @@ public sealed partial class ShellViewModel
 
     private void Fail(string text) => SetNotice(NoticeSeverity.Error, text);
 
+    private void NotMade(string text, Exception failure)
+    {
+        Theseus.Model.Diagnostics.TheseusLog.Error(failure, "{What}", text);
+        Fail(text);
+    }
+
     // Text added to the notice keeps the notice's severity, so a warning stays one when more is said after it.
     private void Extend(string text) => SetNotice(_notice.SeverityToExtend, text);
 

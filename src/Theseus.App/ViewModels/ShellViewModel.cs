@@ -357,7 +357,8 @@ public sealed partial class ShellViewModel : ObservableObject
                 Notice = joined ?? $"Created {card.Title} in {card.Column}.";
             },
             () => Chains?.TakenKeys ?? [],
-            () => _settings.Read().BriefFolderName);
+            () => _settings.Read().BriefFolderName)
+        { PlansAsRead = () => Board.LastPlans, OffThread = ReadShown, Refused = NotMade };
 
         NewWorkstream.PropertyChanged += OnNewWorkstreamChanged;
         SpawnFollowOnCommand = _commands.Track(new Command(

@@ -339,7 +339,7 @@ classDiagram
         +Place(key, stage, area)
         +Persist(card)
         +Save(workstream)
-        +SetArchived(card, archived)
+        +SetArchived(cards, archived)
         +Remove(card)
         +Card(key) WorkstreamCardViewModel
     }
@@ -603,7 +603,7 @@ card by `BoardTags`. A project card's tags and every tag's colour are kept in th
 
 ```mermaid
 flowchart TD
-    start(["A card is created"]) --> state["NewWorkstreamViewModel builds ColourAllocationState<br/>colours in use from every plan file, freed list empty"]
+    start(["A card is created"]) --> state["NewWorkstreamViewModel builds ColourAllocationState<br/>colours in use from the plans as last read, freed list empty"]
     state --> alloc["TabColourAllocator.Allocate"]
     alloc --> any{"Any colour in use?"}
     any -- no --> first["First TabColourPalette colour"]
@@ -1190,7 +1190,9 @@ sequenceDiagram
     New->>Col: Allocate(ColourAllocationState(colours in use, none freed))
     Col-->>New: ColourHex
     User->>New: title, prompt, folder, stage, area, then CreateCommand
-    New->>New: Key = WorkstreamKey.Unique(title, taken keys)
+    Note over New,Plans: off the window's thread
+    New->>Plans: Keys()
+    New->>New: key = WorkstreamKey.Unique(title, taken keys)
     New->>Plans: Write(key, SessionPlan(NextOrder(), title, colour, cwd, prompt))
     New->>Shell: created(NewWorkstream(key, stage, area, startNow, parent, reportTo))
     Shell->>Shell: Refresh()
@@ -1206,7 +1208,9 @@ sequenceDiagram
 ```
 
 A card exists once its plan file does. The composer writes the plan first, because that is the half the session reads;
-the board's entry is written when the card is placed in the chosen stage and area. A proposal approved into a card takes
+the board's entry is written when the card is placed in the chosen stage and area. The composer opens with suggestions
+from the plans as last read; the names taken are read again as the card is made, so it never writes over a plan the board
+has not read yet. A proposal approved into a card takes
 the same path through `NewWorkstreamViewModel.CreateFromProposal`, which is drawn on
 [Links, questions and waits](links-questions-and-waits.md).
 
@@ -1381,7 +1385,7 @@ sequenceDiagram
     participant Git as GitProcess
     User->>Shell: ArchiveCardCommand, enabled only when not IsLive
     Shell->>Board: SetArchived(card, true)
-    Board->>Board: card.Workstream.Archive(), Persist(card), Refresh()
+    Board->>Board: card.Workstream.Archive(), Persist(card), ShowSaved()
     Shell->>Shell: OfferWorktreeRemoval([card])
     Shell->>Clear: Find(worktreesFolder, slug, branch, usedElsewhere)
     Clear->>Git: worktree list, status of each

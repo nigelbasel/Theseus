@@ -28,6 +28,7 @@ public sealed class NewWorkstreamViewModel : ObservableObject
     private string _area = string.Empty;
     private bool _startNow = true;
     private bool _isOpen;
+    private int _openings;
     private Workstream? _parent;
     private bool _reportBack;
 
@@ -61,7 +62,7 @@ public sealed class NewWorkstreamViewModel : ObservableObject
 
         OpenCommand = new Command(_ => Open(), _ => !IsOpen, this);
         CloseCommand = new Command(_ => IsOpen = false);
-        CreateCommand = new Command(_ => Create(), _ => CanCreate, this);
+        CreateCommand = new AsyncCommand(_ => CreateAsync(), CouldNotCreate, _ => CanCreate, this);
     }
 
     /// <summary>Shows the composer with a fresh, empty workstream.</summary>
@@ -71,7 +72,24 @@ public sealed class NewWorkstreamViewModel : ObservableObject
     public Command CloseCommand { get; }
 
     /// <summary>Writes the plan file and closes.</summary>
-    public Command CreateCommand { get; }
+    public AsyncCommand CreateCommand { get; }
+
+    /// <summary>The plans as last read, which the suggestions come from; null before any reading. Unset, they are read in place.</summary>
+    public Func<PlanReading?>? PlansAsRead { get; init; }
+
+    /// <summary>
+    /// Runs work on the plan files away from the window's thread, naming it on screen, then what it returns on that
+    /// thread; unset, it runs in place.
+    /// </summary>
+    public Func<string, Func<Action>, Task> OffThread { get; init; } = (_, work) =>
+    {
+        work()();
+
+        return Task.CompletedTask;
+    };
+
+    /// <summary>Told what to say when making the workstream fails, and the failure itself.</summary>
+    public Action<string, Exception>? Refused { get; init; }
 
     /// <summary>Whether the composer is showing.</summary>
     public bool IsOpen
@@ -266,14 +284,16 @@ public sealed class NewWorkstreamViewModel : ObservableObject
 
     private void Open()
     {
+        _openings++;
         _parent = null;
-        _taken = TakenKeys();
+        IReadOnlyDictionary<string, SessionPlan> plans = PlansNow();
+        _taken = [.. plans.Keys, .. _takenKeys()];
         Raise(nameof(CanCreate));
         Raise(nameof(IsFollowOn));
         Raise(nameof(ParentTitle));
         Title = string.Empty;
         Prompt = string.Empty;
-        WorkingDirectory = SuggestedWorkingDirectory();
+        WorkingDirectory = SuggestedWorkingDirectory(plans.Values);
         StartNow = true;
         ColourHex = _colours.Allocate(new ColourAllocationState(ColoursInUse(), []));
 
@@ -296,12 +316,17 @@ public sealed class NewWorkstreamViewModel : ObservableObject
         }
     }
 
-    private string SuggestedWorkingDirectory()
+    private IReadOnlyDictionary<string, SessionPlan> PlansNow() => PlansAsRead is { } asRead
+        ? asRead()?.Plans ?? new Dictionary<string, SessionPlan>()
+        : _plans.Keys().Select(key => (Key: key, Plan: _plans.TryRead(key))).Where(each => each.Plan is not null)
+            .ToDictionary(each => each.Key, each => each.Plan!, StringComparer.OrdinalIgnoreCase);
+
+    private static string SuggestedWorkingDirectory(IEnumerable<SessionPlan> plans)
     {
-        IGrouping<string, string?>? existing = _plans.Keys()
-            .Select(key => _plans.TryRead(key)?.Cwd)
+        IGrouping<string, string>? existing = plans
+            .Select(plan => plan.Cwd)
             .Where(cwd => !string.IsNullOrWhiteSpace(cwd))
-            .GroupBy(cwd => cwd!, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(cwd => cwd, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(group => group.Count())
             .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault();
@@ -309,27 +334,54 @@ public sealed class NewWorkstreamViewModel : ObservableObject
         return existing?.Key ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     }
 
-    private void Create()
+    // The names taken are read again here: a plan written since the board was last read must never be written over.
+    private async Task CreateAsync()
     {
-        _taken = TakenKeys();
-        string key = Key;
-        string? reportTo = _parent is not null && ReportBack ? ReportPath : null;
-        SessionPlan plan = new SessionPlan(_plans.NextOrder(), Title.Trim(), ColourHex,
-            WorkingDirectory.Trim(), [], null, DateTimeOffset.Now.ToString("s"), Prompt.Trim());
+        string title = Title;
+        int opening = _openings;
+        Workstream? parent = _parent;
+        string? reportFolder = parent is not null && ReportBack ? _briefFolderName() : null;
+        IReadOnlyCollection<string> alsoTaken = _takenKeys();
+        SessionPlan plan = new SessionPlan(0, title.Trim(), ColourHex, WorkingDirectory.Trim(), [], null,
+            DateTimeOffset.Now.ToString("s"), Prompt.Trim());
+        NewWorkstream unnamed = new(string.Empty, Stage, Area, StartNow, parent?.Key);
 
-        // The report path is read before the plan is written: afterwards the key counts its own plan
-        // file as taken, and the path came out as <key>-2 until 2026-10-29.
-        _plans.Write(key, plan);
+        Action Write()
+        {
+            string key = WorkstreamKey.Unique(title, [.. _plans.Keys(), .. alsoTaken]);
+            _plans.Write(key, plan with { Order = _plans.NextOrder() });
+            NewWorkstream made = unnamed with
+            {
+                Key = key,
+                ReportTo = reportFolder is null ? null : BriefFolder.ReportPath(parent!.WorkingDirectory, reportFolder, key),
+            };
 
-        IsOpen = false;
-        _created(new NewWorkstream(key, Stage, Area, StartNow, _parent?.Key, reportTo, null));
+            return () =>
+            {
+                IsOpen = IsOpen && opening != _openings;
+                SetUp(made, title);
+            };
+        }
+
+        await OffThread("Making the new workstream…", Write);
     }
+
+    private void SetUp(NewWorkstream made, string title)
+    {
+        try
+        {
+            _created(made);
+        }
+        catch (Exception failure)
+        {
+            Refused?.Invoke($"{title.Trim()} was made, but setting it up failed: {failure.Message}", failure);
+        }
+    }
+
+    private void CouldNotCreate(Exception failure) => Refused?.Invoke($"{Title.Trim()} was not made: {failure.Message}", failure);
 
     private IReadOnlyList<string> TakenKeys() => [.. _plans.Keys(), .. _takenKeys()];
 
     private IReadOnlyList<string> ColoursInUse() =>
-        [.. _plans.Keys()
-            .Select(key => _plans.TryRead(key)?.Color)
-            .Where(colour => !string.IsNullOrWhiteSpace(colour))
-            .Select(colour => colour!)];
+        [.. PlansNow().Values.Select(plan => plan.Color).Where(colour => !string.IsNullOrWhiteSpace(colour))];
 }

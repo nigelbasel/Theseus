@@ -3,7 +3,7 @@
 # Measured at the merge base of nigel/guard-rail-tests, 2026-12-01.
 
 Process.Start calls = 29
-Refresh() call sites = 44
+Refresh() call sites = 39
 Theseus.Model namespaces in a cycle = 0
 banned-API suppressions, Theseus.Model = 86
 banned-API suppressions, Theseus.ViewModels = 0

@@ -488,6 +488,9 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>Reads the plans and sidecars and rebuilds the board from them.</summary>
     public void Refresh() => Apply(ReadPlans());
 
+    /// <summary>Lays the board out again after a save, from the plans as last read, so no press waits for the disk.</summary>
+    internal void ShowSaved() => Apply(LastPlans ?? ReadPlans());
+
     /// <summary>Reads the rest of what the board shows again after a change, in the background. Set by the shell.</summary>
     public Action RefreshRest { get; set; } = () => { };
 
@@ -1592,11 +1595,25 @@ public sealed class BoardViewModel : ObservableObject
     }
 
     /// <summary>Puts a workstream away, or brings it back.</summary>
-    public void SetArchived(WorkstreamCardViewModel card, bool archived)
+    public void SetArchived(WorkstreamCardViewModel card, bool archived) => SetArchived([card], archived);
+
+    /// <summary>Puts several workstreams away, or brings them back, laying the board out once.</summary>
+    public void SetArchived(IReadOnlyCollection<WorkstreamCardViewModel> cards, bool archived)
     {
-        card.Workstream = archived ? card.Workstream.Archive() : card.Workstream.Unarchive();
-        Persist(card);
-        Refresh();
+        ArgumentNullException.ThrowIfNull(cards);
+
+        if (cards.Count == 0)
+        {
+            return;
+        }
+
+        foreach (WorkstreamCardViewModel card in cards)
+        {
+            card.Workstream = archived ? card.Workstream.Archive() : card.Workstream.Unarchive();
+            Persist(card);
+        }
+
+        ShowSaved();
     }
 
     /// <summary>
@@ -1622,7 +1639,7 @@ public sealed class BoardViewModel : ObservableObject
         if (changed)
         {
             _board.Write(sidecars);
-            Refresh();
+            ShowSaved();
         }
 
         return changed;
@@ -1639,7 +1656,12 @@ public sealed class BoardViewModel : ObservableObject
         _board.Write([.. _board.Read().Where(sidecar =>
             !string.Equals(sidecar.Key, card.Key, StringComparison.OrdinalIgnoreCase))]);
 
-        Refresh();
+        if (LastPlans is { } last)
+        {
+            LastPlans = last.Without(card.Key);
+        }
+
+        ShowSaved();
     }
 
     /// <summary>

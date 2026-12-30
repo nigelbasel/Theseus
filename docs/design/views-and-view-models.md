@@ -711,7 +711,9 @@ shows.
 A command's `Refresh()` asks for a background pass after a change (`afterAChange`), which also moves the generation
 on: the reading under way began before the command wrote. A watcher's ask does not, so a stream of them cannot keep a
 pass from finishing. A command that reads the card it has just written next calls `BoardViewModel.ShowWritten`, which
-puts that one plan on the board at once with the others as last read, and asks for the rest in the background.
+puts that one plan on the board at once with the others as last read, and asks for the rest in the background. A command
+that saves only the board's own entries, such as Archive or a tag's rename, lays the board out from the plans as last
+read (`ShowSaved`) and reads none.
 
 ### Work in the background is shown
 

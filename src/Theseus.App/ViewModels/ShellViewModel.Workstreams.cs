@@ -75,10 +75,7 @@ public sealed partial class ShellViewModel
         List<WorkstreamCardViewModel> quiet = chosen.Where(card => !card.IsLive).ToList();
         bool restoring = Board.ShowArchived;
 
-        foreach (WorkstreamCardViewModel? card in quiet)
-        {
-            Board.SetArchived(card, !restoring);
-        }
+        Board.SetArchived(quiet, !restoring);
 
         Refresh();
 
