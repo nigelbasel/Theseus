@@ -8,7 +8,7 @@ namespace Theseus.Tests.Worktrees;
 /// </summary>
 public sealed class ScratchRepos : IDisposable
 {
-    // A full suite's load has kept a local push past the minute the app allows a query, which left a test half set up.
+    // Under a full suite's load a local push can take longer than the minute the app allows a query.
     private static readonly TimeSpan GitCap = TimeSpan.FromMinutes(5);
 
     private static readonly TimeSpan FolderRelease = TimeSpan.FromMinutes(1);
@@ -89,12 +89,6 @@ public sealed class ScratchRepos : IDisposable
             return;
         }
 
-        // Git writes its objects read-only.
-        foreach (string file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
-
         // A git stopped at its cap, or a virus scanner, can hold a file a little after the call returns.
         DateTime giveUp = DateTime.UtcNow + FolderRelease;
 
@@ -102,6 +96,12 @@ public sealed class ScratchRepos : IDisposable
         {
             try
             {
+                // Git writes its objects read-only, and one still exiting can write another.
+                foreach (string file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+
                 Directory.Delete(Root, recursive: true);
                 return;
             }
