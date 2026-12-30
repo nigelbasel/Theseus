@@ -18,7 +18,7 @@ using Theseus.ViewModels.Primitives;
 namespace Theseus.App.Composition;
 
 /// <summary>
-/// The Method window: the method read from the folder Options names, or the installed plugin's, opened from File, Method
+/// The Method window: the method read from the folder Options names, or the method plugin's, opened from File, Method
 /// or Ctrl+Shift+M through the command kept in the application's resources under <see cref="OpenKey"/>.
 /// </summary>
 public sealed class MethodModule(StartupState startup)
@@ -35,7 +35,8 @@ public sealed class MethodModule(StartupState startup)
 
     /// <summary>
     /// Where the method is found, and the method files Theseus applies from it: the Method folder setting, else the
-    /// installed plugin Options names, else the copy built in; and what runs Claude Code to check and install it.
+    /// plugin Theseus carries for the marketplace set, else that plugin as installed, else the copy built in; and what runs
+    /// Claude Code to check and install it.
     /// </summary>
     public void Register(IServiceCollection services)
     {

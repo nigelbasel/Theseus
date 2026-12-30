@@ -42,6 +42,9 @@ public sealed class CheckTools
     /// <summary>A file's text by its full path, or null when there is none, to find a test a note says was moved. Unset, no such note is accepted.</summary>
     public Func<string, string?> ReadFile { get; init; } = _ => null;
 
+    /// <summary>The folder a building card's code is in, by its key, where a test a note says was moved is read. Unset, or null, only the step's own worktree is.</summary>
+    public Func<string, string?> CodeOf { get; init; } = _ => null;
+
     /// <summary>The tools' names.</summary>
     public IReadOnlyList<string> Names { get; } = [RecordReview, RecordTests];
 
@@ -64,6 +67,11 @@ public sealed class CheckTools
         if (_stepOf(builder) is not { } step)
         {
             return ProjectToolOutcome.Refused("The step this card checks is not a coding step in a project that reads, so there is nowhere to record it.");
+        }
+
+        if (step.Worktree.Length == 0 && CodeOf(builder) is { Length: > 0 } code)
+        {
+            step = step with { Worktree = code };
         }
 
         string commit = Text(arguments, "commit") ?? string.Empty;
