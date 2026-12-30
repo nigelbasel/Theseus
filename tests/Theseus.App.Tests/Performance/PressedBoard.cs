@@ -3,9 +3,10 @@ using NUnit.Framework.Internal;
 
 namespace Theseus.Tests.Performance;
 
-/// <summary>A board commands are pressed on, each in the state CommandBudget.txt gives it. It is taken from one state to the next, and made again from its folder only when it cannot be.</summary>
-internal sealed class PressedBoard(SyntheticDataFolder folder) : IDisposable
+/// <summary>A board commands are pressed on, each in the state CommandBudget.txt gives it. It is taken from one state to the next, made again from its folder when it cannot be, and given a new folder when the old one has nothing left to press.</summary>
+internal sealed class PressedBoard(Func<SyntheticDataFolder> make) : IDisposable
 {
+    private SyntheticDataFolder _folder = make();
     private StagedShell? _shell;
     private string? _state;
     private object _root = null!;
@@ -28,6 +29,16 @@ internal sealed class PressedBoard(SyntheticDataFolder folder) : IDisposable
         }
 
         MakeAgain();
+
+        if (Tried(() => Reach(state)) && Pressable(name) is { } again)
+        {
+            return again;
+        }
+
+        // What earlier presses deleted or decided is saved in the folder, so the cards this one needs may be gone from it.
+        Discard();
+        _folder = make();
+        MakeAgain();
         Reach(state);
 
         return Pressable(name) ?? throw new AssertionException($"{name} cannot be pressed with {state}.");
@@ -37,7 +48,7 @@ internal sealed class PressedBoard(SyntheticDataFolder folder) : IDisposable
     public void MakeAgain()
     {
         _shell?.Dispose();
-        _shell = CommandStates.Stage(folder.Paths);
+        _shell = CommandStates.Stage(_folder.Paths);
         _state = null;
     }
 
@@ -116,9 +127,12 @@ internal sealed class PressedBoard(SyntheticDataFolder folder) : IDisposable
         }
     }
 
-    public void Dispose()
+    public void Dispose() => Discard();
+
+    private void Discard()
     {
         _shell?.Dispose();
-        folder.Dispose();
+        _shell = null;
+        _folder.Dispose();
     }
 }

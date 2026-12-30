@@ -28,8 +28,8 @@ public class CommandBudgetTests
     [OneTimeSetUp]
     public void Build()
     {
-        _full = new PressedBoard(SyntheticDataFolder.CreateWithCardsAside());
-        _small = new PressedBoard(SyntheticDataFolder.CreateSmallWithCardsAside());
+        _full = new PressedBoard(SyntheticDataFolder.CreateWithCardsAside);
+        _small = new PressedBoard(SyntheticDataFolder.CreateSmallWithCardsAside);
         _allowance = new WindowThreadAllowance();
     }
 
