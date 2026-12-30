@@ -921,6 +921,25 @@ classDiagram
     class TestChanges {
         +Compare() TestComparison
     }
+    class ITestLanguage {
+        <<interface>>
+        +Read(source) WrittenTests
+    }
+    class CSharpTests
+    class ScriptTests
+    class MovedTests {
+        +Has(test) bool
+    }
+    class TestsOfOneName {
+        +AreNewlySkipped bool
+    }
+    class SharedCode {
+        +Helpers
+        +ReachedBy(words, setUps) SharedReach
+    }
+    class StopsAcrossFiles {
+        +ReachedBy(names)
+    }
     class ComparedTests {
         +Weakened findings
         +Landed
@@ -943,6 +962,23 @@ classDiagram
         record_tests
         +Call(name, session, arguments)
     }
+    class TestsClaim {
+        +Disagreement string?
+        +Kept TestsHalf
+    }
+    class RecordedRuns {
+        +On(commit) RecordedSuite
+        +ScenariosOn(commit, primary) list
+    }
+    class RecordedSuite {
+        +Tests RecordedTests?
+        +BrokenOff TestRun?
+        +AlwaysPassed(test) bool?
+    }
+    CheckTools ..> TestsClaim
+    TestsClaim --> RecordedRuns
+    RecordedRuns ..> RecordedSuite
+    RecordedRuns ..> RecordedScenario
     StepChecks ..> StepCheckStart
     StepChecks ..> StepCheckEnd
     StepChecks ..> FinishedSteps
@@ -960,6 +996,14 @@ classDiagram
     StepChecks ..> CommitsSinceCheck
     StepChecks ..> StepTestChanges
     StepTestChanges ..> TestChanges
+    TestChanges ..> MovedTests
+    TestChanges ..> TestsOfOneName
+    TestChanges ..> StopsAcrossFiles
+    CSharpTests ..> SharedCode
+    ScriptTests ..> SharedCode
+    TestChanges --> ITestLanguage
+    ITestLanguage <|.. CSharpTests
+    ITestLanguage <|.. ScriptTests
     StepCheckRecords --> ComparedTests
     ComparedTestsForReview --> ComparedTests
     CheckHistory --> EarlierComparisons
@@ -1016,6 +1060,23 @@ Before a pass starts, `StepTestChanges` has git compare the step's commits with 
 jest or vitest (`ScriptTests`). An assertion or a test deleted, an assertion loosened, and a test newly skipped are each a
 finding of the kind `TestWeakened`, which `CheckTools` refuses from a reviewer.
 
+`CSharpTests` is in Infrastructure and reads C# with the compiler's own parser. `ScriptTests` finds its way by brackets and
+strings, and checks that they all close. A file either cannot make sense of is named as not compared. So is one whose `#if`
+conditions changed, or what is under them: which conditions hold depends on the build. Two assertions of one test that
+change places across an `#if` already there are not told apart. A test newly skips when any part of it does: a row of data,
+one of several tests of its name, or a place where it may skip itself, in its own body or in the shared code it runs: its
+set-up, and what it calls in its file (`SharedCode`). Such a place is known by its code and the `if` round it, so moving one
+between a test and its shared code changes nothing for a test that already had it. A test also had what code in other files
+of the change held, when names lead to it from the test through the files as they were (`StopsAcrossFiles`): a helper it
+called, a base class, the other half of a partial class, an attribute, the set-up of its namespace, or a hook in a script
+with no test. Some routes are not followed, so a check moved from one into a test that had it is called a new skip: an
+attribute or a set-up of the whole assembly, a `using` that renames a class, and in a script a default import or a function
+renamed as it is exported again. Shared code that no test in its file runs is compared by itself, since the tests that run
+it are in other files, and only for a skip that is new to the change. A call of a method named `Assert…`, `expect…` or
+`assert…` is an assertion; other helpers are not known to be. Nor is a test seen to stop early by a `return`, an
+`Assert.Pass()` or an `if` that never holds, a skip in a file of helpers that is new, a skip in shared code made
+unconditional, or one skip exchanged for another.
+
 ```mermaid
 sequenceDiagram
     participant SC as StepChecks
@@ -1033,6 +1094,7 @@ sequenceDiagram
 ```
 
 A test found again elsewhere in the change, with the same name or the same code and everything it asserted, was moved. An
+assertion laid out another way is the same one, but the spaces in its strings count (`CodeText`). An
 assertion that expects something else and is as strict is only listed for the reviewer. The builder answers a weakened test by
 putting it back, or by a note in `implementation.md` that the test expected the wrong thing, or that it was moved unchanged and
 where it is now, for a move Theseus did not see. The reviewer only accepts or refuses that note, and one accepted is not asked for
@@ -1047,20 +1109,32 @@ it is not available. What the spec did not ask for has kinds of its own: a refac
 duplicated code.
 
 `StepCheckStart` writes the accepted text to `accepted-spec.md`, and what comparing the tests found to `compared-tests.md`
-(`ComparedTestsForReview`), in the step's records, and names them in the brief, since a
-brief is given to a session on its command line, which Windows limits. Once a step's work has landed there is nothing to
-compare it with, so what was found stands until the reviewer, checking on the primary branch, names it in `fixed_since`
-with the commit that put the test back. When the branch takes another commit after landing, or takes the primary in, its
-base moves on. A weakening still open is therefore also looked for from the commit it was found from (`EarlierComparisons.OpenFrom`), and
-is settled only when nothing found from there is about the same test and the same original assertion, however that
-assertion or its test is written now.
+(`ComparedTestsForReview`), in the step's records, and names them in the brief, since a brief is given to a session on its
+command line, which Windows limits. Once a step's work has landed there is nothing to compare it with, so what was found
+stands until the reviewer, checking on the primary branch, names it in `fixed_since` with the commit that put the test back.
+When the branch takes another commit after landing, or takes the primary in, its base moves on. A weakening still open is
+therefore also looked for from the commit it was found from (`EarlierComparisons.OpenFrom`), and is settled only when
+nothing found from there is about the same test and the same original assertion, however that assertion or its test is
+written now.
 
 Work can also land between two passes, so that no pass has seen it. A step's work has landed when a commit an earlier pass
-looked at is in the branch's base, and may have landed when that commit was rewritten and is no longer in the branch. The tests are then compared from every earlier pass's base too. What is weaker since then
-and is no finding is listed for the reviewer, and said in the review, because it may be other work that landed with the
-step's (`Landed`). When no earlier pass could compare anything, the review says that this work was not compared. Theseus
-cannot tell that a step landed work before its first pass, since no pass looked at a commit of it, nor that work landed as a
-squash while the branch still has the commits squashed.
+looked at is in the branch's base, and may have landed when that commit was rewritten and is no longer in the branch. The
+tests are then compared from every earlier pass's base too. What is weaker since then and is no finding is listed for the
+reviewer, and said in the review, because it may be other work that landed with the step's (`Landed`). When no earlier pass
+could compare anything, the review says that this work was not compared. Theseus cannot tell that a step landed work before
+its first pass, since no pass looked at a commit of it, nor that work landed as a squash while the branch still has the
+commits squashed.
+
+A Tests card's result is held against what Theseus recorded it running ([Locks](locks-guards-and-tool-server.md#recorded-runs)).
+`CheckTools` makes a `TestsClaim` of the result and the card's `RecordedRuns` since the pass before, and refuses it with its
+`Disagreement`. `RecordedSuite` counts the latest run of each command, in each folder, on the tested commit with no file changed, and counts a
+test that two commands ran once; a run that broke off stands until its command is run again, a later run covers the tests it is known to have run, or a run
+names it with `--replaces`, and then it is among the `Notes` the user reads. Commands with no result file are `Uncounted`,
+and make the recorded counts the least the report may give. What is kept is the half with
+its `RecordedTests` beside it, null when nothing was recorded, and `CheckHistory.RecordedBesideReported` puts the two side by
+side for the report window once the review has passed. A hidden scenario is a `RecordedScenario`, from the exit codes of its
+commands; the verdict may be worse than the record and never better, and its `Note` counts the runs that failed before the same
+command passed on the same commit.
 
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
 there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one

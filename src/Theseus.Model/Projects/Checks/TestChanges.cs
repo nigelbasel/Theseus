@@ -8,23 +8,38 @@ namespace Theseus.Model.Projects;
 /// </summary>
 public sealed partial class TestChanges
 {
-    private static readonly TestLanguage[] Languages = [new CSharpTests(), new ScriptTests()];
-
     private readonly List<(string Path, WrittenTests Before, WrittenTests After)> _files = [];
     private readonly List<string> _notCompared = [];
 
     /// <summary>Reads the files.</summary>
     /// <param name="changes">Every file of the step's change; one with no test in it is passed over.</param>
-    public TestChanges(IReadOnlyList<TestFileChange> changes)
+    /// <param name="languages">The languages Theseus reads tests in.</param>
+    public TestChanges(IReadOnlyList<TestFileChange> changes, IReadOnlyList<ITestLanguage> languages)
     {
         ArgumentNullException.ThrowIfNull(changes);
+        ArgumentNullException.ThrowIfNull(languages);
 
         foreach (TestFileChange change in changes)
         {
-            if (Languages.FirstOrDefault(language => language.Writes(change.Path)) is { } language)
+            if (languages.FirstOrDefault(language => language.Writes(change.Path)) is { } language)
             {
                 WrittenTests before = language.Read(change.Before);
                 WrittenTests after = language.Read(change.After);
+
+                if ((before.UnreadBecause ?? after.UnreadBecause) is { } why)
+                {
+                    if (MayHoldTests(change, before, after))
+                    {
+                        _notCompared.Add($"{change.Path}: Theseus could not read it ({why})");
+                    }
+
+                    continue;
+                }
+
+                if (before.Conditional != after.Conditional && MayHoldTests(change, before, after))
+                {
+                    _notCompared.Add($"{change.Path}: its #if conditions, or what is under them, have changed");
+                }
 
                 if (before.Tests.Count > 0 || after.Tests.Count > 0 || IsAmongTests().IsMatch(change.Path))
                 {
@@ -43,44 +58,58 @@ public sealed partial class TestChanges
     {
         List<TestWeakening> weakenings = [];
         List<string> changed = [];
-        List<WrittenTest> newTests = [.. _files.SelectMany(file => file.After.Tests.Where(test => !test.IsSkipped && !Has(file.Before, test)))];
-        List<string> added = [.. _files.SelectMany(file => Added(file.Before, file.After)).Select(assertion => assertion.Key)];
+        StopsAcrossFiles stops = new([.. _files.Select(file => file.Before)]);
+        List<(string Path, WrittenTests Before, WrittenTests After)> files = [.. _files.Select(file => (file.Path, WithStopsElsewhere(file.Before, stops), file.After))];
+        MovedTests moved = new([.. files.SelectMany(file => file.Before.Tests.Where(test => !Has(file.After, test)))],
+            [.. files.SelectMany(file => file.After.Tests.Where(test => !Has(file.Before, test)))]);
+        List<string> added = [.. _files.SelectMany(file => Added(file.Before, file.After, mayBeSkipped: false)).Select(assertion => assertion.Key)];
+        List<string> addedWhereSkipped = [.. _files.SelectMany(file => Added(file.Before, file.After, mayBeSkipped: true)).Select(assertion => assertion.Key)];
 
-        foreach ((string path, WrittenTests before, WrittenTests after) in _files)
+        foreach ((string path, WrittenTests before, WrittenTests after) in files)
         {
             foreach (IGrouping<string, WrittenTest> named in before.Tests.GroupBy(test => test.Name))
             {
-                WrittenTest was = Together(named);
+                List<WrittenTest> now = [.. after.Tests.Where(test => test.Name == named.Key)];
 
-                if (Has(after, was))
+                if (now.Count > 0)
                 {
-                    WrittenTest now = Together(after.Tests.Where(test => test.Name == was.Name));
-
-                    if (now.IsSkipped && !was.IsSkipped)
+                    if (new TestsOfOneName([.. named], now).AreNewlySkipped)
                     {
-                        weakenings.Add(new TestWeakening(was.Name, "the test is now skipped", path));
+                        weakenings.Add(new TestWeakening(named.Key, "the test is now skipped", path));
                     }
 
-                    CompareAssertions(path, was.Name, was.Assertions, now.Assertions, added, weakenings, changed);
+                    // What a test that may be skipped asserted loses nothing in another that may be.
+                    List<string>[] places = named.All(test => test.SkippedParts.Count > 0) ? [addedWhereSkipped, added] : [added];
+                    CompareAssertions(path, named.Key, [.. named.SelectMany(test => test.Assertions)], [.. now.SelectMany(test => test.Assertions)], places, weakenings, changed);
                 }
-                else if (newTests.FirstOrDefault(test => test.IsMovedFrom(was)) is { } moved)
+                else if (!named.All(moved.Has))
                 {
-                    newTests.Remove(moved);
-                }
-                else
-                {
-                    weakenings.Add(new TestWeakening(was.Name, TestWeakening.Deleted, path));
+                    weakenings.Add(new TestWeakening(named.Key, TestWeakening.Deleted, path));
                 }
             }
 
-            CompareAssertions(path, "code its tests share", before.Shared, after.Shared, added, weakenings, changed);
+            foreach (WrittenHelper helper in after.Helpers.Where(helper => !helper.IsReached && MayNowSkip(helper, before)))
+            {
+                weakenings.Add(new TestWeakening($"{helper.Name}, which tests share", "it may now skip tests that ran", path));
+            }
+
+            CompareAssertions(path, "code its tests share", before.Shared, after.Shared, [added], weakenings, changed);
         }
 
         return new TestComparison(weakenings, changed, _notCompared);
     }
 
+    private static WrittenTests WithStopsElsewhere(WrittenTests file, StopsAcrossFiles stops) => file with
+    {
+        Tests = [.. file.Tests.Select(test => test with { StopsElsewhere = stops.ReachedBy(test.Names) })],
+    };
+
+    // Which tests run it is not known, so only a place that was nowhere in the change before counts, in code that was there.
+    private bool MayNowSkip(WrittenHelper helper, WrittenTests before) => before.Helpers.FirstOrDefault(was => was.Name == helper.Name) is { } was
+        && helper.Stops.Count > was.Stops.Count && helper.Stops.Except(_files.SelectMany(file => file.Before.Stops)).Any();
+
     private static void CompareAssertions(string path, string name, IReadOnlyList<TestAssertion> before, IReadOnlyList<TestAssertion> after,
-        List<string> added, List<TestWeakening> weakenings, List<string> changed)
+        IReadOnlyList<List<string>> added, List<TestWeakening> weakenings, List<string> changed)
     {
         List<TestAssertion> came = Without(after, before);
 
@@ -89,7 +118,7 @@ public sealed partial class TestChanges
             if (Replacement(was, came) is { } now)
             {
                 came.Remove(now);
-                added.Remove(now.Key);
+                _ = added.Any(place => place.Remove(now.Key));
 
                 if (now.IsLooserThan(was))
                 {
@@ -100,7 +129,7 @@ public sealed partial class TestChanges
                     changed.Add($"{path}, {name}: `{was.Text}` became `{now.Text}`");
                 }
             }
-            else if (!added.Remove(was.Key))
+            else if (!added.Any(place => place.Remove(was.Key)))
             {
                 weakenings.Add(new TestWeakening(name, $"an assertion was deleted: `{was.Text}`", path) { Assertion = was.Text });
             }
@@ -120,21 +149,13 @@ public sealed partial class TestChanges
 
     private static bool Has(WrittenTests file, WrittenTest named) => file.Tests.Any(test => test.Name == named.Name);
 
-    // What a skipped test asserts is never checked, so nothing can have been moved there.
-    private static IEnumerable<TestAssertion> Added(WrittenTests before, WrittenTests after) =>
+    // What a test that may be skipped asserts is not always checked, so nothing can have been moved there.
+    private static IEnumerable<TestAssertion> Added(WrittenTests before, WrittenTests after, bool mayBeSkipped) =>
     [
-        .. after.Tests.Where(test => !test.IsSkipped).GroupBy(test => test.Name).SelectMany(named =>
+        .. after.Tests.Where(test => !test.IsSkipped && test.SkippedParts.Count > 0 == mayBeSkipped).GroupBy(test => test.Name).SelectMany(named =>
             Without([.. named.SelectMany(test => test.Assertions)], [.. before.Tests.Where(test => test.Name == named.Key).SelectMany(test => test.Assertions)])),
-        .. Without(after.Shared, before.Shared),
+        .. mayBeSkipped ? [] : Without(after.Shared, before.Shared),
     ];
-
-    private static WrittenTest Together(IEnumerable<WrittenTest> tests)
-    {
-        List<WrittenTest> all = [.. tests];
-
-        return new WrittenTest(all[0].Name, [.. all.SelectMany(test => test.Assertions)], all.Any(test => test.IsSkipped),
-            string.Concat(all.Select(test => test.Body)));
-    }
 
     private static List<TestAssertion> Without(IReadOnlyList<TestAssertion> all, IReadOnlyList<TestAssertion> those)
     {
@@ -143,9 +164,17 @@ public sealed partial class TestChanges
         return [.. all.Where(assertion => !left.Remove(assertion.Key))];
     }
 
+    // Whatever was not compared is said whenever it may hold tests, so the check never passes over one silently.
+    private static bool MayHoldTests(TestFileChange change, WrittenTests before, WrittenTests after) =>
+        before.Tests.Count > 0 || after.Tests.Count > 0 || IsAmongTests().IsMatch(change.Path)
+        || HasTestWords().IsMatch(change.Before) || HasTestWords().IsMatch(change.After);
+
     // Code that tests share, such as a base class, has no test of its own; code under test may call something Verify.
-    [GeneratedRegex(@"(?:^|[/.])(?:\w*tests?|specs?|__tests__)(?:[/.]|$)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:^|[/.])(?:\w*tests?|\w*specs?|\w*should|__tests__|e2e|cy)(?:[/.]|$)", RegexOptions.IgnoreCase)]
     private static partial Regex IsAmongTests();
+
+    [GeneratedRegex(@"\[(?:Test|TestCase|TestMethod|Fact|Theory)\b|\b(?:it|test|describe)\s*\(|\bexpect\s*\(|\bAssert\.")]
+    private static partial Regex HasTestWords();
 
     [GeneratedRegex(@"[A-Za-z_]\w{2,}")]
     private static partial Regex Word();

@@ -22,7 +22,7 @@ public sealed record TestComparison(IReadOnlyList<TestWeakening> Weakenings, IRe
     /// <summary>The step's commit the tests were compared at.</summary>
     public string To { get; init; } = string.Empty;
 
-    /// <summary>What is weakened since an earlier pass's base, when the step's work has landed since: its own, or other work that landed with it.</summary>
+    /// <summary>What is weakened since an earlier pass's base, when the step's work has landed since, or may have: its own, or other work that landed with it.</summary>
     public IReadOnlyList<TestWeakening> Landed { get; init; } = [];
 
     /// <summary>The comparison as a pass has it: what a reviewer accepted before is not raised again, and when none could be made, what stood still stands.</summary>

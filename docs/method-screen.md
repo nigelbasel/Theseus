@@ -15,7 +15,8 @@ Theseus reads a folder that holds `method/` and `plugin/`:
   has set its marketplace in **Options > Folders > Method marketplace**, your team's method plugin, replaced when that plugin
   updates. Either is a copy, so the window says so.
 
-If neither is there, the window says so and offers **Choose folder…**.
+If neither is there, usually because your team's plugin is not installed yet, the window says so and offers **Choose folder…**.
+**Tools > Set up Theseus…** installs the plugin, at its tools step.
 
 The same method is what Theseus applies: the coding rules every Review card is given, the project format an updater
 card is given, and the starter a new project begins with all come from it. Only when no method is found, or the

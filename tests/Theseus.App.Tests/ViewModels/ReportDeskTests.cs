@@ -1,6 +1,7 @@
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Locks;
 using Theseus.Model.Markdown;
 using Theseus.Model.Projects;
 using Theseus.Tests.Projects;
@@ -23,6 +24,9 @@ public class ReportDeskTests
     private List<Link> _links = [];
     private bool _coding;
     private bool _converged;
+    private string? _recorded;
+    private readonly List<TestRun> _runs = [];
+    private readonly System.Collections.Concurrent.ConcurrentQueue<int> _runsReadOn = [];
     private readonly HashSet<string> _running = [];
     private WorkstreamRole _role;
     private ProjectFileReading _reading = Reading();
@@ -41,6 +45,8 @@ public class ReportDeskTests
         _links = [];
         _coding = false;
         _converged = false;
+        _recorded = null;
+        _runs.Clear();
         _running.Clear();
         _role = WorkstreamRole.None;
         _reading = Reading();
@@ -95,6 +101,13 @@ public class ReportDeskTests
             return $"{card} is told with its next turn.";
         },
         ChecksSummaryOf = _ => null,
+        ChecksRecorded = _ => _recorded,
+        RunsOf = _ =>
+        {
+            _runsReadOn.Enqueue(Environment.CurrentManagedThreadId);
+
+            return _runs;
+        },
         CheckStepOf = key => _coding ? new CheckStepFacts(key, key, key, _folder, string.Empty, string.Empty, Nine) : null,
         ChecksConverged = _ => _converged,
         MemberOf = key => new ProjectMember("p", key),
@@ -189,6 +202,72 @@ public class ReportDeskTests
 
         Assert.That(_acceptedBetween, Is.EqualTo(new[] { "lk-first" }));
     }
+
+    [Test]
+    public async Task AStepsReport_ShowsTheRecordedFiguresBesideTheTestsCards()
+    {
+        _recorded = "Theseus recorded 9 run, 0 failed on abc1234. The Tests card reported 9 run, 0 failed.";
+        _links = [Report("first")];
+
+        Assert.That(await Shown("lk-first"), Does.Contain(_recorded));
+    }
+
+    [Test]
+    public async Task AVerifiersReport_ShowsEachRecordedScenario_AndThatTheRestAreItsWord()
+    {
+        _role = WorkstreamRole.Verifier;
+        _links = [Report("first")];
+
+        Assert.That((await Shown("lk-first")).Single(), Does.Contain("the session's word"));
+
+        _runs.Add(new TestRun("r", "first", "scenario", "abc1234", false, null, "k", Nine) { Scenario = "sign-in", ExitCode = 1, EndedUtc = Nine });
+
+        Assert.That(await Shown("lk-first"), Is.EqualTo(new[]
+        {
+            "Theseus recorded the hidden scenario sign-in: failed (exit 1, with no result file to count tests from).",
+            "A scenario in this report that is not named here is the session's word.",
+        }));
+    }
+
+    [Test]
+    public async Task AnObjectivesFinishedReport_ShowsItsVerifiersScenariosToo()
+    {
+        _role = WorkstreamRole.Verifier;
+        _links = [Report("first") with { SatisfiedUtc = Nine }, Report("second")];
+        _runs.Add(new TestRun("r", "first", "scenario", "abc1234", false, null, "k", Nine) { Scenario = "sign-in", ExitCode = 0, EndedUtc = Nine });
+
+        Assert.That(await Shown("lk-second"), Does.Contain("Theseus recorded the hidden scenario sign-in: passed."));
+    }
+
+    [Test]
+    public void OpeningAReport_ReadsNoRunsOnTheWindowsThread()
+    {
+        _role = WorkstreamRole.Verifier;
+        _links = [Report("first")];
+        ReportDesk desk = Desk();
+        bool isShown = false;
+        desk.Show = _ => isShown = true;
+        desk.Open("lk-first");
+
+        Assert.That(isShown, Is.True);
+        Assert.That(_runsReadOn, Has.None.EqualTo(Environment.CurrentManagedThreadId));
+    }
+
+    private async Task<string[]> Shown(string linkId)
+    {
+        ReportDesk desk = Desk();
+        ReportWindowViewModel? shown = null;
+        desk.Show = window => shown = window;
+        desk.Open(linkId);
+        await shown!.LoadAsync(_ => "# Report\n");
+
+        Assert.That(shown.HasSummary, Is.True, "the summary is what the user decides on, and the checks are only shown there");
+
+        return FiguresIn(shown.Report);
+    }
+
+    private static string[] FiguresIn(ReportToRead report) =>
+        [.. report.Summary!("# Report\n").Text.Split("## Review and tests")[1].Split('\n').Where(line => line.StartsWith("- ", StringComparison.Ordinal)).Select(line => line[2..])];
 
     private Link ReportWithDiagram(string from)
     {

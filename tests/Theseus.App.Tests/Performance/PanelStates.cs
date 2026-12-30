@@ -351,7 +351,8 @@ internal sealed class PanelStates(StagedShell staged, WorkstreamCardViewModel qu
     public void WireReports()
     {
         ChainsViewModel chains = Shell.Chains!;
-        ReportDesk reports = new(new ReportDeskWiring(Shell, chains, new DiagramCheck(new NothingDrawn(), () => new DiagramStyle(DiagramTheme.Light, 1))).Shell(),
+        ReportDesk reports = new(new ReportDeskWiring(Shell, chains, new DiagramCheck(new NothingDrawn(), () => new DiagramStyle(DiagramTheme.Light, 1)),
+            new TestRunBook(Path.Combine(staged.Fixture.Folders.Data, "test-runs.jsonl"))).Shell(),
             new SentBackBook(Path.Combine(Data, "sent-back.json"), Path.Combine(Data, "sent-back.history.jsonl")))
         {
             Notes = new PassageNoteBook(Path.Combine(Data, "passage-notes.json")),

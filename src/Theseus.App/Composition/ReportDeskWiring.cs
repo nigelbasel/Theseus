@@ -4,14 +4,15 @@ using Theseus.App.ViewModels;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Locks;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Model.Settings;
 
 namespace Theseus.App.Composition;
 
-/// <summary>What the report desk asks of the shell, the chains and the diagram check.</summary>
-internal sealed class ReportDeskWiring(ShellViewModel shell, ChainsViewModel chains, Theseus.Model.Markdown.DiagramCheck diagrams)
+/// <summary>What the report desk asks of the shell, the chains, the diagram check and the test runs.</summary>
+internal sealed class ReportDeskWiring(ShellViewModel shell, ChainsViewModel chains, Theseus.Model.Markdown.DiagramCheck diagrams, TestRunBook runs)
 {
     public ReportDeskShell Shell() => new()
     {
@@ -42,6 +43,9 @@ internal sealed class ReportDeskWiring(ShellViewModel shell, ChainsViewModel cha
                                  && shell.CheckRecords.Of(step.RecordsFolder).Read().IsConverged,
         ChecksUnsettled = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
             ? shell.CheckRecords.Of(step.RecordsFolder).Read().Unsettled : null,
+        ChecksRecorded = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
+            ? shell.CheckRecords.Of(step.RecordsFolder).Read().RecordedBesideReported : null,
+        RunsOf = runs.Of,
         MemberOf = shell.MemberOf,
         ReadingOf = shell.ProjectReadingOf,
         IsRunning = key => shell.Started(key) && shell.Board.Card(key)?.Run.IsStopping != true,

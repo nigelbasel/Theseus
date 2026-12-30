@@ -4,6 +4,7 @@ using Theseus.App.ViewModels;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Locks;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
 using Theseus.Model.Settings;
@@ -64,7 +65,8 @@ public sealed class LinksModule(StartupState startup)
         chains.WaitingForYou.Actions = new WaitingQuestionActions((key, given) => shell.AnswerQuestion(key, given),
             key => shell.FocusCardCommand.Execute(shell.Board.Card(key)), key => NotAQuestion(shell, key), new CardJump(shell).To);
         chains.ReportConfirmed = shell.ReportConfirmed;
-        ReportDesk reports = new(new ReportDeskWiring(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>()).Shell(),
+        ReportDesk reports = new(new ReportDeskWiring(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>(),
+            services.GetRequiredService<TestRunBook>()).Shell(),
             new SentBackBook(startup.Files.Claim("sent-back.json"), startup.Files.Claim("sent-back.history.jsonl"), services.GetRequiredService<StoreHealth>()))
         {
             Notes = new PassageNoteBook(startup.Files.Claim("passage-notes.json"), services.GetRequiredService<StoreHealth>()),

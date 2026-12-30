@@ -244,7 +244,7 @@ sequenceDiagram
   VM->>MF: Find()
   MF-->>VM: null (no setting, the team's plugin not installed)
   VM->>VM: ShowNoFolder: Parts cleared
-  VM-->>User: "Theseus does not know where your method is. Choose the folder…"
+  VM-->>User: "Theseus does not know where your method is. Choose the folder…, or install your team's method plugin…"
 ```
 
 ### M3 A method file changes while the window is open
@@ -347,7 +347,7 @@ format an updater card is given, and the starter a new project begins with. `Met
 `MethodFolder` finds, the Method folder setting first, then the plugin Theseus carries or the team's one Options names,
 and takes the copy
 built into Theseus (`BuiltInMethod`, from the repo's `method/`) only for a file that method does not have, or when no
-method is installed. A team's own method therefore changes its reviews as soon as it is installed, and its new projects
+method is found. A team's own method therefore changes its reviews as soon as it is installed, and its new projects
 at the next background read, at most 30 seconds later.
 
 The plugin's name and the marketplace it comes from are settings (`MethodMarketplace`): empty means Theseus's own
