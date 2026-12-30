@@ -3,13 +3,13 @@ using System.Runtime.ExceptionServices;
 
 namespace Theseus.Tests.Performance;
 
-/// <summary>A store that tells <see cref="WatchedReads"/> of each call that reads, then passes every call on.</summary>
+/// <summary>A store that tells <see cref="WatchedReads"/> of each call that may read, then passes every call on.</summary>
 /// <typeparam name="TStore">The store's interface.</typeparam>
 internal class WatchedStore<TStore> : DispatchProxy
     where TStore : class
 {
-    private static readonly string[] Reads =
-        ["Read", "ReadAll", "TryRead", "Keys", "NextOrder", "IsCurrent", "Waiting", "Pending", "Handed", "Delivered", "HasExpired", "Runs", "StartedAgain"];
+    // Every other call is taken to read, so that one added later is watched.
+    private static readonly string[] OnlyWrites = ["Append", "AppendEnd", "Write", "Delete", "Cancel", "Retire", "PathFor", "get_ActiveCards", "set_ActiveCards"];
 
     private TStore _store = null!;
     private WatchedReads _watch = null!;
@@ -24,7 +24,7 @@ internal class WatchedStore<TStore> : DispatchProxy
     {
         ArgumentNullException.ThrowIfNull(called);
 
-        if (Reads.Contains(called.Name))
+        if (!OnlyWrites.Contains(called.Name))
         {
             _watch.Reading($"{typeof(TStore).Name}.{called.Name}");
         }

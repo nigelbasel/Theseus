@@ -1542,7 +1542,7 @@ public sealed partial class ShellViewModel
     /// outcome for a session Theseus did not launch, and saying so beats leaving the operator to
     /// wonder why the wrong tab is showing.
     /// </summary>
-    private void BringForward(int processId, string? tab, string title) => _ = Sessions.Forward!.Bring(processId, tab, title, outcome =>
+    private void BringForward(int processId, string? tab, string title) => _ = Sessions.Forward?.Bring(processId, tab, title, outcome =>
         SetNotice(outcome == FocusOutcome.TabSelected ? NoticeSeverity.Information : NoticeSeverity.Warning, Describe(outcome, title)));
 
     private static string Describe(FocusOutcome outcome, string title) => outcome switch

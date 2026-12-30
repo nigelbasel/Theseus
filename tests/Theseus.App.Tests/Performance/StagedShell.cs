@@ -13,9 +13,15 @@ internal sealed class StagedShell : IDisposable
 {
     private static readonly TimeSpan ReadLimit = TimeSpan.FromMinutes(2);
 
-    public StagedShell(DataFolderPaths paths)
+    private static readonly TimeSpan ChangeLimit = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan UntoldQuiet = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan ToldQuiet = TimeSpan.FromMilliseconds(100);
+
+    /// <param name="paths">The folder it is a copy of.</param>
+    /// <param name="leftStopping">A session an earlier run had asked to stop, and left before it did.</param>
+    public StagedShell(DataFolderPaths paths, string? leftStopping = null)
     {
-        Fixture = new ShellFixture(DateTimeOffset.Now, paths);
+        Fixture = new ShellFixture(DateTimeOffset.Now, paths, leftStopping);
         string linksFile = Path.Combine(Fixture.Folders.Data, "links.json");
 
         if (File.Exists(linksFile))
@@ -39,20 +45,40 @@ internal sealed class StagedShell : IDisposable
     /// <summary>The test's thread, as the window's.</summary>
     public StandInWindow Window { get; }
 
+    /// <summary>Its background work, once that is told of; until then only a quiet spell says it is over.</summary>
+    public BackgroundWork? Background { get; set; }
+
     public void Settle()
     {
         Stopwatch waited = Stopwatch.StartNew();
-        Window.Settle(TimeSpan.FromMilliseconds(500));
+        TimeSpan quiet = Background is null ? UntoldQuiet : ToldQuiet;
+        Window.Settle(quiet);
 
         // Reading the project files can outlast any quiet spell, so the busy line decides when it is done.
-        while (Shell.BusyLine.IsBusy)
+        while (Shell.BusyLine.IsBusy || Background is { IsUnderWay: true })
         {
             if (waited.Elapsed > ReadLimit)
             {
                 throw new TimeoutException($"The shell was still busy after {ReadLimit}: {Shell.BusyLine.Text}");
             }
 
-            Window.Settle(TimeSpan.FromMilliseconds(100));
+            Window.Settle(ToldQuiet);
+        }
+    }
+
+    /// <summary>Settles until the board shows what a file just changed says: the folder's watcher gathers changes before it tells of them.</summary>
+    public void SettleUntil(Func<bool> isShown, string what)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+
+        while (!isShown())
+        {
+            if (waited.Elapsed > ChangeLimit)
+            {
+                throw new TimeoutException($"After {ChangeLimit} the board still did not show {what}.");
+            }
+
+            Settle();
         }
     }
 

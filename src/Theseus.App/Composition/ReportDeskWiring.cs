@@ -1,5 +1,3 @@
-using System.IO;
-using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.ViewModels;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
@@ -7,7 +5,6 @@ using Theseus.Model.Links;
 using Theseus.Model.Locks;
 using Theseus.Model.Persistence;
 using Theseus.Model.Projects;
-using Theseus.Model.Settings;
 
 namespace Theseus.App.Composition;
 

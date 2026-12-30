@@ -56,8 +56,11 @@ internal sealed class ShellFixture : IDisposable
     }
 
     /// <summary>Builds the shell over a copy of a data folder, without the cards' own working folders: its plans name those where they are.</summary>
-    public ShellFixture(DateTimeOffset now, DataFolderPaths copyOf)
-        : this(now, copyOf, window: null)
+    /// <param name="now">What the clock says.</param>
+    /// <param name="copyOf">The folder to copy.</param>
+    /// <param name="leftStopping">A session an earlier run had asked to stop, and left before it did.</param>
+    public ShellFixture(DateTimeOffset now, DataFolderPaths copyOf, string? leftStopping = null)
+        : this(now, copyOf, window: null, leftStopping)
     {
     }
 
@@ -70,7 +73,7 @@ internal sealed class ShellFixture : IDisposable
     {
     }
 
-    private ShellFixture(DateTimeOffset now, DataFolderPaths? copyOf, IUiDispatcher? window)
+    private ShellFixture(DateTimeOffset now, DataFolderPaths? copyOf, IUiDispatcher? window, string? leftStopping = null)
     {
         Clock = new DutyTestClock(now);
         Folders = new ShellFolders(
@@ -96,12 +99,17 @@ internal sealed class ShellFixture : IDisposable
         _boardFile = new BoardStore(Path.Combine(Folders.Data, "board.json"),
             durability: copyOf is null ? Durability.Durable : Durability.Deferred);
         _board = new CountingBoard(_boardFile);
-        _runs = new CountingRuns(new RunLog(Path.Combine(Folders.Data, "runs.jsonl")));
+        _runs = new CountingRuns(new WatchedRuns(new RunLog(Path.Combine(Folders.Data, "runs.jsonl")), Reads));
         Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, Reads.Over<IProjectReadings>(new ProjectFilesOnDisk()),
             new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)),
             new Theseus.Model.Method.MethodInUse(new Theseus.Model.Method.MethodFolder(() => string.Empty, () => null),
                 new Theseus.Infrastructure.Persistence.Method.MethodFolderText(), new Theseus.Model.Method.BuiltInMethod()),
             new NoTools());
+        if (leftStopping is not null)
+        {
+            AskedToStop(leftStopping, string.Empty);
+        }
+
         Stores.StopRequests = Reads.Over(Stores.StopRequests);
         Stores.Tells = Reads.Over(Stores.Tells);
         Stores.WorkflowActivity = Reads.Over(Stores.WorkflowActivity);
@@ -208,6 +216,13 @@ internal sealed class ShellFixture : IDisposable
 
     /// <summary>Says a Claude Code session has ended, as the session registry would once its process exits.</summary>
     public void Gone(string sessionId) => _registry.Sessions.RemoveAll(session => session.SessionId == sessionId);
+
+    /// <summary>Asks a session to stop, and has it told, as an earlier press of Stop would.</summary>
+    public void AskedToStop(string sessionId, string key)
+    {
+        Stores.StopRequests.Write(new PendingStopRequest(sessionId, key, key, "Stop.", Clock.UtcNow.AddMinutes(-20), Clock.UtcNow.AddHours(12)));
+        Stores.StopRequests.Claim(sessionId, Clock.UtcNow.AddMinutes(-19));
+    }
 
     /// <summary>Records a run of a card, started when this says, that crashed.</summary>
     public void RanAndCrashed(string key, DateTimeOffset started) =>

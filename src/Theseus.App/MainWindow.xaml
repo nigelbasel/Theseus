@@ -4667,7 +4667,7 @@
                                         </ItemsControl>
                                         <TextBlock Text="No runs recorded yet." FontSize="12" Margin="0,2,0,0"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                   Visibility="{Binding Drawer.Runs.Count, Converter={StaticResource ZeroToVisibility}}" />
+                                                   Visibility="{Binding Drawer.HasNoRuns, Converter={StaticResource BoolToVisibility}}" />
 
                                         <TextBlock Text="Workflows" Style="{StaticResource FieldLabel}"
                                                    Visibility="{Binding Drawer.Workflows.Count,

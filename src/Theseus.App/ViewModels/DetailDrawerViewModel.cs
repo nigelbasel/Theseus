@@ -546,6 +546,7 @@ public sealed class DetailDrawerViewModel : ObservableObject
         Runs.Clear();
         Events.Clear();
         Workflows.Clear();
+        HasNoRuns = false;
         _ = OffThread($"Reading what {workstream.Title} has done…", () => History(card, workstream.LastSessionId));
 
         Raise(nameof(Key));
@@ -557,6 +558,13 @@ public sealed class DetailDrawerViewModel : ObservableObject
         _loading = false;
         SelectedTab = tab;
         IsOpen = true;
+    }
+
+    /// <summary>Whether the card has no runs, as read: not while they are still being read.</summary>
+    public bool HasNoRuns
+    {
+        get;
+        private set => Set(ref field, value);
     }
 
     private Action History(WorkstreamCardViewModel card, string? session)
@@ -579,6 +587,7 @@ public sealed class DetailDrawerViewModel : ObservableObject
             }
 
             Fill(Runs, runs);
+            HasNoRuns = runs.Length == 0;
             Fill(Events, events);
             Fill(Workflows, workflows);
         };
@@ -669,11 +678,11 @@ public sealed class DetailDrawerViewModel : ObservableObject
             return;
         }
 
-        string key = _card.Key;
-
-        _plans.Update(key, plan => string.Equals(plan.Title, Title, StringComparison.Ordinal)
-            ? plan
-            : plan with { Title = Title, WrittenAt = DateTimeOffset.Now.ToString("s") });
+        // Of all this, only the title is in the plan.
+        if (!string.Equals(_card.Workstream.Title, Title, StringComparison.Ordinal))
+        {
+            _plans.Update(_card.Key, plan => plan with { Title = Title, WrittenAt = DateTimeOffset.Now.ToString("s") });
+        }
 
         Workstream held = IsPaused ? _card.Workstream.Pause() : _card.Workstream.Resume();
 

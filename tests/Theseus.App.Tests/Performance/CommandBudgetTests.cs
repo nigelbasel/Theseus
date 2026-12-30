@@ -4,9 +4,11 @@ using Theseus.App.ViewModels;
 namespace Theseus.Tests.Performance;
 
 /// <summary>
-/// The window never freezes: pressing a command holds the window's thread for no more than the budget, and reads no store
-/// on it, over a board shaped as one is after weeks of projects. Every command is in CommandBudget.txt with the state it is
-/// pressed in, so a new one is pressed too.
+/// The window never freezes: pressing a command holds the window's thread for no more than the budget, over a
+/// board shaped as one is after weeks of projects, and makes no watched read on it. The plans, the project files, the run log, the stop
+/// requests, the messages for sessions, the workflow files and the looks at the terminal windows are watched; the settings, the
+/// stores <see cref="ShellStores"/> gives as classes, and code that opens a file itself are held by the timing alone. Every command is in CommandBudget.txt with the state it is pressed
+/// in, so a new one is pressed too.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -33,6 +35,19 @@ public class CommandBudgetTests
         _allowance = new WindowThreadAllowance();
     }
 
+    [Test]
+    [Order(1)]
+    public void AReadOnTheWindowsThread_IsNoted()
+    {
+        _ = _small.Ready("ShellViewModel.RefreshCommand");
+        WatchedReads reads = _small.Shell.Fixture.Reads;
+        reads.Takes = TimeSpan.FromTicks(1);
+        _small.Shell.Window.Run(() => _small.Shell.Fixture.Stores.StopRequests.Pending());
+        reads.Takes = TimeSpan.Zero;
+
+        Assert.That(reads.OnTheWindow, Is.EqualTo(new[] { "IStopRequestStore.Pending, asked for by the test" }));
+    }
+
     [OneTimeTearDown]
     public void Finish()
     {
@@ -54,14 +69,16 @@ public class CommandBudgetTests
     public void EveryCommandInTheList_IsMeasuredInAKnownWay()
     {
         Assert.That(new CommandBudgetList().Entries.Where(entry =>
-            !entry.Value.EndsWith(CommandBudgetList.KnownSlow, StringComparison.Ordinal) && !entry.Value.StartsWith(CommandBudgetList.PassesTo, StringComparison.Ordinal)
-            && !CommandStates.All.ContainsKey(entry.Value)), Is.Empty);
+            !entry.Value.StartsWith(CommandBudgetList.PassesTo, StringComparison.Ordinal)
+            && !CommandStates.All.ContainsKey(CommandBudgetList.StateOf(entry.Value))), Is.Empty);
     }
 
     [Test]
-    public void ACommandThatOnlyPassesThePressOn_PassesItToOneThatIsPressed()
+    public void ACommandThatOnlyPassesThePressOn_PassesItToOneWithAStateOfItsOwn()
     {
-        Assert.That(new CommandBudgetList().PassedOn.Where(entry => !Pressed().Contains(entry.Value)), Is.Empty);
+        CommandBudgetList list = new();
+
+        Assert.That(list.PassedOn.Where(entry => !CommandStates.All.ContainsKey(CommandBudgetList.StateOf(list.Entries.GetValueOrDefault(entry.Value, string.Empty)))), Is.Empty);
     }
 
     [TestCaseSource(nameof(Pressed))]
@@ -84,8 +101,9 @@ public class CommandBudgetTests
         // One press within the budget is enough: a slower one shared the machine with something else.
         while (presses.Count < Presses && !presses.Any(press => press.IsWithinBudget))
         {
-            // The last press has a board to itself, so that none fails for what an earlier one left running.
-            if (presses.Count == Presses - 1)
+            // Each further press has a board to itself, so that none is quick only because an earlier one did its work, nor slow
+            // for what one left running.
+            if (presses.Count > 0)
             {
                 _full.MakeAgain();
             }
@@ -110,6 +128,9 @@ public class CommandBudgetTests
         StagedShell shell = _small.Shell;
         WatchedReads reads = shell.Fixture.Reads;
         shell.Settle();
+
+        // A run has just ended elsewhere, so the run log has to be gone through again.
+        shell.Fixture.RanAndCrashed("a-card-long-gone", shell.Fixture.Clock.UtcNow.AddDays(-9));
         reads.OnTheWindow.Clear();
         reads.Takes = StoreReadTakes;
 

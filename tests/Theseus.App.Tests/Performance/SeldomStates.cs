@@ -120,8 +120,10 @@ internal sealed class SeldomStates(StagedShell staged, WorkstreamCardViewModel q
     {
         string project = Shell.Board.ProjectCards.Last().Name;
         File.WriteAllText(Path.Combine(staged.Fixture.Settings.Settings.ProjectsFolder, project, "project.md"), "Not a project.\n");
+        After(Shell.Refresh);
+        staged.SettleUntil(() => Shell.Board.ProjectCards.Any(card => card.Name == project && card.IsDimmed), $"{project} as one that does not read");
 
-        return After(Shell.Refresh);
+        return Shell;
     }
 
     private object ProjectClosed()
@@ -160,7 +162,7 @@ internal sealed class SeldomStates(StagedShell staged, WorkstreamCardViewModel q
 
     private object EveryOption()
     {
-        Shell.Settings.Snapshots = new SnapshotsViewModel(new DataSnapshots(Data), (_, _, _) => false, () => { });
+        Shell.Settings.Snapshots = new SnapshotsViewModel(new DataSnapshots(Data), (_, _, _) => true, () => { });
         new DataSnapshots(Data).Take("start-up");
         Shell.Usage = new UsageViewModel(new NoUsage(), new UsagePollSchedule(staged.Fixture.Clock), staged.Fixture.Clock);
         Shell.Settings.MethodPlugin = new MethodPluginViewModel(staged.Fixture.Settings, chosen => new PluginInstall(chosen, _ => new ToolRun(true, string.Empty)), run => Task.Run(run))

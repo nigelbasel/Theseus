@@ -2,6 +2,7 @@ using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Running;
 using Theseus.Model.Duties;
+using Theseus.Model.Links;
 using Theseus.Model.Reporting.Time;
 using Theseus.Model.Stopping;
 
@@ -31,6 +32,9 @@ internal sealed class CommandStates(StagedShell staged)
         ["a card with a tag"] = states => states.Tagged(),
         ["a card running"] = states => states.Running(),
         ["a card running in a project"] = states => states.RunningInAProject(),
+        ["a card held for its inputs"] = states => states.HeldForInputs(),
+        ["a card with a link"] = states => states.Linked(),
+        ["stops left by an earlier run"] = states => states.StopsLeft(),
         ["cards folded"] = states => states.After(() => states.Shell.CollapseInactiveCommand.Execute(null)),
         ["the grid folded"] = states => states.GridFolded(),
         ["the archive showing"] = states => states.ArchiveShowing(),
@@ -50,6 +54,8 @@ internal sealed class CommandStates(StagedShell staged)
         ["duties on the board"] = states => states.DutiesOnTheBoard(),
     };
 
+    private const string LeftStopping = "11111111-2222-3333-4444-555555555555";
+
     private ShellViewModel Shell => staged.Shell;
 
     private PanelStates Panels => new(staged, Quiet);
@@ -64,11 +70,15 @@ internal sealed class CommandStates(StagedShell staged)
     /// <summary>A shell over the board, reading in the background as the app does.</summary>
     public static StagedShell Stage(DataFolderPaths paths)
     {
-        StagedShell staged = new(paths);
+        StagedShell staged = new(paths, LeftStopping);
         ShellViewModel shell = staged.Shell;
-        shell.ReadOffThread = read => Task.Run(read);
-        shell.CardStarts.OffThread = open => Task.Run(open);
-        shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
+        BackgroundWork background = new();
+        staged.Background = background;
+        shell.ReadOffThread = background.Run;
+        shell.Board.Filtering.ReadOffThread = background.Run;
+        shell.CardStarts.OffThread = background.Run;
+        shell.WorktreeStarts.OffThread = background.Run;
+        new PressAnswers(staged).Give();
         staged.Fixture.Launcher.RunModes = new ObjectiveRunModes(staged.Fixture.Settings, shell.MemberOf, shell.ProjectReadingOf);
 
         return staged;
@@ -129,6 +139,35 @@ internal sealed class CommandStates(StagedShell staged)
         return After(() => TickOnly(card));
     }
 
+    private object HeldForInputs()
+    {
+        WorkstreamCardViewModel card = Quiet;
+        staged.Links!.Add(LinkKind.HandsOver, Shell.Board.ShownCards.First(each => each != card).Key, card.Key);
+        After(Shell.Refresh);
+
+        return After(() => Shell.StartCardCommand.Execute(card));
+    }
+
+    private object Linked()
+    {
+        WorkstreamCardViewModel card = Quiet;
+        string other = Shell.Board.ShownCards.First(each => each != card).Key;
+        staged.Links!.Add(LinkKind.HandsOver, card.Key, other);
+        staged.Links.Add(LinkKind.ReportsBack, other, card.Key, Path.Combine(staged.Fixture.Folders.Data, "REPORT.md"));
+        After(Shell.Refresh);
+
+        return After(() => Shell.SelectCardCommand.Execute(card));
+    }
+
+    private object StopsLeft()
+    {
+        WorkstreamCardViewModel card = Quiet;
+        staged.Fixture.AskedToStop(LeftStopping, card.Key);
+        Start(card, LeftStopping);
+
+        return After(() => TickOnly(card));
+    }
+
     private object RunningInAProject()
     {
         string project = Shell.Board.ProjectCards.First().Name;
@@ -137,9 +176,10 @@ internal sealed class CommandStates(StagedShell staged)
         return InAProject();
     }
 
-    private void Start(WorkstreamCardViewModel card) => After(() =>
+    private void Start(WorkstreamCardViewModel card) => Start(card, Guid.NewGuid().ToString());
+
+    private void Start(WorkstreamCardViewModel card, string session) => After(() =>
     {
-        string session = Guid.NewGuid().ToString();
         card.Workstream = card.Workstream with { LastSessionId = session };
         Shell.Board.Persist(card);
         staged.Fixture.InstallHook();

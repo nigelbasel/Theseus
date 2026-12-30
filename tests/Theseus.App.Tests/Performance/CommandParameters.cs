@@ -14,6 +14,11 @@ internal static class CommandParameters
             return ["https://example.com"];
         }
 
+        if (command == "StandupViewModel.SelectTabCommand")
+        {
+            return [shell.Standup.Tabs.LastOrDefault()];
+        }
+
         WorkstreamCardViewModel? shown = shell.Board.ShownCards.FirstOrDefault(card => card.IsSelected) ?? shell.Board.ShownCards.FirstOrDefault() ?? shell.Board.Cards.FirstOrDefault();
 
         return

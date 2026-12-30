@@ -101,7 +101,11 @@ internal sealed class PressedBoard(Func<SyntheticDataFolder> make) : IDisposable
 
     private (ICommand Command, object? Parameter)? Pressable(string name)
     {
-        foreach (ICommand command in new ReachableCommands(_root).Found.GetValueOrDefault(name) ?? [])
+        ReachableCommands reachable = new(_root);
+        new PressAnswers(Shell).GiveTo(reachable.Shows);
+        Assert.That(PressAnswers.Unanswered(reachable.Shows), Is.Empty, "a press that asks one of these ends there, since nobody answers it");
+
+        foreach (ICommand command in reachable.Found.GetValueOrDefault(name) ?? [])
         {
             foreach (object? parameter in CommandParameters.For(name, Shell.Shell))
             {

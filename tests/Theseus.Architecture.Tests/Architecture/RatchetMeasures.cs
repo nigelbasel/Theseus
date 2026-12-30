@@ -43,6 +43,13 @@ public sealed partial class RatchetMeasures
             counts["package references, Theseus.Model"] = RuntimePackage().Count(File.ReadAllText(model));
         }
 
+        string pressed = Path.Combine(source.TestProject("Theseus.App.Tests"), "Performance", "CommandBudget.txt");
+
+        if (File.Exists(pressed))
+        {
+            counts["commands known to hold the window"] = File.ReadLines(pressed).Count(line => line.EndsWith(", known slow", StringComparison.Ordinal));
+        }
+
         // The shell is one class cut into partials, so it is measured as one: the lines inside its class bodies, and one
         // file however many partials call the log.
         List<CSharpCode> shell = [.. everything.Where(file => Path.GetFileName(file.Path).StartsWith("ShellViewModel", StringComparison.Ordinal))];

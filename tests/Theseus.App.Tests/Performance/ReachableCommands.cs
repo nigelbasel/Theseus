@@ -18,6 +18,7 @@ internal sealed class ReachableCommands
     public ReachableCommands(object root)
     {
         HashSet<object> seen = new(ReferenceEqualityComparer.Instance) { root };
+        Shows = seen;
         Queue<object> waiting = new([root]);
 
         while (waiting.TryDequeue(out object? owner))
@@ -28,6 +29,9 @@ internal sealed class ReachableCommands
             }
         }
     }
+
+    /// <summary>Every view model reached.</summary>
+    public IReadOnlyCollection<object> Shows { get; }
 
     /// <summary>Every command reached, by name, one for each view model that offers it.</summary>
     public IReadOnlyDictionary<string, List<ICommand>> Found => _found;
@@ -43,7 +47,9 @@ internal sealed class ReachableCommands
             {
                 string name = $"{property.DeclaringType!.Name}.{property.Name}";
                 _found.TryAdd(name, []);
-                _found[name].Add(command);
+
+                // The card a state is about is the one ticked, so its commands are pressed rather than another card's.
+                _found[name].Insert(owner is WorkstreamCardViewModel { IsSelected: true } ? 0 : _found[name].Count, command);
             }
             else if (value is not null && IsShown(value))
             {
