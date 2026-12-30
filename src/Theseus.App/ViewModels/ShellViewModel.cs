@@ -233,7 +233,7 @@ public sealed partial class ShellViewModel : ObservableObject
                 Chains?.Deleted(key);
                 Refresh();
                 Notice = $"Deleted {title}.";
-            }) { Desktop = _stores.Desktop, OffThread = ReadShown };
+            }) { Desktop = _stores.Desktop, OffThread = ReadShown, NotSaved = Fail };
         Drawer.EventsOf = _stores.CardEvents.For;
         Drawer.WhoStarts = WhoStartsCard;
 

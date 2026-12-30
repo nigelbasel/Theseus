@@ -47,7 +47,6 @@ public sealed class BoardViewModel : ObservableObject
 
         SyncConfigured(ConfiguredLanes(), ConfiguredAreas());
         Place();
-
     }
 
     /// <summary>The search box and tag filter (card-search-and-tags): applied on every placing of the cards.</summary>
@@ -1572,7 +1571,8 @@ public sealed class BoardViewModel : ObservableObject
             if (Set(ref _showArchived, value))
             {
                 _settings.Write(_settings.Read() with { ShowArchived = value });
-                Refresh();
+                ShowSaved();
+                RefreshRest();
             }
         }
     }

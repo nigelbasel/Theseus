@@ -19,7 +19,7 @@ public class ProposalWindowLayoutTests
         ProposalWindowViewModel model = new ProposalWindowViewModel(
             new WorkstreamProposal("pr-1", ProposalStatus.Pending, "auth-research", "s",
                 new ProposalRequest("Cache spike", "brief.md", true, null, "A verdict.", [], null), [], DateTimeOffset.UnixEpoch),
-            "Auth research", "# Brief\n", _ => null, _ => null, (_, _) => null);
+            "Auth research", "# Brief\n", _ => null, _ => Task.FromResult<string?>(null), (_, _) => null);
         ProposalWindow window = new ProposalWindow(model);
 
         // Under the Fluent theme, as the app runs (ThemeApplier): the default theme draws access keys, Fluent's did not.

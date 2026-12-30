@@ -271,57 +271,82 @@ public sealed class NewWorkstreamViewModel : ObservableObject
         && WorkingDirectoryExists;
 
     /// <summary>
-    /// Makes the card for an approved proposal without showing the composer (sessions-run-the-project item 0.2): the plan
-    /// and the follow-on Create would make, titled, prompted and reporting as the proposal says, in the first column and
-    /// the proposer's row. Returns the card's key, or why it could not be made; what is being typed in an open composer
-    /// is left alone.
+    /// Makes the card for an approved proposal without showing the composer: the plan and the follow-on Create would make,
+    /// titled, prompted and reporting as the proposal says, in the first column and the proposer's row. What is being typed in
+    /// an open composer is left alone.
     /// </summary>
-    public ProposalApproval CreateFromProposal(Workstream parent, WorkstreamProposal proposal, bool startNow, bool bySession = false, ProposedMembers? members = null)
+    /// <returns>
+    /// The writing, to run in the background; it gives back what puts the card on the board, on the window's thread, and says the
+    /// card's key or why it could not be made.
+    /// </returns>
+    public Func<Func<ProposalApproval>> FromProposal(Workstream parent, WorkstreamProposal proposal, bool startNow, bool bySession = false, ProposedMembers? members = null)
     {
         ArgumentNullException.ThrowIfNull(parent);
         ArgumentNullException.ThrowIfNull(proposal);
 
-        if (!Directory.Exists(parent.WorkingDirectory))
-        {
-            return ProposalApproval.Refused($"{parent.WorkingDirectory}, {parent.Title}'s working directory, is not there, so the card cannot be made.");
-        }
-
-        string key = WorkstreamKey.Unique(proposal.Request.Title, TakenKeys());
-
-        if (members?.Place(proposal, key) is { } notPlaced)
-        {
-            return ProposalApproval.Refused(notPlaced);
-        }
-
-        IReadOnlyList<string> stages = _stages();
+        IReadOnlyList<string> alsoTaken = [.. _takenKeys()];
         IReadOnlyList<string> areas = _areas();
+        string stage = _stages().FirstOrDefault() ?? string.Empty;
         string area = parent.Area is { } own && areas.Contains(own) ? own : areas.FirstOrDefault() ?? string.Empty;
-        string? reportTo = proposal.Request.ReportBack
-            ? proposal.Request.ExpectedOutput ?? BriefFolder.ReportPath(parent.WorkingDirectory, _briefFolderName(), key)
-            : null;
-        SessionPlan plan = new SessionPlan(_plans.NextOrder(), proposal.Request.Title.Trim(),
-            _colours.Allocate(new ColourAllocationState(ColoursInUse(), [])), parent.WorkingDirectory, [], null,
-            DateTimeOffset.Now.ToString("s"), ProposalPrompt.For(proposal.Request));
+        string briefFolder = _briefFolderName();
+        string? project = members?.ProjectOf(proposal);
+        string colour = _colours.Allocate(new ColourAllocationState(ColoursInUse(), []));
+
+        return () =>
+        {
+            if (!Directory.Exists(parent.WorkingDirectory))
+            {
+                return Refusing($"{parent.WorkingDirectory}, {parent.Title}'s working directory, is not there, so the card cannot be made.");
+            }
+
+            string key = WorkstreamKey.Unique(proposal.Request.Title, [.. _plans.Keys(), .. alsoTaken]);
+
+            if (members?.Place(project, proposal, key) is { } notPlaced)
+            {
+                return Refusing(notPlaced);
+            }
+
+            SessionPlan plan = new SessionPlan(_plans.NextOrder(), proposal.Request.Title.Trim(), colour, parent.WorkingDirectory, [], null,
+                DateTimeOffset.Now.ToString("s"), ProposalPrompt.For(proposal.Request));
+
+            if (!Added(key, plan, members))
+            {
+                return Refusing($"Another card took the name {key} at the same moment. Try again.");
+            }
+
+            string? reportTo = proposal.Request.ReportBack
+                ? proposal.Request.ExpectedOutput ?? BriefFolder.ReportPath(parent.WorkingDirectory, briefFolder, key)
+                : null;
+
+            return () =>
+            {
+                _created(new NewWorkstream(key, stage, area, startNow, parent.Key, reportTo, proposal.Id, bySession));
+
+                return ProposalApproval.Made(key);
+            };
+        };
+    }
+
+    private static Func<ProposalApproval> Refusing(string why) => () => ProposalApproval.Refused(why);
+
+    // The row written for the card is taken out again when its plan is not.
+    private bool Added(string key, SessionPlan plan, ProposedMembers? members)
+    {
+        bool isAdded = false;
 
         try
         {
-            if (!_plans.TryAdd(key, plan))
+            isAdded = _plans.TryAdd(key, plan);
+        }
+        finally
+        {
+            if (!isAdded)
             {
                 members?.TakeBack(key);
-
-                return ProposalApproval.Refused($"Another card took the name {key} at the same moment. Try again.");
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            members?.TakeBack(key);
 
-            throw;
-        }
-
-        _created(new NewWorkstream(key, stages.FirstOrDefault() ?? string.Empty, area, startNow, parent.Key, reportTo, proposal.Id, bySession));
-
-        return ProposalApproval.Made(key);
+        return isAdded;
     }
 
     private void Open()
@@ -430,8 +455,6 @@ public sealed class NewWorkstreamViewModel : ObservableObject
         Refused?.Invoke(WhyNotMade, failure);
         IsOpen = true;
     }
-
-    private IReadOnlyList<string> TakenKeys() => [.. _plans.Keys(), .. _takenKeys()];
 
     private IReadOnlyList<string> ColoursInUse() =>
         [.. PlansNow().Values.Select(plan => plan.Color).Where(colour => !string.IsNullOrWhiteSpace(colour))];

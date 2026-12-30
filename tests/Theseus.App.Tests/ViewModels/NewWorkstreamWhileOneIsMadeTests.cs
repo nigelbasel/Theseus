@@ -89,7 +89,7 @@ public class NewWorkstreamWhileOneIsMadeTests
         WorkstreamProposal proposal = new("pr-1", ProposalStatus.Pending, ACard, "session",
             new ProposalRequest("Cache spike", @"C:\work\BRIEF.md", true, null, "It works.", [], null), [], _fixture.Clock.UtcNow);
 
-        ProposalApproval approval = composer.CreateFromProposal(Shell.Board.Card(ACard)!.Workstream, proposal, startNow: false);
+        ProposalApproval approval = composer.FromProposal(Shell.Board.Card(ACard)!.Workstream, proposal, startNow: false)()();
 
         Assert.That((approval.Refusal, made.Count, _fixture.Plans.TryRead("cache-spike")!.Prompt),
             Is.EqualTo(("Another card took the name cache-spike at the same moment. Try again.", 0, "Theirs.")));

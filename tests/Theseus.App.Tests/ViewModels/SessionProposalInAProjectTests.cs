@@ -61,7 +61,7 @@ public class SessionProposalInAProjectTests
     [Test]
     public void CreateForSession_FromALeadTheProjectNames_MakesTheCardInTheProject_WithItsRow()
     {
-        ProposalApproval made = _fixture.Shell.CreateForSession(Propose(), startNow: false);
+        ProposalApproval made = _fixture.Shell.CreateForSession(Propose(), startNow: false).GetAwaiter().GetResult();
 
         AssertMadeInTheProject(made);
     }
@@ -72,7 +72,7 @@ public class SessionProposalInAProjectTests
         WorkstreamCardViewModel lead = _fixture.Shell.Board.Card("lead")!;
         lead.Workstream = lead.Workstream with { Project = null, Slug = null };
 
-        ProposalApproval made = _fixture.Shell.CreateForSession(Propose(), startNow: false);
+        ProposalApproval made = _fixture.Shell.CreateForSession(Propose(), startNow: false).GetAwaiter().GetResult();
 
         AssertMadeInTheProject(made);
     }
@@ -80,9 +80,11 @@ public class SessionProposalInAProjectTests
     [Test]
     public void CreateForSession_WhileTheBoardIsStillReading_MakesTheCardInTheProject_AndLeavesTheLeadInIt()
     {
-        _fixture.Shell.ReadOffThread = _ => new TaskCompletionSource<Action>().Task;
+        // The card is written first; every read of the board after it stays under way.
+        int asked = 0;
+        _fixture.Shell.ReadOffThread = work => asked++ == 0 ? Task.FromResult(work()) : new TaskCompletionSource<Action>().Task;
 
-        ProposalApproval made = _fixture.Shell.CreateForSession(Propose(), startNow: false);
+        ProposalApproval made = _fixture.Shell.CreateForSession(Propose(), startNow: false).GetAwaiter().GetResult();
 
         AssertMadeInTheProject(made);
         Assert.That(_fixture.Shell.Board.Card("lead")?.Workstream.Project, Is.EqualTo(Project));
@@ -92,7 +94,7 @@ public class SessionProposalInAProjectTests
     [TestCase("0.1", "lead", "lead")]
     public void AProjectThatCannotTakeTheCard_MakesNone_AndSaysWhy(string objective, string slug, string why)
     {
-        ProposalApproval made = _fixture.Shell.CreateForSession(Propose(objective, slug), startNow: true);
+        ProposalApproval made = _fixture.Shell.CreateForSession(Propose(objective, slug), startNow: true).GetAwaiter().GetResult();
 
         AssertNothingMade(made, why);
     }
@@ -106,7 +108,7 @@ public class SessionProposalInAProjectTests
 
         try
         {
-            AssertNothingMade(_fixture.Shell.CreateForSession(proposal, startNow: true), Project);
+            AssertNothingMade(_fixture.Shell.CreateForSession(proposal, startNow: true).GetAwaiter().GetResult(), Project);
         }
         finally
         {
@@ -117,7 +119,7 @@ public class SessionProposalInAProjectTests
     [Test]
     public void ACardStartedAsItWasProposed_ThatOpensNoSession_IsToldToTheLeadThatProposedIt()
     {
-        _fixture.Shell.CreateForSession(Propose(), startNow: true);
+        _fixture.Shell.CreateForSession(Propose(), startNow: true).GetAwaiter().GetResult();
         Assert.That(SpinWait.SpinUntil(() =>
         {
             _fixture.Dispatcher.RunAll();

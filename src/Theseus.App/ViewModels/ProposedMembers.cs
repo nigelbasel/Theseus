@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using Theseus.Model.Projects;
 using Theseus.Model.Proposals;
@@ -13,16 +14,20 @@ namespace Theseus.App.ViewModels;
 /// <param name="change">Changes a project's file at once.</param>
 public sealed class ProposedMembers(Func<string, string?> projectOf, Func<string, ProjectFile?> fileOf, Action<string, Action<Project>> change)
 {
-    private readonly Dictionary<string, (string Project, string Objective, string Slug)> _placed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (string Project, string Objective, string Slug)> _placed = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The project a proposal's card joins, from the board, so asked on the window's thread.</summary>
+    public string? ProjectOf(WorkstreamProposal proposal) => projectOf((proposal ?? throw new ArgumentNullException(nameof(proposal))).RequesterKey);
 
     /// <summary>Writes the row of the card about to be made; why its project cannot take it, or null when it can or the proposer is in none.</summary>
+    /// <param name="project">The project its proposer is in, if any.</param>
     /// <param name="proposal">The proposal.</param>
     /// <param name="key">The key the card will have.</param>
-    public string? Place(WorkstreamProposal proposal, string key)
+    public string? Place(string? project, WorkstreamProposal proposal, string key)
     {
         ArgumentNullException.ThrowIfNull(proposal);
 
-        if (projectOf(proposal.RequesterKey) is not { } project)
+        if (project is null)
         {
             return null;
         }
@@ -54,7 +59,7 @@ public sealed class ProposedMembers(Func<string, string?> projectOf, Func<string
     /// <summary>Takes back the row of a card that was not made after all.</summary>
     public void TakeBack(string key)
     {
-        if (_placed.Remove(key, out (string Project, string Objective, string Slug) placed))
+        if (_placed.TryRemove(key, out (string Project, string Objective, string Slug) placed))
         {
             change(placed.Project, plan => plan.RemoveMember(key));
         }
@@ -65,7 +70,7 @@ public sealed class ProposedMembers(Func<string, string?> projectOf, Func<string
     {
         ArgumentNullException.ThrowIfNull(card);
 
-        if (!_placed.Remove(card.Key, out (string Project, string Objective, string Slug) placed))
+        if (!_placed.TryRemove(card.Key, out (string Project, string Objective, string Slug) placed))
         {
             return null;
         }

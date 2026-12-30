@@ -698,36 +698,57 @@ public sealed class DetailDrawerViewModel : ObservableObject
             return;
         }
 
-        string key = _card.Key;
+        WorkstreamCardViewModel card = _card;
+        Func<Workstream, Workstream> typed = Typed(WorkingDirectory, [.. AddDirectories], Prompt, BoardOrder, Blank(StatusDocumentPath), Blank(WindowGroup), Blank(EveryStartPrompt));
+        Workstream saved = typed(card.Workstream);
+        SessionPlan unwritten = new SessionPlan(BoardOrder, Title, ColorHex, WorkingDirectory, [], card.Workstream.LastSessionId,
+            DateTimeOffset.Now.ToString("s"), Prompt);
 
+        _ = Presses.Run($"save:{card.Key}", $"Saving {card.Title}…", () =>
+        {
+            WritePlan(card.Key, saved, unwritten);
+
+            return () =>
+            {
+                card.Workstream = typed(card.Workstream);
+                Raise(nameof(IsSetupDirty));
+                _saved(card);
+            };
+        }, why => NotSaved?.Invoke($"{card.Title} was not saved: {why}"));
+    }
+
+    private static Func<Workstream, Workstream> Typed(string folder, IReadOnlyList<string> directories, string prompt, int order, string? handover, string? window, string? everyStart) =>
+        workstream => workstream with
+        {
+            WorkingDirectory = folder,
+            AddDirectories = directories,
+            Prompt = prompt,
+            BoardOrder = order,
+            StatusDocumentPath = handover,
+            WindowGroup = window,
+            EveryStartPrompt = everyStart,
+        };
+
+    private void WritePlan(string key, Workstream saved, SessionPlan unwritten)
+    {
         if (_plans.TryRead(key) is null)
         {
-            _plans.Write(key, new SessionPlan(BoardOrder, Title, ColorHex, WorkingDirectory, [],
-                _card.Workstream.LastSessionId, DateTimeOffset.Now.ToString("s"), Prompt));
+            _plans.Write(key, unwritten);
         }
 
         _plans.Update(key, plan => plan with
         {
-            Cwd = WorkingDirectory,
-            AddDirs = [.. AddDirectories],
-            Prompt = Prompt,
+            Cwd = saved.WorkingDirectory,
+            AddDirs = [.. saved.AddDirectories],
+            Prompt = saved.Prompt,
             WrittenAt = DateTimeOffset.Now.ToString("s"),
         });
-
-        _card.Workstream = _card.Workstream with
-        {
-            WorkingDirectory = WorkingDirectory,
-            AddDirectories = [.. AddDirectories],
-            Prompt = Prompt,
-            BoardOrder = BoardOrder,
-            StatusDocumentPath = Blank(StatusDocumentPath),
-            WindowGroup = Blank(WindowGroup),
-            EveryStartPrompt = Blank(EveryStartPrompt),
-        };
-
-        Raise(nameof(IsSetupDirty));
-        _saved(_card);
     }
+
+    private PressesOnce Presses => field ??= new PressesOnce((what, work) => OffThread(what, work));
+
+    /// <summary>Told why what was typed could not be saved.</summary>
+    public Action<string>? NotSaved { get; set; }
 
     private bool SetSetup<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {

@@ -205,7 +205,7 @@ public sealed class ShellCharacterisationTests
         WorkstreamProposal proposal = proposals.Propose("lead", "lead-session",
             new ProposalRequest("Follow on", brief, false, null, "Done.", [], null), new ProposalCheckResult(null, [])).Proposal!;
 
-        ProposalApproval made = _fixture.Shell.ApproveFromSession(proposal, startNow: false);
+        ProposalApproval made = _fixture.Shell.ApproveFromSession(proposal, startNow: false).GetAwaiter().GetResult();
 
         Assert.Multiple(() =>
         {
