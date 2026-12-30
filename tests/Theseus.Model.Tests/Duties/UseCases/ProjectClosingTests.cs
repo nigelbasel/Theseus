@@ -196,7 +196,7 @@ public class ProjectClosingTests
     [Test]
     public void ReopeningAnArchive_RestoresTheCardsItArchived_ButNotOneArchivedBefore()
     {
-        _board.Archive(Config);
+        _board.Archive([Config]);
 
         Closer().Close(Project(), ProjectClosureKind.Archived);
         Closer().Reopen(BuildYourMarket, "BuildYourMarket MCP server");

@@ -31,7 +31,7 @@ Read these first if the method is new to you. They do not assume you have Theseu
 
 ### Use Theseus (the Windows app)
 
-1. [Getting started](getting-started.md#windows-theseus-and-the-plugin): install Theseus and the plugin, and walk
+1. [Getting started](getting-started.md#windows-theseus-and-the-plugin): install Theseus, which brings the plugin, and walk
    through the setup that opens the first time.
 2. [The board](board.md): the cards, the tabs, the side panels, Waiting for you, the banners and the filters.
 3. [The project view](project-view.md): where a project is, what waits for you, its pieces of work and objectives,

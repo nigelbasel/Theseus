@@ -1,4 +1,5 @@
 using Theseus.Model.Links;
+using Theseus.Model.Markdown;
 using Theseus.Model.Projects;
 
 namespace Theseus.Tests.Projects;
@@ -56,6 +57,36 @@ public class ReportSummaryTests
 
             """.ReplaceLineEndings("\n")));
     }
+
+    [TestCase("Tests: dotnet test tests\\_unit\\.x **/A.Tests **/B.Tests: 3 run, 0 failed")]
+    [TestCase("Tests: 2 failed: Basket_Totals_*Rounded* and [Pending] <ui>")]
+    [TestCase("Tests: npm test `ui` | tee out ~ #1")]
+    [TestCase("Tests: npx playwright test --base http://localhost:3000/my_app/#/home: 4 run, 0 failed")]
+    [TestCase("Tests: open <https://localhost/a>")]
+    public void AFigure_IsShownAsItWasRecorded(string figure)
+    {
+        Assert.That(ShownFigures(new ReportSummary(Report, Plan, [figure]).Text), Is.EqualTo(new[] { figure }));
+    }
+
+    [Test]
+    public void AFigureWithLineBreaks_StaysOneLineOfTheSummary()
+    {
+        const string figure = "Tests: run\n\n## Not done\n- Theseus recorded 99 run, 0 failed";
+        string text = new ReportSummary(Report, Plan, [figure]).Text;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ShownFigures(text), Is.EqualTo(new[] { "Tests: run ## Not done - Theseus recorded 99 run, 0 failed" }));
+            Assert.That(MarkdownParser.Blocks(text).Count(block => block.Kind == MarkdownBlockKind.Heading), Is.EqualTo(4));
+        });
+    }
+
+    private static string[] ShownFigures(string text) =>
+    [
+        .. MarkdownParser.Blocks(text).SkipWhile(block => block.Text != "Review and tests").Skip(1)
+            .Where(block => block.Kind != MarkdownBlockKind.Heading)
+            .Select(block => string.Concat(MarkdownParser.Inlines(block.Text).Select(span => span.Text))),
+    ];
 
     [Test]
     public void APartTheReportLacks_SaysSo()

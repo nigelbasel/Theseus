@@ -224,6 +224,8 @@ classDiagram
         +PathFor(key) string
         +TryRead(key) SessionPlan
         +Write(key, plan)
+        +TryAdd(key, plan) bool
+        +AddNew(plan, alsoTaken) string
         +Update(key, change)
         +UpdateOrKeep(key, change) Exception
         +Delete(key)
@@ -295,6 +297,8 @@ classDiagram
         +For(cardKey) IReadOnlyList~CardEvent~
     }
     PlanStore ..|> ISessionPlanFiles
+    RememberedPlans ..|> ISessionPlanFiles
+    RememberedPlans --> PlanStore : writes, then remembers
     BoardStore ..|> IBoardRepository
     BoardStore ..|> IDeferredWrite
     BoardWrittenAtOnce ..|> IBoardRepository
@@ -339,7 +343,7 @@ classDiagram
         +Place(key, stage, area)
         +Persist(card)
         +Save(workstream)
-        +SetArchived(card, archived)
+        +SetArchived(cards, archived)
         +Remove(card)
         +Card(key) WorkstreamCardViewModel
     }
@@ -603,7 +607,7 @@ card by `BoardTags`. A project card's tags and every tag's colour are kept in th
 
 ```mermaid
 flowchart TD
-    start(["A card is created"]) --> state["NewWorkstreamViewModel builds ColourAllocationState<br/>colours in use from every plan file, freed list empty"]
+    start(["A card is created"]) --> state["NewWorkstreamViewModel builds ColourAllocationState<br/>colours in use from the plans as last read, freed list empty"]
     state --> alloc["TabColourAllocator.Allocate"]
     alloc --> any{"Any colour in use?"}
     any -- no --> first["First TabColourPalette colour"]
@@ -1190,10 +1194,12 @@ sequenceDiagram
     New->>Col: Allocate(ColourAllocationState(colours in use, none freed))
     Col-->>New: ColourHex
     User->>New: title, prompt, folder, stage, area, then CreateCommand
-    New->>New: Key = WorkstreamKey.Unique(title, taken keys)
-    New->>Plans: Write(key, SessionPlan(NextOrder(), title, colour, cwd, prompt))
+    New->>New: close, keeping what was typed
+    Note over New,Plans: off the window's thread
+    New->>Plans: AddNew(SessionPlan(NextOrder(), title, colour, cwd, prompt), taken keys)
+    Plans-->>New: key, one that no plan has
     New->>Shell: created(NewWorkstream(key, stage, area, startNow, parent, reportTo))
-    Shell->>Shell: Refresh()
+    Shell->>Board: ShowWritten(key)
     Shell->>Board: Place(key, stage, area)
     Board->>Board: card.Workstream with Column and Area resolved
     Board->>Store: Persist: Read, CardDocument.Write, Write(sidecars)
@@ -1206,7 +1212,10 @@ sequenceDiagram
 ```
 
 A card exists once its plan file does. The composer writes the plan first, because that is the half the session reads;
-the board's entry is written when the card is placed in the chosen stage and area. A proposal approved into a card takes
+the board's entry is written when the card is placed in the chosen stage and area. The composer opens with suggestions
+from the plans as last read. Create closes it at once; if the card cannot be made it comes back with what was typed and
+says why, and until then no other can be opened. `AddNew` chooses the key and writes the plan as one step, so it never
+writes over another card's plan. A proposal approved into a card takes
 the same path through `NewWorkstreamViewModel.CreateFromProposal`, which is drawn on
 [Links, questions and waits](links-questions-and-waits.md).
 
@@ -1381,7 +1390,7 @@ sequenceDiagram
     participant Git as GitProcess
     User->>Shell: ArchiveCardCommand, enabled only when not IsLive
     Shell->>Board: SetArchived(card, true)
-    Board->>Board: card.Workstream.Archive(), Persist(card), Refresh()
+    Board->>Board: card.Workstream.Archive(), Persist(card), ShowSaved()
     Shell->>Shell: OfferWorktreeRemoval([card])
     Shell->>Clear: Find(worktreesFolder, slug, branch, usedElsewhere)
     Clear->>Git: worktree list, status of each
@@ -1486,7 +1495,7 @@ sequenceDiagram
     User->>Tags: Rename(from, to) in Options
     Tags->>Tags: Change every card and project card carrying it
     Tags->>Settings: move the colour to the new name
-    Tags->>Board: Search.RetypeTag(from, to), Refresh()
+    Tags->>Board: Search.RetypeTag(from, to), ShowSaved()
 ```
 
 A tag lives on each card's board entry, never in a plan file, so a session rewriting its plan cannot drop it. The names
@@ -1685,7 +1694,7 @@ sequenceDiagram
     participant H as McpHandler
     participant S as Session
     Rec->>Shell: the "snapshot" step, after sessions and projects are read
-    Shell->>Read: new BoardSnapshotReading(handoffs, all workstreams, writerProject, MemberOf, now)
+    Shell->>Read: new BoardSnapshotReading(cards with known handoffs, all workstreams, writerProject, MemberOf, now)
     Note over Rec,Read: Read() runs off the window's thread
     Read-->>Shell: BoardSnapshot(cards with lifecycle, live, handoff)
     Shell->>Src: Publish(snapshot)

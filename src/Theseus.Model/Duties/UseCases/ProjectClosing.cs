@@ -16,7 +16,7 @@ public sealed class ProjectClosing
     private readonly Func<string, CardOnBoard?> _cardOf;
     private readonly Action<ProjectOnBoard> _stop;
     private readonly DutyBook? _duties;
-    private readonly Action<string> _archive;
+    private readonly Action<IReadOnlyCollection<string>> _archive;
     private readonly Action<IReadOnlyCollection<string>> _restore;
     private readonly Func<string, string, string, bool> _confirm;
     private readonly Action<string> _notice;
@@ -27,13 +27,13 @@ public sealed class ProjectClosing
     /// <param name="cardOf">The board card with a key, or null.</param>
     /// <param name="stop">The project's Stop: records its run state and asks its running cards to hand over.</param>
     /// <param name="duties">The duties, or null when there are none.</param>
-    /// <param name="archive">Archives a card by key, as its own Archive does.</param>
+    /// <param name="archive">Archives cards by key, as their own Archive does.</param>
     /// <param name="restore">Restores archived cards by key, whether or not the archive is showing.</param>
     /// <param name="confirm">Asks once before a close: caption, question and the action button; true to go on.</param>
     /// <param name="notice">The status bar.</param>
     /// <param name="now">The time now.</param>
     public ProjectClosing(ISettingsStore settings, Func<string, CardOnBoard?> cardOf, Action<ProjectOnBoard> stop,
-        DutyBook? duties, Action<string> archive, Action<IReadOnlyCollection<string>> restore,
+        DutyBook? duties, Action<IReadOnlyCollection<string>> archive, Action<IReadOnlyCollection<string>> restore,
         Func<string, string, string, bool> confirm, Action<string> notice, Func<DateTimeOffset> now)
     {
         _settings = settings;
@@ -178,10 +178,7 @@ public sealed class ProjectClosing
             return;
         }
 
-        foreach (string key in due.Where(key => _cardOf(key) is not null))
-        {
-            _archive(key);
-        }
+        _archive([.. due.Where(key => _cardOf(key) is not null)]);
 
         _settings.Write(ProjectClosures.Archived(_settings.Read(), name, due));
     }

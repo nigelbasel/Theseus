@@ -12,7 +12,6 @@ public sealed partial class ShellViewModel
     private KanbanViewModel? _allProjectsView;
     private bool _isAllProjectsOpen;
     private string? _newOpening;
-    private string? _newIntoProject;
     private ReasonedCommand? _openAllProjects;
     private ReasonedCommand? _newInContext;
     private ProjectMenuCommands? _projectMenu;
@@ -75,7 +74,7 @@ public sealed partial class ShellViewModel
             _newOpening = IsProjectOpen ? _openProjectName : null;
             NewWorkstream.OpenCommand.Execute(null);
         },
-        _ => NewWorkstream.OpenCommand.CanExecute(null) ? null : "New workstream is open", this));
+        _ => NewWorkstream.WhyItCannotOpen, this));
 
     /// <summary>New's words on the toolbar.</summary>
     public string NewInContextToolTip => IsProjectOpen
@@ -107,7 +106,7 @@ public sealed partial class ShellViewModel
     /// <summary>New workstream in this project…, on the Project menu.</summary>
     public ReasonedCommand ProjectNewWorkstreamCommand => _projectNew ??= _commands.Track(new ReasonedCommand(_ => NewInContextCommand.Execute(null),
         _ => ViewToggle.WhyNoProject(IsProjectViewShown, IsAllProjectsOpen)
-             ?? (NewWorkstream.OpenCommand.CanExecute(null) ? null : "New workstream is open"), this));
+             ?? NewWorkstream.WhyItCannotOpen, this));
 
     public ViewMenuCommands ViewMenu => _viewMenu ??= new ViewMenuCommands(_commands, this, () => IsBoardShown, (FoldAllCommand, ExpandAllCommand),
         () => IsProjectOpen ? ProjectView : null, () => Chains, () => Locks);
@@ -165,22 +164,12 @@ public sealed partial class ShellViewModel
         Chains?.WaitingForYou.Show(Board.Cards, TabFilter.All);
     }
 
-    /// <summary>The project a New made from a project's tab goes into, taken once by the card it made.</summary>
-    private string? TakeNewIntoProject()
+    /// <summary>The project whose tab New workstream is being opened from, taken once by that opening.</summary>
+    private string? TakeNewOpening()
     {
-        string? project = _newIntoProject;
-        _newIntoProject = null;
+        string? project = _newOpening;
+        _newOpening = null;
 
         return project;
-    }
-
-    /// <summary>Remembers, as New workstream opens, whether it was opened from a project's tab.</summary>
-    private void OnNewWorkstreamChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(NewWorkstreamViewModel.IsOpen) && NewWorkstream.IsOpen)
-        {
-            _newIntoProject = _newOpening;
-            _newOpening = null;
-        }
     }
 }

@@ -124,7 +124,7 @@ public sealed class MethodViewModel : INotifyPropertyChanged
     /// <summary>The window's top line: where the method is read from.</summary>
     public string FolderText => _location is { } location
         ? (_trouble is null ? $"Method folder: {location.Said}" : $"Method folder: {location.Folder}. {_trouble}")
-        : "Theseus does not know where your method is. Choose the folder that holds method and plugin, such as your clone of Theseus, or install the agentic-factory plugin.";
+        : "Theseus does not know where your method is. Choose the folder that holds method and plugin, such as your clone of Theseus, or install your team's method plugin from Tools › Set up Theseus…";
 
     /// <summary>Shows the page a <c>theseus-method:</c> address names, or opens the file a <c>theseus-file:</c> one names.</summary>
     /// <returns>Whether the address was one of the screen's.</returns>

@@ -34,10 +34,4 @@ public sealed record LifecycleReading(
 
     /// <summary>What the session was read as doing, or null when it was not read.</summary>
     public string? DoingOf(string? sessionId) => sessionId is not null && Doing.TryGetValue(sessionId, out string? doing) ? doing : null;
-
-    /// <summary>The handover notes found for <paramref name="workstream"/>, unless it has changed since they were read.</summary>
-    public string? HandoffOf(string key, Workstream workstream) =>
-        Handoffs.TryGetValue(key, out (Workstream Workstream, string Path) found) && ReferenceEquals(found.Workstream, workstream)
-            ? found.Path
-            : null;
 }

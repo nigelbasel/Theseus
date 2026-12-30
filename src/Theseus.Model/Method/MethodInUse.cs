@@ -2,7 +2,7 @@ namespace Theseus.Model.Method;
 
 /// <summary>
 /// The method files Theseus applies, read from the method it finds: the Method folder setting, else the method plugin.
-/// The copy built into Theseus is used only for a file that method does not have, or when no method is installed.
+/// The copy built into Theseus is used only for a file that method does not have, or when no method is found.
 /// </summary>
 public sealed class MethodInUse(MethodFolder folder, IMethodText files, BuiltInMethod builtIn)
 {

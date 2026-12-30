@@ -26,7 +26,7 @@ public sealed class SessionsModule(StartupState startup)
             new ConsoleTitleReader()));
         services.AddSingleton(provider => new RunLog(startup.Files.Claim("runs.jsonl")));
         services.AddSingleton(provider => new BoardLaunchEventSink(provider.GetRequiredService<BoardViewModel>(),
-            startup.Dispatcher, provider.GetRequiredService<RunLog>(), new ResumePoint(provider.GetRequiredService<PlanStore>())));
+            startup.Dispatcher, provider.GetRequiredService<RunLog>(), new ResumePoint(provider.GetRequiredService<BoardViewModel>().Plans)));
         services.AddSingleton(provider =>
         {
             BoardLaunchEventSink sink = provider.GetRequiredService<BoardLaunchEventSink>();

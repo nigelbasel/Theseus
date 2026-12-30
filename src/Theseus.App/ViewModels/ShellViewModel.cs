@@ -59,7 +59,6 @@ public sealed partial class ShellViewModel : ObservableObject
         SessionsViewModel sessions,
         ISettingsStore settings,
         LaunchCoordinator launcher,
-        ISessionPlanFiles plans,
         IRunLog runs,
         ISessionTodoReader todos,
         ITabColourAllocator colours,
@@ -84,7 +83,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Sessions = sessions;
         _settings = settings;
         _launcher = launcher;
-        _plans = plans;
+        _plans = board.Plans;
         _colours = colours;
         _pullRequests = new PullRequestResolver(new GitRemoteReader());
 
@@ -211,7 +210,7 @@ public sealed partial class ShellViewModel : ObservableObject
         ArchiveCardCommand = _commands.Track(new Command(ArchiveCard,
             parameter => parameter is WorkstreamCardViewModel { IsLive: false }, this));
 
-        Drawer = new DetailDrawerViewModel(plans, runs, _stores.WorkflowRuns,
+        Drawer = new DetailDrawerViewModel(_plans, runs, _stores.WorkflowRuns,
             card =>
             {
                 Board.Persist(card);
@@ -281,12 +280,11 @@ public sealed partial class ShellViewModel : ObservableObject
             }
         };
 
-        NewWorkstream = new NewWorkstreamViewModel(plans, colours,
+        NewWorkstream = new NewWorkstreamViewModel(_plans, colours,
             () => [.. Board.Stages],
             () => [.. Board.Areas],
             created =>
             {
-                string? into = TakeNewIntoProject();
                 Board.ShowWritten(created.Key);
                 Board.Place(created.Key, created.Stage, created.Area);
 
@@ -312,7 +310,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
                 string? joined = ProposedMembers.Join(card);
 
-                if (into is not null && approved is null)
+                if (created.IntoProject is { } into && approved is null)
                 {
                     AddToProject(card, into);
                 }
@@ -357,12 +355,12 @@ public sealed partial class ShellViewModel : ObservableObject
                 Notice = joined ?? $"Created {card.Title} in {card.Column}.";
             },
             () => Chains?.TakenKeys ?? [],
-            () => _settings.Read().BriefFolderName);
+            () => _settings.Read().BriefFolderName)
+        { PlansAsRead = () => Board.LastPlans, CanOpenChanged = _commands.RaiseAll, OpensInto = TakeNewOpening, OffThread = ReadShown, Refused = NotMade };
 
-        NewWorkstream.PropertyChanged += OnNewWorkstreamChanged;
         SpawnFollowOnCommand = _commands.Track(new Command(
             parameter => NewWorkstream.OpenFollowOn(((WorkstreamCardViewModel)parameter!).Workstream),
-            parameter => parameter is WorkstreamCardViewModel { IsArchived: false }, this));
+            parameter => parameter is WorkstreamCardViewModel { IsArchived: false } && NewWorkstream.OpenCommand.CanExecute(null), this));
 
         Instructions = new InstructionsViewModel();
 

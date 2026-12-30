@@ -943,6 +943,23 @@ classDiagram
         record_tests
         +Call(name, session, arguments)
     }
+    class TestsClaim {
+        +Disagreement string?
+        +Kept TestsHalf
+    }
+    class RecordedRuns {
+        +On(commit) RecordedSuite
+        +ScenariosOn(commit, primary) list
+    }
+    class RecordedSuite {
+        +Tests RecordedTests?
+        +BrokenOff TestRun?
+        +AlwaysPassed(test) bool?
+    }
+    CheckTools ..> TestsClaim
+    TestsClaim --> RecordedRuns
+    RecordedRuns ..> RecordedSuite
+    RecordedRuns ..> RecordedScenario
     StepChecks ..> StepCheckStart
     StepChecks ..> StepCheckEnd
     StepChecks ..> FinishedSteps
@@ -1061,6 +1078,17 @@ and is no finding is listed for the reviewer, and said in the review, because it
 step's (`Landed`). When no earlier pass could compare anything, the review says that this work was not compared. Theseus
 cannot tell that a step landed work before its first pass, since no pass looked at a commit of it, nor that work landed as a
 squash while the branch still has the commits squashed.
+
+A Tests card's result is held against what Theseus recorded it running ([Locks](locks-guards-and-tool-server.md#recorded-runs)).
+`CheckTools` makes a `TestsClaim` of the result and the card's `RecordedRuns` since the pass before, and refuses it with its
+`Disagreement`. `RecordedSuite` counts the latest run of each command, in each folder, on the tested commit with no file changed, and counts a
+test that two commands ran once; a run that broke off stands until its command is run again, a later run covers the tests it is known to have run, or a run
+names it with `--replaces`, and then it is among the `Notes` the user reads. Commands with no result file are `Uncounted`,
+and make the recorded counts the least the report may give. What is kept is the half with
+its `RecordedTests` beside it, null when nothing was recorded, and `CheckHistory.RecordedBesideReported` puts the two side by
+side for the report window once the review has passed. A hidden scenario is a `RecordedScenario`, from the exit codes of its
+commands; the verdict may be worse than the record and never better, and its `Note` counts the runs that failed before the same
+command passed on the same commit.
 
 A failing test counts against the step only if it passes on the step's base commit. `TestsBrief` has the tester run each one
 there, in its scratch worktree, and `CheckTools` refuses a failing run that names neither a base commit, other than the one
@@ -1707,7 +1735,7 @@ sequenceDiagram
         Shell->>Starter: Start(folder, details)
         Starter-->>Shell: the project's home, with project.md
         Shell->>Shell: GrantAtStart, branch rules
-        Shell->>Plans: Write(lead card)
+        Shell->>Plans: AddNew(lead card, taken keys)
         Shell->>Row: Add(home, project, lead, repos)
         Shell->>Shell: StartMany(lead)
     end
