@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Reflection;
+using Theseus.App.ViewModels;
 
 namespace Theseus.Tests.Performance;
 
@@ -10,12 +12,13 @@ namespace Theseus.Tests.Performance;
 /// </summary>
 internal sealed class WatchedReads
 {
+    private const int CallsNamed = 6;
     private readonly int _window = Environment.CurrentManagedThreadId;
 
     /// <summary>How long each read takes; nothing is slowed or noted at zero.</summary>
     public TimeSpan Takes { get; set; }
 
-    /// <summary>The reads made on the window's thread, as store and method.</summary>
+    /// <summary>The reads made on the window's thread, as store and method, with what asked for it.</summary>
     public ConcurrentQueue<string> OnTheWindow { get; } = new();
 
     /// <summary>The store, watched.</summary>
@@ -36,9 +39,19 @@ internal sealed class WatchedReads
 
         if (Environment.CurrentManagedThreadId == _window)
         {
-            OnTheWindow.Enqueue(what);
+            OnTheWindow.Enqueue($"{what}, asked for by {Asker()}");
         }
 
         Thread.Sleep(Takes);
+    }
+
+    // The app's own calls down to the read, the nearest first.
+    private static string Asker()
+    {
+        string[] askers = [.. new StackTrace().GetFrames().Select(frame => frame.GetMethod())
+            .Where(method => method?.DeclaringType?.Assembly == typeof(ShellViewModel).Assembly)
+            .Select(method => $"{method!.DeclaringType!.Name}.{method.Name}").Take(CallsNamed)];
+
+        return askers.Length == 0 ? "the test" : string.Join(" < ", askers);
     }
 }

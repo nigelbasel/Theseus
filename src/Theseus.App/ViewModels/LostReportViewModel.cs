@@ -24,7 +24,7 @@ public sealed class LostReportViewModel : ObservableObject
         AcceptWithoutReportCommand = new Command(_ =>
             Refusal = decisions.With(ReasonAsked.ToAcceptWithoutAReport, link.Id, decisions.AcceptWithoutReport));
         NotNeededCommand = new Command(_ => Refusal = decisions.With(ReasonAsked.ToCloseAsNotNeeded, link.Id, decisions.CloseAsNotNeeded));
-        OpenHandoffCommand = new Command(_ => open(handoff!), _ => File.Exists(handoff), this);
+        OpenHandoffCommand = new Command(_ => open(handoff ?? string.Empty), _ => File.Exists(handoff), this);
     }
 
     /// <summary>What happened.</summary>

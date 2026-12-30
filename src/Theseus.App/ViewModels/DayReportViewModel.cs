@@ -24,6 +24,7 @@ public sealed class DayReportViewModel : ObservableObject
     private readonly IDesktop _desktop;
     private readonly string _folder;
     private readonly Func<string, Func<Action>, Task> _offThread;
+    private readonly Lock _writing = new();
     private int _builds;
     private bool _isOpen;
     private string _markdown = string.Empty;
@@ -117,7 +118,13 @@ public sealed class DayReportViewModel : ObservableObject
                 day, _runs.Read(), workstreams, key => HandedOver(workstreams, key, day),
                 sessionId => sessions.WithSessionId(sessionId).Count > 0, DateTimeOffset.Now);
             string markdown = DayReportMarkdown.For(day, entries);
-            string path = DayReportFile.Write(_folder, day, markdown) ?? "could not be written";
+            string path;
+
+            // Two looks at the same day write the same file.
+            lock (_writing)
+            {
+                path = DayReportFile.Write(_folder, day, markdown) ?? "could not be written";
+            }
 
             return () => Show(markdown, path, build);
         });

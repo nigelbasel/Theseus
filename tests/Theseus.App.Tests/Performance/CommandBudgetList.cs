@@ -17,6 +17,9 @@ internal sealed class CommandBudgetList
     /// <summary>Begins the entry of a command that only passes the press on; the command it passes it to follows.</summary>
     public const string PassesTo = "passes to ";
 
+    /// <summary>The state an entry names, whether or not its command is known to be slow.</summary>
+    public static string StateOf(string entry) => entry.EndsWith(KnownSlow, StringComparison.Ordinal) ? entry[..^KnownSlow.Length] : entry;
+
     /// <summary>Each command, as its type and property, with how it is measured.</summary>
     public IReadOnlyDictionary<string, string> Entries { get; } =
         File.ReadAllLines(Path.Combine(new SourceTree().TestProject("Theseus.App.Tests"), "Performance", "CommandBudget.txt"))

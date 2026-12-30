@@ -141,7 +141,7 @@ public sealed partial class ShellViewModel : ObservableObject
             () => { TaskCompletionSource drawn = new(); _dispatcher.PostWhenIdle(drawn.SetResult); return drawn.Task; });
         FocusCardCommand = _commands.Track(new Command(FocusCard, CanFocusCard, this));
         OpenJiraCommand = _commands.Track(new Command(OpenJira, parameter => parameter is string, this));
-        OpenPullRequestCommand = _commands.Track(new Command(link => _stores.Desktop.Open(((PullRequestLink)link!).Url!),
+        OpenPullRequestCommand = _commands.Track(new Command(link => _stores.Desktop.Open((link as PullRequestLink)?.Url ?? string.Empty),
             parameter => parameter is PullRequestLink { Url: not null }, this));
 
         StartCardCommand = _commands.Track(new Command(StartCard, CanStartCard, this));
@@ -233,7 +233,7 @@ public sealed partial class ShellViewModel : ObservableObject
                 Chains?.Deleted(key);
                 Refresh();
                 Notice = $"Deleted {title}.";
-            }) { Desktop = _stores.Desktop, OffThread = ReadShown, NotSaved = Fail };
+            }) { Desktop = _stores.Desktop, OffThread = Unwatched.Run, NotSaved = Fail };
         Drawer.EventsOf = _stores.CardEvents.For;
         Drawer.WhoStarts = WhoStartsCard;
 
@@ -267,8 +267,8 @@ public sealed partial class ShellViewModel : ObservableObject
                 new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin, isCarried: _launcher.PluginDirectory?.Invoke() is not null).Run(),
             Refresh);
         FirstRun.FolderTrust = Settings.FolderTrust;
-        Sessions.Forward = new TerminalForward((processId, tab) => _stores.Focus(processId, tab), ReadShown);
-        CarriedAnswers.OffThread = read => ReadShown("Passing on what waited for the last session…", read);
+        Sessions.Forward = new TerminalForward((processId, tab) => _stores.Focus(processId, tab), Unwatched.Run);
+        CarriedAnswers.OffThread = read => Unwatched.Run("Passing on what waited for the last session…", read);
         Settings.OpenProjectHoldouts = OpenProjectHoldouts;
         Settings.HasProjectCard = project => Board.ProjectCards.Any(each => string.Equals(each.Name, project, StringComparison.OrdinalIgnoreCase));
         Drawer.TagsInUse = Board.Tags.InUse;
