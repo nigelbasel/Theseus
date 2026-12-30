@@ -210,8 +210,8 @@ internal sealed class ShellFixture : IDisposable
     }
 
     /// <summary>Says a Claude Code session is running, as the session registry would.</summary>
-    public void Live(string sessionId, string status, DateTimeOffset since, string? name = null) =>
-        _registry.Sessions.Add(new LiveSession(NoSuchProcess, sessionId, null, name ?? $"tab-{Guid.NewGuid():N}", status, "cli", since,
+    public void Live(string sessionId, string status, DateTimeOffset since, string? name = null, string? folder = null) =>
+        _registry.Sessions.Add(new LiveSession(NoSuchProcess, sessionId, folder, name ?? $"tab-{Guid.NewGuid():N}", status, "cli", since,
             Clock.UtcNow, since));
 
     /// <summary>Says a Claude Code session has ended, as the session registry would once its process exits.</summary>
