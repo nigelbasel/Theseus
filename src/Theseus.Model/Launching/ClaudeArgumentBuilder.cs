@@ -61,6 +61,12 @@ public static class ClaudeArgumentBuilder
             argv.Add(spec.Settings);
         }
 
+        if (!string.IsNullOrWhiteSpace(spec.PluginDirectory))
+        {
+            argv.Add("--plugin-dir");
+            argv.Add(spec.PluginDirectory);
+        }
+
         // Last, because --mcp-config is variadic too. Anything after it would be read as another
         // configuration, and it ends the list of directories before it by being a flag. The session's
         // time tools are allowed alongside it, so no session stops to ask about them.

@@ -1,0 +1,155 @@
+using Theseus.App.ViewModels;
+using Theseus.Model.Domain;
+using Theseus.Model.Worktrees;
+
+namespace Theseus.App.Services;
+
+/// <summary>
+/// Clears up after each finished card of a project the owner granted branch rules: once its report is accepted, it has no
+/// session and the server's primary holds its work, its worktrees and its branch go. What must stay is left, and the
+/// project's lead is told why, once.
+/// </summary>
+/// <param name="shell">What it reads of the board, and does through it.</param>
+public sealed class MergedWorkClearUp(ProjectWatchShell shell)
+{
+    /// <summary>How long a card is left after a look before it is looked at again.</summary>
+    public static readonly TimeSpan Between = TimeSpan.FromHours(1);
+
+    private readonly Dictionary<string, DateTimeOffset> _looked = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _leftLast = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<(string Card, DateTimeOffset AcceptedUtc)> _cleared = [];
+    private bool _isLooking;
+
+    /// <summary>Looks at every finished card that is due. On the window's thread; git runs away from it.</summary>
+    public async Task Look()
+    {
+        if (_isLooking || shell.IsArchiveShown())
+        {
+            return;
+        }
+
+        List<FinishedWork> due = Due(new FinishedCards(shell));
+
+        if (due.Count == 0)
+        {
+            return;
+        }
+
+        _isLooking = true;
+
+        try
+        {
+            MergedBranchClearUp clearUp = new MergedBranchClearUp(shell.Git);
+            List<string> primaries = [.. shell.Projects().Select(file => file.PrimaryBranch?.Trim()).OfType<string>()];
+            List<(FinishedWork Work, MergedBranchList Found)> looked = [];
+            await shell.OffThread("Looking for merged work to clear up…", () =>
+            {
+                List<(FinishedWork, MergedBranchList)> found = [.. due.Select(work => (work, clearUp.Find(work.Request, work.Folders,
+                    branch => primaries.Contains(branch, StringComparer.OrdinalIgnoreCase), work.IsUsedElsewhere)))];
+
+                return () => looked = found;
+            });
+
+            // Checked again: a card may have been started, or its folder taken up by another, while git was asked.
+            List<(FinishedWork Work, MergedBranchList Found)> still = StillFinished(looked);
+
+            if (still.Count == 0)
+            {
+                return;
+            }
+
+            await shell.OffThread("Clearing up merged work…", () =>
+            {
+                List<ClearedWork> done = [.. still.Select(each => new ClearedWork(each.Work, each.Found,
+                    [.. each.Found.Merged.Select(branch => (branch, clearUp.Remove(branch)))]))];
+
+                return () => Say(done);
+            });
+        }
+        finally
+        {
+            _isLooking = false;
+        }
+    }
+
+    private List<FinishedWork> Due(FinishedCards finished)
+    {
+        DateTimeOffset now = shell.Now();
+        List<BoardSnapshotCard> due = [.. finished.All.Where(card => !_cleared.Contains((card.Key, finished.AcceptedUtc(card)))
+            && !(now - _looked.GetValueOrDefault(card.Key, DateTimeOffset.MinValue) < Between))];
+        due.ForEach(card => _looked[card.Key] = now);
+
+        return [.. due.Select(finished.WorkOf).OfType<FinishedWork>()];
+    }
+
+    private List<(FinishedWork Work, MergedBranchList Found)> StillFinished(IReadOnlyList<(FinishedWork Work, MergedBranchList Found)> looked)
+    {
+        if (shell.IsArchiveShown())
+        {
+            return [];
+        }
+
+        FinishedCards now = new FinishedCards(shell);
+        Dictionary<string, BoardSnapshotCard> cards = now.All.ToDictionary(card => card.Key, StringComparer.OrdinalIgnoreCase);
+
+        return [.. looked.Where(each => cards.GetValueOrDefault(each.Work.Card) is { } card && now.WorkOf(card) is { } work
+            && work.AcceptedUtc == each.Work.AcceptedUtc && now.FoldersInUse.IsSubsetOf(each.Work.OthersFolders))];
+    }
+
+    private void Say(IReadOnlyList<ClearedWork> done)
+    {
+        List<(string Lead, string Card, string Text)> news = [];
+
+        foreach (ClearedWork each in done)
+        {
+            string card = each.Work.Card;
+
+            if (each.Removed.Count > 0)
+            {
+                Record(card, CardEventKind.ClearedUp, $"Cleared up: its work is merged, so {each.Work.Request.Branch} and its worktree are gone from "
+                    + $"{string.Join(", ", each.Removed)} and the server");
+            }
+
+            if (each.Left.Count == 0)
+            {
+                _leftLast.Remove(card);
+
+                if (!each.Found.IsServerUnread)
+                {
+                    _cleared.Add((card, each.Work.AcceptedUtc));
+                }
+
+                continue;
+            }
+
+            string left = string.Join(" ", each.Left);
+            bool saidBefore = _leftLast.TryGetValue(card, out string? last) && last == left;
+            _leftLast[card] = left;
+
+            // What was kept is told only when it still holds at the next look, so work on its way to the primary, or a server out of
+            // reach for a while, is not news. What could not be removed is told at once: the next look may not find it.
+            if ((!saidBefore && each.Failed.Count == 0) || shell.Stores.CardEvents.For(card).LastOrDefault(entry => entry.Kind == CardEventKind.LeftUncleared)?.Text == Left(left))
+            {
+                continue;
+            }
+
+            Record(card, CardEventKind.LeftUncleared, Left(left));
+
+            if (shell.LeadOf(card) is { } lead && !string.Equals(lead, card, StringComparison.OrdinalIgnoreCase))
+            {
+                news.Add((lead, card, $"- {each.Work.Title}: {left}"));
+            }
+        }
+
+        foreach (IGrouping<string, (string Lead, string Card, string Text)> lead in news.GroupBy(each => each.Lead, StringComparer.OrdinalIgnoreCase))
+        {
+            shell.TellLead(lead.First().Card, string.Join(Environment.NewLine,
+                ["Theseus clears up a finished workstream's worktree and branch once the primary on the server holds its work. It left these, so they are yours to settle:",
+                    .. lead.Select(each => each.Text)]));
+        }
+    }
+
+    private static string Left(string why) => $"Its branch was not cleared up: {why}";
+
+    private void Record(string card, CardEventKind kind, string said) => shell.Stores.CardEvents.Append(new CardEvent(shell.Now(), card, said) { Kind = kind });
+}

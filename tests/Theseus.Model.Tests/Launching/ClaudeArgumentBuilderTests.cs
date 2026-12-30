@@ -43,6 +43,28 @@ public class ClaudeArgumentBuilderTests
     }
 
     [Test]
+    public void Build_LoadsThePluginTheseusCarries_BeforeTheVariadicFlagsThatEndTheLine()
+    {
+        List<string> argv = ClaudeArgumentBuilder.Build(Spec(addDirectories: [@"C:\work\repo\Core"]) with
+        {
+            PluginDirectory = @"C:\Program Files\Theseus\plugin",
+            McpConfig = "{}",
+        }).ToList();
+
+        int flag = argv.IndexOf("--plugin-dir");
+
+        Assert.That(argv[flag + 1], Is.EqualTo(@"C:\Program Files\Theseus\plugin"));
+        Assert.That(flag, Is.GreaterThan(argv.IndexOf("--add-dir")).And.LessThan(argv.IndexOf("--mcp-config")));
+    }
+
+    [TestCase(LaunchMode.FirstRun)]
+    [TestCase(LaunchMode.Resume)]
+    public void Build_WithNoPluginToLoad_SaysNothingOfOne(LaunchMode mode)
+    {
+        Assert.That(ClaudeArgumentBuilder.Build(Spec(mode)), Has.No.Member("--plugin-dir"));
+    }
+
+    [Test]
     public void Build_PutsThePromptBeforeAddDirBecauseAddDirIsVariadic()
     {
         List<string> argv = ClaudeArgumentBuilder.Build(

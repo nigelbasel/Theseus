@@ -3159,7 +3159,8 @@
                                    Visibility="{Binding Chains.NoMatchText, Converter={StaticResource NotEmptyToVisibility}}" />
                         <DockPanel Margin="4,0,4,8" Visibility="{Binding Chains.AllHiddenText, Converter={StaticResource NotEmptyToVisibility}}">
                             <Button Style="{StaticResource CommandButton}" Content="Clear filters" FontSize="12" DockPanel.Dock="Right"
-                                    Margin="8,0,0,0" Command="{Binding Chains.ClearFiltersCommand}" />
+                                    Margin="8,0,0,0" Command="{Binding Chains.ClearFiltersCommand}"
+                                    Visibility="{Binding Chains.CanClearWhatHides, Converter={StaticResource BoolToVisibility}}" />
                             <TextBox Style="{StaticResource ReadText}" Text="{Binding Chains.AllHiddenText, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </DockPanel>

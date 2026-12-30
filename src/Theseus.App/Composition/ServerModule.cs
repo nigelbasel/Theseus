@@ -159,6 +159,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         {
             HasLanded = step => checks.FinishedOf(step) is { HasLanded: true },
             RunsOf = provider.GetRequiredService<TestRunBook>().Of,
+            ReadFile = ReadIfThere,
         };
         checkTools.PassFinished += key =>
         {
@@ -240,6 +241,18 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
 
     // Read on the board's thread, as gates() itself is; a board that does not answer within its patience leaves the spec's
     // diagrams unchecked in that answer only.
+    private static string? ReadIfThere(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (Exception reading) when (reading is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private static string? SpecTextOf(ShellViewModel shell, System.Windows.Threading.Dispatcher dispatcher, string callerKey)
     {
         System.Windows.Threading.DispatcherOperation<string?> read = dispatcher.InvokeAsync(() =>

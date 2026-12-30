@@ -91,6 +91,7 @@ public sealed class TheseusComposition
         _workstreams.Wire(services);
         _proposals.Wire(services);
         _sessions.WireLaunches(services);
+        _method.WirePlugin(services);
         _sessions.WarnOfChildSession(services);
         _guards.WireConfirms(services);
         _settings.WireAutoMode(services);

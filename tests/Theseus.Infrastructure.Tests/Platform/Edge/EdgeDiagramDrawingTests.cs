@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using Theseus.Infrastructure.Platform.Edge;
 using Theseus.Model.Markdown;
 
@@ -61,10 +62,9 @@ public class EdgeDiagramDrawingTests
         DiagramStyle style = new(DiagramTheme.Light, 1);
         await drawing.DrawAsync(["flowchart TB\n  A --> B"], style, CancellationToken.None);
         string profile = Directory.GetDirectories(Path.Combine(_folder, "profiles")).Single();
-        await new EdgeProfile(profile).WhenLetGoAsync(TimeSpan.FromMinutes(1), CancellationToken.None);
         Task<IReadOnlyList<DiagramDrawing>> second;
 
-        using (new FileStream(Path.Combine(profile, EdgeProfile.LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        using (await HoldOnceLetGo(profile))
         {
             second = drawing.DrawAsync(["flowchart TB\n  C --> D"], style, CancellationToken.None);
             Task first = await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(5)));
@@ -82,9 +82,8 @@ public class EdgeDiagramDrawingTests
         DiagramStyle style = new(DiagramTheme.Light, 1);
         await drawing.DrawAsync(["flowchart TB\n  A --> B"], style, CancellationToken.None);
         string profile = Directory.GetDirectories(Path.Combine(_folder, "profiles")).Single();
-        await new EdgeProfile(profile).WhenLetGoAsync(TimeSpan.FromMinutes(1), CancellationToken.None);
 
-        using FileStream held = new(Path.Combine(profile, EdgeProfile.LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using FileStream held = await HoldOnceLetGo(profile);
 
         Assert.That((await drawing.DrawAsync(["flowchart TB\n  C --> D"], style, CancellationToken.None)).Single().IsDrawn, Is.True);
     }
@@ -111,6 +110,26 @@ public class EdgeDiagramDrawingTests
             "--headless=new", "--disable-background-networking", "--disable-sync", "--host-resolver-rules=MAP * ~NOTFOUND",
             "--proxy-server=127.0.0.1:9", $"--user-data-dir={Path.Combine(_folder, "profiles", "one")}",
         }));
+    }
+
+    // A closing Edge, or a scanner reading what it left, can take the file again just after it was let go.
+    private async Task<FileStream> HoldOnceLetGo(string profile)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+
+        while (true)
+        {
+            await new EdgeProfile(profile).WhenLetGoAsync(TimeSpan.FromMinutes(1), CancellationToken.None);
+
+            try
+            {
+                return new FileStream(Path.Combine(profile, EdgeProfile.LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (waited.Elapsed < TimeSpan.FromMinutes(1))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100));
+            }
+        }
     }
 
     private static int PixelWidth(byte[] png) => (int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16, 4));

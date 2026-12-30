@@ -27,7 +27,6 @@ public class McpProjectWorkstreamToolsTests
     private List<BoardSnapshotCard> _cards = [];
     private List<string> _created = [];
     private string? _createRefusal;
-    private string? _shortfall;
     private TaskCompletionSource? _boardBusy;
     private List<string> _told = [];
 
@@ -41,7 +40,6 @@ public class McpProjectWorkstreamToolsTests
         _requests = new StartRequestBook(new StartRequestStore(Path.Combine(_directory, "start-requests.json")), new FixedClock(Nine));
         _created = [];
         _createRefusal = null;
-        _shortfall = null;
         _cards = [Card("lead", Project), Card("sibling", Project), Card("elsewhere", "another-project"), Card("adhoc", null)];
         _handler = new McpHandler(
             new WorkLog(Path.Combine(_directory, "work.jsonl")),
@@ -84,7 +82,7 @@ public class McpProjectWorkstreamToolsTests
         _proposals.Create(proposal.Id, key);
         _cards.Add(Card(key, Project));
 
-        return ProposalApproval.Made(key) with { Shortfall = _shortfall };
+        return ProposalApproval.Made(key);
     }
 
     [TearDown]
@@ -197,21 +195,6 @@ public class McpProjectWorkstreamToolsTests
             Assert.That(Text(result), Is.EqualTo("Nothing was made: It cannot be approved yet: It names objective 9.9, which the project file does not have."));
             Assert.That(_proposals.Pending, Is.Empty);
             Assert.That(_proposals.All.Single().Status, Is.EqualTo(ProposalStatus.Withdrawn));
-        });
-    }
-
-    [Test]
-    public void ACardMadeWithoutItsRow_IsSaidToBeAdHoc_NotClaimedInTheProject()
-    {
-        _shortfall = "Created New piece, not in theseus: theseus's project.md changed since Theseus read it";
-
-        string text = Text(Propose("New piece", objective: "1.6", slug: "new-piece"));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(text, Does.Contain("but not in theseus"));
-            Assert.That(text, Does.Contain("It is ad hoc until the user adds it to the project."));
-            Assert.That(text, Does.Not.Contain("its row in the project file"));
         });
     }
 

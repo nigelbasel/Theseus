@@ -1034,41 +1034,6 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// A card made from a proposal by a card in a project joins that project (1.1e AC 31): its row goes under the objective
-    /// the proposal names, with its records folder name, branch and repos (none named: branch none, repos read-only),
-    /// written as Add to project… writes it and refused if the file changed underneath. A proposal from an ad hoc card
-    /// makes an ad hoc card.
-    /// </summary>
-    private string? JoinProposersProject(WorkstreamCardViewModel card, Theseus.Model.Proposals.WorkstreamProposal proposal)
-    {
-        if (ProposersProject(proposal.RequesterKey) is not { } project)
-        {
-            return null;
-        }
-
-        if (Readable(project)?.File is not { } file || ProposalRow.For(file, proposal.Request, card.Key) is not { } placed)
-        {
-            return $"Created {card.Title}, not in {project}: "
-                   + (WhyCannotApprove(proposal) ?? "it has no records folder name; add it with Add to project….");
-        }
-
-        // Written here, on the window's thread, so the card is in the project before a Start now starts it and the
-        // proposing session is told where it is.
-        try
-        {
-            ChangeProjectFromTool(project, plan => plan.AddMember(placed.Objective, placed.Row));
-        }
-        catch (Exception exception) when (exception is ProjectEditRefusedException or IOException or UnauthorizedAccessException)
-        {
-            return $"Created {card.Title}, not in {project}: {exception.Message}";
-        }
-
-        card.Workstream = card.Workstream with { Project = project, Slug = placed.Row.Slug };
-
-        return $"Created {card.Title}, in {project} as {placed.Row.Slug} under objective {placed.Objective}.";
-    }
-
-    /// <summary>
     /// A verifier's row (1.1e AC 31): under the checked card's objective, its records folder verify-&lt;slug&gt;, branch none
     /// and repos read-only.
     /// </summary>

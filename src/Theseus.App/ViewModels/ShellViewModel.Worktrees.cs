@@ -80,7 +80,7 @@ public sealed partial class ShellViewModel
         key => StartMany(Board.Card(key) is { } card ? [card.Workstream] : [], byOwner: true), new CardJump(this).To, TellKey, IsUnderWay, () => _clock.UtcNow);
 
     /// <summary>What a start needs to prepare a card's worktrees, or null when it is in no readable project or has no row.</summary>
-    private WorktreeRequest? WorktreeRequestFor(Workstream workstream)
+    internal WorktreeRequest? WorktreeRequestFor(Workstream workstream)
     {
         if (workstream is not { Role: not WorkstreamRole.Tester, Project: { } project, Slug: { } slug } || Readable(project) is not { File: { } file } reading)
         {
@@ -98,27 +98,6 @@ public sealed partial class ShellViewModel
 
         return new WorktreeRequest(row.Slug, row.Branch, row.Repos, reading.Text, project,
             file.PrimaryBranch, settings.ClonesFolder, settings.WorktreesFolder);
-    }
-
-    /// <summary>Whether another card's folder is the worktree, inside it, or holds it, so removing it would pull work from under that card.</summary>
-    private static bool Overlaps(string? other, string worktree)
-    {
-        if (string.IsNullOrWhiteSpace(other))
-        {
-            return false;
-        }
-
-        try
-        {
-            string a = ListedWorktree.Normal(other) + Path.DirectorySeparatorChar;
-            string b = ListedWorktree.Normal(worktree) + Path.DirectorySeparatorChar;
-
-            return a.StartsWith(b, StringComparison.OrdinalIgnoreCase) || b.StartsWith(a, StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return false;
-        }
     }
 
     /// <summary>
@@ -151,7 +130,7 @@ public sealed partial class ShellViewModel
             }
 
             WorktreeClearUpList found = clearUp.Find(settings.WorktreesFolder, request.Slug, request.Branch,
-                folder => others.Any(other => Overlaps(other, folder)));
+                folder => others.Any(new ListedWorktree(folder, null).Overlaps));
             clean.AddRange(found.Clean);
             kept.AddRange(found.Kept);
         }

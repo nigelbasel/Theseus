@@ -30,7 +30,7 @@ public class InstalledPluginsTests
 
         IReadOnlyList<InstalledPlugin> plugins = InstalledPlugins.Read(_claude);
 
-        Assert.That(plugins, Is.EqualTo(new[] { new InstalledPlugin("posthog", @"C:\cache\posthog\1.1.63") }));
+        Assert.That(plugins, Is.EqualTo(new[] { new InstalledPlugin("posthog", @"C:\cache\posthog\1.1.63") { Marketplace = "official" } }));
     }
 
     [Test]

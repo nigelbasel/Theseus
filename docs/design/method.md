@@ -11,7 +11,7 @@ writes the method. When a file in the method folder changes while the window is 
 | # | Scenario | Diagram |
 |---|---|---|
 | M1 | The user opens the Method window and the method is read | [M1](#m1-the-user-opens-the-method-window) |
-| M2 | No method folder is set and no plugin is installed | [M2](#m2-no-method-folder-is-known) |
+| M2 | No method folder is set and the team's plugin is not installed | [M2](#m2-no-method-folder-is-known) |
 | M3 | A method file changes while the window is open | [M3](#m3-a-method-file-changes-while-the-window-is-open) |
 | M4 | A method file does not read | [M4](#m4-a-method-file-does-not-read) |
 | M5 | The folder cannot be read at all | [M5](#m5-the-folder-cannot-be-read) |
@@ -19,6 +19,8 @@ writes the method. When a file in the method folder changes while the window is 
 | M7 | The user follows a link on a page | [M7](#m7-the-user-follows-a-link-on-a-page) |
 | M8 | A review or a new project takes a file from the method in use | [M8](#m8-a-review-or-a-new-project-takes-a-file-from-the-method-in-use) |
 | M9 | The setup installs the method plugin from the team's marketplace | [M9](#m9-the-setup-installs-the-method-plugin) |
+| M10 | A session starts with the plugin Theseus carries | [M10](#m10-a-session-starts-with-the-plugin-theseus-carries) |
+| M11 | The first start of a new version updates a team's own plugin | [M11](#m11-a-new-version-updates-a-teams-own-plugin) |
 
 ## Where it sits in the layers
 
@@ -188,7 +190,7 @@ stateDiagram-v2
   [*] --> Closed
   Closed --> Reading : Open
   Reading --> Shown : read off the window's thread, pages built
-  Reading --> NoFolder : no folder setting and no plugin
+  Reading --> NoFolder : no folder setting and no plugin found
   Reading --> Failed : the folder cannot be read
   Shown --> Reading : a file changes, F5, or another folder is chosen
   Failed --> Reading : F5
@@ -240,7 +242,7 @@ sequenceDiagram
   participant MF as MethodFolder
   User->>VM: Open
   VM->>MF: Find()
-  MF-->>VM: null (no setting, plugin not installed)
+  MF-->>VM: null (no setting, the team's plugin not installed)
   VM->>VM: ShowNoFolder: Parts cleared
   VM-->>User: "Theseus does not know where your method is. Choose the folder…"
 ```
@@ -342,13 +344,20 @@ the README to a pipeline file opens that pipeline's page.
 
 Three of the method's files change what Theseus itself does: the coding rules every Review card is given, the project
 format an updater card is given, and the starter a new project begins with. `MethodInUse` reads each from the method
-`MethodFolder` finds, the Method folder setting first and then the installed plugin Options names, and takes the copy
+`MethodFolder` finds, the Method folder setting first, then the plugin Theseus carries or the team's one Options names,
+and takes the copy
 built into Theseus (`BuiltInMethod`, from the repo's `method/`) only for a file that method does not have, or when no
 method is installed. A team's own method therefore changes its reviews as soon as it is installed, and its new projects
 at the next background read, at most 30 seconds later.
 
 The plugin's name and the marketplace it comes from are settings (`MethodMarketplace`): empty means Theseus's own
 marketplace and its sample method, so nothing about any one team is written into Theseus.
+
+With the settings empty, the plugin is the one Theseus carries. `Theseus.App.csproj` copies it beside the app, in
+`agentic-factory`, so the version installed is always the one the build was made with. `BuiltInPlugin` finds it in the
+copy of the install that sessions run from, one folder per version, so an update never replaces the hooks of a session
+that is running. `LaunchCoordinator` names it to Claude Code with `--plugin-dir`, which wins over an installed plugin of
+the same name. A team's own plugin is Claude Code's to load; `TeamPluginUpdate` updates it once per version of Theseus.
 
 ```mermaid
 classDiagram
@@ -379,6 +388,13 @@ classDiagram
     +Commands : string
     +Run() string
   }
+  class BuiltInPlugin {
+    +For(marketplace) string
+  }
+  class TeamPluginUpdate {
+    +IsDue : bool
+    +Run() string
+  }
   class IToolRunner {
     <<interface>>
     +Run(program, arguments, patience) ToolRun
@@ -390,6 +406,10 @@ classDiagram
   MethodFolderText ..|> IMethodText
   PluginInstall --> MethodMarketplace : the two commands
   PluginInstall ..> IToolRunner : runs claude
+  MethodFolder --> BuiltInPlugin : Theseus's own method
+  BuiltInPlugin ..> MethodMarketplace : whether it is Theseus's own
+  TeamPluginUpdate ..> MethodMarketplace : a team's own
+  TeamPluginUpdate ..> IToolRunner : runs claude
   ToolProcess ..|> IToolRunner
 ```
 
@@ -406,7 +426,7 @@ sequenceDiagram
   participant B as BuiltInMethod
   S->>MI: CodingRules, off the window's thread
   MI->>MF: Find()
-  alt a method folder is set, or the plugin is installed
+  alt a method folder is set, or the plugin is found
     MF-->>MI: its folder
     MI->>T: Read(folder, method/coding-rules.md)
     alt the file is there
@@ -415,7 +435,7 @@ sequenceDiagram
       T-->>MI: null
       MI->>B: Read(method/coding-rules.md)
     end
-  else no method is installed
+  else no method is found
     MF-->>MI: null
     MI->>B: Read(method/coding-rules.md)
   end
@@ -438,6 +458,9 @@ updater takes the held copy, so the window's thread never reads the disk for the
 
 ### M9 The setup installs the method plugin
 
+Only a team's own plugin is installed this way. With the settings empty, the tools step says the method comes with
+Theseus and offers nothing to install.
+
 ```mermaid
 sequenceDiagram
   actor User
@@ -445,7 +468,7 @@ sequenceDiagram
   participant MP as MethodPluginViewModel
   participant PI as PluginInstall
   participant CC as Claude Code
-  User->>FR: sets the method marketplace, or leaves it for Theseus's own
+  User->>FR: names the team's method marketplace
   FR->>MP: Marketplace, Plugin, saved in the settings
   MP-->>User: the two commands it would run
   User->>MP: Install the plugin…
@@ -458,5 +481,55 @@ sequenceDiagram
     MP->>FR: Installed: the tools are read again
   else the user declines
     MP-->>User: Nothing was installed.
+  end
+```
+
+### M10 A session starts with the plugin Theseus carries
+
+```mermaid
+sequenceDiagram
+  participant LC as LaunchCoordinator
+  participant BP as BuiltInPlugin
+  participant AB as ClaudeArgumentBuilder
+  participant CC as Claude Code
+  participant SR as session-rules.js
+  LC->>BP: For(the marketplace in the settings)
+  alt the method is Theseus's own
+    BP-->>LC: the agentic-factory folder in this version's copy
+    LC->>AB: the launch spec, with the plugin folder
+    AB->>CC: claude --plugin-dir <folder>
+  else the team has its own
+    BP-->>LC: null
+    LC->>AB: the launch spec, without one
+    AB->>CC: claude, which loads the team's plugin itself
+  end
+  CC->>SR: each session-start hook
+  SR-->>CC: the method's rules
+  opt THESEUS_LEAD is 1, set for a project's lead
+    SR-->>CC: the lead skill
+  end
+```
+
+### M11 A new version updates a team's own plugin
+
+```mermaid
+sequenceDiagram
+  participant MM as MethodModule
+  participant TU as TeamPluginUpdate
+  participant CC as Claude Code
+  participant ST as Settings
+  actor User
+  MM->>TU: IsDue, once the board is interactive
+  alt the method is Theseus's own, or this version has updated it
+    TU-->>MM: no
+  else a team's own, not yet updated by this version
+    MM->>TU: Run(), off the window's thread, shown in the busy line
+    TU->>CC: claude plugin marketplace update <marketplace>
+    TU->>CC: claude plugin update <plugin>
+    alt both succeed
+      TU->>ST: updated by this version of Theseus
+    else one fails
+      TU-->>User: a warning with what Claude Code printed, and the next start tries again
+    end
   end
 ```

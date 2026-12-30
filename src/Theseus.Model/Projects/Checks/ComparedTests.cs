@@ -57,6 +57,6 @@ public sealed record ComparedTests(IReadOnlyList<CheckFinding> Weakened, IReadOn
     [
         .. NotCompared.Select(what => $"Theseus did not check whether tests were weakened in {what}."),
         .. Landed.Select(what => $"Weakened in work that landed since an earlier pass, by this step or by other work: {what}."),
-        .. review.AcceptedTestNotes.Select(note => $"Accepted, since the test expected the wrong thing: {note.Weakening}. {note.Why}"),
+        .. review.AcceptedTestNotes.Select(note => note.Text),
     ];
 }

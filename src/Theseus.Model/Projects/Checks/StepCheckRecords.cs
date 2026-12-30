@@ -176,6 +176,18 @@ public sealed class StepCheckRecords
         }
     }
 
+    /// <summary>The owner answered what the project's lead asked him, so the checks are the lead's to decide on again.</summary>
+    public void OwnerAnswered()
+    {
+        lock (_gate)
+        {
+            if (Under() is null && _current.Load() is { OwnerAsked: not null } current)
+            {
+                _current.Save(current with { OwnerAsked = null });
+            }
+        }
+    }
+
     /// <summary>The last finished pass has been acted on.</summary>
     public void Told()
     {

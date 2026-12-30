@@ -1,3 +1,5 @@
+using Theseus.Model.Questions;
+
 namespace Theseus.Model.Projects.UseCases;
 
 /// <summary>
@@ -23,7 +25,8 @@ public sealed class LeadSettlesChecks
     /// <param name="caller">The card that decides, which must be the lead of the step's project.</param>
     /// <param name="choice">What the lead decides.</param>
     /// <param name="words">The lead's note or reason, needed to send it back or to ask the owner.</param>
-    public string? WhyNot(CheckStepFacts step, string caller, LeadChecksChoice choice, string words)
+    /// <param name="ownersAnswer">The owner's answer, given in the lead's tab, to what the lead asked him about the step; empty when there is none.</param>
+    public string? WhyNot(CheckStepFacts step, string caller, LeadChecksChoice choice, string words, string ownersAnswer = "")
     {
         ArgumentNullException.ThrowIfNull(step);
 
@@ -39,14 +42,18 @@ public sealed class LeadSettlesChecks
             return $"The review and tests of {step.Title} have not stopped without settling, so there is nothing to decide.";
         }
 
-        if (history.OwnerAskedBecause is { } asked)
+        if (history.OwnerAskedBecause is { } asked && (choice == LeadChecksChoice.AskOwner || string.IsNullOrWhiteSpace(ownersAnswer)))
         {
-            return $"The owner is already asked to decide about {step.Title} ({asked}): wait for him.";
+            return $"The owner is already asked to decide about {step.Title} ({asked}): wait for him. If he answered you in your tab, give his answer "
+                   + "as owners_answer, with run_again or send_back.";
         }
 
-        return choice != LeadChecksChoice.RunAgain && string.IsNullOrWhiteSpace(words)
-            ? choice == LeadChecksChoice.SendBack ? "Give a note saying what the card should do." : "Say why the owner must decide, in a sentence he can read with no context."
-            : null;
+        if (choice != LeadChecksChoice.RunAgain && string.IsNullOrWhiteSpace(words))
+        {
+            return choice == LeadChecksChoice.SendBack ? "Give a note saying what the card should do." : "Say why the owner must decide, in a sentence he can read with no context.";
+        }
+
+        return choice == LeadChecksChoice.AskOwner ? new PlanNumbers().WhyRefused(words) : null;
     }
 
     /// <summary>
@@ -56,11 +63,14 @@ public sealed class LeadSettlesChecks
     /// <param name="step">The step.</param>
     /// <param name="choice">What the lead decides.</param>
     /// <param name="words">The lead's note or reason.</param>
-    public LeadSettlement Run(CheckStepFacts step, LeadChecksChoice choice, string words)
+    /// <param name="ownersAnswer">The owner's answer, given in the lead's tab, to what the lead asked him; empty when there is none.</param>
+    public LeadSettlement Run(CheckStepFacts step, LeadChecksChoice choice, string words, string ownersAnswer = "")
     {
         ArgumentNullException.ThrowIfNull(step);
 
         StepCheckRecords records = _records(step.RecordsFolder);
+        bool answersHim = !string.IsNullOrWhiteSpace(ownersAnswer) && records.Read().OwnerAskedBecause is not null;
+        string onHisAnswer = answersHim ? $" Done on the owner's answer, \"{ownersAnswer.Trim()}\", so his question leaves Waits for you on the board." : string.Empty;
 
         if (choice == LeadChecksChoice.AskOwner)
         {
@@ -75,7 +85,7 @@ public sealed class LeadSettlesChecks
         {
             records.LetRunOn();
 
-            return new LeadSettlement($"The pause of {step.Title} ends, and another pass of review and tests starts on the work as it is committed.");
+            return new LeadSettlement($"The pause of {step.Title} ends, and another pass of review and tests starts on the work as it is committed.{onHisAnswer}");
         }
 
         if (!_cards.Tell(step.Builder, $"The project's lead sent your step back, since its review and tests did not settle: {words.Trim()}{Environment.NewLine}"
@@ -84,13 +94,18 @@ public sealed class LeadSettlesChecks
             CheckHistory history = records.Read();
             _cards.Pause(step.Builder, $"Review and tests did not settle after {history.Passes.Count} passes: {history.Sticking}");
 
+            if (answersHim)
+            {
+                records.OwnerAnswered();
+            }
+
             return new LeadSettlement($"Your note could not be given to {step.Title} now, as no running session took it and it could not be started: "
                                       + "its card says why. It stays paused and still waits on you, and the note is read when it next starts. "
-                                      + "Try again once it can start, or ask the owner.", IsRefused: true);
+                                      + $"Try again once it can start, or ask the owner.{onHisAnswer}", IsRefused: true);
         }
 
         records.LetRunOn();
 
-        return new LeadSettlement($"{step.Title} is sent back with your note, and its pause ends.");
+        return new LeadSettlement($"{step.Title} is sent back with your note, and its pause ends.{onHisAnswer}");
     }
 }

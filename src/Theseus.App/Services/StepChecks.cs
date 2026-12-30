@@ -179,7 +179,8 @@ public sealed class StepChecks
     /// <param name="builder">The building card's key.</param>
     /// <param name="choice">What the lead decides.</param>
     /// <param name="words">The lead's note or reason.</param>
-    public async Task<Theseus.Model.Mcp.ProjectToolOutcome> LeadSettles(string caller, string builder, LeadChecksChoice choice, string words)
+    /// <param name="ownersAnswer">The owner's answer, given in the lead's tab, to what the lead asked him; empty when there is none.</param>
+    public async Task<Theseus.Model.Mcp.ProjectToolOutcome> LeadSettles(string caller, string builder, LeadChecksChoice choice, string words, string ownersAnswer)
     {
         if (_stepOf(builder) is not { } step)
         {
@@ -190,7 +191,7 @@ public sealed class StepChecks
         {
             LeadSettlesChecks lead = new LeadSettlesChecks(_cards, _records.Of);
 
-            if (lead.WhyNot(step, caller, choice, words) is { } why)
+            if (lead.WhyNot(step, caller, choice, words, ownersAnswer) is { } why)
             {
                 return Theseus.Model.Mcp.ProjectToolOutcome.Refused(why);
             }
@@ -200,8 +201,9 @@ public sealed class StepChecks
                 return Theseus.Model.Mcp.ProjectToolOutcome.Refused($"Nothing was changed: {hold}");
             }
 
-            LeadSettlement settled = _refreshes.Once(() => lead.Run(step, choice, words));
-            _log.Did(builder, $"the project's lead chose {choice}{(words.Length > 0 ? $": {words}" : string.Empty)}{(settled.IsRefused ? ", which changed nothing" : string.Empty)}");
+            LeadSettlement settled = _refreshes.Once(() => lead.Run(step, choice, words, ownersAnswer));
+            _log.Did(builder, $"the project's lead chose {choice}{(words.Length > 0 ? $": {words}" : string.Empty)}"
+                + $"{(ownersAnswer.Length > 0 ? $", on the owner's answer: {ownersAnswer}" : string.Empty)}{(settled.IsRefused ? ", which changed nothing" : string.Empty)}");
 
             return new Theseus.Model.Mcp.ProjectToolOutcome(settled.Text, settled.IsRefused);
         });

@@ -157,10 +157,22 @@ internal sealed class BoardFixture
 
     private sealed class FakeSettingsStore : ISettingsStore
     {
+        private readonly Lock _changing = new();
+
         public TheseusSettings Settings { get; set; } = TheseusSettings.Default;
 
         public TheseusSettings Read() => Settings;
 
-        public void Write(TheseusSettings settings) => Settings = settings;
+        public void Write(TheseusSettings settings) => Update(_ => settings);
+
+        public bool Update(Func<TheseusSettings, TheseusSettings> change)
+        {
+            lock (_changing)
+            {
+                Settings = change(Settings);
+            }
+
+            return true;
+        }
     }
 }

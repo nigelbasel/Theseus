@@ -82,6 +82,7 @@ user). Sessions reach the same model through the MCP tools in `Model/Mcp`, whose
 | [Accepting a report](#accepting-a-report) | delivered criteria ticked, the objective marked Done |
 | [Sending a report back](#sending-a-report-back) | the link reopened and the card told |
 | [A session asks to start a paused card](#a-session-asks-to-start-a-paused-card) | the user allows, refuses, or the request lapses |
+| [A criterion nobody works on is told to the lead](#a-criterion-nobody-works-on-is-told-to-the-lead) | found at two looks, told once |
 | [A card is named by two projects](#a-card-is-named-by-two-projects) | the clash and keeping it in one |
 | [Showing the measures](#showing-the-measures) | figures worked out in the background |
 | [Making the overview report](#making-the-overview-report) | Markdown, then a PDF printed offline |
@@ -835,6 +836,13 @@ classDiagram
     ProjectClosing ..> ProjectClosures
     ProjectClosing ..> ProjectRun : stops through it
     StartRequestBook --> StartRequestStatus
+    class UnattendedWork {
+        +Look()
+    }
+    class UnattendedCriteria {
+        +All
+    }
+    UnattendedWork ..> UnattendedCriteria
 ```
 
 `ProjectRun` turns Start and Stop on a project into the set of cards to start or stop. `ProjectStart` decides from the
@@ -988,7 +996,9 @@ after five passes that never converge, pauses the builder and hands the step to 
 back with a note, or the owner asked, in the lead's words. Waits for you shows the step only once the lead has asked, or when
 the project has no lead running to hand it to. The lead's run_again and send_back are refused while what holds the owner's
 same choices holds the card, and a send_back whose note reaches no session, since `ICheckCards.Tell` says it was neither
-given nor started, puts the pause back, leaving only the note for its next start. The use cases reach the board only through `ICheckCards`, implemented over the shell
+given nor started, puts the pause back, leaving only the note for its next start. Once the owner is asked, the lead may still
+run_again or send_back when it gives his answer from its own tab as `owners_answer`: `StepCheckRecords.OwnerAnswered` takes his
+question out of Waits for you, and the step is the lead's again, even when the note then reaches no session. The use cases reach the board only through `ICheckCards`, implemented over the shell
 by `BoardCheckCards`.
 
 ```mermaid
@@ -999,10 +1009,13 @@ sequenceDiagram
     participant Settles as LeadSettlesChecks
     participant Cards as ICheckCards
     participant Records as StepCheckRecords
-    Lead->>Tool: settle_checks(card, choice, note)
-    Tool->>Checks: LeadSettles(caller, card, choice, note)
-    Checks->>Settles: WhyNot(step, caller, choice, note)
+    Lead->>Tool: settle_checks(card, choice, note, owners_answer)
+    Tool->>Checks: LeadSettles(caller, card, choice, note, owners_answer)
+    Checks->>Settles: WhyNot(step, caller, choice, note, owners_answer)
     alt run_again or send_back
+        opt the owner was asked and answered in the lead's tab
+            Settles->>Records: OwnerAnswered, so his question leaves Waits for you
+        end
         Settles->>Cards: LiftPause(builder)
         opt send_back
             Settles->>Cards: Tell(builder, the lead's note, and start it)
@@ -1038,8 +1051,11 @@ sequenceDiagram
 
 A test found again elsewhere in the change, with the same name or the same code and everything it asserted, was moved. An
 assertion that expects something else and is as strict is only listed for the reviewer. The builder answers a weakened test by
-putting it back, or by a note in `implementation.md` that the test expected the wrong thing; the reviewer only accepts or
-refuses that note, and one accepted is not asked for again in later passes. What could not be compared, another language or a
+putting it back, or by a note in `implementation.md` that the test expected the wrong thing, or that it was moved unchanged and
+where it is now, for a move Theseus did not see. The reviewer only accepts or refuses that note, and one accepted is not asked for
+again in later passes. A move is accepted only for a test found deleted, with its file and name now: `MovedTest` refuses one
+whose file is not in the step's worktree, has no test by that whole name, or is where the test was, and the reviewer reads it
+there to see that it asserts the same. What could not be compared, another language or a
 diff git could not make, is said in the review's comments, and settles nothing found before.
 
 The reviewer compares the change with the spec the owner accepted. `AcceptedSpecTexts` keeps each accepted spec's text beside
@@ -2081,6 +2097,31 @@ sequenceDiagram
 
 Sessions in a project may start each other's cards, but not one the user paused: that becomes a request the user
 answers, and the requester learns the answer from its events.
+
+### A criterion nobody works on is told to the lead
+
+```mermaid
+sequenceDiagram
+    participant Timer as ProjectsModule timer
+    participant Work as UnattendedWork
+    participant Un as UnattendedCriteria
+    participant Log as CardEventLog
+    participant Lead as The project's lead
+    loop each project whose lead the owner does not hold
+        Timer->>Work: Look(), first 10 minutes after start-up, then every 5
+        Work->>Un: All(the plan, which cards are at work)
+        Un-->>Work: unticked, under way, no Waiting note, no card at work
+        alt found at the look before too, and not told since a card last ran on it
+            Work->>Log: Append CardEvent ToldUnattended, on the lead's card
+            Work->>Lead: one message, by objective and criterion title
+        else new, or told already
+            Work->>Work: remembered for the next look
+        end
+    end
+```
+
+A card is at work while its session runs, its review or tests run, or its report waits to be accepted. It answers for
+the objective its current piece serves, not for one it has moved on from.
 
 ### A card is named by two projects
 

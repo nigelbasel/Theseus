@@ -25,4 +25,13 @@ public enum CardEventKind
 
     /// <summary>A start of it launched, but opened no session.</summary>
     DidNotStart,
+
+    /// <summary>Theseus removed its worktrees and its branch, all merged.</summary>
+    ClearedUp,
+
+    /// <summary>Theseus left its branch, and told the project's lead why.</summary>
+    LeftUncleared,
+
+    /// <summary>Theseus told it, as a project's lead, of a criterion nobody works on.</summary>
+    ToldUnattended,
 }

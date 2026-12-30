@@ -72,8 +72,9 @@ public static class ProjectBranchRules
 
         return $"Project branch rules (granted by the owner for this project): you may create your own branch {owner}{ownName.Trim()} off "
                + $"{primary.Trim()} and its worktree, commit, push it, and merge it into {primary.Trim()} once your full test suite "
-               + "passes on the merge result and your review is done. Ask the user before any Jira item, any pull request into "
-               + "the trunk, a force push, deleting a branch, and anything outside this project's repositories.";
+               + "passes on the merge result and your review is done. Leave the branch and its worktree when you finish: Theseus removes "
+               + $"them once your report is accepted and {primary.Trim()} on the server holds your work. Ask the user before any Jira "
+               + "item, any pull request into the trunk, a force push, deleting a branch, and anything outside this project's repositories.";
     }
 
     /// <summary>

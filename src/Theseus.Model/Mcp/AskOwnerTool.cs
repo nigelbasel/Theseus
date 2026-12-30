@@ -136,6 +136,11 @@ public sealed class AskOwnerTool
             return (OptionsRefused, true);
         }
 
+        if (new PlanNumbers().WhyRefused([question, .. options, OneLine(arguments["why"])]) is { } numbered)
+        {
+            return (numbered, true);
+        }
+
         StopReason? stopped = OneLine(arguments["stopped_because"]) is { } reason ? Named(reason) : null;
 
         if (stopped is null && arguments["stopped_because"] is not null)

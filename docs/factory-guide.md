@@ -358,13 +358,13 @@ file's shape, so a `Kit:` line naming `method-v0.2` or `method-v0.3` is read ali
 ## The plugin
 
 The `agentic-factory` plugin is how the method reaches a session. It works in plain Claude Code on Windows, macOS and
-Linux, and sessions that Theseus starts get it too, from the same Claude Code configuration.
-[Getting started](getting-started.md) installs it.
+Linux. Theseus carries the plugin its build was made with and gives it to every session it starts, so nothing is
+installed for those and an update of Theseus updates it. [Getting started](getting-started.md) installs it for the rest.
 
 ```mermaid
 flowchart TB
   M[("method/:<br/>README, coding rules,<br/>pipelines, project format")] --> SR["session-rules.js"]
-  SR -->|"session start,<br/>three parts"| S["A Claude Code session"]
+  SR -->|"session start,<br/>in parts"| S["A Claude Code session"]
   SK["Skills:<br/>a stage each, and commands"] --> S
   S -->|"every tool call"| G{"Trunk guard and<br/>holdout guard"}
   G -->|allowed| T["The tool runs"]
@@ -376,20 +376,24 @@ flowchart TB
 Figure 8. The plugin: the rules go in when a session starts, the skills say how to do each stage, and the guards stand
 on every tool call.
 
-- **Session start.** Three hooks run `plugin/scripts/session-rules.js`, each adding one part to the session, read from
-  `method/` so the rules are written once: the rules that hold everywhere and the branch conventions, with what to do in
-  place of each Theseus tool when the session has none; the decide, record or park ladder; and the coding rules whole.
-  They are three parts because Claude Code caps each hook's output at 10,000 characters.
+- **Session start.** Six hooks run `plugin/scripts/session-rules.js`, each adding one part to the session, read from the
+  method's files so the rules are written once: the rules that hold everywhere and the branch conventions; the decide,
+  record or park ladder; working with the owner, changes and shared machines; the coding rules whole; what to do in
+  place of each Theseus tool when the session has none; and, only in a session Theseus starts as a project's lead, the
+  lead skill. They are separate parts because Claude Code caps each hook's output at 10,000 characters.
 - **Stage skills**: `research`, `spec` (a bug's `rule` too), `plan`, `implement` (a bug's `reproduce` and `fix` too),
   `verify`, and `review` (with `compound`). Each says what its stage produces, what has to be true before moving on,
   and, with Theseus, which `now_at` to call.
+- **The lead skill**, `lead`: how a project's lead plans, staffs, settles checks, merges and hands over.
 - **Commands**: `new-project`, `new-workstream`, `report`, `handoff`, `verifier` and `check`, run as
   `/agentic-factory:<name>`. `check` reports the versions of Claude Code, Node and git, whether the plugin's method files
   are there, whether the guards decide sample calls as they should, and, given a home folder, whether its `project.md`
   has the lines it needs.
 - **Guards**, as PreToolUse hooks on every tool call. The **trunk guard** refuses pushing to `main`, `master` or
   `trunk` and merging, approving, voting on, completing or abandoning a pull request, and asks before a branch is
-  deleted or force-pushed. The **holdout guard** keeps a session out of the holdout scenarios unless its role allows.
+  deleted or force-pushed. Deleting a branch the trunk already holds passes without asking; when git does not say so,
+  or which branch a push naming none is on, within 15 seconds in all, the guard asks and says git was slow (`TRUNK_GUARD_GIT_BUDGET_MS` sets that time, inside
+  the hook's own 20). The **holdout guard** keeps a session out of the holdout scenarios unless its role allows.
   The **null-device guard** refuses a Bash command that redirects to `nul`, which in Git Bash makes a file Windows
   cannot delete. The **secrets guard**, on every shell call, holds a push that carries a key, token or connection
   string, `.env`, `.mcp.json` and `.claude/` files included, naming each file and line; the owner can answer to push
@@ -1502,7 +1506,9 @@ scenarios.
 - After five passes that do not settle, the step is paused and the project's lead is woken with what was last found. With
   `settle_checks` it runs them again after fixing the finding itself, sends the card back with a note, or, only when the
   step needs the owner's decision, asks him: then one line in Waits for you says why in the lead's words and names what the
-  step cannot get past. When the project has no lead, or its lead is not running, the owner is asked straight away.
+  step cannot get past. If the owner answers the lead in its tab instead, the lead acts on that answer with `settle_checks`,
+  and the line leaves Waits for you, so the owner never answers twice. When the project has no lead, or its lead is not
+  running, the owner is asked straight away.
 
 The passes are kept in `checks.jsonl` in the step's records folder, and the **Checks** section of its Properties lists
 every one. [Verifying with holdouts](holdouts.md) has the details.
@@ -1888,8 +1894,7 @@ later, Node and git.
 ```mermaid
 flowchart TB
   A["Install Theseus.msi<br/>from the latest release"] --> B["Set up Theseus opens:<br/>folders, the stop hook,<br/>the guards, folder trust, the tools"]
-  B --> C["Install the<br/>agentic-factory plugin"]
-  C --> D["Tools, Options, Guards:<br/>auto mode's environment"]
+  B --> D["Tools, Options, Guards:<br/>auto mode's environment"]
   D --> F["File, New project:<br/>title, objective,<br/>primary branch"]
   F --> G["Start the project:<br/>its lead card starts first"]
 ```
@@ -1903,12 +1908,10 @@ Figure 42. First steps on a new machine.
    worktrees), the stop hook, the holdout, trunk and tests-lock guards, the base folders kept trusted, and the tools.
    Theseus changes your Claude Code settings only when you agree. **Tools > Set up Theseus…** opens it again. Keep the
    projects folder in a local git repository with no remote, so you keep every version of every spec.
-3. **Install the plugin**, as Getting started shows. Sessions Theseus starts read the same Claude Code configuration,
-   so they get the same rules, skills and guards.
-4. **Write auto mode's environment** in **Tools > Options > Guards** from your source-control hosts, internal domains
+3. **Write auto mode's environment** in **Tools > Options > Guards** from your source-control hosts, internal domains
    and production words, so auto mode treats pushing your own branches as routine. Keep each project's scenarios in a
    private repository of your own, cloned beside the project's home repository as `<repo>-holdout`.
-5. **Make a project** with **File > New project…**, or convert an existing card with **Convert to project…**. Start it:
+4. **Make a project** with **File > New project…**, or convert an existing card with **Convert to project…**. Start it:
    the lead card starts first.
 
 [Getting started](getting-started.md#windows-theseus-and-the-plugin) gives each step in full, including how to do it

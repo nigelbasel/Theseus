@@ -95,6 +95,18 @@ the card's branch are listed. One with uncommitted changes, untracked files, or 
 (a local settings file, say) is named and kept, and so is one another card still uses. Removing a worktree never deletes its branch: every commit stays. Cancel removes nothing; the card is
 archived either way.
 
+### When its work is merged
+
+In a project whose cards may branch and merge without asking (its branch rules, ticked in Project properties), nothing
+is left behind once a card is finished. When the card has no session, you have accepted its report, and the primary
+branch **on the server** holds every commit of the card's branch, Theseus removes its worktrees and deletes its branch, in
+the clone and on the server. The card's history says so. Nothing is lost: every commit is in the primary.
+
+Theseus looks for finished cards a few minutes after it opens and then through the day, never as it starts. It never
+touches a trunk or a primary branch, a worktree with uncommitted changes or ignored files that are not build output, a
+worktree another card works in, or a branch that has moved since it was checked. It leaves those, with their branch, and
+tells the project's lead why, once. A branch that was squash-merged cannot be proved merged, so it is left too.
+
 ## Starting a project
 
 **File > New project…**, or the toolbar's New project button beside New workstream, asks for a title, and makes the

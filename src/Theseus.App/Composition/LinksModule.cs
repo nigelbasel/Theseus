@@ -49,6 +49,7 @@ public sealed class LinksModule(StartupState startup)
         ChainsViewModel chains = services.GetRequiredService<ChainsViewModel>();
 
         shell.Chains = chains;
+        chains.FollowBoard(shell.Board);
         services.GetRequiredService<StoreHealthViewModel>();
         shell.Settings.Snapshots = new SnapshotsViewModel(startup.Snapshots!, startup.Confirm, () => startup.Restart(shell));
 

@@ -8,6 +8,7 @@
 
 missing | FakeChains.AddLinkCommand
 missing | FakeChains.AllHiddenText
+missing | FakeChains.CanClearWhatHides
 missing | FakeChains.BeginAddLinkCommand
 missing | FakeChains.ButtonText
 missing | FakeChains.CancelAddLinkCommand

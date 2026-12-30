@@ -11,6 +11,7 @@ and Linux. It gives every session:
 - **the method's standing rules**, and its "decide, record, or park" ladder for choices a session meets on its own;
 - **the method's coding rules** (`method/coding-rules.md`), which every change keeps and every review checks;
 - **a skill per stage**: `research`, `spec`, `plan`, `implement`, `verify` and `review`;
+- **a skill for a project's lead**, `lead`: how to plan and staff a project, settle its checks, and merge its work;
 - **commands**: `new-project`, `new-workstream`, `handoff`, `report`, `verifier` and `check`;
 - **four guards**. On every tool call, the **trunk guard** refuses pushes to `main`, `master` or `trunk`, and merging,
   approving or abandoning a pull request, and asks before a branch is deleted or force-pushed; the **holdout guard**
@@ -37,6 +38,10 @@ version is the minimum.
 
 ## 2. Install the plugin
 
+**With Theseus, there is nothing to install.** Theseus carries the plugin of its own version and gives it to every
+session it starts, so installing or updating Theseus brings the method up to date too. Install it as below only for
+sessions you start yourself, outside Theseus, or on macOS or Linux.
+
 In a terminal:
 
 ```bash
@@ -49,12 +54,13 @@ Or, inside a Claude Code session, `/plugin marketplace add nigelbasel/Theseus`, 
 
 To install from a branch other than the default one, add it after a `#`: `nigelbasel/Theseus#<branch>`.
 
-**With Theseus**, Tools › Set up Theseus… does this for you: its tools step shows these two commands and runs them only
-if you agree. If your team publishes its own method, set **Method marketplace** (what `claude plugin marketplace add`
-takes, such as `owner/repo`) and **Method plugin** (the plugin's name in it) there or in Options › Folders first; left
-empty, they are this marketplace and `agentic-factory`. Theseus then reads the method from that plugin.
+**If your team publishes its own method**, set **Method marketplace** (what `claude plugin marketplace add` takes, such
+as `owner/repo`) and **Method plugin** (the plugin's name in it) in Tools › Set up Theseus…, at its tools step, or in
+Options › Folders. Theseus then reads the method from that plugin instead of its own. The tools step shows the two
+commands that install it and runs them only if you agree. After that, the first start of each new version of Theseus
+asks Claude Code to update it, in the background. Left empty, the two settings mean the plugin Theseus carries.
 
-The plugin is installed for you (user scope), so it is in every session you start. Hooks load when a session starts:
+A plugin you install is installed for you (user scope), so it is in every session you start. Hooks load when a session starts:
 start a new session after installing. `claude plugin update agentic-factory` brings it up to date, and
 `claude plugin disable agentic-factory` turns it off.
 
@@ -66,8 +72,8 @@ In a new session:
 /agentic-factory:check
 ```
 
-It reports, one line each, the versions of Claude Code, Node and git, whether the plugin is installed and enabled,
-whether its method files are present, and whether the guards decide sample calls as they should. It ends with
+It reports, one line each, the versions of Claude Code, Node and git, whether the plugin is installed and enabled
+(or carried by Theseus), whether its method files are present, and whether the guards decide sample calls as they should. It ends with
 "Everything the method needs is in place." or the number missing. Give it a project's home folder to check that
 project's file as well: `/agentic-factory:check <home folder>`.
 
@@ -111,8 +117,8 @@ project's file as well: `/agentic-factory:check <home folder>`.
    - **Folder trust**: the base folders Theseus keeps trusted in Claude Code, so a session is not asked to trust each
      new worktree. **Use the defaults** takes the folder that holds your projects folder and your worktrees folder.
      [Starting and stopping](starting-and-stopping.md#folder-trust) explains it.
-   - **The tools**: Claude Code 2.1.295 or later, Node, git and the `agentic-factory` plugin. It reports what it finds
-     and installs nothing.
+   - **The tools**: Claude Code 2.1.295 or later, Node, git and the method's plugin. It reports what it finds. The
+     plugin comes with Theseus; only a team's own is offered for installing, and only if you agree.
 
    Once you finish or skip it, it does not open by itself again; **Tools > Set up Theseus…** opens it whenever you like.
    **File > New project…** with no projects folder chosen opens its folder step.
@@ -138,8 +144,9 @@ project's file as well: `/agentic-factory:check <home folder>`.
    **Auto mode.** In **Tools > Options > Guards**, enter your source-control hosts, internal domains and production
    words once, then **Write…** auto mode's environment, so auto mode treats pushing your own branches as routine. The
    change to Claude Code's settings is shown first and made only if you agree.
-3. Install the plugin as in section 2. Sessions Theseus starts read the same Claude Code configuration, so they get
-   the same plugin: the same rules, skills and guards, from the same files.
+3. **The plugin is already there.** Every session Theseus starts gets the one Theseus carries: the same rules, skills
+   and guards. A project's lead session is also given the lead skill as it starts. If you installed `agentic-factory`
+   yourself as well, sessions from Theseus use the one Theseus carries, and the ones you start yourself use yours.
 4. Make projects with **File > New project…**. The board then does what the commands above do by hand: cards for
    workstreams, the spec gate on the project view, and a verifier card when a holdout scenario names a build.
 
