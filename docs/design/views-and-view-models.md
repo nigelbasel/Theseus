@@ -32,7 +32,7 @@ classes and calls.
 
 | Folder | What is there |
 |---|---|
-| `src/Theseus.ViewModels/Ports` | `IUiDispatcher`, the port a view model uses to reach the window's thread. |
+| `src/Theseus.ViewModels/Ports` | `IUiDispatcher`, the port a view model uses to reach the window's thread, and `IDesktop`, the one it opens files, folders and pages and copies text through. |
 | `src/Theseus.ViewModels/Primitives` | The command types: `CommandBase`, `Command`, `AsyncCommand`, `ReasonedCommand`, `CommandSet`. |
 | `src/Theseus.App/ViewModels` | Every view model, the shell and its partial files included, `ObservableObject`, and the refresh steps, in namespace `Theseus.App.ViewModels`. |
 | `src/Theseus.App` (root) | `App.xaml`, `MainWindow` and each secondary `*Window.xaml`. |
@@ -55,7 +55,7 @@ flowchart TB
     end
     subgraph VMP["Theseus.ViewModels"]
         Prim["Primitives: CommandBase, Command,<br/>AsyncCommand, ReasonedCommand, CommandSet"]
-        Port["Ports: IUiDispatcher"]
+        Port["Ports: IUiDispatcher, IDesktop"]
     end
     subgraph Model["Theseus.Model"]
         Books["Books, stores and use cases:<br/>ISettingsStore, DutyBook, ProjectRun,<br/>BackgroundProjectReads, BoardSnapshotSource"]
@@ -180,6 +180,7 @@ classDiagram
         +Data
         +ClaudeConfig
         +Install
+        +Reports
     }
     class ISettingsStore {
         <<interface>>
@@ -192,6 +193,12 @@ classDiagram
         +Post(action)
         +PostAfterLayout(action)
         +PostWhenIdle(action)
+    }
+    class IDesktop {
+        <<interface>>
+        +Open(target)
+        +OpenWith(program, file)
+        +TryCopy(text) bool
     }
     class LaunchCoordinator {
         +Launch(workstream, planPath, mode) sessionId
@@ -229,6 +236,7 @@ classDiagram
         +RaiseAll()
     }
     ShellViewModel --> ShellStores
+    ShellStores --> IDesktop : opens and copies
     ShellViewModel --> ShellFolders
     ShellViewModel --> ISettingsStore
     ShellViewModel --> IClock

@@ -58,6 +58,7 @@ public sealed class LinksModule(StartupState startup)
         }
 
         shell.Snapshots = snapshots;
+        chains.OpenFile = shell.OpenFile;
         chains.ReportArrived = shell.Say;
         chains.FocusCard = key => shell.FocusCardCommand.Execute(shell.Board.Card(key));
         chains.WaitingForYou.Actions = new WaitingQuestionActions((key, given) => shell.AnswerQuestion(key, given),

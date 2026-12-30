@@ -611,7 +611,7 @@ public sealed partial class ShellViewModel
         StopStep step = _stopQueue[0];
         _stopQueue.RemoveAt(0);
 
-        if (!ClipboardText.Desktop.TryCopy(step.Text))
+        if (!_stores.Desktop.TryCopy(step.Text))
         {
             Fail("The stop request could not be put on the clipboard. The log has the reason.");
 
@@ -689,6 +689,7 @@ public sealed partial class ShellViewModel
     }
 
     private readonly KnownHandoffs _handoffs = new();
+
     private void SyncLifecycles(LifecycleReading? reading)
     {
         DateTimeOffset now = _clock.UtcNow.ToLocalTime();

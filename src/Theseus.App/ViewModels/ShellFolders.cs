@@ -15,6 +15,7 @@ namespace Theseus.App.ViewModels;
 /// <param name="ClaudeProjects">Claude Code's projects folder, holding transcripts and workflow runs.</param>
 /// <param name="Holdouts">The root that holds each project's holdout scenarios unless its settings name another.</param>
 /// <param name="HookSettings">The Claude Code settings file that registers Theseus's hook.</param>
+/// <param name="Reports">Where the day reports, and what the user exports, are kept.</param>
 public sealed record ShellFolders(
     string Data,
     string Install,
@@ -26,7 +27,8 @@ public sealed record ShellFolders(
     string PermissionPrompts,
     string ClaudeProjects,
     string Holdouts,
-    string HookSettings)
+    string HookSettings,
+    string Reports)
 {
     public string HoldoutList => System.IO.Path.Combine(Data, Theseus.Model.Links.HoldoutFolderFile.FileName);
 

@@ -1,9 +1,9 @@
-using System.Diagnostics;
 using Theseus.App.Services;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
 using Theseus.Model.Reporting;
 using Theseus.Model.Stopping;
+using Theseus.ViewModels.Ports;
 
 namespace Theseus.App.ViewModels;
 
@@ -20,6 +20,8 @@ public sealed class DayReportViewModel : ObservableObject
     private readonly IRunLog _runs;
     private readonly Func<IReadOnlyList<Workstream>> _workstreams;
     private readonly Func<string, bool> _isLive;
+    private readonly IDesktop _desktop;
+    private readonly string _folder;
     private bool _isOpen;
     private string _markdown = string.Empty;
     private string _path = string.Empty;
@@ -27,8 +29,10 @@ public sealed class DayReportViewModel : ObservableObject
 
     /// <summary>Creates the report over the run log it reads.</summary>
     public DayReportViewModel(
-        IRunLog runs, Func<IReadOnlyList<Workstream>> workstreams, Func<string, bool> isLive)
+        IRunLog runs, Func<IReadOnlyList<Workstream>> workstreams, Func<string, bool> isLive, IDesktop desktop, string folder)
     {
+        _desktop = desktop;
+        _folder = folder;
         _runs = runs;
         _workstreams = workstreams;
         _isLive = isLive;
@@ -44,7 +48,7 @@ public sealed class DayReportViewModel : ObservableObject
         YesterdayCommand = new Command(_ => Build(_day.AddDays(-1)));
         TomorrowCommand = new Command(_ => Build(_day.AddDays(1)),
             _ => _day < DateOnly.FromDateTime(DateTime.Now), this);
-        OpenFolderCommand = new Command(_ => Reveal(DayReportFile.Folder));
+        OpenFolderCommand = new Command(_ => Reveal(_folder));
     }
 
     /// <summary>Builds today's report and shows it.</summary>
@@ -102,7 +106,7 @@ public sealed class DayReportViewModel : ObservableObject
             day, _runs.Read(), _workstreams(), HandedOverToday, _isLive, DateTimeOffset.Now);
 
         Markdown = DayReportMarkdown.For(day, entries);
-        Path = DayReportFile.Write(day, Markdown) ?? "could not be written";
+        Path = DayReportFile.Write(_folder, day, Markdown) ?? "could not be written";
 
         Raise(nameof(Day));
     }
@@ -132,12 +136,12 @@ public sealed class DayReportViewModel : ObservableObject
         }
     }
 
-    private static void Reveal(string path)
+    private void Reveal(string path)
     {
         try
         {
             System.IO.Directory.CreateDirectory(path);
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            _desktop.Open(path);
         }
         catch (Exception exception)
             when (exception is System.ComponentModel.Win32Exception or System.IO.IOException)

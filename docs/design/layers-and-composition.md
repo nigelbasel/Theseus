@@ -438,6 +438,10 @@ classDiagram
         <<interface>>
     }
     class WpfUiDispatcher
+    class IDesktop {
+        <<interface>>
+    }
+    class WindowsDesktop
     ShellViewModel *-- ShellStores
     ShellViewModel --> BoardViewModel
     ShellViewModel --> SessionsViewModel
@@ -447,13 +451,18 @@ classDiagram
     ShellViewModel --> SettingsStore
     ShellViewModel --> IUiDispatcher
     IUiDispatcher <|.. WpfUiDispatcher
+    ShellStores --> IDesktop
+    IDesktop <|.. WindowsDesktop
 ```
 
 `ShellViewModel` is the board's application layer: it is split into one partial file per feature
 (`ShellViewModel.Sessions.cs`, `ShellViewModel.Projects.cs` and so on) and is where commands, refresh steps and
 cross-feature sequences meet. Its constructor takes the long-lived objects the modules registered. The small stores it
 needs and that have no interface of their own come in one `ShellStores`, built from the data folder's claimed files.
-`IUiDispatcher` is the one ViewModels port; its adapter, `WpfUiDispatcher`, is in `App/Platform/Dispatching`.
+The ViewModels ports are `IUiDispatcher`, whose adapter, `WpfUiDispatcher`, is in `App/Platform/Dispatching`, and
+`IDesktop`, whose adapter, `WindowsDesktop`, is in `App/Services`. View models open files, folders and pages through
+`IDesktop`, so a test that presses one opens nothing on the machine running it. The standup has its own `StandupActions`,
+and bringing a session's terminal to the front goes through `TerminalFocus`.
 
 ### How a view model asks the user
 

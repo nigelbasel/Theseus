@@ -11,6 +11,7 @@ using Theseus.Model.Questions;
 using Theseus.Model.Sessions;
 using Theseus.Model.Stopping;
 using Theseus.Model.Waits;
+using Theseus.ViewModels.Ports;
 
 namespace Theseus.App.ViewModels;
 
@@ -67,6 +68,9 @@ public sealed class ShellStores
 
     /// <summary>Runs the tools the method needs, for the setup's tools check.</summary>
     public IToolRunner Tools { get; }
+
+    /// <summary>Opens files, folders and addresses, and copies text.</summary>
+    public IDesktop Desktop { get; internal set; } = new WindowsDesktop();
 
     /// <summary>The projects in the projects folder.</summary>
     public IProjectReadings Projects { get; }

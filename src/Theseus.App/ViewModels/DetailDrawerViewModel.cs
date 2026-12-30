@@ -6,6 +6,7 @@ using Theseus.Model.Domain;
 using Theseus.Model.Launching;
 using Theseus.Model.Sessions;
 using Theseus.Model.Stopping;
+using Theseus.ViewModels.Ports;
 
 namespace Theseus.App.ViewModels;
 
@@ -93,6 +94,9 @@ public sealed class DetailDrawerViewModel : ObservableObject
         RescanPromptCommand = new Command(_ => RescanPrompt(), _ => UnclaimedKeys.Count > 0, this);
         TagEditor = new TagEditorViewModel(() => [.. (TagsInUse?.Invoke() ?? []).Select(use => use.Tag)], ApplyOverview);
     }
+
+    /// <summary>Opens the card's working folder and handover file.</summary>
+    public required IDesktop Desktop { get; init; }
 
     /// <summary>The card's Tags field (card-search-and-tags item 10); a change applies at once, as the rest of the panel does.</summary>
     public TagEditorViewModel TagEditor { get; }
@@ -738,13 +742,13 @@ public sealed class DetailDrawerViewModel : ObservableObject
 
     private static string? Blank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static void Reveal(string path)
+    private void Reveal(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
             return;
         }
 
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        Desktop.Open(path);
     }
 }

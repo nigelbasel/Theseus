@@ -71,7 +71,7 @@ public class ProjectLeadTests
     {
         WorkstreamProposal proposal = new WorkstreamProposal("p1", ProposalStatus.Pending, Git22, "s",
             new ProposalRequest("A follow-up", "brief.md", false, null, "it is built", [], null), [], DateTimeOffset.UnixEpoch);
-        ProposalRowViewModel row = new ProposalRowViewModel(proposal, "git-22", "#2f80ed", _ => { });
+        ProposalRowViewModel row = new ProposalRowViewModel(proposal, "git-22", "#2f80ed", _ => { }, _ => { });
         ProjectCommands actions = _views.Actions with { ProposalsOf = key => key == Git22 ? [row] : [] };
         ProjectViewModel view = _views.Theseus(actions: actions);
 

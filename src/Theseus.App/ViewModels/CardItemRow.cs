@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Theseus.App.ViewModels;
 
 /// <summary>One line of a card's Jira or pull request drop-down: the id and title, opening it when chosen.</summary>
@@ -23,7 +21,7 @@ public sealed class CardItemRow
         Url = url;
         _whyNoLink = whyNoLink;
         _opensAt = opensAt;
-        OpenCommand = new Command(_ => Process.Start(new ProcessStartInfo(url!) { UseShellExecute = true }), _ => url is not null);
+        OpenCommand = new Command(_ => Open(url!), _ => url is not null);
     }
 
     /// <summary>The Jira key or pull request.</summary>
@@ -48,6 +46,9 @@ public sealed class CardItemRow
     private readonly string? _tooltip;
     private readonly string? _whyNoLink;
     private readonly string? _opensAt;
+
+    /// <summary>Opens an address in the browser. Set by the card the row is on.</summary>
+    public Action<string> Open { get; set; } = _ => { };
 
     /// <summary>Opens it in the browser.</summary>
     public Command OpenCommand { get; }

@@ -87,7 +87,7 @@ public sealed class TimeViewModel : ObservableObject
         ExportCsvCommand = new Command(_ => ExportCsv(), _ => _table is not null, this);
         CopyMarkdownCommand = new Command(_ => Copy(_table is null ? string.Empty : TimeCopy.Markdown(_table), "the table as Markdown"), _ => _table is not null, this);
         CopyTabSeparatedCommand = new Command(_ => Copy(_table is null ? string.Empty : TimeCopy.TabSeparated(_table), "the table, tab-separated"), _ => _table is not null, this);
-        OpenFolderCommand = new Command(_ => Reveal(DayReportFile.Folder));
+        OpenFolderCommand = new Command(_ => Reveal(ReportsFolder));
         ShowIntervalsCommand = new Command(_ => Drill(TickedFacts(), "the ticked rows"), _ => TickedFacts().Count > 0, this);
         OpenCardCommand = new Command(_ => OpenTickedCard(), _ => TickedCard() is not null, this);
         CopyWorklogAttendedCommand = new Command(_ => CopyWorklog(AttentionKind.Attended), _ => TickedFacts().Count > 0, this);
@@ -102,8 +102,14 @@ public sealed class TimeViewModel : ObservableObject
     /// <summary>Asks where to save a file: the suggested name and the dialog's filter; null when cancelled. Set by the window.</summary>
     public Func<string, string, string?>? AskSavePath { get; set; }
 
-    /// <summary>Puts text on the clipboard; whether it took it. Set by the window.</summary>
+    /// <summary>Puts text on the clipboard; whether it took it. Set by the shell.</summary>
     public Func<string, bool>? SetClipboard { get; set; }
+
+    /// <summary>The folder files are saved in unless the user picks another.</summary>
+    public string ReportsFolder { get; init; } = string.Empty;
+
+    /// <summary>Opens a folder in Explorer.</summary>
+    public Action<string> OpenFolder { get; init; } = _ => { };
 
     public Func<TimeRange, TimeData> Records { get; set; }
 
@@ -764,12 +770,12 @@ public sealed class TimeViewModel : ObservableObject
 
     private static TimeOption<string?> AllCards { get; } = new("All cards", null);
 
-    private static void Reveal(string path)
+    private void Reveal(string path)
     {
         try
         {
             Directory.CreateDirectory(path);
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            OpenFolder(path);
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException)
         {

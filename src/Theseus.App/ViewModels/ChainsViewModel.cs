@@ -767,9 +767,12 @@ public sealed class ChainsViewModel : ObservableObject
           + $" · {System.IO.Path.GetFileName(report.Document)}"
         : string.Empty;
 
+    /// <summary>Opens a link's document or a card's handoff in its editor. Set by the app.</summary>
+    public Action<string> OpenFile { get; set; } = _ => { };
+
     private LostReportViewModel? Lost(Link link, LinkState state) => state != LinkState.ReportLost ? null
         : new LostReportViewModel(link, Title(link.From),
-            _cards().FirstOrDefault(card => Same(card.Key, link.From)) is { } writer ? Theseus.Model.Stopping.HandoffPath.For(writer.Workstream) : null, Decisions);
+            _cards().FirstOrDefault(card => Same(card.Key, link.From)) is { } writer ? Theseus.Model.Stopping.HandoffPath.For(writer.Workstream) : null, Decisions, path => OpenFile(path));
 
     private void AnnounceReports()
     {
@@ -1089,7 +1092,7 @@ public sealed class ChainsViewModel : ObservableObject
                 bool here = string.Equals(link.From, key, StringComparison.OrdinalIgnoreCase);
                 string other = here ? link.To : link.From;
                 RelatedLinkViewModel row = new RelatedLinkViewModel(link, Describe(key, link), _status.StateOf(link), Decisions, Remove,
-                    other, Title(other), new Command(_ => _showCard(other)), Read, Lost(link, _status.StateOf(link)));
+                    other, Title(other), new Command(_ => _showCard(other)), path => OpenFile(path), Read, Lost(link, _status.StateOf(link)));
 
                 ObservableCollection<RelatedLinkViewModel> group = (link.Kind, here) switch
                 {

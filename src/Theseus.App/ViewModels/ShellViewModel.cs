@@ -141,7 +141,7 @@ public sealed partial class ShellViewModel : ObservableObject
             async () => await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background));
         FocusCardCommand = _commands.Track(new Command(FocusCard, CanFocusCard, this));
         OpenJiraCommand = _commands.Track(new Command(OpenJira, parameter => parameter is string, this));
-        OpenPullRequestCommand = _commands.Track(new Command(OpenPullRequest,
+        OpenPullRequestCommand = _commands.Track(new Command(link => _stores.Desktop.Open(((PullRequestLink)link!).Url!),
             parameter => parameter is PullRequestLink { Url: not null }, this));
 
         StartCardCommand = _commands.Track(new Command(StartCard, CanStartCard, this));
@@ -233,7 +233,7 @@ public sealed partial class ShellViewModel : ObservableObject
                 Chains?.Deleted(key);
                 Refresh();
                 Notice = $"Deleted {title}.";
-            });
+            }) { Desktop = _stores.Desktop };
         Drawer.EventsOf = _stores.CardEvents.For;
         Drawer.WhoStarts = WhoStartsCard;
 
@@ -362,16 +362,16 @@ public sealed partial class ShellViewModel : ObservableObject
             parameter => NewWorkstream.OpenFollowOn(((WorkstreamCardViewModel)parameter!).Workstream),
             parameter => parameter is WorkstreamCardViewModel { IsArchived: false } && NewWorkstream.OpenCommand.CanExecute(null), this));
 
-        Instructions = new InstructionsViewModel();
+        Instructions = new InstructionsViewModel(_stores.Desktop, _folders.ClaudeConfig);
 
         DayReport = new DayReportViewModel(runs, () => Workstreams(),
-            sessionId => Sessions.Snapshot.WithSessionId(sessionId).Count > 0);
+            sessionId => Sessions.Snapshot.WithSessionId(sessionId).Count > 0, _stores.Desktop, _folders.Reports);
         MakeStandup();
 
         Time = new TimeViewModel(_ => Theseus.Model.Reporting.Time.TimeData.Empty,
             () => DateOnly.FromDateTime(_clock.UtcNow.LocalDateTime))
         {
-            ShowCard = new CardJump(this).To,
+            ShowCard = new CardJump(this).To, SetClipboard = _stores.Desktop.TryCopy, OpenFolder = _stores.Desktop.Open, ReportsFolder = _folders.Reports,
         };
 
         // Anything already delivered when the board opens is a stop nobody finished. Held back until

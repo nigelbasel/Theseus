@@ -67,7 +67,7 @@ internal sealed class ShellFixture : IDisposable
         Folders = new ShellFolders(
             Folder("data"), Folder("install"), Folder("claude"), Path.Combine(_root, "claude.json"),
             Folder("stop-requests"), Folder("tells"), Folder("owner-questions"), Folder("permission-prompts"),
-            Folder("claude-projects"), Folder("holdouts"), Path.Combine(_root, "claude", "settings.json"));
+            Folder("claude-projects"), Folder("holdouts"), Path.Combine(_root, "claude", "settings.json"), Folder("reports"));
         Settings = new MemorySettingsStore { Settings = TheseusSettings.Default with { PlanDirectory = Folder("plans") } };
 
         if (copyOf is not null)
@@ -91,6 +91,7 @@ internal sealed class ShellFixture : IDisposable
                 new Theseus.Infrastructure.Persistence.Method.MethodFolderText(), new Theseus.Model.Method.BuiltInMethod()),
             new NoTools());
         Stores.StopRequests = Reads.Over(Stores.StopRequests);
+        Stores.Desktop = Desktop;
         string launcher = Path.Combine(Folders.Install, "Theseus.Launcher.exe");
         File.WriteAllText(launcher, string.Empty);
 
@@ -99,12 +100,16 @@ internal sealed class ShellFixture : IDisposable
         BoardViewModel board = new(_plans, _board, Settings);
         Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _runs,
             new FakeTodos(), new FakeColours(), new RunEndings(now), Folders, Stores, Clock, window ?? Dispatcher);
+        Shell.Standup.Actions = new StandupActions(Desktop.TryCopy, name => Path.Combine(Folders.Reports, name), File.WriteAllText, Desktop.Open, Desktop.Open);
     }
 
     public StoreHealth Health { get; } = new();
 
     /// <summary>Slows the stores that go to disk at each read, and notes the reads made on the window's thread.</summary>
     public WatchedReads Reads { get; } = new();
+
+    /// <summary>What the shell asked the desktop to open and copy; nothing is opened or copied.</summary>
+    public RecordingDesktop Desktop { get; } = new();
 
     /// <summary>The shell under test.</summary>
     public ShellViewModel Shell { get; }

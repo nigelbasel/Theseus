@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using Theseus.Model.Links;
 
@@ -14,7 +13,8 @@ public sealed class LostReportViewModel : ObservableObject
     /// <param name="writer">The name of the card that ended.</param>
     /// <param name="handoff">That card's handoff, or null.</param>
     /// <param name="decisions">What carries out each way on.</param>
-    public LostReportViewModel(Link link, string writer, string? handoff, LinkDecisions decisions)
+    /// <param name="open">Opens a file in its editor.</param>
+    public LostReportViewModel(Link link, string writer, string? handoff, LinkDecisions decisions, Action<string> open)
     {
         ArgumentNullException.ThrowIfNull(link);
         ArgumentNullException.ThrowIfNull(decisions);
@@ -24,15 +24,7 @@ public sealed class LostReportViewModel : ObservableObject
         AcceptWithoutReportCommand = new Command(_ =>
             Refusal = decisions.With(ReasonAsked.ToAcceptWithoutAReport, link.Id, decisions.AcceptWithoutReport));
         NotNeededCommand = new Command(_ => Refusal = decisions.With(ReasonAsked.ToCloseAsNotNeeded, link.Id, decisions.CloseAsNotNeeded));
-        OpenHandoffCommand = new Command(_ => Open(handoff), _ => File.Exists(handoff), this);
-    }
-
-    private static void Open(string? handoff)
-    {
-        if (handoff is not null)
-        {
-            Process.Start(new ProcessStartInfo(handoff) { UseShellExecute = true });
-        }
+        OpenHandoffCommand = new Command(_ => open(handoff!), _ => File.Exists(handoff), this);
     }
 
     /// <summary>What happened.</summary>

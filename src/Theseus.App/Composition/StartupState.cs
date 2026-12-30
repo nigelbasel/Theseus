@@ -323,7 +323,8 @@ public sealed class StartupState
         Theseus.Model.Questions.PermissionPromptStore.DefaultRoot,
         Theseus.Model.Sessions.WorkflowRunReader.DefaultDirectory,
         Theseus.Model.Links.HoldoutLocation.DefaultRoot(),
-        Theseus.Model.Stopping.HookInstallation.SettingsPath);
+        Theseus.Model.Stopping.HookInstallation.SettingsPath,
+        Theseus.App.Services.DayReportFile.Folder);
 
     /// <summary>
     /// Serves a taskbar menu request. Bringing a tab to the front is a window-manager operation, so

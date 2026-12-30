@@ -15,7 +15,7 @@ internal static class TemporaryStartup
         StepLog stepLog = new((_, _) => { }, (_, _) => { });
         ShellFolders folders = new(root, root, Sub(root, "claude"), Path.Combine(root, "claude.json"), Sub(root, "stops"),
             Sub(root, "tells"), Sub(root, "questions"), Sub(root, "prompts"), Sub(root, "projects"), Sub(root, "holdouts"),
-            Path.Combine(root, "claude-settings.json"));
+            Path.Combine(root, "claude-settings.json"), Sub(root, "reports"));
 
         return new StartupState(null, Dispatcher.CurrentDispatcher, root, folders, new StepTimer(TimeProvider.System, stepLog), stepLog)
         {
