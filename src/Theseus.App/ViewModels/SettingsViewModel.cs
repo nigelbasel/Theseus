@@ -363,7 +363,7 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>The clones folder as Options shows it.</summary>
     public string ClonesFolderValue => string.IsNullOrWhiteSpace(_clonesFolder) ? "None chosen" : _clonesFolder.Trim();
 
-    /// <summary>The folder the Method window reads the method from, as typed; empty for the installed plugin's.</summary>
+    /// <summary>The folder the Method window reads the method from, as typed; empty for the method plugin's.</summary>
     public string MethodFolder
     {
         get => _methodFolder;
@@ -378,10 +378,28 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     /// <summary>The method folder as Options shows it.</summary>
-    public string MethodFolderValue => string.IsNullOrWhiteSpace(_methodFolder) ? "The installed method plugin's" : _methodFolder.Trim();
+    public string MethodFolderValue => !string.IsNullOrWhiteSpace(_methodFolder)
+        ? _methodFolder.Trim()
+        : MethodPlugin is { NeedsInstall: true } installed
+            ? $"The installed plugin's, {installed.PluginValue}"
+            : "The copy that comes with Theseus";
 
     /// <summary>The marketplace and plugin the method comes from, shared with the setup's tools step. Set by the app.</summary>
-    public MethodPluginViewModel? MethodPlugin { get; set; }
+    public MethodPluginViewModel? MethodPlugin
+    {
+        get;
+        set
+        {
+            field = value;
+            field?.PropertyChanged += (_, changed) =>
+            {
+                if (changed.PropertyName == nameof(MethodPluginViewModel.NeedsInstall))
+                {
+                    Raise(nameof(MethodFolderValue));
+                }
+            };
+        }
+    }
 
     /// <summary>Whether Check for updates also offers the pre-releases built from a project's primary branch.</summary>
     public bool IncludePreReleases

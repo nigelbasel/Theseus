@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The method's files Theseus reads, built in for when no method is installed: the starter, the project format and the coding rules. -->
+    <!-- The method's files Theseus reads, built in for when no method is found: the starter, the project format and the coding rules. -->
     <EmbeddedResource Include="..\..\method\starter\project.md" LogicalName="Theseus.Model.BuiltIn/method/starter/project.md" />
     <EmbeddedResource Include="..\..\method\project.md" LogicalName="Theseus.Model.BuiltIn/method/project.md" />
     <EmbeddedResource Include="..\..\method\coding-rules.md" LogicalName="Theseus.Model.BuiltIn/method/coding-rules.md" />

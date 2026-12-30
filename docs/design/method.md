@@ -347,7 +347,7 @@ format an updater card is given, and the starter a new project begins with. `Met
 `MethodFolder` finds, the Method folder setting first, then the plugin Theseus carries or the team's one Options names,
 and takes the copy
 built into Theseus (`BuiltInMethod`, from the repo's `method/`) only for a file that method does not have, or when no
-method is installed. A team's own method therefore changes its reviews as soon as it is installed, and its new projects
+method is found. A team's own method therefore changes its reviews as soon as it is installed, and its new projects
 at the next background read, at most 30 seconds later.
 
 The plugin's name and the marketplace it comes from are settings (`MethodMarketplace`): empty means Theseus's own
