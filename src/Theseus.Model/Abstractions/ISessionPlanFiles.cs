@@ -44,6 +44,38 @@ public interface ISessionPlanFiles
         return null;
     }
 
+    /// <summary>Writes a plan under a key that has none, as one step; false, writing nothing, when the key is taken.</summary>
+    bool TryAdd(string key, SessionPlan plan)
+    {
+        if (Keys().Contains(key, StringComparer.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        Write(key, plan);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Writes a new plan under a key made from its title that no plan has, however many are being made at once; the key.
+    /// </summary>
+    string AddNew(SessionPlan plan, IEnumerable<string> alsoTaken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        List<string> taken = [.. alsoTaken];
+        string key = WorkstreamKey.Unique(plan.Title, [.. Keys(), .. taken]);
+
+        while (!TryAdd(key, plan))
+        {
+            taken.Add(key);
+            key = WorkstreamKey.Unique(plan.Title, [.. Keys(), .. taken]);
+        }
+
+        return key;
+    }
+
     /// <summary>Removes a plan file for good. Silent when there was nothing there to remove.</summary>
     void Delete(string key);
 

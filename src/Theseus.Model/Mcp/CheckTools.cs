@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Theseus.Model.Domain;
+using Theseus.Model.Locks;
 using Theseus.Model.Projects;
 
 namespace Theseus.Model.Mcp;
@@ -39,8 +40,14 @@ public sealed class CheckTools
     /// <summary>Whether a step's work is in the primary, so what is found in it must still hold there. Runs git. Unset, no step's is.</summary>
     public Func<CheckStepFacts, bool>? HasLanded { get; init; }
 
+    /// <summary>What Theseus recorded a card running, by its key, which its result is held against. Unset, nothing was.</summary>
+    public Func<string, IReadOnlyList<TestRun>>? RunsOf { get; init; }
+
     /// <summary>A file's text by its full path, or null when there is none, to find a test a note says was moved. Unset, no such note is accepted.</summary>
     public Func<string, string?> ReadFile { get; init; } = _ => null;
+
+    /// <summary>The folder a building card's code is in, by its key, where a test a note says was moved is read. Unset, or null, only the step's own worktree is.</summary>
+    public Func<string, string?> CodeOf { get; init; } = _ => null;
 
     /// <summary>The tools' names.</summary>
     public IReadOnlyList<string> Names { get; } = [RecordReview, RecordTests];
@@ -66,6 +73,11 @@ public sealed class CheckTools
             return ProjectToolOutcome.Refused("The step this card checks is not a coding step in a project that reads, so there is nowhere to record it.");
         }
 
+        if (step.Worktree.Length == 0 && CodeOf(builder) is { Length: > 0 } code)
+        {
+            step = step with { Worktree = code };
+        }
+
         string commit = Text(arguments, "commit") ?? string.Empty;
 
         if (commit.Length == 0)
@@ -87,21 +99,34 @@ public sealed class CheckTools
 
         PassInProgress? current = records.Read().Current;
         int pass = current?.Pass ?? records.Read().NextPass;
+        CheckPass? finished;
 
-        IReadOnlyList<AcceptedTestNote> accepted = [];
-
-        if (name == RecordReview && WhyTestNotesAreWrong(current?.ComparedTests?.Weakened ?? [], arguments, step.Worktree, ReadFile, out accepted) is { } wrong)
+        if (name == RecordReview)
         {
-            return ProjectToolOutcome.Refused(wrong);
-        }
+            if (WhyTestNotesAreWrong(current?.ComparedTests?.Weakened ?? [], arguments, step.Worktree, ReadFile, out IReadOnlyList<AcceptedTestNote> accepted) is { } wrong)
+            {
+                return ProjectToolOutcome.Refused(wrong);
+            }
 
-        CheckPass? finished = name == RecordReview
-            ? records.Review(Review(card.Key, commit, pass, arguments) with
+            finished = records.Review(Review(card.Key, commit, pass, arguments) with
             {
                 IsRechecked = IsRechecked(step, arguments),
                 AcceptedTestNotes = accepted,
-            })
-            : records.Tests(Tests(card.Key, commit, arguments) with { IsRechecked = IsRechecked(step, arguments) });
+            });
+        }
+        else
+        {
+            DateTimeOffset? passBefore = records.Read().Passes.LastOrDefault()?.Tests.AtUtc;
+            TestsClaim claim = new(Tests(card.Key, commit, arguments) with { IsRechecked = IsRechecked(step, arguments) },
+                new RecordedRuns(RunsOf?.Invoke(card.Key) ?? [], passBefore));
+
+            if (claim.Disagreement is { } disagreement)
+            {
+                return ProjectToolOutcome.Refused(disagreement);
+            }
+
+            finished = records.Tests(claim.Kept);
+        }
 
         if (finished is null)
         {

@@ -391,7 +391,9 @@ on every tool call.
   has the lines it needs.
 - **Guards**, as PreToolUse hooks on every tool call. The **trunk guard** refuses pushing to `main`, `master` or
   `trunk` and merging, approving, voting on, completing or abandoning a pull request, and asks before a branch is
-  deleted or force-pushed. The **holdout guard** keeps a session out of the holdout scenarios unless its role allows.
+  deleted or force-pushed. Deleting a branch the trunk already holds passes without asking; when git does not say so,
+  or which branch a push naming none is on, within 15 seconds in all, the guard asks and says git was slow (`TRUNK_GUARD_GIT_BUDGET_MS` sets that time, inside
+  the hook's own 20). The **holdout guard** keeps a session out of the holdout scenarios unless its role allows.
   The **null-device guard** refuses a Bash command that redirects to `nul`, which in Git Bash makes a file Windows
   cannot delete. The **secrets guard**, on every shell call, holds a push that carries a key, token or connection
   string, `.env`, `.mcp.json` and `.claude/` files included, naming each file and line; the owner can answer to push
@@ -1510,6 +1512,33 @@ scenarios.
 
 The passes are kept in `checks.jsonl` in the step's records folder, and the **Checks** section of its Properties lists
 every one. [Verifying with holdouts](holdouts.md) has the details.
+
+### What Theseus records, and what is a session's word
+
+A session can misread its own test output, or report a run it never made. So Theseus records each command run through the
+lock script itself, and holds the checks against its records.
+
+| Result | Where it comes from |
+|---|---|
+| A command's card, commit, exit code, and whether files differed from the commit | **Recorded by Theseus**, when it runs through the lock script, with a lock or with `--no-lock` |
+| Tests run and failed | **Recorded by Theseus** from the runner's trx or JUnit file. With no result file they are the session's word |
+| The Tests card's `record_tests` | Refused when it disagrees with the runs recorded on that commit in that pass. With none recorded it is **the session's word**, and says so |
+| A failing test's result on the base commit or the primary | Refused when a recorded run there says otherwise; otherwise the session's word |
+| A hidden scenario | **Recorded by Theseus** from the exit code of its command, run with `--scenario`. A scenario no command decides, and one judged failed though its command passed, is the session's word |
+| A builder's own test counts, in `evidence.md` or its report | The session's word. Its runs are recorded, and nothing compares them |
+| Review findings, and which of them are fixed | The reviewer's word |
+| A ticked criterion, a report's summary, "done" | The session's word, until you accept the report |
+
+Once a step's review has passed, its report's summary shows the recorded figures beside the Tests card's: "Theseus recorded 4,612
+run, 0 failed on 1a2b3c4. The Tests card reported 4,612 run, 0 failed." When a command failed first and passed when run
+again on the same commit, the line names the tests that failed. A hidden scenario's line gives only how many runs failed first.
+
+Only test runs on the commit as it is count: a run with files changed proves nothing about the commit. A hidden scenario
+may need a scratch test in the tree, so one run with files changed is kept, and says so. A command that wrote no result file
+is named beside the counts, unless it only builds, and what is reported beyond them is the session's word. A command that broke off stands
+against the result until it is run again, or replaced by the right one, and then the line names it. This is a check on
+mistakes, not a wall. A session could still run the wrong tests, or a command that proves little, so the command is
+kept with each run.
 
 ## Verifiers and scenario writers
 

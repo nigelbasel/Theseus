@@ -9,5 +9,7 @@ namespace Theseus.App.ViewModels;
 /// <param name="ReportTo">Where it writes the report its parent waits on, when it reports back.</param>
 /// <param name="ProposalId">The proposal this card approves, when it was made from one.</param>
 /// <param name="BySession">Whether its proposing session made it, in a project, rather than the owner approving it.</param>
+/// <param name="IntoProject">The project whose tab it was made from, which it joins.</param>
 public sealed record NewWorkstream(string Key, string Stage, string Area, bool StartNow,
-    string? ParentKey = null, string? ReportTo = null, string? ProposalId = null, bool BySession = false);
+    string? ParentKey = null, string? ReportTo = null, string? ProposalId = null, bool BySession = false,
+    string? IntoProject = null);

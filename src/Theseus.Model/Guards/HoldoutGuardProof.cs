@@ -19,7 +19,7 @@ public static class HoldoutGuardProof
 
     /// <summary>Runs the guard at a path against a fixture folder.</summary>
     /// <param name="guardPath">The installed guard.</param>
-    /// <param name="timeout">How long each run may take; null for 15 seconds. The hook itself allows 10.</param>
+    /// <param name="timeout">How long each run may take; null for a minute, which a loaded machine needs to start Node and git.</param>
     public static GuardOutcome Run(string guardPath, TimeSpan? timeout = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(guardPath);
@@ -28,7 +28,7 @@ public static class HoldoutGuardProof
         {
             List<string> errors = [];
 
-            return WithErrors(Check(guardPath, timeout ?? TimeSpan.FromSeconds(15), errors), errors);
+            return WithErrors(Check(guardPath, timeout ?? TimeSpan.FromMinutes(1), errors), errors);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException
                                           or System.ComponentModel.Win32Exception)

@@ -16,6 +16,8 @@ using Theseus.Tests.Duties;
 using Theseus.ViewModels.Ports;
 using Theseus.Infrastructure.Persistence.Projects;
 using Theseus.Tests.Projects;
+using Theseus.Model.Projects;
+using Theseus.Tests.Performance;
 
 namespace Theseus.Tests.ViewModels;
 
@@ -80,25 +82,29 @@ internal sealed class ShellFixture : IDisposable
                 ProjectsFolder = projects,
             };
         }
-        _plans = new CountingPlans(new PlanStore(Settings.Settings.PlanDirectory));
+        _plans = new CountingPlans(Reads.Over<ISessionPlanFiles>(new PlanStore(Settings.Settings.PlanDirectory)));
         _board = new CountingBoard(new BoardStore(Path.Combine(Folders.Data, "board.json")));
         _runs = new CountingRuns(new RunLog(Path.Combine(Folders.Data, "runs.jsonl")));
-        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, new ProjectFilesOnDisk(),
+        Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, Reads.Over<IProjectReadings>(new ProjectFilesOnDisk()),
             new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)),
             new Theseus.Model.Method.MethodInUse(new Theseus.Model.Method.MethodFolder(() => string.Empty, () => null),
                 new Theseus.Infrastructure.Persistence.Method.MethodFolderText(), new Theseus.Model.Method.BuiltInMethod()),
             new NoTools());
+        Stores.StopRequests = Reads.Over(Stores.StopRequests);
         string launcher = Path.Combine(Folders.Install, "Theseus.Launcher.exe");
         File.WriteAllText(launcher, string.Empty);
 
         Launcher = new LaunchCoordinator(Sink, new FakeTerminals(), new FakeClaude(this), new FakeSessionIds(), _runs, Clock,
             $"theseus-test-{Guid.NewGuid():N}", launcher, Settings, Processes);
         BoardViewModel board = new(_plans, _board, Settings);
-        Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _plans, _runs,
+        Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _runs,
             new FakeTodos(), new FakeColours(), new RunEndings(now), Folders, Stores, Clock, window ?? Dispatcher);
     }
 
     public StoreHealth Health { get; } = new();
+
+    /// <summary>Slows the stores that go to disk at each read, and notes the reads made on the window's thread.</summary>
+    public WatchedReads Reads { get; } = new();
 
     /// <summary>The shell under test.</summary>
     public ShellViewModel Shell { get; }
@@ -133,6 +139,9 @@ internal sealed class ShellFixture : IDisposable
     /// <summary>Calls made to the plan, board and run stores since the last <see cref="ResetCounts"/>.</summary>
     public int StoreCalls => _plans.Calls + _board.Calls + _runs.Calls;
 
+    /// <summary>Reads of plan files made on the thread this was built on, which stands for the window's.</summary>
+    public int PlanReadsOnTheWindow => _plans.ReadsOnTheWindow;
+
     /// <summary>The runs the launcher recorded.</summary>
     public IReadOnlyList<SessionRun> Runs => _runs.Read();
 
@@ -163,6 +172,7 @@ internal sealed class ShellFixture : IDisposable
     public void ResetCounts()
     {
         _plans.Calls = 0;
+        _plans.ReadsOnTheWindow = 0;
         _board.Calls = 0;
         _runs.Calls = 0;
     }
@@ -299,21 +309,37 @@ internal sealed class ShellFixture : IDisposable
 
     private sealed class CountingPlans(ISessionPlanFiles inner) : ISessionPlanFiles
     {
+        private readonly int _window = Environment.CurrentManagedThreadId;
+
         public int Calls { get; set; }
 
-        public IReadOnlyList<string> Keys() => Count(inner.Keys);
+        public int ReadsOnTheWindow { get; set; }
+
+        public IReadOnlyList<string> Keys() => Read(inner.Keys);
 
         public string PathFor(string key) => inner.PathFor(key);
 
-        public SessionPlan? TryRead(string key) => Count(() => inner.TryRead(key));
+        public SessionPlan? TryRead(string key) => Read(() => inner.TryRead(key));
 
         public void Write(string key, SessionPlan plan) => Count(() => inner.Write(key, plan));
+
+        public bool TryAdd(string key, SessionPlan plan) => Count(() => inner.TryAdd(key, plan));
 
         public void Update(string key, Func<SessionPlan, SessionPlan> change) => Count(() => inner.Update(key, change));
 
         public Exception? UpdateOrKeep(string key, Func<SessionPlan, SessionPlan> change) => Count(() => inner.UpdateOrKeep(key, change));
 
         public void Delete(string key) => Count(() => inner.Delete(key));
+
+        private T Read<T>(Func<T> call)
+        {
+            if (Environment.CurrentManagedThreadId == _window)
+            {
+                ReadsOnTheWindow++;
+            }
+
+            return Count(call);
+        }
 
         private T Count<T>(Func<T> call)
         {
