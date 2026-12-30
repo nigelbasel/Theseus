@@ -282,10 +282,13 @@ public sealed class GuardedFile
         {
             try
             {
-                using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using StreamReader reader = new(stream, detectEncodingFromByteOrderMarks: true);
+                return SaveMoves.InThisProcess.Read(path, () =>
+                {
+                    using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using StreamReader reader = new(stream, detectEncodingFromByteOrderMarks: true);
 
-                return new FileReading(FileReadOutcome.Read, reader.ReadToEnd(), null);
+                    return new FileReading(FileReadOutcome.Read, reader.ReadToEnd(), null);
+                });
             }
             catch (FileNotFoundException)
             {

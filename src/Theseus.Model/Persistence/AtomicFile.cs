@@ -75,12 +75,12 @@ public static class AtomicFile
                         copied.Flush(flushToDisk: true);
                     }
 
-                    File.Move(keeping, backup, overwrite: true);
+                    SaveMoves.InThisProcess.Move(backup, () => File.Move(keeping, backup, overwrite: true));
                     kept = replaced;
                 }
 
                 // A file made since it was looked for is contention, so that it too is kept before it is replaced.
-                File.Move(temporary, path, overwrite: replaces);
+                SaveMoves.InThisProcess.Move(path, () => File.Move(temporary, path, overwrite: replaces));
             });
         }
         catch
@@ -132,13 +132,13 @@ public static class AtomicFile
         }
     }
 
-    private static string ReadShared(string path)
+    private static string ReadShared(string path) => SaveMoves.InThisProcess.Read(path, () =>
     {
         using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using StreamReader reader = new(stream, Encoding, detectEncodingFromByteOrderMarks: true);
 
         return reader.ReadToEnd();
-    }
+    });
 
     private static void RetrySharing(string path, Action write)
     {
