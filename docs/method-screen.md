@@ -11,19 +11,16 @@ Theseus reads a folder that holds `method/` and `plugin/`:
 
 - the folder named in **Options > Folders > Method folder**, such as your clone of Theseus, so an edit you make there
   shows at once; or
-- when that is empty, the copy that comes with Theseus, which each update of Theseus replaces; or
-- when your team publishes its own method and you have set its marketplace in **Options > Folders > Method marketplace**,
-  your team's plugin, named in **Method plugin** below it. That is the copy Claude Code installed, which each update of
-  the plugin replaces.
+- when that is empty, the copy of the method that comes with Theseus, replaced when Theseus updates; or, when your team
+  has set its marketplace in **Options > Folders > Method marketplace**, your team's method plugin, replaced when that plugin
+  updates. Either is a copy, so the window says so.
 
-For either copy, the window says that an update replaces it, along with any edits you make there.
-
-If none is there, usually because your team's plugin is not installed yet, the window says so and offers **Choose folder…**.
+If neither is there, usually because your team's plugin is not installed yet, the window says so and offers **Choose folder…**.
 **Tools > Set up Theseus…** installs the plugin, at its tools step.
 
 The same method is what Theseus applies: the coding rules every Review card is given, the project format an updater
-card is given, and the starter a new project begins with all come from it. Only when none of these is found, or the
-method has no such file, does Theseus use the files built into the app itself.
+card is given, and the starter a new project begins with all come from it. Only when no method is found, or the
+method has no such file, does Theseus use the copy built into it.
 
 ## What it shows
 

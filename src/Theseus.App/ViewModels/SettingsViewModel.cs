@@ -1,6 +1,7 @@
 using System.IO;
 using Theseus.Model.Domain;
 using Theseus.Model.Launching;
+using Theseus.Model.Method;
 using Theseus.Model.Projects;
 using Theseus.Model.Settings;
 using Theseus.Model.Terminal;
@@ -16,6 +17,7 @@ namespace Theseus.App.ViewModels;
 public sealed class SettingsViewModel : ObservableObject
 {
     private readonly ISettingsStore _store;
+    private MethodPluginViewModel? _methodPlugin;
     private readonly Action _changedAndClosed;
 
     private string _planDirectory = string.Empty;
@@ -363,7 +365,7 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>The clones folder as Options shows it.</summary>
     public string ClonesFolderValue => string.IsNullOrWhiteSpace(_clonesFolder) ? "None chosen" : _clonesFolder.Trim();
 
-    /// <summary>The folder the Method window reads the method from, as typed; empty for the method plugin's.</summary>
+    /// <summary>The folder the Method window reads the method from, as typed; empty for the copy that comes with Theseus, or the team's plugin.</summary>
     public string MethodFolder
     {
         get => _methodFolder;
@@ -378,26 +380,21 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     /// <summary>The method folder as Options shows it.</summary>
-    public string MethodFolderValue => !string.IsNullOrWhiteSpace(_methodFolder)
-        ? _methodFolder.Trim()
-        : MethodPlugin is { NeedsInstall: true } installed
-            ? $"The installed plugin's, {installed.PluginValue}"
-            : "The copy that comes with Theseus";
+    public string MethodFolderValue => !string.IsNullOrWhiteSpace(_methodFolder) ? _methodFolder.Trim()
+        : new MethodMarketplace(_store.Read()).IsTheseusOwn ? "The copy that comes with Theseus" : "Your team's method plugin";
 
     /// <summary>The marketplace and plugin the method comes from, shared with the setup's tools step. Set by the app.</summary>
     public MethodPluginViewModel? MethodPlugin
     {
-        get;
+        get => _methodPlugin;
         set
         {
-            field = value;
-            field?.PropertyChanged += (_, changed) =>
+            _methodPlugin = value;
+
+            if (value is not null)
             {
-                if (changed.PropertyName == nameof(MethodPluginViewModel.NeedsInstall))
-                {
-                    Raise(nameof(MethodFolderValue));
-                }
-            };
+                value.PropertyChanged += (_, _) => Raise(nameof(MethodFolderValue));
+            }
         }
     }
 

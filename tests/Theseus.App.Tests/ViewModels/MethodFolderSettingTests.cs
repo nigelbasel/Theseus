@@ -1,61 +1,55 @@
 using Theseus.App.ViewModels;
-using Theseus.Model.Setup;
+using Theseus.Model.Settings;
 
 namespace Theseus.Tests.ViewModels;
 
-/// <summary>What Options shows beside Method folder.</summary>
+/// <summary>Options' Method folder says where the method is read from when it is left empty.</summary>
 [TestFixture]
 public class MethodFolderSettingTests
 {
-    private static SettingsViewModel Options(bool carriesTheMethod)
-    {
-        MemorySettingsStore store = new MemorySettingsStore();
+    private string _folder = string.Empty;
 
-        return new SettingsViewModel(store, () => { })
-        {
-            MethodPlugin = new MethodPluginViewModel(store, chosen => new PluginInstall(chosen, _ => new ToolRun(true, string.Empty)), run => Task.FromResult(run()))
-            {
-                IsCarried = chosen => carriesTheMethod && chosen.IsTheseusOwn,
-            },
-        };
+    [SetUp]
+    public void SetUp()
+    {
+        _folder = Path.Combine(Path.GetTempPath(), "theseus-method-folder-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_folder);
+    }
+
+    [TearDown]
+    public void TearDown() => Directory.Delete(_folder, recursive: true);
+
+    [Test]
+    public void LeftEmpty_ItSaysTheCopyThatComesWithTheseus()
+    {
+        SettingsViewModel panel = Opened(new SettingsStore(Path.Combine(_folder, "settings.json")));
+
+        Assert.That(panel.MethodFolderValue, Is.EqualTo("The copy that comes with Theseus"));
     }
 
     [Test]
-    public void LeftEmpty_ItIsTheCopyThatComesWithTheseus()
+    public void LeftEmpty_WithATeamMarketplace_ItSaysTheTeamsPlugin()
     {
-        Assert.That(Options(carriesTheMethod: true).MethodFolderValue, Is.EqualTo("The copy that comes with Theseus"));
+        SettingsStore store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        store.Write(store.Read() with { MethodMarketplace = "team/method" });
+
+        Assert.That(Opened(store).MethodFolderValue, Is.EqualTo("Your team's method plugin"));
     }
 
     [Test]
-    public void SettingATeamsMarketplace_MakesItTheTeamsPluginAtOnce()
+    public void Set_ItSaysTheFolder()
     {
-        SettingsViewModel options = Options(carriesTheMethod: true);
-        List<string?> raised = [];
-        options.PropertyChanged += (_, changed) => raised.Add(changed.PropertyName);
+        SettingsViewModel panel = Opened(new SettingsStore(Path.Combine(_folder, "settings.json")));
 
-        options.MethodPlugin!.Marketplace = "team/method";
-        options.MethodPlugin.Plugin = "team-method";
+        panel.MethodFolder = @"  C:\clone ";
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(options.MethodFolderValue, Is.EqualTo("The installed plugin's, team-method"));
-            Assert.That(raised, Does.Contain(nameof(SettingsViewModel.MethodFolderValue)));
-        });
+        Assert.That(panel.MethodFolderValue, Is.EqualTo(@"C:\clone"));
     }
 
-    [Test]
-    public void WhenTheseusCarriesNoCopy_ItIsTheInstalledPlugins()
+    private static SettingsViewModel Opened(SettingsStore store)
     {
-        Assert.That(Options(carriesTheMethod: false).MethodFolderValue, Is.EqualTo("The installed plugin's, agentic-factory"));
-    }
-
-    [Test]
-    public void AFolderChosen_IsShown()
-    {
-        SettingsViewModel options = Options(carriesTheMethod: true);
-
-        options.MethodFolder = @"C:\clone";
-
-        Assert.That(options.MethodFolderValue, Is.EqualTo(@"C:\clone"));
+        SettingsViewModel panel = new SettingsViewModel(store, () => { });
+        panel.OpenCommand.Execute(null);
+        return panel;
     }
 }
