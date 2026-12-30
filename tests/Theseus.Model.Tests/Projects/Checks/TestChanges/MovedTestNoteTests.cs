@@ -50,6 +50,15 @@ public class MovedTestNoteTests
     }
 
     [Test]
+    public void AStepKnownWithoutItsWorktree_ReadsTheMovedTestInTheBuildersCode()
+    {
+        ProjectToolOutcome outcome = Record(Note(NewFile, "BasketTotalsTests.TotalIsFive"), stepWorktree: string.Empty, codeOf: _worktree);
+
+        Assert.That(outcome.IsError, Is.False, outcome.Text);
+        Assert.That(new StepCheckRecords(_folder).Read().Current!.Review!.AcceptedTestNotes, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void ANoteNamingAFileThatIsNotThere_IsRefused_AndTheFindingStands()
     {
         ProjectToolOutcome outcome = Record(Note("tests/Totals/Missing.cs", "BasketTotalsTests.TotalIsFive"));
@@ -134,17 +143,20 @@ public class MovedTestNoteTests
         ["test_now"] = test,
     };
 
-    private ProjectToolOutcome Record(JsonObject note)
+    private ProjectToolOutcome Record(JsonObject note) => Record(note, _worktree, null);
+
+    private ProjectToolOutcome Record(JsonObject note, string stepWorktree, string? codeOf)
     {
         Workstream reviewer = new("review", "Review", "#208DD7", false, @"C:\work", [], "Review.", 0, "New", false, false, false, null, [], null, Nine)
         {
             Role = WorkstreamRole.Reviewer,
             ChecksFor = "builder",
         };
-        CheckTools tools = new(_ => reviewer, _ => new CheckStepFacts("builder", "Build the basket", "basket", _folder, "main", string.Empty, Nine, _worktree),
+        CheckTools tools = new(_ => reviewer, _ => new CheckStepFacts("builder", "Build the basket", "basket", _folder, "main", string.Empty, Nine, stepWorktree),
             folder => new StepCheckRecords(folder), () => Nine)
         {
             ReadFile = path => File.Exists(path) ? File.ReadAllText(path) : null,
+            CodeOf = _ => codeOf,
         };
 
         return tools.Call(CheckTools.RecordReview, new McpSession("session", "review", "Review"), new JsonObject
