@@ -1,3 +1,4 @@
+using Theseus.Launcher;
 using System.Collections.Concurrent;
 using Theseus.App.Services;
 using Theseus.App.ViewModels;
@@ -33,13 +34,14 @@ internal sealed class ShellFixture : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"theseus-shell-{Guid.NewGuid():N}");
     private readonly CountingPlans _plans;
+    private readonly BoardStore _boardFile;
     private readonly CountingBoard _board;
     private readonly CountingRuns _runs;
     private readonly FakeRegistry _registry = new();
 
     /// <summary>Builds the shell over empty temporary folders, with the clock at <paramref name="now"/>.</summary>
     public ShellFixture(DateTimeOffset now)
-        : this(now, copyOf: null)
+        : this(now, copyOf: null, window: null)
     {
     }
 
@@ -48,6 +50,13 @@ internal sealed class ShellFixture : IDisposable
     /// <c>data</c>, <c>plans</c> and <c>projects</c>), with no live session; over empty folders when it is null.
     /// </summary>
     public ShellFixture(DateTimeOffset now, string? copyOf)
+        : this(now, copyOf is null ? null
+            : DataFolderPaths.In(Path.Combine(copyOf, "data"), Path.Combine(copyOf, "plans"), Path.Combine(copyOf, "projects")), window: null)
+    {
+    }
+
+    /// <summary>Builds the shell over a copy of a data folder, without the cards' own working folders: its plans name those where they are.</summary>
+    public ShellFixture(DateTimeOffset now, DataFolderPaths copyOf)
         : this(now, copyOf, window: null)
     {
     }
@@ -61,7 +70,7 @@ internal sealed class ShellFixture : IDisposable
     {
     }
 
-    private ShellFixture(DateTimeOffset now, string? copyOf, IUiDispatcher? window)
+    private ShellFixture(DateTimeOffset now, DataFolderPaths? copyOf, IUiDispatcher? window)
     {
         Clock = new DutyTestClock(now);
         Folders = new ShellFolders(
@@ -72,10 +81,10 @@ internal sealed class ShellFixture : IDisposable
 
         if (copyOf is not null)
         {
-            Copy(Path.Combine(copyOf, "data"), Folders.Data);
-            Copy(Path.Combine(copyOf, "plans"), Settings.Settings.PlanDirectory);
+            Copy(copyOf.Root, Folders.Data, except: [copyOf.Plans, copyOf.Projects, copyOf.Work]);
+            Copy(copyOf.Plans, Settings.Settings.PlanDirectory);
             string projects = Folder("projects");
-            Copy(Path.Combine(copyOf, "projects"), projects);
+            Copy(copyOf.Projects, projects);
             Settings.Settings = new SettingsStore(Path.Combine(Folders.Data, "settings.json")).Read() with
             {
                 PlanDirectory = Settings.Settings.PlanDirectory,
@@ -83,7 +92,10 @@ internal sealed class ShellFixture : IDisposable
             };
         }
         _plans = new CountingPlans(Reads.Over<ISessionPlanFiles>(new PlanStore(Settings.Settings.PlanDirectory)));
-        _board = new CountingBoard(new BoardStore(Path.Combine(Folders.Data, "board.json")));
+        // A copied board is there to be timed, so it is saved as the app saves it, off the thread that asked.
+        _boardFile = new BoardStore(Path.Combine(Folders.Data, "board.json"),
+            durability: copyOf is null ? Durability.Durable : Durability.Deferred);
+        _board = new CountingBoard(_boardFile);
         _runs = new CountingRuns(new RunLog(Path.Combine(Folders.Data, "runs.jsonl")));
         Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, Reads.Over<IProjectReadings>(new ProjectFilesOnDisk()),
             new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)),
@@ -91,7 +103,29 @@ internal sealed class ShellFixture : IDisposable
                 new Theseus.Infrastructure.Persistence.Method.MethodFolderText(), new Theseus.Model.Method.BuiltInMethod()),
             new NoTools());
         Stores.StopRequests = Reads.Over(Stores.StopRequests);
+        Stores.Tells = Reads.Over(Stores.Tells);
+        Stores.WorkflowActivity = Reads.Over(Stores.WorkflowActivity);
+        Stores.WorkflowRuns = Reads.Over(Stores.WorkflowRuns);
         Stores.Desktop = Desktop;
+        Stores.Terminals = () =>
+        {
+            Reads.Reading("the terminal windows");
+
+            return [.. Terminals];
+        };
+        Stores.Focus = (_, tab) =>
+        {
+            Reads.Reading("the terminal windows");
+            BroughtForward.Add(tab);
+
+            return FocusOutcome.TabSelected;
+        };
+        Stores.TypeInTab = (_, _, _, _) =>
+        {
+            Reads.Reading("the terminal windows");
+
+            return NudgeOutcome.TabNotConfirmed;
+        };
         string launcher = Path.Combine(Folders.Install, "Theseus.Launcher.exe");
         File.WriteAllText(launcher, string.Empty);
 
@@ -110,6 +144,12 @@ internal sealed class ShellFixture : IDisposable
 
     /// <summary>What the shell asked the desktop to open and copy; nothing is opened or copied.</summary>
     public RecordingDesktop Desktop { get; } = new();
+
+    /// <summary>The terminal windows the shell finds on the desktop; the real ones are never looked at.</summary>
+    public List<TerminalWindow> Terminals { get; } = [];
+
+    /// <summary>The titles of the tabs the shell brought forward; no real terminal is touched.</summary>
+    public ConcurrentBag<string?> BroughtForward { get; } = [];
 
     /// <summary>The shell under test.</summary>
     public ShellViewModel Shell { get; }
@@ -162,12 +202,31 @@ internal sealed class ShellFixture : IDisposable
     }
 
     /// <summary>Says a Claude Code session is running, as the session registry would.</summary>
-    public void Live(string sessionId, string status, DateTimeOffset since) =>
-        _registry.Sessions.Add(new LiveSession(NoSuchProcess, sessionId, null, $"tab-{Guid.NewGuid():N}", status, "cli", since,
+    public void Live(string sessionId, string status, DateTimeOffset since, string? name = null) =>
+        _registry.Sessions.Add(new LiveSession(NoSuchProcess, sessionId, null, name ?? $"tab-{Guid.NewGuid():N}", status, "cli", since,
             Clock.UtcNow, since));
 
     /// <summary>Says a Claude Code session has ended, as the session registry would once its process exits.</summary>
     public void Gone(string sessionId) => _registry.Sessions.RemoveAll(session => session.SessionId == sessionId);
+
+    /// <summary>Records a run of a card, started when this says, that crashed.</summary>
+    public void RanAndCrashed(string key, DateTimeOffset started) =>
+        _runs.Append(new SessionRun(Guid.NewGuid(), Guid.NewGuid().ToString(), key, _root, null, SessionLaunchMode.Resume, "Carry on.", key, "#208DD7",
+            started, started.AddMinutes(1), null, null, 1, SessionExitReason.CrashedOrKilled));
+
+    /// <summary>Records a run of a card, going since now, in a terminal window of this name.</summary>
+    public void Ran(string key, string? window) =>
+        _runs.Append(new SessionRun(Guid.NewGuid(), Guid.NewGuid().ToString(), key, _root, null, SessionLaunchMode.Resume, "Carry on.", key, "#208DD7",
+            Clock.UtcNow, null, null, null, null, SessionExitReason.Unknown) { WindowName = window });
+
+    /// <summary>What the session in the last tab started is told as it opens, collected as its launcher collects it.</summary>
+    public string? OpeningOfTheLastTab()
+    {
+        string[] arguments = [.. Processes.Started.Last().Arguments];
+        using LauncherPipeClient tab = LauncherPipeClient.Connect(arguments[Array.IndexOf(arguments, "--pipe") + 1], TimeSpan.FromSeconds(10));
+
+        return tab.Redeem(arguments[Array.IndexOf(arguments, "--ticket") + 1], NoSuchProcess)?.Prompt;
+    }
 
     /// <summary>Registers Theseus's stop hook in the temporary Claude Code settings, so a stop is asked of the session.</summary>
     public void InstallHook() =>
@@ -185,6 +244,7 @@ internal sealed class ShellFixture : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        _boardFile.Flush();
         Shell.Duties = null;
 
         try
@@ -201,16 +261,14 @@ internal sealed class ShellFixture : IDisposable
         }
     }
 
-    private static void Copy(string from, string to)
+    private static void Copy(string from, string to, params IReadOnlyList<string> except)
     {
-        foreach (string directory in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))
-        {
-            Directory.CreateDirectory(directory.Replace(from, to, StringComparison.OrdinalIgnoreCase));
-        }
+        Directory.CreateDirectory(to);
+        Parallel.ForEach(Directory.GetFiles(from), file => File.Copy(file, Path.Combine(to, Path.GetFileName(file)), overwrite: true));
 
-        foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        foreach (string folder in Directory.GetDirectories(from).Except(except, StringComparer.OrdinalIgnoreCase))
         {
-            File.Copy(file, file.Replace(from, to, StringComparison.OrdinalIgnoreCase), overwrite: true);
+            Copy(folder, Path.Combine(to, Path.GetFileName(folder)));
         }
     }
 

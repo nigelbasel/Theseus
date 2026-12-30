@@ -80,11 +80,14 @@ public sealed class ProjectFilesOnDisk : IProjectReadings
     /// <inheritdoc />
     public IReadOnlySet<string> ActiveCards { get; set; } = new HashSet<string>();
 
-    /// <inheritdoc />
-    public void RestoreBackup(ProjectFileReading reading) => throw new NotSupportedException();
+    /// <summary>The projects asked to go back to a backup or be brought in again; there is no store here to do it in.</summary>
+    public List<string> Recovered { get; } = [];
 
     /// <inheritdoc />
-    public void ImportAgain(ProjectFileReading reading) => throw new NotSupportedException();
+    public void RestoreBackup(ProjectFileReading reading) => Recovered.Add(reading.Name);
+
+    /// <inheritdoc />
+    public void ImportAgain(ProjectFileReading reading) => Recovered.Add(reading.Name);
 
     // Reading runs whenever the folder changes; nothing it meets in one project may take the board down with it.
     private ProjectFileReading ReadProjectSafely(string home)

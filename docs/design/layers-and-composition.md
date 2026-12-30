@@ -462,7 +462,8 @@ needs and that have no interface of their own come in one `ShellStores`, built f
 The ViewModels ports are `IUiDispatcher`, whose adapter, `WpfUiDispatcher`, is in `App/Platform/Dispatching`, and
 `IDesktop`, whose adapter, `WindowsDesktop`, is in `App/Services`. View models open files, folders and pages through
 `IDesktop`, so a test that presses one opens nothing on the machine running it. The standup has its own `StandupActions`,
-and bringing a session's terminal to the front goes through `TerminalFocus`.
+and bringing a session's terminal to the front goes through `TerminalForward`, which finds the window and tab in the
+background through `TerminalFocus`.
 
 ### How a view model asks the user
 

@@ -72,6 +72,16 @@ public sealed class ShellStores
     /// <summary>Opens files, folders and addresses, and copies text.</summary>
     public IDesktop Desktop { get; internal set; } = new WindowsDesktop();
 
+    /// <summary>Looks at the terminal windows open on the desktop, and their tabs.</summary>
+    public Func<IReadOnlyList<TerminalWindow>> Terminals { get; internal set; } = () => TerminalWindows.All();
+
+    /// <summary>Brings the terminal of a process to the front, on the tab of a title.</summary>
+    public Func<int, string?, FocusOutcome> Focus { get; internal set; } = TerminalFocus.FocusSession;
+
+    /// <summary>Types a line into the terminal tab of a process, by its title, when its console cannot be joined.</summary>
+    public Func<int, string?, string, bool, NudgeOutcome> TypeInTab { get; internal set; } =
+        (processId, tab, line, cutIn) => TabNudge.Nudge(processId, tab, line, cutIn);
+
     /// <summary>The projects in the projects folder.</summary>
     public IProjectReadings Projects { get; }
 
@@ -91,7 +101,7 @@ public sealed class ShellStores
     public IStopRequestStore StopRequests { get; internal set; }
 
     /// <summary>Text waiting for a session's next turn.</summary>
-    public StopRequestStore Tells { get; }
+    public IStopRequestStore Tells { get; internal set; }
 
     /// <summary>The questions sessions have open for the owner.</summary>
     public OwnerQuestionStore Questions { get; }
@@ -121,10 +131,10 @@ public sealed class ShellStores
     public CarriedAnswerStore CarriedAnswers { get; }
 
     /// <summary>The workflow activity of each session.</summary>
-    public WorkflowActivityReader WorkflowActivity { get; }
+    public IWorkflowActivityReader WorkflowActivity { get; internal set; }
 
     /// <summary>Each session's workflow runs.</summary>
-    public WorkflowRunReader WorkflowRuns { get; }
+    public IWorkflowRunReader WorkflowRuns { get; internal set; }
 
     /// <summary>When a session last wrote to its transcript, or null when it has none.</summary>
     public DateTimeOffset? LastWrote(string sessionId) =>

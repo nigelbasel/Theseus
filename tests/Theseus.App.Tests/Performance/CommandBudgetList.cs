@@ -11,8 +11,11 @@ internal sealed class CommandBudgetList
     /// <summary>Pressed with a project open.</summary>
     public const string Project = "project";
 
-    /// <summary>Not pressed by the tests.</summary>
-    public const string NotMeasured = "not measured";
+    /// <summary>Ends the entry of a command that still holds the window's thread, so is not pressed.</summary>
+    public const string KnownSlow = ", known slow";
+
+    /// <summary>Begins the entry of a command that only passes the press on; the command it passes it to follows.</summary>
+    public const string PassesTo = "passes to ";
 
     /// <summary>Each command, as its type and property, with how it is measured.</summary>
     public IReadOnlyDictionary<string, string> Entries { get; } =
@@ -20,4 +23,8 @@ internal sealed class CommandBudgetList
             .Where(line => line.Length > 0 && line[0] != '#')
             .Select(line => line.Split(" = ", 2))
             .ToDictionary(parts => parts[0].Trim(), parts => parts[1].Trim(), StringComparer.Ordinal);
+
+    /// <summary>Each command that only passes the press on, with the one it passes it to.</summary>
+    public IEnumerable<KeyValuePair<string, string>> PassedOn => Entries.Where(entry => entry.Value.StartsWith(PassesTo, StringComparison.Ordinal))
+        .Select(entry => KeyValuePair.Create(entry.Key, entry.Value[PassesTo.Length..]));
 }

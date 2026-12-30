@@ -26,7 +26,10 @@ public sealed class CarriedAnswers(SessionTells tells, CarriedAnswerStore store,
 {
     private readonly Dictionary<string, (string Previous, string Next)> _replaced = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>What waits for a card's session, taken for its start; null when nothing does.</summary>
+    /// <summary>Runs reading and writing off the window's thread, then what it gives back on it. Unset, it runs in place.</summary>
+    public Func<Func<Action>, Task>? OffThread { get; set; }
+
+    /// <summary>What waits for a card's session, taken for its start, on any thread; null when nothing does.</summary>
     public string? Take(Workstream workstream)
     {
         ArgumentNullException.ThrowIfNull(workstream);
@@ -80,12 +83,18 @@ public sealed class CarriedAnswers(SessionTells tells, CarriedAnswerStore store,
     public void Launched(CardStart start, string session)
     {
         ArgumentNullException.ThrowIfNull(start);
-        StartedOtherwise(start.Workstream with { LastSessionId = start.PreviousSession }, session);
+        bool isTheCards = Began(start.Workstream with { LastSessionId = start.PreviousSession }, session);
 
         // A resume is the card's session already, and one that died at once may have been replaced by now.
         if (session != start.PreviousSession)
         {
             remember(start.Workstream.Key, session);
+        }
+
+        // Once the card has its new session, so an answer given while it was opening is moved too, and a later one waits there itself.
+        if (isTheCards && start.PreviousSession is { } previous && previous != session)
+        {
+            _ = Follow(start.Workstream.Key, previous, session);
         }
 
         if (start.TookTell is { } told)
@@ -100,18 +109,54 @@ public sealed class CarriedAnswers(SessionTells tells, CarriedAnswerStore store,
     public void StartedOtherwise(Workstream before, string session)
     {
         ArgumentNullException.ThrowIfNull(before);
+
+        if (Began(before, session))
+        {
+            tells.Follow(before.LastSessionId, session, clock());
+        }
+    }
+
+    private Task Follow(string key, string previous, string session)
+    {
+        Func<Action> read = () =>
+        {
+            tells.Follow(previous, session, clock());
+
+            // The session may have been replaced meanwhile, by a move that found nothing to take with it yet.
+            return () =>
+            {
+                if (_replaced.TryGetValue(key, out (string Previous, string Next) replaced) && replaced.Previous == session)
+                {
+                    tells.Follow(session, replaced.Next, clock());
+                }
+            };
+        };
+
+        if (OffThread is { } off)
+        {
+            return off(read);
+        }
+
+        read()();
+
+        return Task.CompletedTask;
+    }
+
+    // Whether the session is still the card's: it may have died and been replaced before the start itself is heard of.
+    private bool Began(Workstream before, string session)
+    {
         SettleInherited(before);
         store.Forget(before.Key);
 
-        // This start's session may have died and been replaced before the start itself is heard of.
         if (_replaced.TryGetValue(before.Key, out (string Previous, string Next) replaced) && replaced.Previous == session)
         {
-            return;
+            return false;
         }
 
         _replaced.Remove(before.Key);
         unregistered[session] = clock();
-        tells.Follow(before.LastSessionId, session, clock());
+
+        return true;
     }
 
     /// <summary>A card's session that died as it resumed was opened again under another id, which takes what waits for it.</summary>

@@ -138,7 +138,7 @@ public sealed partial class ShellViewModel : ObservableObject
             async () => Updates is { } updates ? await updates.CheckForRefreshAsync() : "Theseus is not checking for new versions.",
             () => Notice,
             text => SetNotice(string.Equals(text, RefreshRun.Started, StringComparison.Ordinal) ? NoticeSeverity.Information : NoticeSeverity, text),
-            async () => await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background));
+            () => { TaskCompletionSource drawn = new(); _dispatcher.PostWhenIdle(drawn.SetResult); return drawn.Task; });
         FocusCardCommand = _commands.Track(new Command(FocusCard, CanFocusCard, this));
         OpenJiraCommand = _commands.Track(new Command(OpenJira, parameter => parameter is string, this));
         OpenPullRequestCommand = _commands.Track(new Command(link => _stores.Desktop.Open(((PullRequestLink)link!).Url!),
@@ -233,7 +233,7 @@ public sealed partial class ShellViewModel : ObservableObject
                 Chains?.Deleted(key);
                 Refresh();
                 Notice = $"Deleted {title}.";
-            }) { Desktop = _stores.Desktop };
+            }) { Desktop = _stores.Desktop, OffThread = ReadShown };
         Drawer.EventsOf = _stores.CardEvents.For;
         Drawer.WhoStarts = WhoStartsCard;
 
@@ -267,6 +267,8 @@ public sealed partial class ShellViewModel : ObservableObject
                 new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin, isCarried: _launcher.PluginDirectory?.Invoke() is not null).Run(),
             Refresh);
         FirstRun.FolderTrust = Settings.FolderTrust;
+        Sessions.Forward = new TerminalForward((processId, tab) => _stores.Focus(processId, tab), ReadShown);
+        CarriedAnswers.OffThread = read => ReadShown("Passing on what waited for the last session…", read);
         Settings.OpenProjectHoldouts = OpenProjectHoldouts;
         Settings.HasProjectCard = project => Board.ProjectCards.Any(each => string.Equals(each.Name, project, StringComparison.OrdinalIgnoreCase));
         Drawer.TagsInUse = Board.Tags.InUse;
@@ -365,7 +367,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Instructions = new InstructionsViewModel(_stores.Desktop, _folders.ClaudeConfig);
 
         DayReport = new DayReportViewModel(runs, () => Workstreams(),
-            sessionId => Sessions.Snapshot.WithSessionId(sessionId).Count > 0, _stores.Desktop, _folders.Reports);
+            () => Sessions.Snapshot, _stores.Desktop, _folders.Reports, ReadShown);
         MakeStandup();
 
         Time = new TimeViewModel(_ => Theseus.Model.Reporting.Time.TimeData.Empty,

@@ -37,6 +37,9 @@ public sealed class SessionsViewModel : ObservableObject
     /// <summary>Brings a session's terminal window to the front.</summary>
     public Command FocusCommand { get; }
 
+    /// <summary>What brings a session's terminal forward; set by the shell.</summary>
+    public TerminalForward? Forward { get; set; }
+
     /// <summary>What the panel header says.</summary>
     public string Status
     {
@@ -180,10 +183,8 @@ public sealed class SessionsViewModel : ObservableObject
             return;
         }
 
-        FocusOutcome outcome = TerminalFocus.FocusSession(session.Pid, session.Name);
-
-        Status = outcome == FocusOutcome.TabSelected
+        _ = Forward?.Bring(session.Pid, session.Name, session.Name, outcome => Status = outcome == FocusOutcome.TabSelected
             ? $"Focused {session.Name}."
-            : $"Raised the terminal — could not tell which tab {session.Name} is in.";
+            : $"Raised the terminal — could not tell which tab {session.Name} is in.");
     }
 }

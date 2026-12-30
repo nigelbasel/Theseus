@@ -2046,7 +2046,7 @@ classDiagram
         <<static>>
     }
     class DayReportViewModel {
-        +Build(day)
+        -BuildAsync(day)
         +Markdown
         +Path
     }
@@ -2152,7 +2152,8 @@ sequenceDiagram
     participant Md as DayReportMarkdown
     participant File as DayReportFile
     User->>VM: OpenCommand, Yesterday or Tomorrow
-    VM->>VM: Build(day)
+    VM->>VM: BuildAsync(day), the cards and sessions taken as they are
+    Note over VM,File: Off the window's thread, with a busy line
     VM->>Runs: Read()
     VM->>Report: For(day, runs, workstreams, handedOverToday, isLive, now)
     Report-->>VM: entries, with the sessions safe to close
@@ -2163,4 +2164,5 @@ sequenceDiagram
     else written
         File-->>VM: path, one file per day in the reports folder
     end
+    VM-->>User: The report on the window's thread, unless a later day was asked for meanwhile
 ```

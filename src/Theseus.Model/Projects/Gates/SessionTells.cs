@@ -9,18 +9,18 @@ namespace Theseus.Model.Projects;
 /// </summary>
 public sealed class SessionTells
 {
-    private readonly StopRequestStore _waiting;
+    private readonly IStopRequestStore _waiting;
     private readonly OwnerEventLog _log;
 
     /// <summary>Creates the tells over the folder the hook reads and the owner event log.</summary>
-    public SessionTells(StopRequestStore waiting, OwnerEventLog log)
+    public SessionTells(IStopRequestStore waiting, OwnerEventLog log)
     {
         _waiting = waiting;
         _log = log;
     }
 
     /// <summary>The tells folder's store, swept beside the stop requests.</summary>
-    public StopRequestStore Waiting => _waiting;
+    public IStopRequestStore Waiting => _waiting;
 
     /// <summary>
     /// Logs it, and queues it for the session's next turn when the card is running with a session Theseus can address;

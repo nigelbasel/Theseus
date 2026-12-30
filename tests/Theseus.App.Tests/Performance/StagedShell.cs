@@ -13,21 +13,15 @@ internal sealed class StagedShell : IDisposable
 {
     private static readonly TimeSpan ReadLimit = TimeSpan.FromMinutes(2);
 
-    private readonly string _stage;
-
     public StagedShell(DataFolderPaths paths)
     {
-        _stage = Path.Combine(Path.GetTempPath(), "theseus-staged-" + Guid.NewGuid().ToString("N"));
-        CopyFolder(paths.Root, Path.Combine(_stage, "data"));
-        CopyFolder(paths.Plans, Path.Combine(_stage, "plans"));
-        CopyFolder(paths.Projects, Path.Combine(_stage, "projects"));
-        Fixture = new ShellFixture(DateTimeOffset.Now, _stage);
+        Fixture = new ShellFixture(DateTimeOffset.Now, paths);
         string linksFile = Path.Combine(Fixture.Folders.Data, "links.json");
 
         if (File.Exists(linksFile))
         {
-            LinkBook links = new(new LinkStateStore(linksFile), Fixture.Clock);
-            Shell.Chains = new ChainsViewModel(links, () => [.. Shell.Board.Cards], () => "briefs", () => { }, _ => { });
+            Links = new LinkBook(new LinkStateStore(linksFile), Fixture.Clock);
+            Shell.Chains = new ChainsViewModel(Links, () => [.. Shell.Board.Cards], () => "briefs", () => { }, _ => { });
         }
 
         Window = new StandInWindow(Fixture.Dispatcher);
@@ -38,6 +32,9 @@ internal sealed class StagedShell : IDisposable
     public ShellFixture Fixture { get; }
 
     public ShellViewModel Shell => Fixture.Shell;
+
+    /// <summary>The links between its cards, if the folder has any.</summary>
+    public LinkBook? Links { get; }
 
     /// <summary>The test's thread, as the window's.</summary>
     public StandInWindow Window { get; }
@@ -59,24 +56,5 @@ internal sealed class StagedShell : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        Fixture.Dispose();
-        Directory.Delete(_stage, recursive: true);
-    }
-
-    private static void CopyFolder(string from, string to)
-    {
-        Directory.CreateDirectory(to);
-
-        foreach (string file in Directory.EnumerateFiles(from))
-        {
-            File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
-        }
-
-        foreach (string folder in Directory.EnumerateDirectories(from))
-        {
-            CopyFolder(folder, Path.Combine(to, Path.GetFileName(folder)));
-        }
-    }
+    public void Dispose() => Fixture.Dispose();
 }

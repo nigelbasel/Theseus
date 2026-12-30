@@ -1570,7 +1570,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        SayFocus(TerminalFocus.FocusSession(session.Pid, session.Name), session.Name);
+        BringForward(session.Pid, session.Name, session.Name);
     }
 
     /// <summary>

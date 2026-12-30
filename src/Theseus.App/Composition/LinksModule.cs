@@ -64,7 +64,7 @@ public sealed class LinksModule(StartupState startup)
         chains.WaitingForYou.Actions = new WaitingQuestionActions((key, given) => shell.AnswerQuestion(key, given),
             key => shell.FocusCardCommand.Execute(shell.Board.Card(key)), key => NotAQuestion(shell, key), new CardJump(shell).To);
         chains.ReportConfirmed = shell.ReportConfirmed;
-        ReportDesk reports = new(DeskShell(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>()),
+        ReportDesk reports = new(new ReportDeskWiring(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>()).Shell(),
             new SentBackBook(startup.Files.Claim("sent-back.json"), startup.Files.Claim("sent-back.history.jsonl"), services.GetRequiredService<StoreHealth>()))
         {
             Notes = new PassageNoteBook(startup.Files.Claim("passage-notes.json"), services.GetRequiredService<StoreHealth>()),
@@ -105,41 +105,6 @@ public sealed class LinksModule(StartupState startup)
 
         return desk;
     }
-
-    private static ReportDeskShell DeskShell(ShellViewModel shell, ChainsViewModel chains, Theseus.Model.Markdown.DiagramCheck diagrams) => new()
-    {
-        DiagramFaultsIn = async text =>
-        {
-            using BusyScope busy = shell.BusyLine.Begin("Checking a report's diagrams…");
-
-            return await diagrams.FaultsInAsync(text, CancellationToken.None);
-        },
-        Links = () => chains.AllLinks,
-        OpenFile = shell.OpenFile,
-        Notice = shell.Say,
-        TitleOf = key => shell.Board.Card(key)?.Title ?? key,
-        AcceptBetweenSteps = chains.AcceptBetweenSteps,
-        Confirm = chains.Confirm,
-        Reject = chains.Reject,
-        ChangeProject = shell.ChangeProjectFromTool,
-        InBackground = shell.InBackground,
-        PieceEvents = () => shell.PieceEvents,
-        Now = () => DateTimeOffset.UtcNow,
-        CardOfPiece = (project, slug) => shell.ProjectReadingOf(project)?.File?.Workstreams
-            .LastOrDefault(row => string.Equals(row.Slug, slug, StringComparison.OrdinalIgnoreCase))?.Workstream,
-        LogFor = shell.LogFor,
-        Deliver = shell.Deliver,
-        ChecksSummaryOf = shell.ChecksSummaryOf,
-        CheckStepOf = key => shell.Board.Card(key) is { } card ? shell.CheckStepOf(card.Workstream) : null,
-        ChecksConverged = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
-                                 && shell.CheckRecords.Of(step.RecordsFolder).Read().IsConverged,
-        ChecksUnsettled = key => shell.Board.Card(key) is { } card && shell.CheckStepOf(card.Workstream) is { } step
-            ? shell.CheckRecords.Of(step.RecordsFolder).Read().Unsettled : null,
-        MemberOf = shell.MemberOf,
-        ReadingOf = shell.ProjectReadingOf,
-        IsRunning = key => shell.Started(key) && shell.Board.Card(key)?.Run.IsStopping != true,
-        RoleOf = key => shell.Board.Card(key)?.Workstream.Role ?? WorkstreamRole.None,
-    };
 
     private static void NotAQuestion(ShellViewModel shell, string key)
     {

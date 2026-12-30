@@ -1,0 +1,124 @@
+using System.Windows.Input;
+using NUnit.Framework.Internal;
+
+namespace Theseus.Tests.Performance;
+
+/// <summary>A board commands are pressed on, each in the state CommandBudget.txt gives it. It is taken from one state to the next, and made again from its folder only when it cannot be.</summary>
+internal sealed class PressedBoard(SyntheticDataFolder folder) : IDisposable
+{
+    private StagedShell? _shell;
+    private string? _state;
+    private object _root = null!;
+
+    public StagedShell Shell => _shell!;
+
+    public (ICommand Command, object? Parameter) Ready(string name)
+    {
+        string state = new CommandBudgetList().Entries[name];
+
+        if (_state == state && IsStillIn(state) && Pressable(name) is { } ready)
+        {
+            return ready;
+        }
+
+        // An earlier press may have used up what this one needs, such as the only project, so the board is then made again.
+        if (_shell is not null && _state != state && Reached(state) && Pressable(name) is { } reached)
+        {
+            return reached;
+        }
+
+        MakeAgain();
+        Reach(state);
+
+        return Pressable(name) ?? throw new AssertionException($"{name} cannot be pressed with {state}.");
+    }
+
+    /// <summary>Has the next command pressed on a board nothing has been pressed on.</summary>
+    public void MakeAgain()
+    {
+        _shell?.Dispose();
+        _shell = CommandStates.Stage(folder.Paths);
+        _state = null;
+    }
+
+    private bool Reached(string state)
+    {
+        // What fails here only says the board has to be made again, so it is kept out of the test's own result.
+        using (new TestExecutionContext.IsolatedContext())
+        {
+            try
+            {
+                Reach(state);
+
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+    }
+
+    private void Reach(string state)
+    {
+        _state = null;
+        _root = CommandStates.All[state](new CommandStates(Shell));
+        Assert.That(IsStillIn(state), Is.True, state);
+        _state = state;
+    }
+
+    // The board and an open project are put back between presses rather than made again; every other state is as it was left.
+    private bool IsStillIn(string state)
+    {
+        if (state is CommandBudgetList.Board or CommandBudgetList.Project)
+        {
+            if (!Shell.Shell.Board.ProjectCards.Any())
+            {
+                return false;
+            }
+
+            new CommandStates(Shell).TwoTicked();
+
+            if (state == CommandBudgetList.Project)
+            {
+                Shell.Window.Run(() => Shell.Shell.Board.ProjectCards.First().OpenCommand!.Execute(null));
+            }
+        }
+
+        return true;
+    }
+
+    private (ICommand Command, object? Parameter)? Pressable(string name)
+    {
+        foreach (ICommand command in new ReachableCommands(_root).Found.GetValueOrDefault(name) ?? [])
+        {
+            foreach (object? parameter in CommandParameters.For(name, Shell.Shell))
+            {
+                if (CanPress(command, parameter))
+                {
+                    return (command, parameter);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool CanPress(ICommand command, object? parameter)
+    {
+        try
+        {
+            return command.CanExecute(parameter);
+        }
+        catch (Exception refused) when (refused is InvalidCastException or NullReferenceException)
+        {
+            return false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _shell?.Dispose();
+        folder.Dispose();
+    }
+}

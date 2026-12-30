@@ -291,20 +291,13 @@ public sealed class LostStartTests
         }
 
         Assert.That(Waiting(), Is.EqualTo(Answer));
-        string? toldToTheNext = null;
-        _fixture.Launcher.BranchRulesFor = opened =>
-        {
-            toldToTheNext = opened.StartInstruction;
-
-            return null;
-        };
         Shell.StartCardCommand.Execute(OnBoard);
 
         Assert.Multiple(() =>
         {
             Assert.That(_fixture.Runs, Has.Count.EqualTo(2));
             Assert.That(Waiting(), Is.Null, "the next start took it");
-            Assert.That(toldToTheNext, Does.Contain(Answer));
+            Assert.That(_fixture.OpeningOfTheLastTab(), Does.Contain(Answer));
         });
     }
 
@@ -518,19 +511,11 @@ public sealed class LostStartTests
         Shell.RunHeadlessCommand.Execute(OnBoard);
         StartsWithAnAnswer();
         Assert.That((runner.Holds(Card), Waiting()), Is.EqualTo((true, (string?)null)), "the run took it, and is starting");
-        string? told = null;
-        _fixture.Launcher.BranchRulesFor = opened =>
-        {
-            told = opened.StartInstruction;
-
-            return null;
-        };
-
         Shell.OpenInTabCommand.Execute(OnBoard);
         Pump();
 
         Assert.That(runner.Holds(Card), Is.True, "its slot is not yet free");
-        Assert.That(told, Does.Contain(Answer));
+        Assert.That(_fixture.OpeningOfTheLastTab(), Does.Contain(Answer));
     }
 
     [TestCase(RunOutcome.Completed, 0, null, TestName = "AnAnswerAShortRunFinishedWith_WasRead")]

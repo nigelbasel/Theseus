@@ -360,6 +360,7 @@ classDiagram
     }
     class DetailDrawerViewModel {
         +Card
+        +OffThread(what, read)
         +Reload(card)
         +RefreshStart()
     }
@@ -379,7 +380,8 @@ The board is a grid: each row an area, each cell a stage (or a session state, by
 cards. A card is either a workstream card or a project card; both answer to `IBoardCard`, so selection, search and
 dragging treat them alike. A card's commands (Start, Duties, Properties) are set on it by the shell's parts as each
 refresh rebuilds the cards, so the card view model holds no reference back to the shell. The drawer shows one card's
-details. The search and the tags are their own view models, so the toolbar binds to them directly.
+details. The search and the tags are their own view models, so the toolbar binds to them directly. The
+details open with what the card holds; its runs, history and workflows are read in the background and follow.
 
 ## The project view
 

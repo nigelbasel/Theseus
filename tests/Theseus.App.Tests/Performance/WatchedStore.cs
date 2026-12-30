@@ -9,7 +9,7 @@ internal class WatchedStore<TStore> : DispatchProxy
     where TStore : class
 {
     private static readonly string[] Reads =
-        ["Read", "ReadAll", "TryRead", "Keys", "NextOrder", "IsCurrent", "Waiting", "Pending", "Handed", "Delivered", "HasExpired", "Runs"];
+        ["Read", "ReadAll", "TryRead", "Keys", "NextOrder", "IsCurrent", "Waiting", "Pending", "Handed", "Delivered", "HasExpired", "Runs", "StartedAgain"];
 
     private TStore _store = null!;
     private WatchedReads _watch = null!;
