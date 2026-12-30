@@ -33,11 +33,11 @@ public sealed class SaveMovesReadersTests
     {
         using ManualResetEventSlim moving = new();
         using ManualResetEventSlim moved = new();
-        Task move = Task.Run(() => SaveMoves.InThisProcess.Move(_path, () =>
+        Task move = Task.Run(() => SaveMoves.Shared.Move(_path, () =>
         {
             moving.Set();
             moved.Wait();
-        }));
+        }, _ => { }));
         moving.Wait();
 
         Task<string?> reading = Task.Run(read);

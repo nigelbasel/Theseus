@@ -173,14 +173,16 @@ public sealed class DataSnapshots
                     cancellation.ThrowIfCancellationRequested();
                     ZipArchiveEntry entry = archive.CreateEntry(Path.GetRelativePath(_dataDirectory, file).Replace('\\', '/'),
                         CompressionLevel.Fastest);
-                    SaveMoves.InThisProcess.Read(file, () =>
+                    byte[] contents = SaveMoves.Shared.Read(file, () =>
                     {
                         using FileStream source = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                        using Stream target = entry.Open();
-                        source.CopyTo(target);
+                        using MemoryStream copy = new();
+                        source.CopyTo(copy);
 
-                        return entry;
+                        return copy.ToArray();
                     });
+                    using Stream target = entry.Open();
+                    target.Write(contents);
                 }
             }
 

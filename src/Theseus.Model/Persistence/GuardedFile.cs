@@ -282,7 +282,7 @@ public sealed class GuardedFile
         {
             try
             {
-                return SaveMoves.InThisProcess.Read(path, () =>
+                return SaveMoves.Shared.Read(path, () =>
                 {
                     using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                     using StreamReader reader = new(stream, detectEncodingFromByteOrderMarks: true);

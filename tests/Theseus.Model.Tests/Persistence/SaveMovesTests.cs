@@ -29,7 +29,7 @@ public sealed class SaveMovesTests
     {
         AtomicFile.WriteAllText(_path, "old");
         using ManualResetEventSlim open = new();
-        Task<string> reading = Task.Run(() => SaveMoves.InThisProcess.Read(_path, () =>
+        Task<string> reading = Task.Run(() => SaveMoves.Shared.Read(_path, () =>
         {
             using FileStream stream = new(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             open.Set();

@@ -151,7 +151,7 @@ public static class HoldoutFolderFile
         }
     }
 
-    private static string ReadText(string path) => SaveMoves.InThisProcess.Read(path, () =>
+    private static string ReadText(string path) => SaveMoves.Shared.Read(path, () =>
     {
         using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using StreamReader reader = new(stream);

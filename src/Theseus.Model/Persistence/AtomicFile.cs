@@ -61,7 +61,7 @@ public static class AtomicFile
             FileStamp? kept = null;
 
             // Not File.Replace: it moves the old version away before it moves the new one in, and leaves no file between.
-            RetrySharing(path, () =>
+            RetrySharing(path, waited =>
             {
                 bool replaces = File.Exists(path);
                 FileStamp replaced = Stamp(path);
@@ -75,12 +75,12 @@ public static class AtomicFile
                         copied.Flush(flushToDisk: true);
                     }
 
-                    SaveMoves.InThisProcess.Move(backup, () => File.Move(keeping, backup, overwrite: true));
+                    SaveMoves.Shared.Move(backup, () => File.Move(keeping, backup, overwrite: true), waited);
                     kept = replaced;
                 }
 
                 // A file made since it was looked for is contention, so that it too is kept before it is replaced.
-                SaveMoves.InThisProcess.Move(path, () => File.Move(temporary, path, overwrite: replaces));
+                SaveMoves.Shared.Move(path, () => File.Move(temporary, path, overwrite: replaces), waited);
             });
         }
         catch
@@ -132,7 +132,7 @@ public static class AtomicFile
         }
     }
 
-    private static string ReadShared(string path) => SaveMoves.InThisProcess.Read(path, () =>
+    private static string ReadShared(string path) => SaveMoves.Shared.Read(path, () =>
     {
         using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using StreamReader reader = new(stream, Encoding, detectEncodingFromByteOrderMarks: true);
@@ -140,9 +140,11 @@ public static class AtomicFile
         return reader.ReadToEnd();
     });
 
-    private static void RetrySharing(string path, Action write)
+    // A wait for a read in this process to finish is not counted against the retries another process's hold is given.
+    private static void RetrySharing(string path, Action<Action<TimeSpan>> write)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
+        TimeSpan turns = TimeSpan.Zero;
         int retries = 0;
 
         try
@@ -151,11 +153,11 @@ public static class AtomicFile
             {
                 try
                 {
-                    write();
+                    write(waited => turns += waited);
 
                     return;
                 }
-                catch (Exception exception) when (IsContention(exception) && elapsed.Elapsed < WriteRetryLimit)
+                catch (Exception exception) when (IsContention(exception) && elapsed.Elapsed - turns < WriteRetryLimit)
                 {
                     retries++;
                     Thread.Sleep(5);
@@ -164,7 +166,7 @@ public static class AtomicFile
         }
         finally
         {
-            if (retries > 0 && elapsed.Elapsed > LongWait)
+            if ((retries > 0 || turns > TimeSpan.Zero) && elapsed.Elapsed > LongWait)
             {
                 TheseusLog.Warning("Saving {Path} waited {Milliseconds} ms because it was open elsewhere, {Thread}", path,
                     elapsed.ElapsedMilliseconds, SynchronizationContext.Current is null ? "in the background" : "on the window's thread");

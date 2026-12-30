@@ -11,7 +11,7 @@ public sealed class OverviewRecordFiles : IOverviewRecords
     {
         try
         {
-            return File.Exists(path) ? SaveMoves.InThisProcess.Read(path, () => File.ReadAllText(path)) : null;
+            return File.Exists(path) ? SaveMoves.Shared.Read(path, () => File.ReadAllText(path)) : null;
         }
         catch (IOException)
         {

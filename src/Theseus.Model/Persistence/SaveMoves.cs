@@ -1,19 +1,21 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 
 namespace Theseus.Model.Persistence;
 
 /// <summary>
-/// Keeps a save in this process from moving a new version over a file while this process is reading it. Windows refuses
-/// that move while the file is open, even to a reader that shares it for deletion, so a save could run out of retries.
+/// Lets a save in this process move a new version over a file only while no read made through <see cref="Read{T}"/> has
+/// it open. Windows refuses that move while the file is open, even to a reader that shares it for deletion, so a reader in
+/// this process of a file <see cref="AtomicFile"/> saves reads through here to be sure of never holding a save up that way.
 /// </summary>
 public sealed class SaveMoves
 {
     private readonly ConcurrentDictionary<string, Lock> _files = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The one every save and read in this process shares.</summary>
-    public static SaveMoves InThisProcess { get; } = new();
+    /// <summary>The one that <see cref="AtomicFile"/>'s saves take their turn through.</summary>
+    public static SaveMoves Shared { get; } = new();
 
-    /// <summary>Reads <paramref name="path"/> through <paramref name="read"/>, when no save in this process is moving a version over it.</summary>
+    /// <summary>Reads <paramref name="path"/> through <paramref name="read"/>, when no save is moving a version over it.</summary>
     public T Read<T>(string path, Func<T> read)
     {
         ArgumentNullException.ThrowIfNull(read);
@@ -24,13 +26,19 @@ public sealed class SaveMoves
         }
     }
 
-    /// <summary>Moves a version over <paramref name="path"/> through <paramref name="move"/>, when nothing in this process is reading it.</summary>
-    public void Move(string path, Action move)
+    /// <summary>
+    /// Moves a version over <paramref name="path"/> through <paramref name="move"/>, when no read made here has it open, and
+    /// tells <paramref name="waited"/> how long it waited for its turn.
+    /// </summary>
+    public void Move(string path, Action move, Action<TimeSpan> waited)
     {
         ArgumentNullException.ThrowIfNull(move);
+        ArgumentNullException.ThrowIfNull(waited);
+        long asked = Stopwatch.GetTimestamp();
 
         lock (For(path))
         {
+            waited(Stopwatch.GetElapsedTime(asked));
             move();
         }
     }

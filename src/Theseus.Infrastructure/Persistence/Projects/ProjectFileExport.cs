@@ -19,7 +19,7 @@ public sealed class ProjectFileExport(string copies, Func<DateTimeOffset> now) :
 
         try
         {
-            string? found = File.Exists(path) ? SaveMoves.InThisProcess.Read(path, () => File.ReadAllText(path)) : null;
+            string? found = File.Exists(path) ? SaveMoves.Shared.Read(path, () => File.ReadAllText(path)) : null;
 
             if (found is not null && string.Equals(found.Replace("\r\n", "\n", StringComparison.Ordinal), whole, StringComparison.Ordinal))
             {

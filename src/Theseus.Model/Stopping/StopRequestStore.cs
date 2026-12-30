@@ -307,7 +307,7 @@ public sealed class StopRequestStore : IStopRequestStore
 
         try
         {
-            return JsonSerializer.Deserialize<PendingStopRequest>(SaveMoves.InThisProcess.Read(path, () => File.ReadAllText(path)), TheseusJson.Compact);
+            return JsonSerializer.Deserialize<PendingStopRequest>(SaveMoves.Shared.Read(path, () => File.ReadAllText(path)), TheseusJson.Compact);
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
