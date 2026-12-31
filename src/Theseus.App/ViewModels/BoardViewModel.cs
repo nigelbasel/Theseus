@@ -530,7 +530,7 @@ public sealed class BoardViewModel : ObservableObject
 
         reading = _plans.Take(reading);
         int unreadable = reading.Unreadable;
-        IReadOnlyList<Workstream> assembled = WorkstreamAssembler.Assemble(reading.Plans, _board.Read());
+        IReadOnlyList<Workstream> assembled = [.. WorkstreamAssembler.Assemble(reading.Plans, _board.Read()).Select(Saves.With)];
         Everything = assembled;
         List<Workstream> workstreams = assembled.Where(workstream => workstream.IsArchived == ShowArchived).ToList();
         _archived = ShowArchived ? [] : [.. assembled.Where(workstream => workstream.IsArchived)];
@@ -1360,18 +1360,7 @@ public sealed class BoardViewModel : ObservableObject
     }
 
     /// <summary>Records which session a workstream now follows, so Focus and resume can find it.</summary>
-    public void RememberSession(string key, string sessionId)
-    {
-        if (Card(key) is { } card)
-        {
-            card.Workstream = card.Workstream with { LastSessionId = sessionId };
-            Persist(card);
-        }
-        else if (Stored(key) is { } hidden)
-        {
-            Save(hidden with { LastSessionId = sessionId });
-        }
-    }
+    public void RememberSession(string key, string sessionId) => Change(key, now => now with { LastSessionId = sessionId });
 
     /// <summary>Which cards the board shows: all, only project cards, or only workstreams. Remembered.</summary>
     public BoardShows Shows
@@ -1664,6 +1653,28 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>Finds a card by its workstream key.</summary>
     public WorkstreamCardViewModel? Card(string key) =>
         Cards.FirstOrDefault(card => string.Equals(card.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>What is being saved of the cards.</summary>
+    public CardSaves Saves { get; } = new();
+
+    /// <summary>
+    /// Changes a workstream as it is now, and saves it, whether or not the board shows it: work that ends after its press uses
+    /// this, since the card pressed may have been archived, restored or deleted meanwhile. One deleted is left alone.
+    /// </summary>
+    public void Change(string key, Func<Workstream, Workstream> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        if (_all.FirstOrDefault(each => string.Equals(each.Key, key, StringComparison.OrdinalIgnoreCase)) is { } card)
+        {
+            card.Workstream = change(card.Workstream);
+            Persist(card);
+        }
+        else if (Stored(key) is { } stored)
+        {
+            Save(change(stored));
+        }
+    }
 
     /// <summary>Every workstream as last read, archived or not, whatever the board shows.</summary>
     public IReadOnlyList<Workstream> Everything { get; private set; } = [];

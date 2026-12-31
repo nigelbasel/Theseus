@@ -27,7 +27,7 @@ public class DetailDrawerViewModelTests
         {
             _fixture.Board.Persist(card);
             _saves++;
-        }) { Desktop = new RecordingDesktop() };
+        }) { Desktop = new RecordingDesktop(), Board = _fixture.Board };
     }
 
     [Test]
