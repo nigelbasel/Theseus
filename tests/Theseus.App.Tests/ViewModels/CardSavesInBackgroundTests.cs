@@ -180,6 +180,22 @@ public class CardSavesInBackgroundTests
     }
 
     [Test]
+    public void ACardWhosePlanFileIsGone_KeepsItsFolders_WhenItsPromptIsSaved()
+    {
+        Shell.ReadOffThread = null;
+        _fixture.Plans.Update("one", plan => plan with { AddDirs = ["a-folder"] });
+        Shell.Refresh();
+        Shell.ReadOffThread = _held.Run;
+        Shell.Drawer.CancelSetupCommand.Execute(null);
+        File.Delete(_fixture.Plans.PathFor("one"));
+
+        Save("Do something else.");
+        _held.LandAll();
+
+        Assert.That(_fixture.Plans.TryRead("one")!.AddDirs, Is.EqualTo(new[] { "a-folder" }));
+    }
+
+    [Test]
     public void ACardArchivedAndRestored_WhileItsHandoverIsRenamed_StaysRestored_WithTheNewName()
     {
         string before = Path.Combine(_fixture.Folders.Data, "HANDOFF-an-old-name.md");

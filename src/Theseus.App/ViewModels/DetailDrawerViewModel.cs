@@ -721,7 +721,7 @@ public sealed class DetailDrawerViewModel : ObservableObject
             WindowGroup = Blank(WindowGroup),
             EveryStartPrompt = Blank(EveryStartPrompt),
         });
-        SessionPlan unwritten = new SessionPlan(BoardOrder, Title, ColorHex, WorkingDirectory, [], card.Workstream.LastSessionId,
+        SessionPlan unwritten = new SessionPlan(BoardOrder, Title, ColorHex, WorkingDirectory, [.. AddDirectories], card.Workstream.LastSessionId,
             DateTimeOffset.Now.ToString("s"), Prompt);
 
         card.Workstream = edit.After;
@@ -732,7 +732,7 @@ public sealed class DetailDrawerViewModel : ObservableObject
     private async Task Save(WorkstreamCardViewModel card, SetupEdit edit, SessionPlan unwritten)
     {
         string? whyNot = null;
-        await Board.Saves.InTurn(card.Key, edit, () => Presses.Run($"save:{card.Key}", $"Saving {card.Title}…", () =>
+        await Board.Saves.InTurn(card.Key, edit, () => Presses.Run($"save:{card.Key}", $"Saving {card.Title}â€¦", () =>
         {
             WritePlan(card.Key, edit, unwritten);
 

@@ -25,7 +25,7 @@ public sealed partial class ShellViewModel
     private ProjectCommands? _projectActions;
     private ProjectRun? _runner;
     private bool _projectStartSaid;
-    private string _grantSaid = string.Empty;
+    private (string Project, string Sentence) _grantToSay = (string.Empty, string.Empty);
     private readonly ProjectViewHost _viewHost;
     private IReadOnlyList<ProjectChoice> _openProjectChoices = [];
     private IReadOnlyList<ProjectChoice> _openSpecChoices = [];
@@ -844,7 +844,7 @@ public sealed partial class ShellViewModel
         ProjectWritten(lead.Project);
         TheseusLog.Information("Created {Lead} to lead project {Project}", lead.Card.Key, lead.Project);
         Notice = $"Started project {lead.Project} in {lead.Home}, with {lead.Card.Title} as its lead, starting now.";
-        StartMany([lead.Card.Workstream], ended: _ => SayGrant());
+        StartMany([lead.Card.Workstream], ended: _ => SayGrant(lead.Project));
     }
 
     private void ProjectWritten(string project)
@@ -872,7 +872,7 @@ public sealed partial class ShellViewModel
             return () =>
             {
                 Notice = $"Started project {details.Name} in {home}. Its project card is on the board.";
-                _grantSaid = granted;
+                _grantToSay = (details.Name, granted);
                 ProjectWritten(details.Name);
                 started(home);
             };
@@ -912,12 +912,12 @@ public sealed partial class ShellViewModel
         }
     }
 
-    private void SayGrant()
+    private void SayGrant(string project)
     {
-        if (_grantSaid.Length > 0)
+        if (_grantToSay.Project == project && _grantToSay.Sentence is { Length: > 0 } sentence)
         {
-            Extend(string.IsNullOrWhiteSpace(Notice) ? _grantSaid : $"{Notice} {_grantSaid}");
-            _grantSaid = string.Empty;
+            Extend(string.IsNullOrWhiteSpace(Notice) ? sentence : $"{Notice} {sentence}");
+            _grantToSay = (string.Empty, string.Empty);
         }
     }
 
@@ -1056,7 +1056,7 @@ public sealed partial class ShellViewModel
                 {
                     ProjectWritten(details.Name);
                     Notice = $"{card.Title} is now project {details.Name}, as its first workstream. Fill in its project.md.{copied}";
-                    SayGrant();
+                    SayGrant(details.Name);
                 };
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ProjectEditRefusedException)
