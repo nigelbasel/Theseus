@@ -173,8 +173,8 @@ internal sealed class SeldomStates(StagedShell staged, WorkstreamCardViewModel q
         staged.Fixture.Clock.UtcNow = Now + UsagePollSchedule.MinimumInterval;
         GuardViewModel guard = Shell.Settings.Guards[0];
         Directory.CreateDirectory(Path.GetDirectoryName(guard.GuardPath)!);
-        File.WriteAllText(guard.GuardPath, "// An earlier copy.");
-        After(() => guard.InstallCommand.Execute(null));
+        File.WriteAllText(guard.GuardPath, "// The guard installed.");
+        File.WriteAllText(guard.GuardPath + ".previous", "// The copy it replaced.");
 
         return After(() =>
         {
