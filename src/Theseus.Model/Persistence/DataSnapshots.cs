@@ -173,16 +173,16 @@ public sealed class DataSnapshots
                     cancellation.ThrowIfCancellationRequested();
                     ZipArchiveEntry entry = archive.CreateEntry(Path.GetRelativePath(_dataDirectory, file).Replace('\\', '/'),
                         CompressionLevel.Fastest);
-                    byte[] contents = SaveMoves.Shared.Read(file, () =>
+                    // Compressed in its turn rather than read into memory first: the large files are logs that are appended to,
+                    // never replaced, so no save waits on them, and reading the whole data folder into memory is dear.
+                    SaveMoves.Shared.Read(file, () =>
                     {
                         using FileStream source = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                        using MemoryStream copy = new();
-                        source.CopyTo(copy);
+                        using Stream target = entry.Open();
+                        source.CopyTo(target);
 
-                        return copy.ToArray();
+                        return entry;
                     });
-                    using Stream target = entry.Open();
-                    target.Write(contents);
                 }
             }
 
