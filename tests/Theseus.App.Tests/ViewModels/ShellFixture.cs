@@ -33,6 +33,7 @@ internal sealed class ShellFixture : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"theseus-shell-{Guid.NewGuid():N}");
     private readonly CountingPlans _plans;
+    private readonly BoardStore _boardStore;
     private readonly CountingBoard _board;
     private readonly CountingRuns _runs;
     private readonly FakeRegistry _registry = new();
@@ -53,6 +54,15 @@ internal sealed class ShellFixture : IDisposable
     }
 
     /// <summary>
+    /// Builds the shell over a copy of a data folder as <see cref="ShellFixture(DateTimeOffset, string?)"/> does, saving the
+    /// board with <paramref name="board"/>: deferred, as the app saves it, for a measurement of the window's thread.
+    /// </summary>
+    public ShellFixture(DateTimeOffset now, string copyOf, Durability board)
+        : this(now, copyOf, window: null, board)
+    {
+    }
+
+    /// <summary>
     /// Builds the shell over empty temporary folders, posting to <paramref name="window"/>, a real window's dispatcher,
     /// in place of <see cref="Dispatcher"/>. Build it on that dispatcher's thread.
     /// </summary>
@@ -61,7 +71,7 @@ internal sealed class ShellFixture : IDisposable
     {
     }
 
-    private ShellFixture(DateTimeOffset now, string? copyOf, IUiDispatcher? window)
+    private ShellFixture(DateTimeOffset now, string? copyOf, IUiDispatcher? window, Durability boardSaves = Durability.Durable)
     {
         Clock = new DutyTestClock(now);
         Folders = new ShellFolders(
@@ -83,7 +93,8 @@ internal sealed class ShellFixture : IDisposable
             };
         }
         _plans = new CountingPlans(Reads.Over<ISessionPlanFiles>(new PlanStore(Settings.Settings.PlanDirectory)));
-        _board = new CountingBoard(new BoardStore(Path.Combine(Folders.Data, "board.json")));
+        _boardStore = new BoardStore(Path.Combine(Folders.Data, "board.json"), durability: boardSaves);
+        _board = new CountingBoard(_boardStore);
         _runs = new CountingRuns(new RunLog(Path.Combine(Folders.Data, "runs.jsonl")));
         Stores = new ShellStores(Folders, new DataFiles(Folders.Data), Clock, Health, Reads.Over<IProjectReadings>(new ProjectFilesOnDisk()),
             new ProjectFolderWatcher(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1.5)),
@@ -136,6 +147,12 @@ internal sealed class ShellFixture : IDisposable
     /// <summary>What the launcher told the board about its launches.</summary>
     public RecordingSink Sink { get; } = new();
 
+    /// <summary>The board's file.</summary>
+    public string BoardFile => Path.Combine(Folders.Data, "board.json");
+
+    /// <summary>Writes any change to the board still queued.</summary>
+    public void FlushBoard() => _boardStore.Flush();
+
     /// <summary>Calls made to the plan, board and run stores since the last <see cref="ResetCounts"/>.</summary>
     public int StoreCalls => _plans.Calls + _board.Calls + _runs.Calls;
 
@@ -181,6 +198,7 @@ internal sealed class ShellFixture : IDisposable
     public void Dispose()
     {
         Shell.Duties = null;
+        _boardStore.Flush();
 
         try
         {
