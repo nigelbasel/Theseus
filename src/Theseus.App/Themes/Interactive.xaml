@@ -620,6 +620,9 @@
     <Style x:Key="ItemNamedByProject" TargetType="ContentPresenter">
         <Setter Property="AutomationProperties.Name" Value="{Binding Project}" />
     </Style>
+    <Style x:Key="ItemNamedByPassage" TargetType="ContentPresenter">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Passage}" />
+    </Style>
     <Style x:Key="ItemNamedByToolTip" TargetType="ContentPresenter">
         <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip}" />
     </Style>

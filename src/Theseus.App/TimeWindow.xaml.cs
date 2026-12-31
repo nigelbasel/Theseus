@@ -62,21 +62,21 @@ public partial class TimeWindow : Window
 
         model.MeasuresChanged += OnMeasuresChanged;
         model.AskSavePath ??= AskSavePath;
-        model.SetClipboard ??= ClipboardText.Desktop.TryCopy;
         BuildColumns();
     }
 
     private string? AskSavePath(string name, string filter)
     {
+        string folder = _model?.ReportsFolder ?? string.Empty;
         SaveFileDialog dialog = new Microsoft.Win32.SaveFileDialog
         {
             FileName = name,
             Filter = filter,
-            InitialDirectory = DayReportFile.Folder,
+            InitialDirectory = folder,
             OverwritePrompt = true,
         };
 
-        System.IO.Directory.CreateDirectory(DayReportFile.Folder);
+        System.IO.Directory.CreateDirectory(folder);
 
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }

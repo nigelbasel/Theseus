@@ -24,13 +24,16 @@ public sealed partial class ToolsCheck
     private readonly Func<string, string?> _versionOf;
     private readonly Func<IReadOnlyList<InstalledPlugin>> _installed;
     private readonly string _plugin;
+    private readonly bool _isCarried;
 
     /// <summary>Creates the check.</summary>
     /// <param name="versionOf">What a tool prints for <c>--version</c>, or null when it is not found.</param>
     /// <param name="installed">The plugins installed and switched on.</param>
     /// <param name="plugin">The method plugin's name.</param>
-    public ToolsCheck(Func<string, string?> versionOf, Func<IReadOnlyList<InstalledPlugin>> installed, string plugin)
+    /// <param name="isCarried">Whether Theseus carries that plugin and gives it to its sessions itself.</param>
+    public ToolsCheck(Func<string, string?> versionOf, Func<IReadOnlyList<InstalledPlugin>> installed, string plugin, bool isCarried = false)
     {
+        _isCarried = isCarried;
         _plugin = plugin;
         _versionOf = versionOf;
         _installed = installed;
@@ -42,7 +45,8 @@ public sealed partial class ToolsCheck
         ClaudeFinding(_versionOf(Claude)),
         Found("Node", _versionOf(Node), "Node was not found on the PATH: without it every tool call is refused"),
         Found("git", _versionOf(Git), "git was not found on the PATH"),
-        _installed().Any(each => each.Name == _plugin)
+        _isCarried ? new ToolFinding(PluginFinding, true, $"The {_plugin} plugin comes with Theseus: every session it starts gets it")
+            : _installed().Any(each => each.Name == _plugin)
             ? new ToolFinding(PluginFinding, true, $"The {_plugin} plugin is installed")
             : new ToolFinding(PluginFinding, false, $"The {_plugin} plugin is not installed"),
     ];

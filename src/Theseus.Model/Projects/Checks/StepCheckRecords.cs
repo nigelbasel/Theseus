@@ -14,6 +14,14 @@ public sealed class StepCheckRecords
     /// <summary>The file of the pass under way.</summary>
     public const string CurrentFile = "checks-pass.json";
 
+    /// <summary>The file of the accepted spec a review compares with.</summary>
+    public const string AcceptedSpecFile = "accepted-spec.md";
+
+    /// <summary>The file of what comparing the tests found, as a reviewer reads it.</summary>
+    public const string ComparedTestsFile = "compared-tests.md";
+
+    private readonly string _acceptedSpec;
+    private readonly string _comparedTests;
     private readonly JsonLinesLog<CheckPass> _passes;
     private readonly JsonDocumentStore<PassInProgress> _current;
     private readonly Lock _gate = new();
@@ -24,6 +32,8 @@ public sealed class StepCheckRecords
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
+        _acceptedSpec = Path.Combine(folder, AcceptedSpecFile);
+        _comparedTests = Path.Combine(folder, ComparedTestsFile);
         _passes = new JsonLinesLog<CheckPass>(Path.Combine(folder, PassesFile));
         _current = new JsonDocumentStore<PassInProgress>(Path.Combine(folder, CurrentFile), "the pass of review and tests under way",
             StoreFailureMode.Defaults);
@@ -41,6 +51,8 @@ public sealed class StepCheckRecords
                 LetRunOnAfter = current?.LetRunOnAfter ?? 0,
                 ClosedBecause = current?.Closed,
                 IsUntold = current?.IsUntold == true,
+                HandedToLeadAfter = current is { Pass: 0 } ? current.HandedToLeadAfter : 0,
+                OwnerAskedBecause = current is { Pass: 0 } ? current.OwnerAsked : null,
                 Unfinished = current is { Closed: not null } closed ? closed : null,
             };
         }
@@ -81,6 +93,40 @@ public sealed class StepCheckRecords
         }
     }
 
+    /// <summary>Puts the accepted spec where the reviewer can read it; the file's path.</summary>
+    public string KeepSpec(string text)
+    {
+        AtomicFile.WriteAllText(_acceptedSpec, text, keepsReplaced: false);
+
+        return _acceptedSpec;
+    }
+
+    /// <summary>Puts what comparing the tests found where the reviewer can read it; the file's path.</summary>
+    public string KeepComparedTests(string text)
+    {
+        AtomicFile.WriteAllText(_comparedTests, text, keepsReplaced: false);
+
+        return _comparedTests;
+    }
+
+    /// <summary>Keeps what comparing the step's test files found with the pass under way, for the reviewer's half; the pass as it now stands.</summary>
+    public CheckHistory Compared(TestComparison compared)
+    {
+        ArgumentNullException.ThrowIfNull(compared);
+
+        lock (_gate)
+        {
+            CheckHistory before = new(_passes.Read());
+
+            if (Under() is { } under)
+            {
+                _current.Save(under with { ComparedTests = compared.In(under.Pass, before) });
+            }
+
+            return before with { Current = Under() };
+        }
+    }
+
     /// <summary>Marks the pass under way as stalled: a card of it could not be made or started, for this reason.</summary>
     public void Stall(string why)
     {
@@ -101,6 +147,44 @@ public sealed class StepCheckRecords
         lock (_gate)
         {
             _current.Save(NoneUnderWay());
+        }
+    }
+
+    /// <summary>Checks that did not settle are the project's lead's to decide on. Nothing changes while a pass is under way.</summary>
+    public void HandToLead()
+    {
+        lock (_gate)
+        {
+            if (Under() is null)
+            {
+                _current.Save((_current.Load() ?? new PassInProgress(0)) with { HandedToLeadAfter = _passes.Read().Count });
+            }
+        }
+    }
+
+    /// <summary>The project's lead asks the owner to decide about checks that did not settle, saying why. Nothing changes while a pass is under way.</summary>
+    public void AskOwner(string why)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(why);
+
+        lock (_gate)
+        {
+            if (Under() is null)
+            {
+                _current.Save((_current.Load() ?? new PassInProgress(0)) with { OwnerAsked = why.Trim() });
+            }
+        }
+    }
+
+    /// <summary>The owner answered what the project's lead asked him, so the checks are the lead's to decide on again.</summary>
+    public void OwnerAnswered()
+    {
+        lock (_gate)
+        {
+            if (Under() is null && _current.Load() is { OwnerAsked: not null } current)
+            {
+                _current.Save(current with { OwnerAsked = null });
+            }
         }
     }
 
@@ -132,7 +216,10 @@ public sealed class StepCheckRecords
     {
         ArgumentNullException.ThrowIfNull(review);
 
-        return Take(current => current with { Review = review });
+        return Take(current => current with
+        {
+            Review = current.ComparedTests is { } compared ? compared.Into(review, new CheckHistory(_passes.Read())) : review,
+        });
     }
 
     /// <summary>Records the tester's half of the pass under way; the pass, once both halves are in, else null.</summary>

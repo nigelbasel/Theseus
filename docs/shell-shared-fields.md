@@ -65,6 +65,7 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/window-never-freezes | Shell, Frame, Board, Workstreams, Sessions, Runs, Projects, Time, Settings, Questions |
 | nigel/time-everywhere | Shell, Frame, Projects, Time |
 | nigel/headless-runner | Runs, Projects |
+| nigel/window-never-freezes-rest | Shell, Frame, Workstreams, Projects, Proposals, Sessions, Runs |
 | nigel/defects-found-in-use | Shell, Frame, Questions, Projects, Proposals, Sessions, Links, Duties, Time, Runs, Settings |
 | nigel/ux-review | Frame, Projects, Board, Workstreams |
 | nigel/method-plugin-works-end-to-end | Shell, Projects |
@@ -72,7 +73,9 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/project-store | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
 | nigel/plan-reshaped-through-tools | Shell, Frame, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time |
 | nigel/measures | Projects |
+| nigel/builders-say-what-they-did-not-do | Links, Time, Projects, Frame |
 | nigel/filters-everywhere | Shell, Frame, Board, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time, Links, Workstreams |
+| nigel/runs-as-smoothly-elsewhere | Shell, Frame, Projects, Proposals, Sessions, Settings |
 <!-- /branches -->
 
 ## The shared fields, and who may delete each
@@ -123,7 +126,8 @@ shell used to open itself are given to it in `ShellStores`; each store goes with
 | `Questions`, `Prompts` | Questions |
 | `StartRequests`, `StopRequests`, `WorkflowActivity`, `WorkflowRuns` | Sessions |
 | `RememberedProjects`, `Acceptances`, `Reported`, `PieceIds`, `Method` | Projects |
-| `Tools` | Frame |
+| `Tools`, `Desktop` | Frame |
+| `Terminals`, `Focus`, `TypeInTab` | Sessions |
 | `LeftPaused` | Time |
 
 ## The refresh

@@ -105,7 +105,7 @@ menu or its Properties; see [Cards](cards.md).
 that is open now always counts.
 
 The search, the tags, **Worked on**, **Active only** and **Hide the rest** are one filter, and it applies everywhere:
-to the board, to the boxes of [a project's view](project-view.md), and to the project tabs. A tab is dimmed, or hidden,
+to the board, to the boxes of [a project's view](project-view.md), to the project tabs, and to [Chains](chains.md). A tab is dimmed, or hidden,
 by the tags on the project's own card; the tab that is open always stays. A note beside **Active only** says how many
 projects' tabs are hidden.
 
@@ -178,8 +178,9 @@ something in them:
 **Open card** goes to the card itself: on the board, or, for a project's card, its box in that project's view, selected
 and scrolled into sight, where a right-click offers its actions.
 - **Proposed**: new workstreams sessions have proposed, with **Review…**, which opens the proposal to approve or reject it, and **Open brief**.
-- **Needs you**: reports and hand-overs waiting for you, with **Read the report…**, **Not yet**, **Open handoff** and
-  **Mark satisfied…**.
+- **Needs you**: reports and hand-overs waiting for you, with **Read the report…** and **Not yet**; and cards
+  that ended without handing in their document, with **Ask for the report**, **Accept without a report…**,
+  **Not needed…** and, under **More**, **Open handoff**.
 - **In projects**: each project with something waiting, with **Open**, which opens the project at what waits.
 
 See [Chains and proposals](chains.md) for reports and proposals, and

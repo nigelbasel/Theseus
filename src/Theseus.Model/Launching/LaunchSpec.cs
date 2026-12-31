@@ -32,6 +32,9 @@ public sealed record LaunchSpec(
     /// </summary>
     public string? Settings { get; init; }
 
+    /// <summary>The <c>--plugin-dir</c> value: a plugin loaded for this session alone, over an installed copy of the same name. Null for none.</summary>
+    public string? PluginDirectory { get; init; }
+
     /// <summary>
     /// The prompt to open with if the shim has to remint this launch as a first run. A resume opens
     /// with one line, because its context is intact; a session reminted after that resume dies has

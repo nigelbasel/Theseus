@@ -2,6 +2,7 @@ using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Projects;
+using Theseus.Model.Projects.UseCases;
 using Theseus.Model.Worktrees;
 
 namespace Theseus.Tests.Checks;
@@ -468,6 +469,34 @@ public class StepChecksTests
         });
     }
 
+    [TestCase(LeadChecksChoice.RunAgain)]
+    [TestCase(LeadChecksChoice.SendBack)]
+    public void TheLeadsChoice_IsRefused_AndChangesNothing_WhileSomethingElseHoldsTheCard(LeadChecksChoice choice)
+    {
+        StepCheckRecords records = _book.Of(_records);
+
+        for (int pass = 1; pass <= CheckHistory.PassLimit; pass++)
+        {
+            records.Begin();
+            records.Review(new ReviewHalf("r", "abc", [new CheckFinding($"{pass}.1", FindingKind.Naming, "Name it.")], [], string.Empty, DateTimeOffset.UnixEpoch));
+            records.Tests(new TestsHalf("t", "abc", 10, 0, string.Empty, [], DateTimeOffset.UnixEpoch));
+        }
+
+        records.Told();
+        records.HandToLead();
+        StepChecks checks = Checks(new WindowOnlyCards(_window));
+        checks.LeadHoldOf = (_, _) => "Bug fixing is stopped: let it run by starting it, then try again.";
+
+        Theseus.Model.Mcp.ProjectToolOutcome outcome = checks.LeadSettles("lead", "builder", choice, "Rename it.", string.Empty).Result;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(outcome.IsError, Is.True);
+            Assert.That(outcome.Text, Does.Contain("Bug fixing is stopped"));
+            Assert.That(records.Read().IsWithLead, Is.True, "the step still waits on the lead");
+        });
+    }
+
     private StepChecks Checks(ICheckCards cards, string? code = @"C:\work\login\app", Func<string?>? hold = null) =>
         new(key => key == "builder" ? new CheckStepFacts("builder", "Login", "login", _records, "main", string.Empty, DateTimeOffset.UnixEpoch) : null,
             _ => hold?.Invoke(), _ => string.Empty, _book, cards, _ => code, _scratch, _log, _window, _batch, () => "The coding rules.")
@@ -534,9 +563,16 @@ public class StepChecksTests
             return null;
         }
 
-        public void Tell(string builder, string text, bool start) => Called(builder);
+        public bool Tell(string builder, string text, bool start)
+        {
+            Called(builder);
+
+            return true;
+        }
 
         public bool TellLead(string builder, string text) => true;
+
+        public string? LeadOf(string builder) => "lead";
 
         public void LiftPause(string builder)
         {
@@ -572,9 +608,16 @@ public class StepChecksTests
             return null;
         }
 
-        public void Tell(string builder, string text, bool start) => batch.Request();
+        public bool Tell(string builder, string text, bool start)
+        {
+            batch.Request();
+
+            return true;
+        }
 
         public bool TellLead(string builder, string text) => true;
+
+        public string? LeadOf(string builder) => "lead";
 
         public void LiftPause(string builder)
         {
@@ -595,7 +638,7 @@ public class StepChecksTests
 
         public Exception? CannotTell { get; init; }
 
-        public void Tell(string builder, string text, bool start)
+        public bool Tell(string builder, string text, bool start)
         {
             if (CannotTell is { } why)
             {
@@ -603,9 +646,13 @@ public class StepChecksTests
             }
 
             Told.Add(text);
+
+            return true;
         }
 
         public bool TellLead(string builder, string text) => true;
+
+        public string? LeadOf(string builder) => "lead";
 
         public void LiftPause(string builder)
         {
@@ -624,11 +671,11 @@ public class StepChecksTests
 
         public string? Start(string key, string brief) => null;
 
-        public void Tell(string builder, string text, bool start)
-        {
-        }
+        public bool Tell(string builder, string text, bool start) => true;
 
         public bool TellLead(string builder, string text) => true;
+
+        public string? LeadOf(string builder) => "lead";
 
         public void LiftPause(string builder)
         {

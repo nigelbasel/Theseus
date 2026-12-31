@@ -55,6 +55,34 @@ another session's process.
 that is already waiting or running, it is refused and told to wait for the first. `status` shows
 how recent runs ended. `--again` asks for a second run on purpose, such as for a flaky test.
 
+## Theseus records each run
+
+Every command run through the script is recorded, whether or not it takes a lock: the card, the commit, whether files
+differed from it, the command, how it ended and its exit code. The record is kept in `test-runs.jsonl` in Theseus's data
+folder, so it outlives a restart.
+
+- **The counts come from the runner's own result file.** A `dotnet test` is given a trx logger, beside any logger it
+  already has, unless `global.json` picks Microsoft.Testing.Platform, which refuses it. For any other runner, or a
+  `dotnet test` inside another command, name the file it writes with `--results <file>`: trx and JUnit XML are read, and
+  only a file written during the run. With no such file, only the exit code is recorded.
+- **`--no-lock` runs a command without taking a lock**, only so that it is recorded:
+  `ndc-test-lock.sh run "<who>" "<label>" --no-lock -- <command>`. It waits for nobody, only for free memory where the
+  command needs that. It is refused for a command that needs something shared, such as a container suite or a solution
+  build.
+- **`--scenario "<name>"`** is for a Tests card or a verifier: the command decides that hidden scenario, and exit code 0
+  means it passed. Theseus keeps the name, the counts and the exit code, and never the command or the tests' names. When a
+  command failed and passed when run again on the same commit, you are told how many runs failed first. Give it to `queue` and to `run --token` alike.
+- **`--replaces <run>`** is for a command that was wrong, such as a mistyped project: the right command, run with it, stands
+  in the place of the run it names. You are shown that a run was replaced. A suite's run whose tests finished cannot be replaced; a hidden
+  scenario's run can be replaced however it ended. The right command must run on the same commit.
+- At the end the script prints what was recorded, such as `Recorded by Theseus: 4,612 run, 0 failed, exit 0 (run 5f0c…).` If
+  Theseus is restarting it keeps trying for two minutes. When it has no record it says so.
+- The trx file the script asked for is removed once Theseus has read it. Give `--results-directory` to keep it.
+- Which tests ran is kept for the latest 200 runs, to hold a report against; the figures of every run are kept.
+
+What the records are held against is in [Verifying with holdouts](holdouts.md) and the
+[factory guide](factory-guide.md#what-theseus-records-and-what-is-a-sessions-word).
+
 ## Memory
 
 A test run or build is granted only while the machine keeps enough memory free for it. Theseus grants it when free
@@ -127,7 +155,8 @@ itself was awake: after the machine sleeps, nobody in the queue is dropped for h
 
 ## Options
 
-The lock client and the command classes install with the **tests-lock guard**, in Options, **Guards**.
+The lock client and the command classes install with the **tests-lock guard**, in Options, **Guards**. Runs are
+recorded once the installed client is this version: install it again after an update.
 **Advanced** has the **Lock arbiter**: the card whose sessions may rule on a resource the table does
 not know. With no arbiter, unknown resources stay held alone.
 

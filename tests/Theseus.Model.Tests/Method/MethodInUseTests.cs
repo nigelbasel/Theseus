@@ -6,8 +6,8 @@ using Theseus.Tests.Architecture;
 namespace Theseus.Tests.Method;
 
 /// <summary>
-/// Theseus applies the method in use: the Method folder setting's, else the installed plugin's. The copy built into
-/// Theseus is used only where that method has no such file, or when no method is installed.
+/// Theseus applies the method in use: the Method folder setting's, else the method plugin's. The copy built into
+/// Theseus is used only where that method has no such file, or when no method is found.
 /// </summary>
 [TestFixture]
 public class MethodInUseTests

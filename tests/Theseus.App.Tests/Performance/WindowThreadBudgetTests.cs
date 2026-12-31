@@ -1,9 +1,15 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
+using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Diagnostics;
+using Theseus.Model.Domain;
+using Theseus.Model.Links;
+using Theseus.Model.Projects;
 using Theseus.Model.Questions;
+using Theseus.Model.Settings;
+using Theseus.Tests.ViewModels;
 
 namespace Theseus.Tests.Performance;
 
@@ -71,6 +77,71 @@ public class WindowThreadBudgetTests
         }
 
         Assert.That(fastest, Is.LessThanOrEqualTo(_allowed), "a command's refresh reads in the background, after the command has returned");
+    }
+
+    [Test]
+    public void TheLooksOverProjects_HoldTheWindowsThread_NoLongerThanTheBudget()
+    {
+        List<Link> accepted = [.. _fixture.Keys.Except(_fixture.LiveKeys).Select(key => new Link($"lk-{key}", LinkKind.ReportsBack, key, "lead",
+            _shell.Fixture.Clock.UtcNow, Link.MadeOnTheBoard, "REPORT.md", _shell.Fixture.Clock.UtcNow))];
+        List<string> projects = [.. Enumerable.Range(0, SyntheticDataFolder.ProjectCount).Select(project => $"project-{project}")];
+        BoardSnapshotSource snapshots = new();
+        _shell.Shell.Snapshots = snapshots;
+        MemorySettingsStore settings = _shell.Fixture.Settings;
+        TheseusSettings before = settings.Settings;
+        settings.Settings = before with
+        {
+            ProjectBranchRules = projects.ToDictionary(project => project, project =>
+                new ProjectBranchGrant(_shell.Fixture.Clock.UtcNow, _shell.Shell.ProjectReadingOf(project)?.File?.PrimaryBranch ?? string.Empty)),
+        };
+        RunABackgroundPass();
+        List<ProjectFile> underWay = [.. projects.Select(UnderWay)];
+        double clearing = double.MaxValue;
+        double unattended = double.MaxValue;
+        int asked = 0;
+        int told = 0;
+
+        try
+        {
+            ProjectWatchShell watched = new BoardWatch(_shell.Shell, _shell.Fixture.Stores, snapshots, settings, () => accepted, () => projects).Shell with
+            {
+                Projects = () => underWay,
+                LeadOfProject = file => $"lead-of-{file.Name}",
+                IsHeld = _ => false,
+                IsRunning = _ => false,
+                TellLead = (_, _) => told++,
+                OffThread = (_, _) =>
+                {
+                    asked++;
+
+                    return Task.CompletedTask;
+                },
+            };
+            UnattendedWork unattendedWork = new(watched);
+
+            for (int look = 0; look < 4; look++)
+            {
+                Stopwatch held = Stopwatch.StartNew();
+                _shell.Window.Run(() => _ = new MergedWorkClearUp(watched).Look());
+                clearing = Math.Min(clearing, held.Elapsed.TotalMilliseconds);
+                held.Restart();
+                _shell.Window.Run(unattendedWork.Look);
+
+                // The first look finds nothing lasting, so it does less than the others.
+                unattended = look == 0 ? unattended : Math.Min(unattended, held.Elapsed.TotalMilliseconds);
+            }
+        }
+        finally
+        {
+            settings.Settings = before;
+            _shell.Shell.Snapshots = null;
+        }
+
+        TestContext.Out.WriteLine($"Allowed {_allowed:0} ms: merged work {clearing:0.0}, unattended work {unattended:0.0}, over {snapshots.Current.Cards.Count} cards");
+        Assert.That(asked, Is.EqualTo(4), "each look found finished cards to ask git about");
+        Assert.That(told, Is.EqualTo(SyntheticDataFolder.ProjectCount), "each project had a criterion nobody works on");
+        Assert.That(clearing, Is.LessThanOrEqualTo(_allowed), "merged work");
+        Assert.That(unattended, Is.LessThanOrEqualTo(_allowed), "criteria nobody works on");
     }
 
     [Test]
@@ -146,6 +217,9 @@ public class WindowThreadBudgetTests
 
         Assert.That(told.CountBy(each => each), Is.Empty);
     }
+
+    private ProjectFile UnderWay(string project) => ProjectFileReader.Read(project,
+        _shell.Shell.ProjectReadingOf(project)!.Text!.Replace(".1: Something", ".1: Something (Under way)", StringComparison.Ordinal)).File!;
 
     private IEnumerable<INotifyPropertyChanged> Shown() =>
         [_shell.Shell, _shell.Shell.Board, .. _shell.Shell.Board.ProjectCards, .. _shell.Shell.Board.Cards, .. _shell.Shell.Board.Cards.Select(card => card.Run)];

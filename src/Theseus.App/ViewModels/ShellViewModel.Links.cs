@@ -29,10 +29,10 @@ public sealed partial class ShellViewModel
         : !card.IsLive && !IsHeld(card) && _projectReads.Members.Of(card.Key) is not null && StartWith(card, text) is null ? $"{card.Title} is started with it."
         : $"{card.Title} is not running; it reads it in events() when it next starts.";
 
-    private string? StartWith(WorkstreamCardViewModel card, string text) => StartForSession([card.Workstream with { StartInstruction = text }], "SentBack");
+    internal string? StartWith(WorkstreamCardViewModel card, string text, string trigger = "SentBack") => StartForSession([card.Workstream with { StartInstruction = text }], trigger);
 
     // Work given to a session Theseus is closing keeps it open, and starts its finish again.
-    private bool GiveNext(WorkstreamCardViewModel card, string text)
+    internal bool GiveNext(WorkstreamCardViewModel card, string text)
     {
         if (card.Workstream.LastSessionId is { } session && !IsHeld(card) && _stores.TheseusAskedToStop(card.Key, session))
         {

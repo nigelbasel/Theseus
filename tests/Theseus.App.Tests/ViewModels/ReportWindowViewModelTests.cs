@@ -3,8 +3,8 @@ using Theseus.App.ViewModels;
 namespace Theseus.Tests.ViewModels;
 
 /// <summary>
-/// The Report window: Accept waits until the report's end has been on screen, and Send back needs the user's reason, which
-/// goes to the card.
+/// The Report window: what Accept and Send back do, and what is said before them. Send back needs the user's reason, which goes
+/// to the card exactly as typed.
 /// </summary>
 [TestFixture]
 public class ReportWindowViewModelTests
@@ -44,32 +44,6 @@ public class ReportWindowViewModelTests
     }
 
     [Test]
-    public async Task Accept_IsGreyedUntilTheEndHasBeenOnScreen_WhichTheFootLineSays()
-    {
-        ReportWindowViewModel window = await Loaded(Window());
-
-        Assert.That((window.AcceptCommand.CanExecute(null), window.FootLine), Is.EqualTo((false, "Scroll to the end to accept")));
-
-        window.HasReadToEnd = true;
-
-        Assert.That((window.AcceptCommand.CanExecute(null), window.FootLine), Is.EqualTo((true, string.Empty)));
-    }
-
-    [Test]
-    public async Task Accept_WaitsForEveryDiagram_ToDrawOrShowAsCode_WhichTheFootLineSays()
-    {
-        ReportWindowViewModel window = await Loaded(Window());
-        window.DiagramsWaiting = 2;
-        window.HasReadToEnd = true;
-
-        Assert.That((window.AcceptCommand.CanExecute(null), window.FootLine), Is.EqualTo((false, "Accept waits for the diagrams to draw")));
-
-        window.DiagramsWaiting -= 2;
-
-        Assert.That((window.AcceptCommand.CanExecute(null), window.FootLine), Is.EqualTo((true, string.Empty)));
-    }
-
-    [Test]
     public async Task TheReport_IsReadOffTheWindowsThread_IntoBlocks_AndTitledWithTheCard()
     {
         ReportWindowViewModel window = Window();
@@ -87,7 +61,6 @@ public class ReportWindowViewModelTests
     public async Task Accepting_AcceptsTheLink_AndOffersNothingMore()
     {
         ReportWindowViewModel window = await Loaded(Window());
-        window.HasReadToEnd = true;
 
         window.AcceptCommand.Execute(null);
 
@@ -107,7 +80,7 @@ public class ReportWindowViewModelTests
         window.Reason = "  the scenarios are another project's ";
         window.SendBackCommand.Execute(null);
 
-        Assert.That(_sentBack, Is.EqualTo(new[] { ("lk-1", "the scenarios are another project's") }));
+        Assert.That(_sentBack, Is.EqualTo(new[] { ("lk-1", "  the scenarios are another project's ") }));
         Assert.That(window.Notice, Is.EqualTo("Sent back. Build is told with its next turn."));
         Assert.That(window.CanDecide, Is.False);
     }
@@ -128,7 +101,6 @@ public class ReportWindowViewModelTests
     public async Task AReportSomeoneElseDecides_IsReadOnly_AndSaysWho()
     {
         ReportWindowViewModel window = await Loaded(Window("Theseus accepts it once its review and tests converge."));
-        window.HasReadToEnd = true;
 
         Assert.That((window.CanDecide, window.AcceptCommand.CanExecute(null)), Is.EqualTo((false, false)));
         Assert.That(window.FootLine, Is.EqualTo("Theseus accepts it once its review and tests converge."));

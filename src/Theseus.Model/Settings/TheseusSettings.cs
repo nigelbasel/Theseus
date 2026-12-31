@@ -145,8 +145,8 @@ public sealed record TheseusSettings(
 
     /// <summary>
     /// The folder the method is read from, for the Method window, the coding rules a review applies and a new project's
-    /// starter: one holding <c>method/</c> and <c>plugin/</c>, such as a clone of Theseus. Empty: the installed method
-    /// plugin's folder.
+    /// starter: one holding <c>method/</c> and <c>plugin/</c>, such as a clone of Theseus. Empty: the copy that comes with
+    /// Theseus, or the team's method plugin when its marketplace is set.
     /// </summary>
     public string MethodFolder { get; init; } = string.Empty;
 
@@ -158,6 +158,9 @@ public sealed record TheseusSettings(
 
     /// <summary>The method plugin's name in that marketplace. Empty: <c>agentic-factory</c>.</summary>
     public string MethodPlugin { get; init; } = string.Empty;
+
+    /// <summary>The version of Theseus that last brought a team's own method plugin up to date; empty when none has.</summary>
+    public string TeamPluginUpdatedBy { get; init; } = string.Empty;
 
     /// <summary>
     /// The base folders Theseus keeps trusted in Claude Code, each as one plain-folder record that covers every folder under

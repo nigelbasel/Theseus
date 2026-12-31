@@ -32,7 +32,7 @@ classes and calls.
 
 | Folder | What is there |
 |---|---|
-| `src/Theseus.ViewModels/Ports` | `IUiDispatcher`, the port a view model uses to reach the window's thread. |
+| `src/Theseus.ViewModels/Ports` | `IUiDispatcher`, the port a view model uses to reach the window's thread, and `IDesktop`, the one it opens files, folders and pages and copies text through. |
 | `src/Theseus.ViewModels/Primitives` | The command types: `CommandBase`, `Command`, `AsyncCommand`, `ReasonedCommand`, `CommandSet`. |
 | `src/Theseus.App/ViewModels` | Every view model, the shell and its partial files included, `ObservableObject`, and the refresh steps, in namespace `Theseus.App.ViewModels`. |
 | `src/Theseus.App` (root) | `App.xaml`, `MainWindow` and each secondary `*Window.xaml`. |
@@ -55,7 +55,7 @@ flowchart TB
     end
     subgraph VMP["Theseus.ViewModels"]
         Prim["Primitives: CommandBase, Command,<br/>AsyncCommand, ReasonedCommand, CommandSet"]
-        Port["Ports: IUiDispatcher"]
+        Port["Ports: IUiDispatcher, IDesktop"]
     end
     subgraph Model["Theseus.Model"]
         Books["Books, stores and use cases:<br/>ISettingsStore, DutyBook, ProjectRun,<br/>BackgroundProjectReads, BoardSnapshotSource"]
@@ -180,6 +180,7 @@ classDiagram
         +Data
         +ClaudeConfig
         +Install
+        +Reports
     }
     class ISettingsStore {
         <<interface>>
@@ -192,6 +193,12 @@ classDiagram
         +Post(action)
         +PostAfterLayout(action)
         +PostWhenIdle(action)
+    }
+    class IDesktop {
+        <<interface>>
+        +Open(target)
+        +OpenWith(program, file)
+        +TryCopy(text) bool
     }
     class LaunchCoordinator {
         +Launch(workstream, planPath, mode) sessionId
@@ -229,6 +236,7 @@ classDiagram
         +RaiseAll()
     }
     ShellViewModel --> ShellStores
+    ShellStores --> IDesktop : opens and copies
     ShellViewModel --> ShellFolders
     ShellViewModel --> ISettingsStore
     ShellViewModel --> IClock
@@ -352,6 +360,7 @@ classDiagram
     }
     class DetailDrawerViewModel {
         +Card
+        +OffThread(what, read)
         +Reload(card)
         +RefreshStart()
     }
@@ -371,7 +380,8 @@ The board is a grid: each row an area, each cell a stage (or a session state, by
 cards. A card is either a workstream card or a project card; both answer to `IBoardCard`, so selection, search and
 dragging treat them alike. A card's commands (Start, Duties, Properties) are set on it by the shell's parts as each
 refresh rebuilds the cards, so the card view model holds no reference back to the shell. The drawer shows one card's
-details. The search and the tags are their own view models, so the toolbar binds to them directly.
+details. The search and the tags are their own view models, so the toolbar binds to them directly. The
+details open with what the card holds; its runs, history and workflows are read in the background and follow.
 
 ## The project view
 
@@ -711,7 +721,17 @@ shows.
 A command's `Refresh()` asks for a background pass after a change (`afterAChange`), which also moves the generation
 on: the reading under way began before the command wrote. A watcher's ask does not, so a stream of them cannot keep a
 pass from finishing. A command that reads the card it has just written next calls `BoardViewModel.ShowWritten`, which
-puts that one plan on the board at once with the others as last read, and asks for the rest in the background.
+puts that one plan on the board at once with the others as last read, and asks for the rest in the background. A command
+that saves only the board's own entries, such as Archive or a tag's rename, lays the board out from the plans as last
+read (`ShowSaved`) and reads none.
+
+A card's handover notes are found by searching its folders, so the refresh finds them in the background and
+`KnownHandoffs` keeps them. The window's thread uses only what was found: a card whose title or folders changed since is
+left out of Rename handover until the next pass has searched for it, and no card is given a file of its own meanwhile.
+
+Everything that writes a plan writes it through `BoardViewModel.Plans` (`RememberedPlans`), which keeps the plans as last
+read (`LastPlans`) with each plan written since. A reading knows which writes came before it, so one still under way when a
+plan is written gives way to that write when it lands, and the board never shows what a plan said before it.
 
 ### Work in the background is shown
 
@@ -1204,6 +1224,7 @@ classDiagram
         +AskProjectProperties Func
         +ConfirmFlaggedStart Func
         +AskText Func
+        +PlanAsks PlanAsks
         +ExplainRefusal Action
     }
     class FrameModule
@@ -1217,6 +1238,9 @@ classDiagram
     DutiesModule ..> ShellViewModel : ShowDutiesWindow, AskDuty, ConfirmDutyDelete
     SessionsModule ..> ShellViewModel : AskChecklist
     LinksModule ..> ReportWindow : the reports' Show
+    LinksModule ..> ReasonWindow : a decision's reason, as typed
+    FrameModule ..> ReasonWindow : PlanAsks.Reason
+    FrameModule ..> AcceptSpecQuestion : Accept, or Send back with a reason
     FrameModule ..> AnswerQuestionWindow
     FrameModule ..> SpecWindow
     DutiesModule ..> DutiesWindow

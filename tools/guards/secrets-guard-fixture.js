@@ -10,7 +10,7 @@ const path = require('path');
 const PLANTED = 'gh' + 'p_' + '0Check'.repeat(7);
 
 function git(folder, ...args) {
-    execFileSync('git', args, { cwd: folder, stdio: ['ignore', 'ignore', 'pipe'], timeout: 30000 });
+    execFileSync('git', args, { cwd: folder, stdio: ['ignore', 'ignore', 'pipe'], timeout: 120000 });
 }
 
 function commit(repository, message) {

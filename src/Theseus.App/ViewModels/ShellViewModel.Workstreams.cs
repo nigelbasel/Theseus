@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
@@ -75,10 +74,7 @@ public sealed partial class ShellViewModel
         List<WorkstreamCardViewModel> quiet = chosen.Where(card => !card.IsLive).ToList();
         bool restoring = Board.ShowArchived;
 
-        foreach (WorkstreamCardViewModel? card in quiet)
-        {
-            Board.SetArchived(card, !restoring);
-        }
+        Board.SetArchived(quiet, !restoring);
 
         Refresh();
 
@@ -200,6 +196,7 @@ public sealed partial class ShellViewModel
 
             IReadOnlyList<WorkItem> recorded = WorkItems?.For(card.Key) ?? [];
             reading.ShowOn(card);
+            card.OpenLink = _stores.Desktop.Open;
             card.SetItems(
                 CardItemRows.Jira(card.JiraKeys, recorded, jiraBase, key => WorkItems?.TitleOf(WorkItemKind.Jira, key)),
                 CardItemRows.PullRequests(card.PullRequests, recorded, number => WorkItems?.TitleOf(WorkItemKind.PullRequest, number)));
@@ -252,7 +249,7 @@ public sealed partial class ShellViewModel
     /// <summary>Makes the moves <see cref="SharedHandoffs.Plan"/> decides (handoff-names AC 1 to 4).</summary>
     private void ResolveSharedHandoffs(Dictionary<WorkstreamCardViewModel, string> handoffs, HashSet<string> busy)
     {
-        IReadOnlyList<HandoffMove> moves = SharedHandoffs.Plan(
+        IReadOnlyList<HandoffMove> moves = Board.Cards.Any(card => !handoffs.ContainsKey(card)) ? [] : SharedHandoffs.Plan(
             [.. handoffs.Select(entry => new HandoffCard(entry.Key.Key, entry.Key.Title, entry.Value,
                 !string.IsNullOrWhiteSpace(entry.Key.Workstream.StatusDocumentPath), busy.Contains(entry.Key.Key)))],
             File.Exists, GitWorkingTree.ContainsPublishable, DateOnly.FromDateTime(_clock.UtcNow.LocalDateTime));
@@ -417,14 +414,6 @@ public sealed partial class ShellViewModel
         Refresh();
     }
 
-    private static void OpenPullRequest(object? parameter)
-    {
-        if (parameter is PullRequestLink { Url: { } url })
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
-    }
-
     private void OpenJira(object? parameter)
     {
         if (parameter is not string key)
@@ -434,7 +423,7 @@ public sealed partial class ShellViewModel
 
         if (JiraSite.IssueUrl(_settings.Read().JiraBaseUrl, key) is { } url)
         {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            _stores.Desktop.Open(url);
 
             return;
         }

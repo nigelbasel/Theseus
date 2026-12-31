@@ -44,6 +44,15 @@ public class LaunchEnvironmentTests
         Assert.That(Plan(WorkstreamRole.Reviewer, "builder", @"C:\scratch").Ticket.Spec.Environment.Keys, Has.None.EqualTo("THESEUS_SCRATCH"));
     }
 
+    [TestCase(LaunchMode.FirstRun)]
+    [TestCase(LaunchMode.Resume)]
+    public void AProjectLeadsLaunch_SaysItLeads_NewOrResumed(LaunchMode mode)
+    {
+        LaunchSpec spec = Plan(WorkstreamRole.None, isLead: true, mode: mode).Ticket.Spec;
+
+        Assert.That(spec.Environment, Is.EqualTo(new Dictionary<string, string> { ["THESEUS_CARD"] = "checking", ["THESEUS_LEAD"] = "1" }));
+    }
+
     [Test]
     public void TheLauncher_StartsClaudeWithTheSpecsVariables()
     {
@@ -60,7 +69,8 @@ public class LaunchEnvironmentTests
             Is.EqualTo(new Dictionary<string, string> { ["THESEUS_ROLE"] = "verifier", ["THESEUS_SESSION_ID"] = "session-1" }));
     }
 
-    private static WorkstreamLaunchPlan Plan(WorkstreamRole role, string? checksFor = null, string? scratchFolder = null)
+    private static WorkstreamLaunchPlan Plan(WorkstreamRole role, string? checksFor = null, string? scratchFolder = null,
+        bool isLead = false, LaunchMode mode = LaunchMode.FirstRun)
     {
         Workstream workstream = new Workstream("checking", "Verify: something", "#C0392B", ColorIsManual: true,
             @"C:\holdout", [@"C:\work\repo"], "Carry on.", 1, "Today",
@@ -71,11 +81,12 @@ public class LaunchEnvironmentTests
             ChecksFor = checksFor,
         };
 
-        WorkstreamLaunchRequest request = new WorkstreamLaunchRequest(workstream, "abc123", "session-1", LaunchMode.FirstRun,
+        WorkstreamLaunchRequest request = new WorkstreamLaunchRequest(workstream, "abc123", "session-1", mode,
             @"C:\claude.exe", @"C:\WindowsTerminal.exe", @"C:\Theseus.Launcher.exe", "Theseus.Launch", "theseus",
             "Carry on.")
         {
             ScratchFolder = scratchFolder,
+            IsLead = isLead,
         };
 
         return WorkstreamLaunchPlanner.Plan(request, Expiry);

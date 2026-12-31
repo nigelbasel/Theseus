@@ -458,8 +458,7 @@ public class ChainsViewModelTests
 
         _chains.Update();
 
-        Assert.That(_chains.NeedsYou.Single().IsLost, Is.True);
-        Assert.That(_chains.NeedsYou.Single().Detail, Does.Contain("ended unexpectedly"));
+        Assert.That(_chains.NeedsYou.Single().Lost!.Text, Is.EqualTo("token-spike ended without handing in its document."));
     }
 
     [Test]

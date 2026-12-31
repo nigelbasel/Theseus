@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Instructions;
+using Theseus.ViewModels.Ports;
 
 namespace Theseus.App.ViewModels;
 
@@ -16,6 +16,7 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 public sealed class InstructionsViewModel : ObservableObject
 {
+    private readonly IDesktop _desktop;
     private readonly string _userClaudeDirectory;
     private readonly string _managedFile;
     private IReadOnlyList<CommandEntry> _commands = [];
@@ -26,11 +27,11 @@ public sealed class InstructionsViewModel : ObservableObject
     private string _heading = string.Empty;
     private string _summary = string.Empty;
 
-    /// <summary>Creates the viewer over the user's own Claude Code directory and this machine's managed policy.</summary>
-    public InstructionsViewModel(string? userClaudeDirectory = null, string? managedFile = null)
+    /// <summary>Creates the viewer over the user's Claude Code directory and this machine's managed policy.</summary>
+    public InstructionsViewModel(IDesktop desktop, string userClaudeDirectory, string? managedFile = null)
     {
-        _userClaudeDirectory = userClaudeDirectory
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+        _desktop = desktop;
+        _userClaudeDirectory = userClaudeDirectory;
         _managedFile = managedFile
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ClaudeCode", "CLAUDE.md");
 
@@ -175,7 +176,7 @@ public sealed class InstructionsViewModel : ObservableObject
     /// VS Code puts <c>code.cmd</c> on the path; the editor itself is beside that folder, and starting
     /// it directly avoids a console window flashing up and cmd's quoting rules.
     /// </summary>
-    private static void OpenInEditor(string? path)
+    private void OpenInEditor(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
@@ -186,12 +187,12 @@ public sealed class InstructionsViewModel : ObservableObject
         {
             if (VisualStudioCode() is { } editor)
             {
-                Process.Start(new ProcessStartInfo(editor) { ArgumentList = { path }, UseShellExecute = false });
+                _desktop.OpenWith(editor, path);
 
                 return;
             }
 
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            _desktop.Open(path);
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

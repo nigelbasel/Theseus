@@ -83,6 +83,12 @@ foreach ($assembly in 'Theseus.Launcher.dll', 'Theseus.Hook.dll') {
     }
 }
 
+foreach ($file in '.claude-plugin\plugin.json', 'plugin\hooks\hooks.json', 'method\README.md', 'tools\guards\trunk-guard.js') {
+    if (-not (Test-Path (Join-Path $staging "agentic-factory\$file"))) {
+        throw "The publish produced no agentic-factory\$file. Sessions would start without the method."
+    }
+}
+
 # The full stamp identifies the build; the MSI gets only the date, which is all it can carry.
 $stamp = (Get-Item $application).VersionInfo.FileVersion
 $parts = $stamp.Split('.')

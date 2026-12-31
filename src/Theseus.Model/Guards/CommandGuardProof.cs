@@ -12,7 +12,7 @@ public static class CommandGuardProof
     /// <summary>Runs the guard at a path on a check.</summary>
     /// <param name="guardPath">The installed guard.</param>
     /// <param name="check">What it must refuse and pass.</param>
-    /// <param name="timeout">How long each run may take; null for 15 seconds. The hook itself allows 10.</param>
+    /// <param name="timeout">How long each run may take; null for a minute, which a loaded machine needs to start Node and git.</param>
     public static GuardOutcome Run(string guardPath, CommandGuardCheck check, TimeSpan? timeout = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(guardPath);
@@ -22,7 +22,7 @@ public static class CommandGuardProof
         {
             List<string> errors = [];
 
-            return WithErrors(Check(guardPath, check, timeout ?? TimeSpan.FromSeconds(15), errors), errors);
+            return WithErrors(Check(guardPath, check, timeout ?? TimeSpan.FromMinutes(1), errors), errors);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException
                                           or System.ComponentModel.Win32Exception)

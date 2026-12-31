@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Theseus.Model.Stopping;
 
 /// <summary>
@@ -11,7 +13,7 @@ namespace Theseus.Model.Stopping;
 public sealed class ExitsTyped
 {
     private readonly HashSet<(string Session, DateTimeOffset Asked)> _stops = new(new StopComparer());
-    private readonly HashSet<(string Session, DateTimeOffset Asked)> _finished = new(new StopComparer());
+    private readonly ConcurrentDictionary<(string Session, DateTimeOffset Asked), bool> _finished = new(new StopComparer());
     private readonly Dictionary<(string Session, DateTimeOffset Asked), ExitAttempt> _attempts = new(new StopComparer());
     private readonly Dictionary<string, ExitAttempt> _closing = new(StringComparer.OrdinalIgnoreCase);
 
@@ -29,17 +31,17 @@ public sealed class ExitsTyped
 
     /// <summary>
     /// Whether /exit landed for this stop, so that it has finished. Tried is not finished: keystrokes that did not
-    /// land leave the stop unfinished, and it is reported as such when it is removed (resumed-stop review S1).
+    /// land leave the stop unfinished, and it is reported as such when it is removed (resumed-stop review S1). Safe on any thread.
     /// </summary>
     public bool IsFinished(PendingStopRequest? request) =>
-        request is not null && _finished.Contains((request.SessionId, request.RequestedUtc));
+        request is not null && _finished.ContainsKey((request.SessionId, request.RequestedUtc));
 
     /// <summary>Records that /exit landed for this stop.</summary>
     public void Finished(PendingStopRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        _finished.Add((request.SessionId, request.RequestedUtc));
+        _finished[(request.SessionId, request.RequestedUtc)] = true;
     }
 
     /// <summary>

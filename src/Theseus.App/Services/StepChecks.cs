@@ -69,6 +69,12 @@ public sealed class StepChecks
     /// <summary>Shows the work named as under way until disposed, on the window's thread. Unset, nothing is shown.</summary>
     public Func<string, IDisposable>? Busy { get; set; }
 
+    /// <summary>What a step's change did to its tests. Called off the window's thread. Unset, no pass is given it.</summary>
+    public Func<CheckStepFacts, TestComparison>? TestChangesOf { get; init; }
+
+    /// <summary>The spec the owner accepted for a step. Called off the window's thread. Unset, a review is told of none.</summary>
+    public Func<CheckStepFacts, SpecForReview>? SpecOf { get; init; }
+
     /// <summary>Why a step's work is over, or null while it goes on. Called off the window's thread. Unset, no step's is.</summary>
     public Func<CheckStepFacts, FinishedStep?>? FinishedOf { get; set; }
 
@@ -137,6 +143,14 @@ public sealed class StepChecks
             facts = facts with { NoScratchBecause = await MakeScratch(step, code) };
         }
 
+        bool reviewIsMissing = before.Current is { Review: null } && !onlyIfNeverChecked
+            && !await _window.Run(() => IsBeingChecked?.Invoke(builder, WorkstreamRole.Reviewer) == true);
+
+        if (newPass || reviewIsMissing)
+        {
+            facts = facts with { TestChanges = TestChangesOf is { } changesOf ? await ComparedTests(facts with { Compared = before.Compared }, changesOf) : null, Spec = SpecOf?.Invoke(facts) ?? SpecForReview.None };
+        }
+
         // With the archive shown its card is out of sight, not held, and dropping the pass here would leave nothing to ask for it again.
         if (await _window.Run(() => CannotSeeCards() ? null : _holdOf(builder)) is { } heldSince)
         {
@@ -150,6 +164,57 @@ public sealed class StepChecks
         string said = await _window.Run(() => _refreshes.Once(() => new StepCheckStart(_cards, _records.Of, codingRules).Run(facts, onlyIfNeverChecked)));
         _log.Did(builder, said);
     }, removeScratchOnFailure: true);
+
+    /// <summary>
+    /// What would keep the lead's choice for a building card from being carried out, by the card's key, as the owner's same choice
+    /// is kept: the project stopped, the owner's own pause, or a session still closing. On the window's thread. Unset, nothing does.
+    /// </summary>
+    public Func<string, LeadChecksChoice, string?>? LeadHoldOf { get; set; }
+
+    /// <summary>
+    /// The project's lead decides what happens to a step whose review and tests did not settle, on the window's thread; what came
+    /// of it. When it runs them again, the next pass starts in the background.
+    /// </summary>
+    /// <param name="caller">The card that decides, which must be the project's lead.</param>
+    /// <param name="builder">The building card's key.</param>
+    /// <param name="choice">What the lead decides.</param>
+    /// <param name="words">The lead's note or reason.</param>
+    /// <param name="ownersAnswer">The owner's answer, given in the lead's tab, to what the lead asked him; empty when there is none.</param>
+    public async Task<Theseus.Model.Mcp.ProjectToolOutcome> LeadSettles(string caller, string builder, LeadChecksChoice choice, string words, string ownersAnswer)
+    {
+        if (_stepOf(builder) is not { } step)
+        {
+            return Theseus.Model.Mcp.ProjectToolOutcome.Refused($"{builder} is not a coding step in a project that can be read just now.");
+        }
+
+        Theseus.Model.Mcp.ProjectToolOutcome outcome = await _window.Run(() =>
+        {
+            LeadSettlesChecks lead = new LeadSettlesChecks(_cards, _records.Of);
+
+            if (lead.WhyNot(step, caller, choice, words, ownersAnswer) is { } why)
+            {
+                return Theseus.Model.Mcp.ProjectToolOutcome.Refused(why);
+            }
+
+            if (LeadHoldOf?.Invoke(builder, choice) is { } hold)
+            {
+                return Theseus.Model.Mcp.ProjectToolOutcome.Refused($"Nothing was changed: {hold}");
+            }
+
+            LeadSettlement settled = _refreshes.Once(() => lead.Run(step, choice, words, ownersAnswer));
+            _log.Did(builder, $"the project's lead chose {choice}{(words.Length > 0 ? $": {words}" : string.Empty)}"
+                + $"{(ownersAnswer.Length > 0 ? $", on the owner's answer: {ownersAnswer}" : string.Empty)}{(settled.IsRefused ? ", which changed nothing" : string.Empty)}");
+
+            return new Theseus.Model.Mcp.ProjectToolOutcome(settled.Text, settled.IsRefused);
+        });
+
+        if (choice == LeadChecksChoice.RunAgain && !outcome.IsError)
+        {
+            _ = Asked(builder, onlyIfNeverChecked: false);
+        }
+
+        return outcome;
+    }
 
     /// <summary>Both halves of a pass are in: the building card is told to finish, what to fix, or is paused, in the background.</summary>
     public Task PassFinished(string builder) => Background(builder, async () =>
@@ -390,6 +455,26 @@ public sealed class StepChecks
         });
 
         return isTesting;
+    }
+
+    // A comparison that fails is said in the review, never passed over.
+    private async Task<TestComparison?> ComparedTests(CheckStepFacts step, Func<CheckStepFacts, TestComparison> changesOf)
+    {
+        TestComparison? compared = null;
+        await Shown($"Comparing the tests of {step.Title} with what they were…", () =>
+        {
+            try
+            {
+                compared = changesOf(step);
+            }
+            catch (Exception exception)
+            {
+                _log.Failed(step.Builder, exception);
+                compared = new TestComparison(exception.Message);
+            }
+        });
+
+        return compared;
     }
 
     private async Task<string?> MakeScratch(CheckStepFacts step, string code)

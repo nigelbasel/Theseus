@@ -8,4 +8,7 @@ public interface ISettingsStore
 
     /// <summary>Writes the settings atomically.</summary>
     void Write(TheseusSettings settings);
+
+    /// <summary>Changes the settings as they are now, so a change made at the same moment is not lost; whether it was saved.</summary>
+    bool Update(Func<TheseusSettings, TheseusSettings> change);
 }

@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.Method;
 using Theseus.App.Platform.Dispatching;
+using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Infrastructure.Persistence.Method;
 using Theseus.Infrastructure.Platform.Tools;
@@ -16,7 +18,7 @@ using Theseus.ViewModels.Primitives;
 namespace Theseus.App.Composition;
 
 /// <summary>
-/// The Method window: the method read from the folder Options names, or the installed plugin's, opened from File, Method
+/// The Method window: the method read from the folder Options names, or the method plugin's, opened from File, Method
 /// or Ctrl+Shift+M through the command kept in the application's resources under <see cref="OpenKey"/>.
 /// </summary>
 public sealed class MethodModule(StartupState startup)
@@ -26,26 +28,53 @@ public sealed class MethodModule(StartupState startup)
 
     private static readonly TimeSpan MethodReadEvery = TimeSpan.FromSeconds(30);
 
+    private static readonly TimeSpan PluginUpdatePatience = TimeSpan.FromMinutes(2);
+
     private MethodWindow? _window;
     private Timer? _methodReads;
 
     /// <summary>
     /// Where the method is found, and the method files Theseus applies from it: the Method folder setting, else the
-    /// installed plugin Options names, else the copy built in; and what runs Claude Code to check and install it.
+    /// plugin Theseus carries for the marketplace set, else that plugin as installed, else the copy built in; and what runs
+    /// Claude Code to check and install it.
     /// </summary>
     public void Register(IServiceCollection services)
     {
+        services.AddSingleton(_ => new BuiltInPlugin(Path.GetDirectoryName(startup.LauncherPath) ?? startup.Folders.Install, File.Exists));
         services.AddSingleton(provider =>
         {
             SettingsStore settings = provider.GetRequiredService<SettingsStore>();
 
             return new MethodFolder(() => settings.Read().MethodFolder,
-                () => InstalledPlugins.Read(startup.Folders.ClaudeConfig)
-                    .FirstOrDefault(plugin => plugin.Name == new MethodMarketplace(settings.Read()).Plugin)?.InstallPath);
+                () => provider.GetRequiredService<BuiltInPlugin>().For(new MethodMarketplace(settings.Read()))
+                      ?? InstalledPlugins.Read(startup.Folders.ClaudeConfig)
+                          .FirstOrDefault(plugin => plugin.Name == new MethodMarketplace(settings.Read()).Plugin)?.InstallPath);
         });
         services.AddSingleton(provider => new MethodInUse(provider.GetRequiredService<MethodFolder>(), new MethodFolderText(), new BuiltInMethod()));
         services.AddSingleton<IToolRunner>(provider =>
             new ToolProcess(() => provider.GetRequiredService<SettingsStore>().Read().ClaudeExecutablePath));
+    }
+
+    /// <summary>
+    /// Gives the plugin Theseus carries to each session it starts, and brings a team's own up to date once the board is
+    /// interactive after an update of Theseus.
+    /// </summary>
+    public void WirePlugin(IServiceProvider services)
+    {
+        ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
+        SettingsStore settings = services.GetRequiredService<SettingsStore>();
+        BuiltInPlugin carried = services.GetRequiredService<BuiltInPlugin>();
+        services.GetRequiredService<LaunchCoordinator>().PluginDirectory = () => carried.For(new MethodMarketplace(settings.Read()));
+
+        TeamPluginUpdate update = new TeamPluginUpdate(settings, AppVersion.Current, () => InstalledPlugins.Read(startup.Folders.ClaudeConfig),
+            arguments => services.GetRequiredService<IToolRunner>().Run(ToolsCheck.Claude, arguments, PluginUpdatePatience));
+        startup.WhenInteractive.Add(() =>
+        {
+            if (update.IsDue)
+            {
+                _ = shell.InBackground("Updating your team's method plugin…", () => update.Run() is { } failed ? () => shell.Warn(failed) : () => { });
+            }
+        });
     }
 
     /// <summary>

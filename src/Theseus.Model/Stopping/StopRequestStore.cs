@@ -24,9 +24,6 @@ public sealed class StopRequestStore : IStopRequestStore
     /// <summary>Creates the store over the directory that holds the requests.</summary>
     public StopRequestStore(string root) => _root = root;
 
-    /// <summary>The folder the requests are kept in.</summary>
-    public string Root => _root;
-
     /// <inheritdoc />
     public bool Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null)
     {
@@ -307,7 +304,7 @@ public sealed class StopRequestStore : IStopRequestStore
 
         try
         {
-            return JsonSerializer.Deserialize<PendingStopRequest>(File.ReadAllText(path), TheseusJson.Compact);
+            return JsonSerializer.Deserialize<PendingStopRequest>(SaveMoves.Shared.Read(path, () => File.ReadAllText(path)), TheseusJson.Compact);
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {

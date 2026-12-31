@@ -6,6 +6,7 @@ using Theseus.Model.Domain;
 using Theseus.Model.Launching;
 using Theseus.Model.Sessions;
 using Theseus.Model.Stopping;
+using Theseus.ViewModels.Ports;
 
 namespace Theseus.App.ViewModels;
 
@@ -93,6 +94,9 @@ public sealed class DetailDrawerViewModel : ObservableObject
         RescanPromptCommand = new Command(_ => RescanPrompt(), _ => UnclaimedKeys.Count > 0, this);
         TagEditor = new TagEditorViewModel(() => [.. (TagsInUse?.Invoke() ?? []).Select(use => use.Tag)], ApplyOverview);
     }
+
+    /// <summary>Opens the card's working folder and handover file.</summary>
+    public required IDesktop Desktop { get; init; }
 
     /// <summary>The card's Tags field (card-search-and-tags item 10); a change applies at once, as the rest of the panel does.</summary>
     public TagEditorViewModel TagEditor { get; }
@@ -232,6 +236,14 @@ public sealed class DetailDrawerViewModel : ObservableObject
 
     /// <summary>A card's events, set by the shell; null shows none.</summary>
     public Func<string, IReadOnlyList<Theseus.Model.Domain.CardEvent>>? EventsOf { get; set; }
+
+    /// <summary>Reads in the background, showing what is read, then does what it gives back on the window's thread. Unset, all of it is done in place.</summary>
+    public Func<string, Func<Action>, Task> OffThread { get; set; } = (_, read) =>
+    {
+        read()();
+
+        return Task.CompletedTask;
+    };
 
     /// <summary>The workflows this workstream's last session ran, newest first.</summary>
     public ObservableCollection<WorkflowRunViewModel> Workflows { get; } = [];
@@ -532,24 +544,10 @@ public sealed class DetailDrawerViewModel : ObservableObject
         Raise(nameof(DeleteConsequence));
 
         Runs.Clear();
-        foreach (SessionRun? run in _runs.Read()
-                     .Where(run => string.Equals(run.WorkstreamKey, card.Key, StringComparison.OrdinalIgnoreCase))
-                     .OrderByDescending(run => run.StartedUtc))
-        {
-            Runs.Add(new RunHistoryEntryViewModel(run));
-        }
-
         Events.Clear();
-        foreach (CardEvent? cardEvent in (EventsOf?.Invoke(card.Key) ?? []).OrderByDescending(each => each.AtUtc))
-        {
-            Events.Add($"{cardEvent.AtUtc.ToLocalTime():ddd d MMM HH:mm}  {cardEvent.Text}");
-        }
-
         Workflows.Clear();
-        foreach (WorkflowRun workflow in _workflows.Read(workstream.LastSessionId))
-        {
-            Workflows.Add(new WorkflowRunViewModel(workflow));
-        }
+        HasNoRuns = false;
+        _ = OffThread($"Reading what {workstream.Title} has done…", () => History(card, workstream.LastSessionId));
 
         Raise(nameof(Key));
         Raise(nameof(PlanPath));
@@ -560,6 +558,49 @@ public sealed class DetailDrawerViewModel : ObservableObject
         _loading = false;
         SelectedTab = tab;
         IsOpen = true;
+    }
+
+    /// <summary>Whether the card has no runs, as read: not while they are still being read.</summary>
+    public bool HasNoRuns
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    private Action History(WorkstreamCardViewModel card, string? session)
+    {
+        string key = card.Key;
+        RunHistoryEntryViewModel[] runs = [.. _runs.Read()
+            .Where(run => string.Equals(run.WorkstreamKey, key, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(run => run.StartedUtc)
+            .Select(run => new RunHistoryEntryViewModel(run))];
+        string[] events = [.. (EventsOf?.Invoke(key) ?? []).OrderByDescending(each => each.AtUtc)
+            .Select(each => $"{each.AtUtc.ToLocalTime():ddd d MMM HH:mm}  {each.Text}")];
+        WorkflowRunViewModel[] workflows = [.. _workflows.Read(session).Select(workflow => new WorkflowRunViewModel(workflow))];
+
+        return () =>
+        {
+            // Another card may have been opened while this one's was read.
+            if (_card != card)
+            {
+                return;
+            }
+
+            Fill(Runs, runs);
+            HasNoRuns = runs.Length == 0;
+            Fill(Events, events);
+            Fill(Workflows, workflows);
+        };
+    }
+
+    private static void Fill<T>(ObservableCollection<T> shown, IEnumerable<T> read)
+    {
+        shown.Clear();
+
+        foreach (T each in read)
+        {
+            shown.Add(each);
+        }
     }
 
     private void LoadSetup(Workstream workstream)
@@ -637,11 +678,11 @@ public sealed class DetailDrawerViewModel : ObservableObject
             return;
         }
 
-        string key = _card.Key;
-
-        _plans.Update(key, plan => string.Equals(plan.Title, Title, StringComparison.Ordinal)
-            ? plan
-            : plan with { Title = Title, WrittenAt = DateTimeOffset.Now.ToString("s") });
+        // Of all this, only the title is in the plan.
+        if (!string.Equals(_card.Workstream.Title, Title, StringComparison.Ordinal))
+        {
+            _plans.Update(_card.Key, plan => plan with { Title = Title, WrittenAt = DateTimeOffset.Now.ToString("s") });
+        }
 
         Workstream held = IsPaused ? _card.Workstream.Pause() : _card.Workstream.Resume();
 
@@ -738,13 +779,13 @@ public sealed class DetailDrawerViewModel : ObservableObject
 
     private static string? Blank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static void Reveal(string path)
+    private void Reveal(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
             return;
         }
 
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        Desktop.Open(path);
     }
 }

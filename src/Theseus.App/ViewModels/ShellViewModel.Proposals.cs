@@ -49,6 +49,8 @@ public sealed partial class ShellViewModel
     /// <summary>Shows a proposal's window; set by the app.</summary>
     public Action<ProposalWindowViewModel>? ShowProposalWindow { get; set; }
 
+    private ProposedMembers? _proposedMembers;
+
     /// <summary>
     /// Creates the card for a proposal its session approved when the owner told it to, as Approve in the proposal window does
     /// (0.3), whether or not the composer is open: nothing typed there is touched.
@@ -64,17 +66,12 @@ public sealed partial class ShellViewModel
     {
         ArgumentNullException.ThrowIfNull(proposal);
 
-        if (ProposersProject(proposal.RequesterKey) is not { } project)
+        if (ProposersProject(proposal.RequesterKey) is null)
         {
             return Theseus.Model.Proposals.ProposalApproval.Refused($"{proposal.RequesterKey} is not in a project, so its proposals wait for the user.");
         }
 
-        ProposalApproval made = Approve(proposal, startNow, bySession: true);
-
-        // The card is made before its row is written, so a row that could not be written leaves it ad hoc: say so.
-        return made.Key is { } key && !string.Equals(Board.Card(key)?.Workstream.Project, project, StringComparison.OrdinalIgnoreCase)
-            ? made with { Shortfall = string.IsNullOrWhiteSpace(Notice) ? $"its row was not written, so it is not in {project}" : Notice }
-            : made;
+        return Approve(proposal, startNow, bySession: true);
     }
 
     private Theseus.Model.Proposals.ProposalApproval Approve(Theseus.Model.Proposals.WorkstreamProposal proposal, bool startNow,
@@ -101,8 +98,10 @@ public sealed partial class ShellViewModel
             return Theseus.Model.Proposals.ProposalApproval.Refused($"It cannot be approved yet: {cannot}");
         }
 
-        return NewWorkstream.CreateFromProposal(parent.Workstream, proposal, startNow, bySession);
+        return NewWorkstream.CreateFromProposal(parent.Workstream, proposal, startNow, bySession, ProposedMembers);
     }
+
+    private ProposedMembers ProposedMembers => _proposedMembers ??= new ProposedMembers(ProposersProject, project => Readable(project)?.File, ChangeProjectFromTool);
 
     private string? WhyNotApproveNow(Theseus.Model.Proposals.WorkstreamProposal proposal) =>
         Board.Card(proposal.RequesterKey) is not { } parent

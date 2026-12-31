@@ -103,6 +103,22 @@ public sealed class PlanStore : ISessionPlanFiles
     }
 
     /// <inheritdoc />
+    public bool TryAdd(string key, SessionPlan plan)
+    {
+        lock (WritingTo(key))
+        {
+            if (Keys().Contains(key, StringComparer.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            Write(key, plan);
+
+            return true;
+        }
+    }
+
+    /// <inheritdoc />
     public void Update(string key, Func<SessionPlan, SessionPlan> change)
     {
         ArgumentNullException.ThrowIfNull(change);

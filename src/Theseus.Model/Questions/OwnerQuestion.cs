@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Theseus.Contracts;
 
 namespace Theseus.Model.Questions;
@@ -20,6 +21,22 @@ public sealed record OwnerQuestion(string SessionId, string Text, bool IsGuess, 
     /// <summary>Why the session needs the answer, one line, or null.</summary>
     public string? Why { get; init; }
 
+    /// <summary>Why it stopped, where the reason has a name of its own; null for any other question.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<StopReason>))]
+    public StopReason? StoppedBecause { get; init; }
+
+    /// <summary>Why it is asked, its named reason first, or null when it said neither.</summary>
+    [JsonIgnore]
+    public string? Reasons
+    {
+        get
+        {
+            string said = $"{(StoppedBecause is { } stopped ? new StopReasonName(stopped).Sentence : string.Empty)} {Why}".Trim();
+
+            return said.Length == 0 ? null : said;
+        }
+    }
+
     /// <summary>
     /// The owner's answer given on the board, kept until it is delivered to the session; null
     /// while it is still his to answer.
@@ -36,6 +53,7 @@ public sealed record OwnerQuestion(string SessionId, string Text, bool IsGuess, 
     public bool Equals(OwnerQuestion? other) => other is not null
         && (SessionId, Text, IsGuess, AskedUtc, FormatVersion, Why, Answer, AnsweredUtc)
             == (other.SessionId, other.Text, other.IsGuess, other.AskedUtc, other.FormatVersion, other.Why, other.Answer, other.AnsweredUtc)
+        && StoppedBecause == other.StoppedBecause
         && Options.SequenceEqual(other.Options);
 
     public override int GetHashCode() => HashCode.Combine(SessionId, Text, AskedUtc, AnsweredUtc);

@@ -122,7 +122,12 @@ public static class SecondaryWindows
     /// <summary>The arranger with one terminal window, read from nowhere: no real window is looked at or moved.</summary>
     public static ArrangeViewModel Arrange()
     {
-        ArrangeViewModel model = new();
+        ArrangeViewModel model = new(() => [], (_, look) =>
+        {
+            look()();
+
+            return Task.CompletedTask;
+        });
         model.Groups.Add(new ArrangeGroupViewModel(new TerminalWindow(0, new LayoutRect(0, 0, 1200, 800), false, ["Cache spike", "Auth research"])));
 
         return model;

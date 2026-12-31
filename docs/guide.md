@@ -68,21 +68,14 @@ settings without showing you the change first and asking.
   Your own pushes are not checked. Until all four are in place, the status bar names the ones missing.
 - **Folder trust.** Claude Code asks you to trust each new folder a session starts in. Theseus keeps a few **base
   folders** trusted, so you are not asked about every new worktree. **Use the defaults** is usually right.
-- **The tools.** It checks for Claude Code, Node, git and the `agentic-factory` plugin, and says what it found. It
-  installs nothing.
+- **The tools.** It checks for Claude Code, Node, git and the method's plugin, and says what it found. The plugin comes
+  with Theseus. If your team publishes its own, name it here, and Theseus offers to install it.
 
 Once you finish or skip it, the setup does not open by itself again. **Tools > Set up Theseus…** opens it whenever you
 like.
 
-Then install the plugin, which carries the method into every session:
-
-```bash
-claude plugin marketplace add nigelbasel/Theseus
-claude plugin install agentic-factory@theseus
-```
-
-Start a new session afterwards, because a session loads its hooks when it starts. In that session, run
-`/agentic-factory:check`. It reports each thing the method needs, one line each, and ends with "Everything the method
+There is no plugin to install: Theseus carries the `agentic-factory` plugin, which brings the method into every session it
+starts, and updating Theseus updates it. In a session started from a card, run `/agentic-factory:check`. It reports each thing the method needs, one line each, and ends with "Everything the method
 needs is in place." or the number missing.
 
 One more step is worth doing. In **Tools > Options > Guards**, enter your source-control hosts, internal domains and
@@ -202,8 +195,13 @@ bar is the first place to look.
 ## Using the method without Theseus
 
 Theseus is a Windows app. On macOS or Linux, or on Windows if you would rather not use it, the method still works: the
-`agentic-factory` plugin carries it into plain Claude Code. Install it with the same two commands as above, then start a
-new session.
+`agentic-factory` plugin carries it into plain Claude Code. Install it with these two commands, then start a
+new session, because a session loads its hooks when it starts:
+
+```bash
+claude plugin marketplace add nigelbasel/Theseus
+claude plugin install agentic-factory@theseus
+```
 
 The plugin gives every session the method's standing rules, its coding rules, a skill for each stage (`research`,
 `spec`, `plan`, `implement`, `verify`, `review`), the commands, and the trunk and holdout guards. The commands do by hand
@@ -385,7 +383,7 @@ and decide…**, or press **View spec** on its box. The spec opens in its own wi
 spec…** (**Alt+A**) stays disabled until you have scrolled to the bottom of the version on screen. Accepting tells the
 card. A running session carries on with its next turn; a stopped card is started and told to go on to the plan.
 
-**To send a spec back**, press **Send back…** (**Alt+B**) and give your reason, which is required. The reason becomes
+**To send a spec back**, press **Send back…** (**Alt+B**) and say why, in words or as notes on passages. That becomes
 the card's next instruction, and the card shows **Sent back: …** until it brings you a new version.
 
 **If you said "accept" in the session's tab**, that alone does not accept it. The session reports what you said, and
@@ -400,13 +398,18 @@ you, and anything still waiting on you. A report is a claim until it is accepted
 In a project you are asked about reports only at the end of an objective. Reports between an objective's steps are
 accepted by Theseus itself once that step's review and tests agree.
 
-**To accept a report**, press **Read the report…** in Waits for you. The report opens with each step's review and test
-results above it. **Accept** stays disabled until you have read to the end. Accepting ticks the acceptance criteria the
+**To accept a report**, press **Read the report…** in Waits for you. It opens at its **Summary**: the criteria it claims,
+what was not done, skipped or worked around, what was decided without you, and its review and test figures. **Accept** is
+ready as soon as the summary shows; **Full report** is one press away. Accepting ticks the acceptance criteria the
 report says it delivers, each with the report as its evidence, and marks the objective **Done** once all its criteria
 are ticked.
 
-**To send a report back**, press **Send back…** and say why. As with a spec, your reason becomes the card's next
-instruction.
+**To send a report back**, press **Send back…** and say why. As with a spec, your words, exactly as typed, become the
+card's next instruction. To say which part you mean, select it and press **Add a note**: each note goes back under the
+passage it quotes. The spec window has the same button.
+
+**If a card ended without its report**, the board says so and offers **Ask for the report**, **Accept without a
+report…** and **Not needed…**. See [When no report comes](chains.md#when-no-report-comes).
 
 ## Deal with what waits for you
 
@@ -693,14 +696,24 @@ to assert what the builder believed, including what it got wrong. So the builder
 In a project, Theseus makes sure of this itself. When a coding step says its change is ready, Theseus makes and starts
 two cards beneath it:
 
-- A **Review** card, a session that did not write the code. It reads the change against the step's brief, its spec,
-  the repository's rubric and the method's coding rules, and checks every changed file for clear names, small classes,
+- A **Review** card, a session that did not write the code. It reads the change against the step's brief, the spec as you
+  accepted it, the repository's rubric and the method's coding rules, and checks every changed file for clear names, small classes,
   and comments that disagree with the code or record history.
 - A **Tests** card, which runs the full test suite and the hidden **holdout scenarios** that name the step, in its own
   throwaway copy of the code. It may deliberately break the change in that copy to show the tests catch it.
 
+Before the review starts, Theseus itself compares the step's test files with what they were. Each assertion or test deleted,
+loosened or newly skipped is a finding until the builder puts it back, or the reviewer accepts the builder's note that the test
+expected the wrong thing. When Theseus reads a test as deleted that was only moved, the builder's note says where it is now, and
+the reviewer accepts it after reading it there and finding it asserts the same.
+
 If either finds something, the builder is told what to fix, and Theseus runs another pass. It repeats until a pass finds
-nothing and no test fails because of the change. After five passes that do not settle, the step is paused and you are asked.
+nothing and no test fails because of the change. After five passes that do not settle, the step is paused and the
+project's lead is told what was last found. The lead fixes it or sends the card back with a note, and Theseus runs another
+pass. You are asked only when the lead says the step needs your decision, and the question says why in the lead's words.
+
+Theseus also tells the lead, once, when an objective is under way and one of its criteria has nobody working on it and
+does not say what it waits for. The lead starts a card for it, says what holds it, or moves it to a later objective.
 
 ```mermaid
 sequenceDiagram

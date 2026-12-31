@@ -59,7 +59,6 @@ public sealed partial class ShellViewModel : ObservableObject
         SessionsViewModel sessions,
         ISettingsStore settings,
         LaunchCoordinator launcher,
-        ISessionPlanFiles plans,
         IRunLog runs,
         ISessionTodoReader todos,
         ITabColourAllocator colours,
@@ -84,7 +83,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Sessions = sessions;
         _settings = settings;
         _launcher = launcher;
-        _plans = plans;
+        _plans = board.Plans;
         _colours = colours;
         _pullRequests = new PullRequestResolver(new GitRemoteReader());
 
@@ -118,6 +117,7 @@ public sealed partial class ShellViewModel : ObservableObject
                 ? ProjectBranchRules.Text(primary, workstream.Slug ?? workstream.Key,
                     ProjectBranchRules.GrantOf(workstream.Project, _settings.Read().ProjectBranchRules)!.Kind)
                 : null;
+        launcher.IsLead = workstream => ProjectLeadKeys().Contains(workstream.Key);
         launcher.UnattendedFor = workstream => UnattendedProjects.IsOn(workstream.Project, _settings.Read().UnattendedProjects);
         _projectReads.Changed += (_, _) => WireProjectChoicesInBackground();
         _theme = settings.Read().Theme;
@@ -138,10 +138,10 @@ public sealed partial class ShellViewModel : ObservableObject
             async () => Updates is { } updates ? await updates.CheckForRefreshAsync() : "Theseus is not checking for new versions.",
             () => Notice,
             text => SetNotice(string.Equals(text, RefreshRun.Started, StringComparison.Ordinal) ? NoticeSeverity.Information : NoticeSeverity, text),
-            async () => await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background));
+            () => { TaskCompletionSource drawn = new(); _dispatcher.PostWhenIdle(drawn.SetResult); return drawn.Task; });
         FocusCardCommand = _commands.Track(new Command(FocusCard, CanFocusCard, this));
         OpenJiraCommand = _commands.Track(new Command(OpenJira, parameter => parameter is string, this));
-        OpenPullRequestCommand = _commands.Track(new Command(OpenPullRequest,
+        OpenPullRequestCommand = _commands.Track(new Command(link => _stores.Desktop.Open((link as PullRequestLink)?.Url ?? string.Empty),
             parameter => parameter is PullRequestLink { Url: not null }, this));
 
         StartCardCommand = _commands.Track(new Command(StartCard, CanStartCard, this));
@@ -210,7 +210,7 @@ public sealed partial class ShellViewModel : ObservableObject
         ArchiveCardCommand = _commands.Track(new Command(ArchiveCard,
             parameter => parameter is WorkstreamCardViewModel { IsLive: false }, this));
 
-        Drawer = new DetailDrawerViewModel(plans, runs, _stores.WorkflowRuns,
+        Drawer = new DetailDrawerViewModel(_plans, runs, _stores.WorkflowRuns,
             card =>
             {
                 Board.Persist(card);
@@ -233,7 +233,7 @@ public sealed partial class ShellViewModel : ObservableObject
                 Chains?.Deleted(key);
                 Refresh();
                 Notice = $"Deleted {title}.";
-            });
+            }) { Desktop = _stores.Desktop, OffThread = Unwatched.Run };
         Drawer.EventsOf = _stores.CardEvents.For;
         Drawer.WhoStarts = WhoStartsCard;
 
@@ -264,9 +264,11 @@ public sealed partial class ShellViewModel : ObservableObject
             () => new Theseus.Model.Setup.ToolsCheck(
                 program => new Theseus.Model.Setup.ToolVersion(_stores.Tools).Of(program),
                 () => Theseus.Model.Instructions.InstalledPlugins.Read(_folders.ClaudeConfig),
-                new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin).Run(),
+                new Theseus.Model.Method.MethodMarketplace(settings.Read()).Plugin, isCarried: _launcher.PluginDirectory?.Invoke() is not null).Run(),
             Refresh);
         FirstRun.FolderTrust = Settings.FolderTrust;
+        Sessions.Forward = new TerminalForward((processId, tab) => _stores.Focus(processId, tab), Unwatched.Run);
+        CarriedAnswers.OffThread = read => Unwatched.Run("Passing on what waited for the last session…", read);
         Settings.OpenProjectHoldouts = OpenProjectHoldouts;
         Settings.HasProjectCard = project => Board.ProjectCards.Any(each => string.Equals(each.Name, project, StringComparison.OrdinalIgnoreCase));
         Drawer.TagsInUse = Board.Tags.InUse;
@@ -280,12 +282,11 @@ public sealed partial class ShellViewModel : ObservableObject
             }
         };
 
-        NewWorkstream = new NewWorkstreamViewModel(plans, colours,
+        NewWorkstream = new NewWorkstreamViewModel(_plans, colours,
             () => [.. Board.Stages],
             () => [.. Board.Areas],
             created =>
             {
-                string? into = TakeNewIntoProject();
                 Board.ShowWritten(created.Key);
                 Board.Place(created.Key, created.Stage, created.Area);
 
@@ -309,9 +310,9 @@ public sealed partial class ShellViewModel : ObservableObject
                     return;
                 }
 
-                string? joined = approved is null ? null : JoinProposersProject(card, approved);
+                string? joined = ProposedMembers.Join(card);
 
-                if (into is not null && approved is null)
+                if (created.IntoProject is { } into && approved is null)
                 {
                     AddToProject(card, into);
                 }
@@ -356,23 +357,23 @@ public sealed partial class ShellViewModel : ObservableObject
                 Notice = joined ?? $"Created {card.Title} in {card.Column}.";
             },
             () => Chains?.TakenKeys ?? [],
-            () => _settings.Read().BriefFolderName);
+            () => _settings.Read().BriefFolderName)
+        { PlansAsRead = () => Board.LastPlans, CanOpenChanged = _commands.RaiseAll, OpensInto = TakeNewOpening, OffThread = ReadShown, Refused = NotMade };
 
-        NewWorkstream.PropertyChanged += OnNewWorkstreamChanged;
         SpawnFollowOnCommand = _commands.Track(new Command(
             parameter => NewWorkstream.OpenFollowOn(((WorkstreamCardViewModel)parameter!).Workstream),
-            parameter => parameter is WorkstreamCardViewModel { IsArchived: false }, this));
+            parameter => parameter is WorkstreamCardViewModel { IsArchived: false } && NewWorkstream.OpenCommand.CanExecute(null), this));
 
-        Instructions = new InstructionsViewModel();
+        Instructions = new InstructionsViewModel(_stores.Desktop, _folders.ClaudeConfig);
 
         DayReport = new DayReportViewModel(runs, () => Workstreams(),
-            sessionId => Sessions.Snapshot.WithSessionId(sessionId).Count > 0);
+            () => Sessions.Snapshot, _stores.Desktop, _folders.Reports, ReadShown);
         MakeStandup();
 
         Time = new TimeViewModel(_ => Theseus.Model.Reporting.Time.TimeData.Empty,
             () => DateOnly.FromDateTime(_clock.UtcNow.LocalDateTime))
         {
-            ShowCard = new CardJump(this).To,
+            ShowCard = new CardJump(this).To, SetClipboard = _stores.Desktop.TryCopy, OpenFolder = _stores.Desktop.Open, ReportsFolder = _folders.Reports,
         };
 
         // Anything already delivered when the board opens is a stop nobody finished. Held back until

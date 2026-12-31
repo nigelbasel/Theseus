@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using System.IO;
+﻿using System.IO;
 using Theseus.App.Services;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
@@ -78,7 +77,8 @@ public sealed partial class ShellViewModel
     public ISettingsStore SettingsStore => _settings;
 
     /// <summary>What the buttons do, and what to look at when one of them does nothing.</summary>
-    public HelpViewModel Help { get; } = new();
+    public HelpViewModel Help => _help ??= new HelpViewModel(_stores.Desktop);
+    private HelpViewModel? _help;
 
     /// <summary>What a workstream's sessions read and can run.</summary>
     public InstructionsViewModel Instructions { get; }
@@ -93,8 +93,8 @@ public sealed partial class ShellViewModel
     public string DataFolder => _folders.Data;
 
     /// <summary>Opens the release page of the running version, which says what changed in it.</summary>
-    public Command OpenReleaseNotesCommand { get; } = new(_ => Process.Start(new ProcessStartInfo(
-        $"https://github.com/nigelbasel/Theseus/releases/tag/v{AppVersion.Current}") { UseShellExecute = true }));
+    public Command OpenReleaseNotesCommand => _openReleaseNotes ??= new(_ => _stores.Desktop.Open($"https://github.com/nigelbasel/Theseus/releases/tag/v{Version}"));
+    private Command? _openReleaseNotes;
 
     /// <summary>The same, with the build time spelled out.</summary>
     public string VersionDescribed => AppVersion.Described;
@@ -129,6 +129,12 @@ public sealed partial class ShellViewModel
     }
 
     private void Fail(string text) => SetNotice(NoticeSeverity.Error, text);
+
+    private void NotMade(string text, Exception failure)
+    {
+        Theseus.Model.Diagnostics.TheseusLog.Error(failure, "{What}", text);
+        Fail(text);
+    }
 
     // Text added to the notice keeps the notice's severity, so a warning stays one when more is said after it.
     private void Extend(string text) => SetNotice(_notice.SeverityToExtend, text);
@@ -316,7 +322,7 @@ public sealed partial class ShellViewModel
     private void OpenFolder(string path)
     {
         Directory.CreateDirectory(path);
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        _stores.Desktop.Open(path);
     }
 
     /// <summary>Opens a file in its editor, saying so on the board when it cannot.</summary>
@@ -324,7 +330,7 @@ public sealed partial class ShellViewModel
     {
         try
         {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            _stores.Desktop.Open(path);
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or FileNotFoundException)
         {

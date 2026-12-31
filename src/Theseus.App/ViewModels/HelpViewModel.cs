@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using System.IO;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Stopping;
+using Theseus.ViewModels.Ports;
 
 namespace Theseus.App.ViewModels;
 
@@ -17,8 +17,8 @@ public sealed class HelpViewModel : ObservableObject
 
     private bool _hookIsRegistered;
 
-    /// <summary>Creates the help.</summary>
-    public HelpViewModel() => OpenCommand = new Command(parameter => Open(parameter as string));
+    /// <summary>Creates the help, whose pages open on <paramref name="desktop"/>.</summary>
+    public HelpViewModel(IDesktop desktop) => OpenCommand = new Command(parameter => desktop.Open(PageUrl(parameter as string)));
 
     /// <summary>Opens the help in the browser: the page named by the parameter, or the contents.</summary>
     public Command OpenCommand { get; }
@@ -62,9 +62,6 @@ public sealed class HelpViewModel : ObservableObject
 
     /// <summary>Re-reads what is true on this machine. Cheap, and done every time About is opened.</summary>
     public void Check() => HookIsRegistered = HookInstallation.IsInstalled(Read());
-
-    private static void Open(string? page) =>
-        Process.Start(new ProcessStartInfo(PageUrl(page)) { UseShellExecute = true });
 
     private static string? Read()
     {

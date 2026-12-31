@@ -34,7 +34,7 @@ function announceWaitIfHeldByAnother(command, finish) {
     finish();
     return;
   }
-  if (!/--(lock|scope)\s/.test(command) && onlyTheseusSuites(classify(command))) {
+  if (/\s--no-lock\s/.test(command) || (!/--(lock|scope)\s/.test(command) && onlyTheseusSuites(classify(command)))) {
     finish();
     return;
   }

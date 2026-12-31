@@ -33,4 +33,10 @@ public sealed record WorkstreamLaunchRequest(
 
     /// <summary>The folder the steps' scratch worktrees are made in, given to a Tests card's session; null gives none.</summary>
     public string? ScratchFolder { get; init; }
+
+    /// <summary>Whether the card leads its project, which its session is told.</summary>
+    public bool IsLead { get; init; }
+
+    /// <summary>The folder of the plugin Theseus carries, loaded for this session alone; null when the machine's own is used.</summary>
+    public string? PluginDirectory { get; init; }
 }

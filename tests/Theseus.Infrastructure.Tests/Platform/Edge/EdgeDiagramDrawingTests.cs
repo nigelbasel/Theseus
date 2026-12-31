@@ -59,19 +59,32 @@ public class EdgeDiagramDrawingTests
         string edge = new EdgeExecutable().Find() ?? throw new InconclusiveException("Microsoft Edge is not installed here.");
         EdgeDiagramDrawing drawing = new(_folder, () => edge, TimeSpan.FromMinutes(2));
         DiagramStyle style = new(DiagramTheme.Light, 1);
-        await drawing.DrawAsync(["flowchart TB\n  A --> B"], style, CancellationToken.None);
-        string profile = Directory.GetDirectories(Path.Combine(_folder, "profiles")).Single();
-        await new EdgeProfile(profile).WhenLetGoAsync(TimeSpan.FromMinutes(1), CancellationToken.None);
-        Task<IReadOnlyList<DiagramDrawing>> second;
+        string profile = drawing.Profile;
+        Task<IReadOnlyList<DiagramDrawing>> drawn;
 
-        using (new FileStream(Path.Combine(profile, EdgeProfile.LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        using (Hold(profile))
         {
-            second = drawing.DrawAsync(["flowchart TB\n  C --> D"], style, CancellationToken.None);
-            Task first = await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(5)));
-            Assert.That(first, Is.Not.SameAs(second), "Edge refuses a profile another Edge still holds, so it is not started yet");
+            drawn = drawing.DrawAsync(["flowchart TB\n  C --> D"], style, CancellationToken.None);
+            Task first = await Task.WhenAny(drawn, Task.Delay(TimeSpan.FromSeconds(5)));
+            Assert.That(first, Is.Not.SameAs(drawn), "Edge refuses a profile another Edge still holds, so it is not started yet");
         }
 
-        Assert.That((await second).Single().IsDrawn, Is.True);
+        Assert.That((await drawn).Single().IsDrawn, Is.True);
+        Assert.That(drawing.Profile, Is.EqualTo(profile), "drawn in the profile it waited for");
+    }
+
+    [Test]
+    public async Task ABatch_IsDrawnInAnotherProfile_WhenAnEdgeNeverLetsGoOfTheLast()
+    {
+        string edge = new EdgeExecutable().Find() ?? throw new InconclusiveException("Microsoft Edge is not installed here.");
+        EdgeDiagramDrawing drawing = new(_folder, () => edge, TimeSpan.FromMinutes(2));
+        DiagramStyle style = new(DiagramTheme.Light, 1);
+        string profile = drawing.Profile;
+
+        using FileStream held = Hold(profile);
+
+        Assert.That((await drawing.DrawAsync(["flowchart TB\n  C --> D"], style, CancellationToken.None)).Single().IsDrawn, Is.True);
+        Assert.That(drawing.Profile, Is.Not.EqualTo(profile), "drawn in a new profile");
     }
 
     [Test]
@@ -96,6 +109,14 @@ public class EdgeDiagramDrawingTests
             "--headless=new", "--disable-background-networking", "--disable-sync", "--host-resolver-rules=MAP * ~NOTFOUND",
             "--proxy-server=127.0.0.1:9", $"--user-data-dir={Path.Combine(_folder, "profiles", "one")}",
         }));
+    }
+
+    // Held as an Edge holds it, before any Edge has used it: one that was ended can take minutes to let go of a profile.
+    private static FileStream Hold(string profile)
+    {
+        Directory.CreateDirectory(profile);
+
+        return new FileStream(Path.Combine(profile, EdgeProfile.LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     }
 
     private static int PixelWidth(byte[] png) => (int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16, 4));

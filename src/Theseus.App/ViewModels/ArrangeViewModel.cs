@@ -15,23 +15,31 @@ namespace Theseus.App.ViewModels;
 public sealed class ArrangeViewModel : ObservableObject
 {
     private readonly WindowArranger _arranger = new();
+    private readonly Func<IReadOnlyList<TerminalWindow>> _terminals;
+    private readonly Func<string, Func<Action>, Task> _offThread;
+    private int _looks;
+    private bool _isPlacing;
     private ArrangementKind _kind = ArrangementKind.Tile;
     private bool _isOpen;
     private string _outcome = string.Empty;
 
     /// <summary>Creates the chooser.</summary>
-    public ArrangeViewModel()
+    /// <param name="terminals">Looks at the desktop: every terminal window and its tabs, on any thread.</param>
+    /// <param name="offThread">Runs work off the window's thread, shown as named, then what it gives back on it.</param>
+    public ArrangeViewModel(Func<IReadOnlyList<TerminalWindow>> terminals, Func<string, Func<Action>, Task> offThread)
     {
-        OpenCommand = new Command(_ =>
+        _terminals = terminals;
+        _offThread = offThread;
+        OpenCommand = new Command(async _ =>
         {
-            Look();
+            await LookAsync();
             IsOpen = true;
         });
 
         CloseCommand = new Command(_ => IsOpen = false);
-        RefreshCommand = new Command(_ => Look());
-        ApplyCommand = new Command(_ => Apply(), _ => Chosen().Count > 0, this);
-        RestoreCommand = new Command(_ => Restore(), _ => _arranger.CanRestore, this);
+        RefreshCommand = new Command(async _ => await LookAsync());
+        ApplyCommand = new Command(async _ => await ApplyAsync(), _ => !IsPlacing && Chosen().Count > 0, this);
+        RestoreCommand = new Command(async _ => await RestoreAsync(), _ => !IsPlacing && _arranger.CanRestore, this);
     }
 
     /// <summary>The terminal windows on the desktop, each tickable.</summary>
@@ -57,6 +65,13 @@ public sealed class ArrangeViewModel : ObservableObject
     {
         get => _isOpen;
         set => Set(ref _isOpen, value);
+    }
+
+    /// <summary>Whether windows are being moved, when no more can be asked for.</summary>
+    public bool IsPlacing
+    {
+        get => _isPlacing;
+        private set => Set(ref _isPlacing, value);
     }
 
     /// <summary>Which arrangement to apply.</summary>
@@ -138,9 +153,25 @@ public sealed class ArrangeViewModel : ObservableObject
         private set => Set(ref _outcome, value);
     }
 
-    /// <summary>Reads the desktop and rebuilds the list.</summary>
-    public void Look()
+    private async Task LookAsync()
     {
+        int look = ++_looks;
+
+        await _offThread("Looking at the terminal windows…", () =>
+        {
+            IReadOnlyList<TerminalWindow> windows = _terminals();
+
+            return () => Show(windows, look);
+        });
+    }
+
+    private void Show(IReadOnlyList<TerminalWindow> windows, int look)
+    {
+        if (look != _looks)
+        {
+            return;
+        }
+
         // Two sets, not one. Knowing which windows were ticked is not enough to tell a window that
         // was deliberately unticked from one nobody has seen before, and those want opposite answers.
         HashSet<nint> known = Groups.Select(group => group.Window.Handle).ToHashSet();
@@ -148,7 +179,7 @@ public sealed class ArrangeViewModel : ObservableObject
 
         Groups.Clear();
 
-        foreach (TerminalWindow window in TerminalWindows.All())
+        foreach (TerminalWindow window in windows)
         {
             // A window seen before keeps whatever was decided about it. A new one starts ticked:
             // somebody who has just opened a terminal probably wants it arranged with the rest.
@@ -173,30 +204,56 @@ public sealed class ArrangeViewModel : ObservableObject
     private IReadOnlyList<ArrangeGroupViewModel> Chosen() =>
         [.. Groups.Where(group => group.IsIncluded)];
 
-    private void Apply()
+    private async Task ApplyAsync()
     {
         IReadOnlyList<ArrangeGroupViewModel> chosen = Chosen();
         LayoutRect area = TerminalWindows.WorkAreaFor(chosen[0].Window.Handle);
         IReadOnlyList<LayoutRect> plan = LayoutPlanner.Plan(Kind, area, chosen.Count);
 
-        (int moved, int refused) = _arranger.Apply(
-            [.. chosen.Select((group, index) => (group.Window, plan[index]))]);
+        List<(TerminalWindow Window, LayoutRect To)> placements = [.. chosen.Select((group, index) => (group.Window, plan[index]))];
 
-        Outcome = refused == 0
-            ? $"Placed {moved} window(s)."
-            : $"Placed {moved} window(s); {refused} would not move. The log says why.";
+        await PlaceAsync(() =>
+        {
+            (int moved, int refused) = _arranger.Apply(placements);
 
-        Look();
+            return refused == 0
+                ? $"Placed {moved} window(s)."
+                : $"Placed {moved} window(s); {refused} would not move. The log says why.";
+        });
     }
 
-    private void Restore()
+    private Task RestoreAsync() => PlaceAsync(() =>
     {
         int restored = _arranger.RestoreAll();
 
-        Outcome = restored == 0
+        return restored == 0
             ? "There was nothing to put back."
             : $"Put {restored} window(s) back where they were.";
+    });
 
-        Look();
+    // Moving a window waits for the program that owns it to answer.
+    private async Task PlaceAsync(Func<string> place)
+    {
+        int look = ++_looks;
+        IsPlacing = true;
+
+        try
+        {
+            await _offThread("Moving the terminal windows…", () =>
+            {
+                string outcome = place();
+                IReadOnlyList<TerminalWindow> windows = _terminals();
+
+                return () =>
+                {
+                    Outcome = outcome;
+                    Show(windows, look);
+                };
+            });
+        }
+        finally
+        {
+            IsPlacing = false;
+        }
     }
 }

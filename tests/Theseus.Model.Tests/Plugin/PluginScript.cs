@@ -7,7 +7,7 @@ namespace Theseus.Tests.Plugin;
 public static class PluginScript
 {
     /// <summary>What a Node script prints, given its input and argument; the test is ignored where Node is missing.</summary>
-    public static string Run(string script, string input, string argument = "")
+    public static string Run(string script, string input, string argument = "", IReadOnlyDictionary<string, string>? environment = null)
     {
         string? node = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
             .Split(Path.PathSeparator)
@@ -24,6 +24,14 @@ public static class PluginScript
             RedirectStandardOutput = true,
             UseShellExecute = false,
         };
+
+        // The suite may itself run inside a session Theseus started, whose variables are not the script's under test.
+        start.Environment.Remove(Theseus.Model.Launching.SessionEnvironment.LeadVariable);
+
+        foreach ((string name, string value) in environment ?? new Dictionary<string, string>())
+        {
+            start.Environment[name] = value;
+        }
 
         using Process process = Process.Start(start)!;
         process.StandardInput.Write(input);

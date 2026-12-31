@@ -151,13 +151,13 @@ public static class HoldoutFolderFile
         }
     }
 
-    private static string ReadText(string path)
+    private static string ReadText(string path) => SaveMoves.Shared.Read(path, () =>
     {
         using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using StreamReader reader = new(stream);
 
         return reader.ReadToEnd();
-    }
+    });
 
     private sealed record Looked(IReadOnlyList<HoldoutFolderEntry>? Folders, bool IsDamaged = false)
     {

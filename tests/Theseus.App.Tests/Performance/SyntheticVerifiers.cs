@@ -21,14 +21,14 @@ internal static class SyntheticVerifiers
     private static readonly DateTimeOffset Start = new(2026, 6, 1, 8, 0, 0, TimeSpan.Zero);
     private static readonly string[] RecordNames = ["SPEC.md", "PLAN.md", "REVIEW.md", "TESTS.md", "REPORT.md", "NOTES.md"];
 
-    public static void AddTo(DataFolderPaths paths, IReadOnlyList<string> keys)
+    public static void AddTo(DataFolderPaths paths, IReadOnlyList<string> keys, int projects)
     {
         PlanStore plans = new(paths.Plans);
         BoardStore board = new(paths.Board);
         List<WorkstreamSidecar> sidecars = [.. board.Read().Select(sidecar => sidecar with { LastSessionId = SyntheticDataFolder.SessionOf(sidecar.Key) })];
         List<Link> links = [];
 
-        for (int project = 0; project < SyntheticDataFolder.ProjectCount; project++)
+        for (int project = 0; project < projects; project++)
         {
             PlaceTheCards(Path.Combine(paths.Projects, $"project-{project}", "project.md"));
 

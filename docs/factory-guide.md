@@ -358,13 +358,13 @@ file's shape, so a `Kit:` line naming `method-v0.2` or `method-v0.3` is read ali
 ## The plugin
 
 The `agentic-factory` plugin is how the method reaches a session. It works in plain Claude Code on Windows, macOS and
-Linux, and sessions that Theseus starts get it too, from the same Claude Code configuration.
-[Getting started](getting-started.md) installs it.
+Linux. Theseus carries the plugin its build was made with and gives it to every session it starts, so nothing is
+installed for those and an update of Theseus updates it. [Getting started](getting-started.md) installs it for the rest.
 
 ```mermaid
 flowchart TB
   M[("method/:<br/>README, coding rules,<br/>pipelines, project format")] --> SR["session-rules.js"]
-  SR -->|"session start,<br/>three parts"| S["A Claude Code session"]
+  SR -->|"session start,<br/>in parts"| S["A Claude Code session"]
   SK["Skills:<br/>a stage each, and commands"] --> S
   S -->|"every tool call"| G{"Trunk guard and<br/>holdout guard"}
   G -->|allowed| T["The tool runs"]
@@ -376,20 +376,24 @@ flowchart TB
 Figure 8. The plugin: the rules go in when a session starts, the skills say how to do each stage, and the guards stand
 on every tool call.
 
-- **Session start.** Three hooks run `plugin/scripts/session-rules.js`, each adding one part to the session, read from
-  `method/` so the rules are written once: the rules that hold everywhere and the branch conventions, with what to do in
-  place of each Theseus tool when the session has none; the decide, record or park ladder; and the coding rules whole.
-  They are three parts because Claude Code caps each hook's output at 10,000 characters.
+- **Session start.** Six hooks run `plugin/scripts/session-rules.js`, each adding one part to the session, read from the
+  method's files so the rules are written once: the rules that hold everywhere and the branch conventions; the decide,
+  record or park ladder; working with the owner, changes and shared machines; the coding rules whole; what to do in
+  place of each Theseus tool when the session has none; and, only in a session Theseus starts as a project's lead, the
+  lead skill. They are separate parts because Claude Code caps each hook's output at 10,000 characters.
 - **Stage skills**: `research`, `spec` (a bug's `rule` too), `plan`, `implement` (a bug's `reproduce` and `fix` too),
   `verify`, and `review` (with `compound`). Each says what its stage produces, what has to be true before moving on,
   and, with Theseus, which `now_at` to call.
+- **The lead skill**, `lead`: how a project's lead plans, staffs, settles checks, merges and hands over.
 - **Commands**: `new-project`, `new-workstream`, `report`, `handoff`, `verifier` and `check`, run as
   `/agentic-factory:<name>`. `check` reports the versions of Claude Code, Node and git, whether the plugin's method files
   are there, whether the guards decide sample calls as they should, and, given a home folder, whether its `project.md`
   has the lines it needs.
 - **Guards**, as PreToolUse hooks on every tool call. The **trunk guard** refuses pushing to `main`, `master` or
   `trunk` and merging, approving, voting on, completing or abandoning a pull request, and asks before a branch is
-  deleted or force-pushed. The **holdout guard** keeps a session out of the holdout scenarios unless its role allows.
+  deleted or force-pushed. Deleting a branch the trunk already holds passes without asking; when git does not say so,
+  or which branch a push naming none is on, within 15 seconds in all, the guard asks and says git was slow (`TRUNK_GUARD_GIT_BUDGET_MS` sets that time, inside
+  the hook's own 20). The **holdout guard** keeps a session out of the holdout scenarios unless its role allows.
   The **null-device guard** refuses a Bash command that redirects to `nul`, which in Git Bash makes a file Windows
   cannot delete. The **secrets guard**, on every shell call, holds a push that carries a key, token or connection
   string, `.env`, `.mcp.json` and `.claude/` files included, naming each file and line; the owner can answer to push
@@ -788,13 +792,18 @@ done or can go no further without the owner. A report is a **claim until it is a
 - a short summary, the criteria with their evidence, what was done, and, under **How it works**, the diagrams the
   method asks for;
 - **Decided without the owner**: every choice taken on the "decide and record" rung, with the option passed over;
-- **Waiting on the owner** and **Not done, and why**.
+- **Waiting on the owner**;
+- **Not done, skipped or worked around**: everything asked for that is not there, each with its reason, or "Nothing".
+
+Theseus refuses a report back without that last section, or with nothing under it, and tells the session what is missing. A
+Review, Tests or verifier card's report and a hand-over are not held to it.
 
 Then the session writes its handoff and stops: a finished session does not wait in its slot.
 
 **Needs Theseus.** With Theseus, the session files the report with `report_back`. A report between two steps of one
 objective is accepted by Theseus itself, once its diagrams draw and, for a coding step, once the step's review and
-tests agree. An objective's finished report is the owner's to accept, on the board. Accepting it ticks exactly the
+tests agree. An objective's finished report is the owner's to accept, on the board, where it opens at a summary: the criteria
+claimed, what was not done or worked around, what was decided without the owner, and the review and test figures. Accepting it ticks exactly the
 criteria its `Delivers:` line names, each with the report as its evidence, and marks the objective Done once every one
 of its criteria is ticked. A criterion already ticked keeps its own evidence, and a number the file does not have is
 reported, never guessed at. Theseus keeps each criterion's wording as the report is filed: if the plan is reshaped before
@@ -972,8 +981,8 @@ details in the holdout's `results` folder, and reports only the verdicts. A diff
 change is ready (it calls `now_at` for verify or review, or reports back with no check yet): a **Review** card, which
 reads the diff against the brief, the spec, the repo's rubric and the coding rules, and always checks readability; and
 a **Tests** card, which runs the full suite and the holdout scenarios that name the step, in its own throwaway
-worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix and no test counts against it, and pauses
-the step after five passes that do not settle. Part 3 describes the loop.
+worktree. Theseus repeats the pair, pass by pass, until a pass finds nothing to fix and no test counts against it. After five
+passes that do not settle it pauses the step and hands it to the project's lead. Part 3 describes the loop.
 
 ```mermaid
 flowchart LR
@@ -1411,7 +1420,7 @@ asking; tools that act on other cards ask for permission unless the session runs
 | Gates and asking | `gates`, `accept_spec`, `ask_owner` | The spec gate's state; report an acceptance said in the tab; show a question on the board |
 | Project file | `now_at`, `record_round`, `add_objective`, `set_criteria`, `tick_criterion`, `set_waiting`, `record_decision` | Say which stage it is in; write the structured lines of `project.md` |
 | Plan shape | `move_objective`, `move_criterion`, `merge_criterion`, `remove_criterion`, `merge_objectives`, `remove_objective` | Move, merge or remove an objective or a criterion, never by editing `project.md` |
-| Checks | `record_review`, `record_tests` | A Review or Tests card records its half of a pass |
+| Checks | `record_review`, `record_tests`, `settle_checks` | A Review or Tests card records its half of a pass; the lead decides on a step whose checks did not settle |
 | Reporting | `standup_note` | Tell the owner's morning standup something the records cannot show |
 | Duties | `set_duty`, `duties`, `pause_duty`, `end_duty` | Recurring instructions, kept by Theseus |
 | Locks | `locks`, `lock_acquire`, `lock_release`, and `rule_resource` for the lock arbiter only | Take and give back resources held across many commands; rule on a resource the lock table does not know |
@@ -1419,7 +1428,8 @@ asking; tools that act on other cards ask for permission unless the session runs
 **Asking the owner.** A session that needs an answer asks with Claude Code's question tool **and** calls `ask_owner`
 with the same question, so it shows on its card and in Waits for you; once the question tool has the answer, it calls
 `ask_owner` again to say it is answered. A turn that ends with a question written only as prose looks finished on the
-board. `ask_owner` takes two to four options, each naming an action and its outcome, and tells the session to name every
+board. A session that stopped because the spec and the tests disagree says so with `stopped_because`, and Waits for you shows it as the
+reason. `ask_owner` takes two to four options, each naming an action and its outcome, and tells the session to name every
 card, file or setting by its title or full path and to say which project a card is in. A question whose answers cannot
 be listed is split until they can.
 
@@ -1443,6 +1453,7 @@ sequenceDiagram
   participant R as Review card
   participant X as Tests card
   B->>T: now_at verify or review, change ready
+  T->>T: compares the test files with what they were
   T->>R: makes or starts it, pass n
   T->>X: makes or starts it in a throwaway worktree
   R->>T: record_review: findings by kind, fixed ids
@@ -1468,11 +1479,17 @@ sequenceDiagram
 Figure 34. One step's checks, pass by pass. The builder learns only findings, counts and one-line verdicts, never the
 scenarios.
 
+- **Weakened tests are found by Theseus itself**, before the review starts. It compares the step's test files with the commit
+  its branch was made from, and records each assertion or test deleted, loosened or newly skipped as a finding of its own kind.
+  A test moved unchanged is not one. The builder puts it back, or writes in `implementation.md` that the test expected the
+  wrong thing; the reviewer only judges that note, and without an accepted one the step does not pass. It reads C# (NUnit,
+  xUnit, MSTest), JavaScript and TypeScript (jest, vitest); for any other language the review says the check was not made.
 - The **Review** card is a session that did not write the code. It reads the branch's diff against the step's brief,
-  its spec, the repo's rubric and the coding rules, which its brief carries in full. Whatever the brief says, it checks
+  the version of its spec you accepted, whatever the file says since, the repo's rubric and the coding rules, which its brief carries in full. Whatever the brief says, it checks
   every changed file for clear names and structure, small classes and methods, no partial split, minimal comments, and
-  comments that disagree with the code, restate it or record history or a plan, and it checks the diagrams. Each
-  finding has a kind, so findings can be counted.
+  comments that disagree with the code, restate it or record history or a plan, and it checks the diagrams. It also records
+  what nobody asked for: refactors, disabled tests, features and duplicated code. Each finding has a kind, so findings can be
+  counted.
 - The **Tests** card runs the full suite, then the hidden scenarios whose `Checks:` line names the step. It reads the
   scenarios as a verifier does, writes its details to the holdout's `results` folder, and reports only each scenario's
   name, pass or fail, and one line. It works in a throwaway worktree of the step's own worktree, where it may break the
@@ -1486,10 +1503,42 @@ scenarios.
   what it finds in landed work goes to the project's lead, if it still holds on the primary as it now stands. What has been
   fixed since is kept with the commit that fixed it, and nobody is told. One that cannot settle is closed, and you are asked to accept the
   step's report, which says its review was not settled and what was last found.
-- After five passes that do not settle, the step is paused and one line in Waits for you names what it cannot get past.
+- After five passes that do not settle, the step is paused and the project's lead is woken with what was last found. With
+  `settle_checks` it runs them again after fixing the finding itself, sends the card back with a note, or, only when the
+  step needs the owner's decision, asks him: then one line in Waits for you says why in the lead's words and names what the
+  step cannot get past. If the owner answers the lead in its tab instead, the lead acts on that answer with `settle_checks`,
+  and the line leaves Waits for you, so the owner never answers twice. When the project has no lead, or its lead is not
+  running, the owner is asked straight away.
 
 The passes are kept in `checks.jsonl` in the step's records folder, and the **Checks** section of its Properties lists
 every one. [Verifying with holdouts](holdouts.md) has the details.
+
+### What Theseus records, and what is a session's word
+
+A session can misread its own test output, or report a run it never made. So Theseus records each command run through the
+lock script itself, and holds the checks against its records.
+
+| Result | Where it comes from |
+|---|---|
+| A command's card, commit, exit code, and whether files differed from the commit | **Recorded by Theseus**, when it runs through the lock script, with a lock or with `--no-lock` |
+| Tests run and failed | **Recorded by Theseus** from the runner's trx or JUnit file. With no result file they are the session's word |
+| The Tests card's `record_tests` | Refused when it disagrees with the runs recorded on that commit in that pass. With none recorded it is **the session's word**, and says so |
+| A failing test's result on the base commit or the primary | Refused when a recorded run there says otherwise; otherwise the session's word |
+| A hidden scenario | **Recorded by Theseus** from the exit code of its command, run with `--scenario`. A scenario no command decides, and one judged failed though its command passed, is the session's word |
+| A builder's own test counts, in `evidence.md` or its report | The session's word. Its runs are recorded, and nothing compares them |
+| Review findings, and which of them are fixed | The reviewer's word |
+| A ticked criterion, a report's summary, "done" | The session's word, until you accept the report |
+
+Once a step's review has passed, its report's summary shows the recorded figures beside the Tests card's: "Theseus recorded 4,612
+run, 0 failed on 1a2b3c4. The Tests card reported 4,612 run, 0 failed." When a command failed first and passed when run
+again on the same commit, the line names the tests that failed. A hidden scenario's line gives only how many runs failed first.
+
+Only test runs on the commit as it is count: a run with files changed proves nothing about the commit. A hidden scenario
+may need a scratch test in the tree, so one run with files changed is kept, and says so. A command that wrote no result file
+is named beside the counts, unless it only builds, and what is reported beyond them is the session's word. A command that broke off stands
+against the result until it is run again, or replaced by the right one, and then the line names it. This is a check on
+mistakes, not a wall. A session could still run the wrong tests, or a command that proves little, so the command is
+kept with each run.
 
 ## Verifiers and scenario writers
 
@@ -1845,8 +1894,7 @@ later, Node and git.
 ```mermaid
 flowchart TB
   A["Install Theseus.msi<br/>from the latest release"] --> B["Set up Theseus opens:<br/>folders, the stop hook,<br/>the guards, folder trust, the tools"]
-  B --> C["Install the<br/>agentic-factory plugin"]
-  C --> D["Tools, Options, Guards:<br/>auto mode's environment"]
+  B --> D["Tools, Options, Guards:<br/>auto mode's environment"]
   D --> F["File, New project:<br/>title, objective,<br/>primary branch"]
   F --> G["Start the project:<br/>its lead card starts first"]
 ```
@@ -1860,12 +1908,10 @@ Figure 42. First steps on a new machine.
    worktrees), the stop hook, the holdout, trunk and tests-lock guards, the base folders kept trusted, and the tools.
    Theseus changes your Claude Code settings only when you agree. **Tools > Set up Theseus…** opens it again. Keep the
    projects folder in a local git repository with no remote, so you keep every version of every spec.
-3. **Install the plugin**, as Getting started shows. Sessions Theseus starts read the same Claude Code configuration,
-   so they get the same rules, skills and guards.
-4. **Write auto mode's environment** in **Tools > Options > Guards** from your source-control hosts, internal domains
+3. **Write auto mode's environment** in **Tools > Options > Guards** from your source-control hosts, internal domains
    and production words, so auto mode treats pushing your own branches as routine. Keep each project's scenarios in a
    private repository of your own, cloned beside the project's home repository as `<repo>-holdout`.
-5. **Make a project** with **File > New project…**, or convert an existing card with **Convert to project…**. Start it:
+4. **Make a project** with **File > New project…**, or convert an existing card with **Convert to project…**. Start it:
    the lead card starts first.
 
 [Getting started](getting-started.md#windows-theseus-and-the-plugin) gives each step in full, including how to do it

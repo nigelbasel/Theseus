@@ -60,7 +60,7 @@ flowchart TB
         Win["Windows: DutiesWindow, DutyEditWindow, TimeWindow,<br/>SettingsWindow, StandupWindow, DayReportWindow"]
     end
     subgraph VMP["Theseus.ViewModels"]
-        Prim["Command, ReasonedCommand, IUiDispatcher"]
+        Prim["Command, ReasonedCommand, IUiDispatcher, IDesktop"]
     end
     subgraph Model["Theseus.Model"]
         Duties["Duties: DutyBook, DutyScheduler,<br/>OvernightQueue, DutyStore"]
@@ -2046,7 +2046,7 @@ classDiagram
         <<static>>
     }
     class DayReportViewModel {
-        +Build(day)
+        -BuildAsync(day)
         +Markdown
         +Path
     }
@@ -2057,7 +2057,9 @@ classDiagram
     }
     class DayReportFile {
         <<static>>
-        +Write(day, markdown)$
+        +Folder$
+        +PathFor(folder, day)$
+        +Write(folder, day, markdown)$
     }
     ShellViewModel *-- StandupViewModel
     ShellViewModel ..> StandupSnapshot : on the window's thread
@@ -2071,6 +2073,7 @@ classDiagram
     StandupViewModel ..> StandupMarkdown : Export
     DayReportViewModel ..> DayReport
     DayReportViewModel ..> DayReportFile
+    DayReportViewModel --> IDesktop : opens the folder
 ```
 
 The standup says, for each work item the cards touched since the last working day, where it stands and what moved. It
@@ -2149,15 +2152,17 @@ sequenceDiagram
     participant Md as DayReportMarkdown
     participant File as DayReportFile
     User->>VM: OpenCommand, Yesterday or Tomorrow
-    VM->>VM: Build(day)
+    VM->>VM: BuildAsync(day), the cards and sessions taken as they are
+    Note over VM,File: Off the window's thread, with a busy line
     VM->>Runs: Read()
     VM->>Report: For(day, runs, workstreams, handedOverToday, isLive, now)
     Report-->>VM: entries, with the sessions safe to close
     VM->>Md: For(day, entries)
-    VM->>File: Write(day, markdown)
+    VM->>File: Write(folder, day, markdown)
     alt the folder cannot be written
         File-->>VM: null, Path says it could not be written
     else written
-        File-->>VM: path, one file per day under Documents
+        File-->>VM: path, one file per day in the reports folder
     end
+    VM-->>User: The report on the window's thread, unless a later day was asked for meanwhile
 ```

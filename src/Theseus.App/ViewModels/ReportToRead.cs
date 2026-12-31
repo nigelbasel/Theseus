@@ -1,3 +1,5 @@
+using Theseus.Model.Projects;
+
 namespace Theseus.App.ViewModels;
 
 /// <summary>A report as the Report window shows it.</summary>
@@ -16,6 +18,9 @@ public sealed record ReportToRead(string LinkId, string CardTitle, string Docume
 
     /// <summary>What to tell the user before Accept of the criteria the report's text names, or null for nothing; runs on any thread.</summary>
     public Func<string, string?>? CriteriaWarning { get; init; }
+
+    /// <summary>What the user decides it on, made from its text on any thread; null for a report with no summary, such as an overview.</summary>
+    public Func<string, ReportSummary>? Summary { get; init; }
 
     /// <summary>Whether Accept and Send back are offered.</summary>
     public bool IsDecidedHere => Gate is null;

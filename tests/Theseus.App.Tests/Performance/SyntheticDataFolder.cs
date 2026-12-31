@@ -40,16 +40,18 @@ internal sealed class SyntheticDataFolder : IDisposable
     public IEnumerable<string> LiveKeys => Keys.Take(LiveCards);
 
     /// <summary>Writes the fixture to a new temporary folder.</summary>
-    public static SyntheticDataFolder Create()
+    public static SyntheticDataFolder Create() => Create(ArchivedCards, ProjectCount, RunLines);
+
+    private static SyntheticDataFolder Create(int archived, int projects, int runs)
     {
         string root = Path.Combine(Path.GetTempPath(), $"theseus-perf-{Guid.NewGuid():N}");
         DataFolderPaths paths = DataFolderPaths.In(root, Path.Combine(root, "plans"), Path.Combine(root, "projects"));
-        List<string> keys = [.. Enumerable.Range(0, LiveCards + ArchivedCards).Select(index => $"card-{index:000}")];
+        List<string> keys = [.. Enumerable.Range(0, LiveCards + archived).Select(index => $"card-{index:000}")];
 
         Directory.CreateDirectory(root);
         WriteCards(paths, root, keys);
-        WriteProjects(paths.Projects, keys);
-        WriteRuns(paths.Runs, root, keys);
+        WriteProjects(paths.Projects, keys, projects);
+        WriteRuns(paths.Runs, root, keys, runs);
         WriteLedger(paths.Ledger, keys);
         new SettingsStore(paths.Settings).Write(TheseusSettings.Default with
         {
@@ -67,7 +69,44 @@ internal sealed class SyntheticDataFolder : IDisposable
     public static SyntheticDataFolder CreateWithVerifiers()
     {
         SyntheticDataFolder folder = Create();
-        SyntheticVerifiers.AddTo(folder.Paths, folder.Keys);
+        SyntheticVerifiers.AddTo(folder.Paths, folder.Keys, ProjectCount);
+
+        return folder;
+    }
+
+    /// <summary>
+    /// The board with verifiers, and cards in no project as well, two of them archived: the board's own commands act on those
+    /// alone, as a card in a project shows inside its project's tile.
+    /// </summary>
+    public static SyntheticDataFolder CreateWithCardsAside() => AddCardsAside(CreateWithVerifiers());
+
+    /// <summary>The same kinds of card and project, but few of them, for a test that measures no time: it is quick to copy and read.</summary>
+    public static SyntheticDataFolder CreateSmallWithCardsAside()
+    {
+        const int projects = 2;
+        SyntheticDataFolder folder = Create(archived: 0, projects, runs: 200);
+        SyntheticVerifiers.AddTo(folder.Paths, folder.Keys, projects);
+
+        return AddCardsAside(folder);
+    }
+
+    private static SyntheticDataFolder AddCardsAside(SyntheticDataFolder folder)
+    {
+        PlanStore plans = new(folder.Paths.Plans);
+        BoardStore board = new(folder.Paths.Board);
+        List<WorkstreamSidecar> sidecars = [.. board.Read()];
+
+        for (int index = 0; index < 6; index++)
+        {
+            string key = $"aside-{index}";
+            string work = WorkingFolder(folder.Paths.Root, key);
+            Directory.CreateDirectory(work);
+            plans.Write(key, new SessionPlan(1000 + index, $"Aside {index}", "#208DD7", work, [], null, Start.ToString("O"), "Carry on."));
+            sidecars.Add(new WorkstreamSidecar(key, "New", IsBlocked: false, IsArchived: index >= 4, ColorIsManual: false,
+                ReopenTomorrow: false, [], null, null, Start, Start));
+        }
+
+        board.Write(sidecars);
 
         return folder;
     }
@@ -112,9 +151,9 @@ internal sealed class SyntheticDataFolder : IDisposable
         new BoardStore(paths.Board).Write(sidecars);
     }
 
-    private static void WriteProjects(string projects, List<string> keys)
+    private static void WriteProjects(string projects, List<string> keys, int count)
     {
-        for (int project = 0; project < ProjectCount; project++)
+        for (int project = 0; project < count; project++)
         {
             string home = Path.Combine(projects, $"project-{project}");
             StringBuilder body = new();
@@ -142,13 +181,13 @@ internal sealed class SyntheticDataFolder : IDisposable
         }
     }
 
-    private static void WriteRuns(string path, string root, List<string> keys)
+    private static void WriteRuns(string path, string root, List<string> keys, int lines)
     {
         using StreamWriter writer = new(path, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         Random random = new(4242);
         List<Guid> open = [];
 
-        for (int line = 0; line < RunLines; line++)
+        for (int line = 0; line < lines; line++)
         {
             if (open.Count > 0 && random.Next(3) == 0)
             {

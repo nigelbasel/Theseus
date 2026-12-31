@@ -13,21 +13,21 @@ internal sealed class StagedShell : IDisposable
 {
     private static readonly TimeSpan ReadLimit = TimeSpan.FromMinutes(2);
 
-    private readonly string _stage;
+    private static readonly TimeSpan ChangeLimit = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan UntoldQuiet = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan ToldQuiet = TimeSpan.FromMilliseconds(100);
 
-    public StagedShell(DataFolderPaths paths)
+    /// <param name="paths">The folder it is a copy of.</param>
+    /// <param name="leftStopping">A session an earlier run had asked to stop, and left before it did.</param>
+    public StagedShell(DataFolderPaths paths, string? leftStopping = null)
     {
-        _stage = Path.Combine(Path.GetTempPath(), "theseus-staged-" + Guid.NewGuid().ToString("N"));
-        CopyFolder(paths.Root, Path.Combine(_stage, "data"));
-        CopyFolder(paths.Plans, Path.Combine(_stage, "plans"));
-        CopyFolder(paths.Projects, Path.Combine(_stage, "projects"));
-        Fixture = new ShellFixture(DateTimeOffset.Now, _stage);
+        Fixture = new ShellFixture(DateTimeOffset.Now, paths, leftStopping);
         string linksFile = Path.Combine(Fixture.Folders.Data, "links.json");
 
         if (File.Exists(linksFile))
         {
-            LinkBook links = new(new LinkStateStore(linksFile), Fixture.Clock);
-            Shell.Chains = new ChainsViewModel(links, () => [.. Shell.Board.Cards], () => "briefs", () => { }, _ => { });
+            Links = new LinkBook(new LinkStateStore(linksFile), Fixture.Clock);
+            Shell.Chains = new ChainsViewModel(Links, () => [.. Shell.Board.Cards], () => "briefs", () => { }, _ => { });
         }
 
         Window = new StandInWindow(Fixture.Dispatcher);
@@ -39,44 +39,52 @@ internal sealed class StagedShell : IDisposable
 
     public ShellViewModel Shell => Fixture.Shell;
 
+    /// <summary>The links between its cards, if the folder has any.</summary>
+    public LinkBook? Links { get; }
+
     /// <summary>The test's thread, as the window's.</summary>
     public StandInWindow Window { get; }
 
-    public void Settle()
+    /// <summary>Its background work, once that is told of; until then only a quiet spell says it is over.</summary>
+    public BackgroundWork? Background { get; set; }
+
+    public void Settle() => Settle(Background is null ? UntoldQuiet : ToldQuiet);
+
+    /// <summary>Settles after a press, long enough for work it set going that nothing tells of, such as a watched folder's change.</summary>
+    public void SettleAfterPress() => Settle(UntoldQuiet + ToldQuiet);
+
+    private void Settle(TimeSpan quiet)
     {
         Stopwatch waited = Stopwatch.StartNew();
-        Window.Settle(TimeSpan.FromMilliseconds(500));
+        Window.Settle(quiet);
 
         // Reading the project files can outlast any quiet spell, so the busy line decides when it is done.
-        while (Shell.BusyLine.IsBusy)
+        while (Shell.BusyLine.IsBusy || Background is { IsUnderWay: true })
         {
             if (waited.Elapsed > ReadLimit)
             {
                 throw new TimeoutException($"The shell was still busy after {ReadLimit}: {Shell.BusyLine.Text}");
             }
 
-            Window.Settle(TimeSpan.FromMilliseconds(100));
+            Window.Settle(ToldQuiet);
         }
     }
 
-    public void Dispose()
+    /// <summary>Settles until the board shows what a file just changed says: the folder's watcher gathers changes before it tells of them.</summary>
+    public void SettleUntil(Func<bool> isShown, string what)
     {
-        Fixture.Dispose();
-        Directory.Delete(_stage, recursive: true);
-    }
+        Stopwatch waited = Stopwatch.StartNew();
 
-    private static void CopyFolder(string from, string to)
-    {
-        Directory.CreateDirectory(to);
-
-        foreach (string file in Directory.EnumerateFiles(from))
+        while (!isShown())
         {
-            File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
-        }
+            if (waited.Elapsed > ChangeLimit)
+            {
+                throw new TimeoutException($"After {ChangeLimit} the board still did not show {what}.");
+            }
 
-        foreach (string folder in Directory.EnumerateDirectories(from))
-        {
-            CopyFolder(folder, Path.Combine(to, Path.GetFileName(folder)));
+            Settle();
         }
     }
+
+    public void Dispose() => Fixture.Dispose();
 }

@@ -600,10 +600,8 @@ public sealed partial class ShellViewModel
         }
         string? project = card.Workstream.Project;
         ScenarioWriterCard writer = WriterFor(project, card.Title, holdout.Folder);
-        string key = WorkstreamKey.Unique(writer.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
-
-        _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, writer.Title, card.Workstream.ColorHex,
-            writer.WorkingDirectory, writer.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), writer.Prompt));
+        string key = _plans.AddNew(new SessionPlan(_plans.Keys().Count + 1, writer.Title, card.Workstream.ColorHex,
+            writer.WorkingDirectory, writer.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), writer.Prompt), Chains?.TakenKeys ?? []);
 
         Board.ShowWritten(key);
         Board.Place(key, card.Column, card.Workstream.Area);
@@ -734,10 +732,8 @@ public sealed partial class ShellViewModel
         string holdout = HoldoutOf(card).Folder;
 
         VerifierCard verifier = VerifierCard.For(card.Workstream, holdout, _clock.UtcNow.ToLocalTime(), RecordsFolder(card.Workstream));
-        string key = WorkstreamKey.Unique(verifier.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
-
-        _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, verifier.Title, card.Workstream.ColorHex,
-            verifier.WorkingDirectory, verifier.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), verifier.Prompt));
+        string key = _plans.AddNew(new SessionPlan(_plans.Keys().Count + 1, verifier.Title, card.Workstream.ColorHex,
+            verifier.WorkingDirectory, verifier.AddDirectories, null, _clock.UtcNow.ToLocalTime().ToString("s"), verifier.Prompt), Chains?.TakenKeys ?? []);
 
         Board.ShowWritten(key);
         Board.Place(key, card.Column, card.Workstream.Area);
@@ -851,10 +847,8 @@ public sealed partial class ShellViewModel
     private async void StartLead(string project, string title, string home)
     {
         ProjectLeadCard lead = ProjectLeadCard.For(title.Length > 0 ? title : project, home);
-        string key = WorkstreamKey.Unique(lead.Title, [.. _plans.Keys(), .. Chains?.TakenKeys ?? []]);
-
-        _plans.Write(key, new SessionPlan(_plans.Keys().Count + 1, lead.Title, ProjectCardViewModel.NoColour, lead.WorkingDirectory, [],
-            null, _clock.UtcNow.ToLocalTime().ToString("s"), lead.Prompt));
+        string key = _plans.AddNew(new SessionPlan(_plans.Keys().Count + 1, lead.Title, ProjectCardViewModel.NoColour, lead.WorkingDirectory, [],
+            null, _clock.UtcNow.ToLocalTime().ToString("s"), lead.Prompt), Chains?.TakenKeys ?? []);
         Board.ShowWritten(key);
 
         if (Board.Card(key) is not { } card)
@@ -1034,41 +1028,6 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// A card made from a proposal by a card in a project joins that project (1.1e AC 31): its row goes under the objective
-    /// the proposal names, with its records folder name, branch and repos (none named: branch none, repos read-only),
-    /// written as Add to project… writes it and refused if the file changed underneath. A proposal from an ad hoc card
-    /// makes an ad hoc card.
-    /// </summary>
-    private string? JoinProposersProject(WorkstreamCardViewModel card, Theseus.Model.Proposals.WorkstreamProposal proposal)
-    {
-        if (ProposersProject(proposal.RequesterKey) is not { } project)
-        {
-            return null;
-        }
-
-        if (Readable(project)?.File is not { } file || ProposalRow.For(file, proposal.Request, card.Key) is not { } placed)
-        {
-            return $"Created {card.Title}, not in {project}: "
-                   + (WhyCannotApprove(proposal) ?? "it has no records folder name; add it with Add to project….");
-        }
-
-        // Written here, on the window's thread, so the card is in the project before a Start now starts it and the
-        // proposing session is told where it is.
-        try
-        {
-            ChangeProjectFromTool(project, plan => plan.AddMember(placed.Objective, placed.Row));
-        }
-        catch (Exception exception) when (exception is ProjectEditRefusedException or IOException or UnauthorizedAccessException)
-        {
-            return $"Created {card.Title}, not in {project}: {exception.Message}";
-        }
-
-        card.Workstream = card.Workstream with { Project = project, Slug = placed.Row.Slug };
-
-        return $"Created {card.Title}, in {project} as {placed.Row.Slug} under objective {placed.Objective}.";
-    }
-
-    /// <summary>
     /// A verifier's row (1.1e AC 31): under the checked card's objective, its records folder verify-&lt;slug&gt;, branch none
     /// and repos read-only.
     /// </summary>
@@ -1153,13 +1112,10 @@ public sealed partial class ShellViewModel
     private ProjectViewEdits EditsOf(string project) =>
         ProjectViewFileEdits.For(project, (name, edit, done, then, refused) => EditProject(name, edit, done, then, refused), () => PlanAsks?.Objective(), (title, prompt, current) => AskText?.Invoke(title, prompt, current),
             () => WireProjectChoices(), _launcher.RunModes, PlanAsks?.Choose, () => Readable(project)?.File,
-            () => DateOnly.FromDateTime(_clock.UtcNow.ToLocalTime().DateTime), decision => PieceEvents?.OwnerDecided(project, decision));
+            () => DateOnly.FromDateTime(_clock.UtcNow.ToLocalTime().DateTime), decision => PieceEvents?.OwnerDecided(project, decision)) with { AskReason = asked => PlanAsks?.Reason?.Invoke(asked) };
 
-    /// <summary>
-    /// Reads the projects in the projects folder; the cards they name are put in them when the read lands. With no folder
-    /// set nothing runs and nothing on the board changes (project-view AC 22; 1.1b AC 1 and 13; 1.1c AC 1).
-    /// </summary>
-    private void WireProjects() => ReadProjects()()();
+    // With no projects folder set, nothing on the board changes.
+    private void WireProjects() => _ = Unwatched.Run("Reading the projects…", ReadProjects());
 
     /// <summary>
     /// The projects step of a refresh: asks for the project files on the window's thread, reads the holdout folders and the
@@ -1213,7 +1169,9 @@ public sealed partial class ShellViewModel
         WireProjectChoices();
     }
 
-    private async void WireProjectChoicesInBackground() => await ReadShown("Laying out the projects…", LaidOut(ProjectsReadingFor(readStores: true)));
+    private void WireProjectChoicesInBackground() => _ = Unwatched.Run("Laying out the projects…", LaidOut(ProjectsReadingFor(readStores: true)));
+
+    private UnwatchedReads Unwatched => field ??= new UnwatchedReads(ReadShown, NotMade);
 
     private async Task ReadShown(string what, Func<Action> read)
     {
@@ -1611,7 +1569,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        SayFocus(TerminalFocus.FocusSession(session.Pid, session.Name), session.Name);
+        BringForward(session.Pid, session.Name, session.Name);
     }
 
     /// <summary>
@@ -1857,7 +1815,7 @@ public sealed partial class ShellViewModel
     public bool HasSpecChoices => _openSpecChoices.Count > 0;
 
     /// <summary>Asks the owner to accept a spec; true to accept. Set by the App to a message box.</summary>
-    public Func<string, bool>? ConfirmAcceptSpec { get; set; }
+    public Func<SpecAtGate, string, bool>? ConfirmAcceptSpec { get; set; }
 
     /// <summary>
     /// Accepts a spec on the board after a confirmation naming the slug and the commit, recording it in Theseus's own
@@ -1883,7 +1841,7 @@ public sealed partial class ShellViewModel
             : null;
         string how = report is null ? SpecAcceptance.OnTheBoard : SpecAcceptance.SaidIn(report.CardTitle);
 
-        if (!_stores.Acceptances.AcceptIfConfirmed(spec, ConfirmAcceptSpec, _clock.UtcNow, spec.QuestionFor(card?.Title, report, card?.IsLive ?? true),
+        if (!_stores.Acceptances.AcceptIfConfirmed(spec, question => ConfirmAcceptSpec?.Invoke(spec, question) == true, _clock.UtcNow, spec.QuestionFor(card?.Title, report, card?.IsLive ?? true),
                 Environment.UserName, how))
         {
             return false;
@@ -2016,10 +1974,10 @@ public sealed partial class ShellViewModel
             {
                 OpenFile(path);
             }
-        }, RejectSpec);
+        }, RejectSpec) { Notes = Reports?.NotesOn(spec) ?? new PassageNotesViewModel(null, string.Empty) };
 
     /// <summary>Send back… in the spec window: the gate still waits, and the card is given the reason as its next instruction.</summary>
-    private string RejectSpec(SpecAtGate spec, string reason)
+    internal string RejectSpec(SpecAtGate spec, string reason)
     {
         TheseusLog.Information("Sent back the {Noun} of {Slug} in {Project}, version {Version}", spec.IsRule ? "rule" : "spec", spec.Slug,
             spec.Project, spec.ContentHash);

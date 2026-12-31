@@ -24,7 +24,13 @@ public sealed class FakeBoardCards
         _cards.TryGetValue(key, out Workstream? workstream) ? new CardOnBoard(workstream, Live.Contains(key)) : null;
 
     /// <summary>Archives a card, as its Archive does.</summary>
-    public void Archive(string key) => _cards[key] = _cards[key].Archive();
+    public void Archive(IReadOnlyCollection<string> keys)
+    {
+        foreach (string key in keys)
+        {
+            _cards[key] = _cards[key].Archive();
+        }
+    }
 
     /// <summary>Restores archived cards by key.</summary>
     public void Restore(IReadOnlyCollection<string> keys)

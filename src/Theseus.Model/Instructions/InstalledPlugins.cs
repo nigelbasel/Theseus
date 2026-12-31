@@ -42,7 +42,8 @@ public static class InstalledPlugins
                 && versions[0].TryGetProperty("installPath", out JsonElement path)
                 && path.GetString() is { Length: > 0 } installPath)
             {
-                result.Add(new InstalledPlugin(switched.Name.Split('@')[0], installPath));
+                string[] named = switched.Name.Split('@');
+                result.Add(new InstalledPlugin(named[0], installPath) { Marketplace = named.Length > 1 ? named[1] : string.Empty });
             }
         }
 

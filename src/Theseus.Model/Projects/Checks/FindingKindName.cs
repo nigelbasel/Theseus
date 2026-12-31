@@ -12,6 +12,11 @@ public sealed class FindingKindName(FindingKind kind)
         FindingKind.CommentDrift => "comment disagrees with the code",
         FindingKind.Diagram => "diagram disagrees with the text or the code",
         FindingKind.CodingRule => "coding rule",
+        FindingKind.TestWeakened => "test weakened",
+        FindingKind.UnaskedRefactor => "refactor not asked for",
+        FindingKind.DisabledTest => "test disabled",
+        FindingKind.UnaskedFeature => "feature not asked for",
+        FindingKind.DuplicatedCode => "duplicated code",
         _ => kind.ToString().ToLowerInvariant(),
     };
 }

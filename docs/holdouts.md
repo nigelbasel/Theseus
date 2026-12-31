@@ -109,8 +109,10 @@ half. The step's box offers both, and **Independent check…** too, while the pa
 When both have recorded a pass, the step is told the result. If the pass found nothing to fix and no test counted against it,
 the step finishes by itself: it merges and reports, and its report carries the checks, for example "Review: 3 passes,
 7 findings, all fixed · Tests: 4,612 run, 0 failed". Otherwise the step is told each finding and failure, fixes them and
-asks for the next pass. After five passes that do not settle, the step is paused and one line in **Waits for you** says
-what was last found and whether anything has been committed since. Choose one:
+asks for the next pass. After five passes that do not settle, the step is paused and the project's lead is told what was
+last found. The lead fixes it and runs the checks again, or sends the card back with a note. Only when the lead says the
+step needs your decision does one line in **Waits for you** say why, in the lead's words, what was last found and whether
+anything has been committed since. When the project has no lead, or its lead is not running, you are asked straight away. Choose one:
 
 - **Run review and tests again** starts another pass now, on the work as it is committed.
 - **Accept as it stands…** asks for your reason, closes the step's review and tests, and tells it to merge and report.
@@ -123,7 +125,10 @@ pass.
 
 The step's box and its card on the projects kanban show the same line, and the **Checks** section of its Properties
 lists every pass: the commit checked, each finding with its kind and whether it was fixed, the tests run and failed,
-each hidden scenario's verdict, and the reviewer's comments in full. The passes are kept in `checks.jsonl` in the
+each hidden scenario's verdict, and the reviewer's comments in full. Beside the tests is what Theseus recorded of the
+runs itself. A result that disagrees with a recorded run is refused, and one Theseus did not record is marked **the
+session's word**. A hidden scenario run through the lock script with `--scenario` is recorded from its exit code, and
+its verdict cannot say passed when the run failed. The passes are kept in `checks.jsonl` in the
 step's records folder.
 
 For a card in no project, or to have any card checked again outside its step's passes, use **Independent check…**:
@@ -139,7 +144,8 @@ For a card in no project, or to have any card checked again outside its step's p
 3. Its session runs the scenarios whose Checks line names the change, and asks you in its own tab for any step only
    a person can do. It writes the details to a dated file in the holdout's `results` folder, and reports back to the
    checked card with only each scenario's name, pass or fail, and one line.
-4. Read the report on the board and confirm it. Confirming a verifier's report also stops the verifier card, the same
+4. Read the report on the board and confirm it. The summary the report window opens on shows, under Review and tests, each
+   scenario Theseus recorded and how its run ended; a scenario it does not name there is the session's word. Confirming a verifier's report also stops the verifier card, the same
    way Stop does; it closes once it has handed over and gone quiet.
 
 Commit and push the `results` files yourself, as you do any change to the holdout repository.

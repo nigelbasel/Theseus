@@ -438,22 +438,32 @@ classDiagram
         <<interface>>
     }
     class WpfUiDispatcher
+    class IDesktop {
+        <<interface>>
+    }
+    class WindowsDesktop
     ShellViewModel *-- ShellStores
     ShellViewModel --> BoardViewModel
     ShellViewModel --> SessionsViewModel
     ShellViewModel --> LaunchCoordinator
-    ShellViewModel --> PlanStore
+    BoardViewModel --> PlanStore : through RememberedPlans
     ShellViewModel --> RunLog
     ShellViewModel --> SettingsStore
     ShellViewModel --> IUiDispatcher
     IUiDispatcher <|.. WpfUiDispatcher
+    ShellStores --> IDesktop
+    IDesktop <|.. WindowsDesktop
 ```
 
 `ShellViewModel` is the board's application layer: it is split into one partial file per feature
 (`ShellViewModel.Sessions.cs`, `ShellViewModel.Projects.cs` and so on) and is where commands, refresh steps and
 cross-feature sequences meet. Its constructor takes the long-lived objects the modules registered. The small stores it
 needs and that have no interface of their own come in one `ShellStores`, built from the data folder's claimed files.
-`IUiDispatcher` is the one ViewModels port; its adapter, `WpfUiDispatcher`, is in `App/Platform/Dispatching`.
+The ViewModels ports are `IUiDispatcher`, whose adapter, `WpfUiDispatcher`, is in `App/Platform/Dispatching`, and
+`IDesktop`, whose adapter, `WindowsDesktop`, is in `App/Services`. View models open files, folders and pages through
+`IDesktop`, so a test that presses one opens nothing on the machine running it. The standup has its own `StandupActions`,
+and bringing a session's terminal to the front goes through `TerminalForward`, which finds the window and tab in the
+background through `TerminalFocus`.
 
 ### How a view model asks the user
 
@@ -656,6 +666,9 @@ classDiagram
         class IScratchWorktrees {
             <<interface>>
         }
+        class ITestLanguage {
+            <<interface>>
+        }
     }
     namespace Infrastructure {
         class ProjectDocumentRepository
@@ -668,6 +681,7 @@ classDiagram
         class EdgePdfPrinting
         class OverviewRecordFiles
         class ScratchWorktree
+        class CSharpTests
         class BoardMigrations
     }
     IProjectRepository <|.. ProjectDocumentRepository
@@ -681,18 +695,19 @@ classDiagram
     IPdfPrinting <|.. EdgePdfPrinting
     IOverviewRecords <|.. OverviewRecordFiles
     IScratchWorktrees <|.. ScratchWorktree
+    ITestLanguage <|.. CSharpTests
 ```
 
 These are the adapters that have moved behind a port. The interfaces sit in the Model feature that needs them; the
-adapters sit in `Infrastructure/Persistence/Projects`, `Infrastructure/Platform/Edge` and
-`Infrastructure/Platform/Git`, and `BoardMigrations` in `Infrastructure/Persistence/Migrations`. Only the composition
+adapters sit in `Infrastructure/Persistence/Projects`, `Infrastructure/Platform/Edge`, `Infrastructure/Platform/Git` and
+`Infrastructure/Formats/Tests`, which alone references the C# compiler's parser, and `BoardMigrations` in `Infrastructure/Persistence/Migrations`. Only the composition
 root builds them, so the model is tested against fakes of each interface and never touches Edge, git or the projects
 folder.
 
 Each `EdgeDiagramDrawing` runs Edge in a profile folder of its own, which no other drawing uses, and draws one batch at a
 time. It keeps that profile from batch to batch, because Edge starts more slowly in a new one. An Edge that was ended can
 hold the profile for a moment after its process has gone, and another started meanwhile exits having drawn nothing, so a
-batch first waits for `EdgeProfile` to say the profile is let go.
+batch first waits for `EdgeProfile` to say the profile is let go, and takes a new profile when that does not come.
 
 ### Adapters still inside Model and App
 

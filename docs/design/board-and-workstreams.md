@@ -89,6 +89,7 @@ in Infrastructure. The board's screens are in `App/ViewModels`, not the ViewMode
 | S20 | [Theseus restarts and migrates the data folder](#s20-theseus-restarts-and-migrates-the-data-folder) | restart |
 | S21 | [The board is published for the tool server](#s21-the-board-is-published-for-the-tool-server) | main |
 | S22 | [The user restores a data folder snapshot](#s22-the-user-restores-a-data-folder-snapshot) | restart |
+| S23 | [A finished card's merged work is cleared up](#s23-a-finished-cards-merged-work-is-cleared-up) | main |
 
 ## The object model
 
@@ -223,6 +224,8 @@ classDiagram
         +PathFor(key) string
         +TryRead(key) SessionPlan
         +Write(key, plan)
+        +TryAdd(key, plan) bool
+        +AddNew(plan, alsoTaken) string
         +Update(key, change)
         +UpdateOrKeep(key, change) Exception
         +Delete(key)
@@ -294,6 +297,8 @@ classDiagram
         +For(cardKey) IReadOnlyList~CardEvent~
     }
     PlanStore ..|> ISessionPlanFiles
+    RememberedPlans ..|> ISessionPlanFiles
+    RememberedPlans --> PlanStore : writes, then remembers
     BoardStore ..|> IBoardRepository
     BoardStore ..|> IDeferredWrite
     BoardWrittenAtOnce ..|> IBoardRepository
@@ -310,7 +315,8 @@ classDiagram
 The board reaches its files only through the two ports, `ISessionPlanFiles` and `IBoardRepository`, so a test can hand
 it memory instead. `PlanStore` reads one JSON file per card from the plan folder; `BoardStore` keeps every card's entry
 in one `board.json`. Both, and `WorkItemBook`, write whole files through `AtomicFile`, so a crash leaves the old file or
-the new one, never half of each. `JsonDocumentStore` writes outside the lock its loads take, so a load on the window's
+the new one, never half of each. Windows will not move a new version over a file that is open, so a save and a read of
+the same file in this process take turns through `SaveMoves` for that moment. `JsonDocumentStore` writes outside the lock its loads take, so a load on the window's
 thread never waits for a slow disk: it is given the document as last written. The board's file opens `ReadOnly`: if it is there but cannot be read, the board opens
 empty and refuses every save, so it never overwrites the cards it could not read ([S3](#s3-the-boards-file-cannot-be-read-at-start-up)).
 `CardEventLog` is the card's History, appended to on each pause, resume, start and breaker.
@@ -338,7 +344,7 @@ classDiagram
         +Place(key, stage, area)
         +Persist(card)
         +Save(workstream)
-        +SetArchived(card, archived)
+        +SetArchived(cards, archived)
         +Remove(card)
         +Card(key) WorkstreamCardViewModel
     }
@@ -593,7 +599,7 @@ classDiagram
 
 Search text is parsed into words and `#tags`. A card matches when every word is found in one of its fields, and the
 fields include its branches and repo names, so a card can be found by the code it works on. Ticked tags filter by any
-or all. `CardFilter` is the one filter: the board, the project tabs and the project view each ask it what to show, dim
+or all. `CardFilter` is the one filter: the board, the project tabs, the project view and Chains each ask it what to show, dim
 or hide, and none decides for itself. Everything except the screen classes is in `Model/Board`, so the same filter could answer an MCP call. Tags
 belong to the user: they are kept in each card's board entry, cleaned by `TagNames`, and renamed or deleted across every
 card by `BoardTags`. A project card's tags and every tag's colour are kept in the settings.
@@ -602,7 +608,7 @@ card by `BoardTags`. A project card's tags and every tag's colour are kept in th
 
 ```mermaid
 flowchart TD
-    start(["A card is created"]) --> state["NewWorkstreamViewModel builds ColourAllocationState<br/>colours in use from every plan file, freed list empty"]
+    start(["A card is created"]) --> state["NewWorkstreamViewModel builds ColourAllocationState<br/>colours in use from the plans as last read, freed list empty"]
     state --> alloc["TabColourAllocator.Allocate"]
     alloc --> any{"Any colour in use?"}
     any -- no --> first["First TabColourPalette colour"]
@@ -847,6 +853,25 @@ classDiagram
         +Find(worktreesFolder, slug, branch, usedElsewhere) WorktreeClearUpList
         +Remove(worktree) string
     }
+    class MergedBranchClearUp {
+        +Find(request, cardFolders, isPrimary, isUsedElsewhere) MergedBranchList
+        +Remove(branch) string
+    }
+    class MergedBranch {
+        <<record>>
+        +string ClonePath
+        +string Branch
+        +string LocalTip
+        +string ServerTip
+        +Worktrees
+    }
+    class MergedWorkClearUp {
+        +Look() Task
+    }
+    MergedWorkClearUp ..> MergedBranchClearUp
+    MergedBranchClearUp ..> MergedBranch
+    MergedBranchClearUp ..> WorktreeClearUp
+    MergedBranchClearUp --> IGit
     class RemovableWorktree {
         <<record>>
         +string Folder
@@ -892,7 +917,7 @@ classDiagram
 
 A card in a project gets one worktree per repo, all on its row's branch, under the worktrees folder. The project's row
 names the branch and the repos; `CloneLocator` finds each repo's clone in the clones folder. Theseus never clones,
-fetches or pushes here, and never deletes a branch. `GitProcess`, the one `IGit`, sits in `Model/Worktrees` today.
+fetches or pushes to make them. Only `MergedBranchClearUp` deletes a branch ([S23](#s23-a-finished-cards-merged-work-is-cleared-up)). `GitProcess`, the one `IGit`, sits in `Model/Worktrees` today.
 
 `WorktreeStarts`, in `App/ViewModels`, makes a start's worktrees before its sessions open. The app runs the git work off
 the window's thread, so the board answers while it runs, and the cards are handed to `CardStarts` once it is done.
@@ -1170,10 +1195,12 @@ sequenceDiagram
     New->>Col: Allocate(ColourAllocationState(colours in use, none freed))
     Col-->>New: ColourHex
     User->>New: title, prompt, folder, stage, area, then CreateCommand
-    New->>New: Key = WorkstreamKey.Unique(title, taken keys)
-    New->>Plans: Write(key, SessionPlan(NextOrder(), title, colour, cwd, prompt))
+    New->>New: close, keeping what was typed
+    Note over New,Plans: off the window's thread
+    New->>Plans: AddNew(SessionPlan(NextOrder(), title, colour, cwd, prompt), taken keys)
+    Plans-->>New: key, one that no plan has
     New->>Shell: created(NewWorkstream(key, stage, area, startNow, parent, reportTo))
-    Shell->>Shell: Refresh()
+    Shell->>Board: ShowWritten(key)
     Shell->>Board: Place(key, stage, area)
     Board->>Board: card.Workstream with Column and Area resolved
     Board->>Store: Persist: Read, CardDocument.Write, Write(sidecars)
@@ -1186,7 +1213,10 @@ sequenceDiagram
 ```
 
 A card exists once its plan file does. The composer writes the plan first, because that is the half the session reads;
-the board's entry is written when the card is placed in the chosen stage and area. A proposal approved into a card takes
+the board's entry is written when the card is placed in the chosen stage and area. The composer opens with suggestions
+from the plans as last read. Create closes it at once; if the card cannot be made it comes back with what was typed and
+says why, and until then no other can be opened. `AddNew` chooses the key and writes the plan as one step, so it never
+writes over another card's plan. A proposal approved into a card takes
 the same path through `NewWorkstreamViewModel.CreateFromProposal`, which is drawn on
 [Links, questions and waits](links-questions-and-waits.md).
 
@@ -1361,7 +1391,7 @@ sequenceDiagram
     participant Git as GitProcess
     User->>Shell: ArchiveCardCommand, enabled only when not IsLive
     Shell->>Board: SetArchived(card, true)
-    Board->>Board: card.Workstream.Archive(), Persist(card), Refresh()
+    Board->>Board: card.Workstream.Archive(), Persist(card), ShowSaved()
     Shell->>Shell: OfferWorktreeRemoval([card])
     Shell->>Clear: Find(worktreesFolder, slug, branch, usedElsewhere)
     Clear->>Git: worktree list, status of each
@@ -1466,7 +1496,7 @@ sequenceDiagram
     User->>Tags: Rename(from, to) in Options
     Tags->>Tags: Change every card and project card carrying it
     Tags->>Settings: move the colour to the new name
-    Tags->>Board: Search.RetypeTag(from, to), Refresh()
+    Tags->>Board: Search.RetypeTag(from, to), ShowSaved()
 ```
 
 A tag lives on each card's board entry, never in a plan file, so a session rewriting its plan cannot drop it. The names
@@ -1665,7 +1695,7 @@ sequenceDiagram
     participant H as McpHandler
     participant S as Session
     Rec->>Shell: the "snapshot" step, after sessions and projects are read
-    Shell->>Read: new BoardSnapshotReading(handoffs, all workstreams, writerProject, MemberOf, now)
+    Shell->>Read: new BoardSnapshotReading(cards with known handoffs, all workstreams, writerProject, MemberOf, now)
     Note over Rec,Read: Read() runs off the window's thread
     Read-->>Shell: BoardSnapshot(cards with lifecycle, live, handoff)
     Shell->>Src: Publish(snapshot)
@@ -1709,3 +1739,44 @@ sequenceDiagram
 A restore is never done under a running Theseus, which would save over it from memory. It is recorded and applied at
 the next start, before any store opens. The pending file is removed before anything changes, so a restore that fails is
 not repeated at every start.
+
+### S23. A finished card's merged work is cleared up
+
+```mermaid
+sequenceDiagram
+    participant Timer as ProjectsModule timer
+    participant Clear as MergedWorkClearUp
+    participant Merged as MergedBranchClearUp
+    participant Git as GitProcess
+    participant Log as CardEventLog
+    participant Lead as The project's lead
+    Timer->>Clear: Look(), first 10 minutes after start-up, then every 5
+    Clear->>Clear: cards with no session, an accepted report and branch rules, not looked at for an hour
+    Clear->>Merged: Find(each), off the window's thread
+    Merged->>Git: ls-remote, worktree list, fetch the primary, merge-base --is-ancestor
+    Merged-->>Clear: branches proved merged, and why others are kept
+    Clear->>Clear: still finished? a card started meanwhile is dropped
+    loop each merged branch, off the window's thread
+        Clear->>Merged: Remove(branch)
+        Merged->>Git: status of each worktree, which must be clean
+        Merged->>Git: push --force-with-lease at the commit checked, deleting it on the server
+        Merged->>Git: worktree remove, without force
+        Merged->>Git: update-ref -d at the commit checked
+    end
+    opt a branch went
+        Clear->>Log: Append CardEvent ClearedUp, naming the repos it went from
+    end
+    opt a merged branch would not go, or one is kept for the same reason as at the look before
+        Clear->>Log: Append CardEvent LeftUncleared
+        Clear->>Lead: told once, several cards in one message
+    end
+```
+
+`MergedBranchClearUp` works a clone at a time and stops at the first thing that will not go, so a worktree with changes
+keeps its branch too. The server's branch goes first, so when the server refuses, the clone and worktree are still there to
+find it by. A folder is held by any card still at work in it: a Review or Tests card holds one only while it runs, and an
+archived card holds none. `FinishedCards` reads the board once for each look. The clear-up never looks at a trunk or
+a primary, and keeps a branch that is the server's default. A server that cannot be read is asked again an hour later,
+and a branch about which git leaves any question unanswered is kept. Each
+deletion names the commit that was checked, so git refuses a branch that has moved since. While the board shows its archive,
+which sessions run is not known, so nothing is looked at.

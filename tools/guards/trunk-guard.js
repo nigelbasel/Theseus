@@ -19,6 +19,11 @@ const { execFileSync } = require('child_process');
 const path = require('path');
 
 const SHELLS = new Set(['Bash', 'PowerShell']);
+// Every git question shares one budget, inside the 20 seconds the hook allows the whole guard: on a loaded machine one
+// slow answer can use what a quick one leaves. A machine whose hook allows more can say so.
+const GIT_BUDGET_MS = Number(process.env.TRUNK_GUARD_GIT_BUDGET_MS) || 15000;
+const startedAt = Date.now();
+let gitWasSlow = false;
 const TRUNKS = new Set(['main', 'master', 'trunk']);
 
 function decide(decision, reason) {
@@ -70,21 +75,25 @@ function repository(folder, cwd) {
 
 function currentBranch(folder, cwd) {
     try {
-        return execFileSync('git', ['-C', repository(folder, cwd), 'symbolic-ref', '--short', 'HEAD'],
-            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim();
+        return runGit(folder, cwd, ['symbolic-ref', '--short', 'HEAD']).trim();
     } catch {
         return '';
     }
 }
 
-function runGit(folder, cwd, args, timeout) {
-    return execFileSync('git', ['-C', repository(folder, cwd), ...args],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout });
+function runGit(folder, cwd, args) {
+    try {
+        return execFileSync('git', ['-C', repository(folder, cwd), ...args],
+            { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: Math.max(1, startedAt + GIT_BUDGET_MS - Date.now()) });
+    } catch (failure) {
+        gitWasSlow = gitWasSlow || failure.code === 'ETIMEDOUT';
+        throw failure;
+    }
 }
 
 function inATrunk(commit, folder, cwd) {
     try {
-        return runGit(folder, cwd, ['for-each-ref', '--format=%(refname)', '--contains', commit, 'refs/heads', 'refs/remotes'], 5000)
+        return runGit(folder, cwd, ['for-each-ref', '--format=%(refname)', '--contains', commit, 'refs/heads', 'refs/remotes'])
             .split(/\r?\n/).filter(Boolean)
             .some(holder => /^refs\/(heads|remotes\/[^/]+)\/(main|master|trunk)$/i.test(holder));
     } catch {
@@ -94,7 +103,7 @@ function inATrunk(commit, folder, cwd) {
 
 function checkedOut(branches, folder, cwd) {
     try {
-        const held = new Set(runGit(folder, cwd, ['worktree', 'list', '--porcelain'], 5000)
+        const held = new Set(runGit(folder, cwd, ['worktree', 'list', '--porcelain'])
             .split(/\r?\n/).filter(line => line.startsWith('branch refs/heads/')).map(line => line.slice('branch refs/heads/'.length)));
         return branches.filter(branch => held.has(branch));
     } catch {
@@ -104,7 +113,7 @@ function checkedOut(branches, folder, cwd) {
 
 function remoteTip(remote, branch, folder, cwd) {
     try {
-        const line = runGit(folder, cwd, ['ls-remote', remote, `refs/heads/${branch}`], 10000).trim();
+        const line = runGit(folder, cwd, ['ls-remote', remote, `refs/heads/${branch}`]).trim();
         return line ? line.split(/\s+/)[0] : null;
     } catch {
         return null;
@@ -124,6 +133,9 @@ function checkDeletion(branches, tipOf, folder, cwd, where) {
         const tip = tipOf(branch);
         return !tip || !inATrunk(tip, folder, cwd);
     });
+    if (unmerged.length > 0 && gitWasSlow) {
+        ask(`git did not answer in time whether the trunk holds ${unmerged.join(', ')}, so deleting it is the owner's call.`);
+    }
     if (unmerged.length > 0 || branches.length === 0) {
         ask(`Deleting ${where} branch whose work is not in the trunk is the owner's call: ${unmerged.join(', ') || 'no branch named'}.`);
     }
@@ -151,6 +163,9 @@ function checkPush(rest, folder, cwd) {
     }
 
     const targets = pushed.length > 0 ? pushed.map(branchOf) : [currentBranch(folder, cwd)];
+    if (targets[0] === '' && gitWasSlow) {
+        ask('git did not answer in time which branch this push is on, so it may be the trunk: the owner decides.');
+    }
     const trunk = targets.find(target => TRUNKS.has(target.toLowerCase()));
 
     if (trunk) {

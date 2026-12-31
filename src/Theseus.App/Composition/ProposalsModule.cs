@@ -28,7 +28,7 @@ public sealed class ProposalsModule(StartupState startup)
                 ShowBrief = brief => new RecordsWindow(new RecordsViewModel($"Brief: {Path.GetFileName(Path.GetDirectoryName(brief))}",
                     new Theseus.Model.Projects.RecordEntry("Brief", "What the proposing session asks the new workstream to do",
                         Theseus.Model.Projects.StageNodeState.Done, brief) { StateText = "written" },
-                    path => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })))
+                    shell.OpenFile))
                 {
                     Owner = startup.MainWindow,
                 }.Show(),

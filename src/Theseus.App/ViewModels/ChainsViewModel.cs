@@ -2,6 +2,7 @@
 using Theseus.Model.Board;
 using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Projects;
 using Theseus.Model.Settings;
 
 namespace Theseus.App.ViewModels;
@@ -47,7 +48,9 @@ public sealed class ChainsViewModel : ObservableObject
     private Dictionary<string, string> _projects = new(StringComparer.OrdinalIgnoreCase);
     private List<ChainEntry> _entries = [];
     private readonly List<ChainNodeViewModel> _groups = [];
-    private ChainViewResult _view = new(new Dictionary<string, ChainVisibility>(), 0, 0, 0, 0, 0, []);
+    private ChainViewResult _view = new(new Dictionary<string, ChainVisibility>(), 0, 0, 0, 0, 0, 0, []);
+    private ChainBoardFilter _boardFilter = ChainBoardFilter.None;
+    private Func<ChainBoardFilter> _boardFilterOf = () => ChainBoardFilter.None;
     private Command? _clearSearch;
     private Command? _clearFilters;
 
@@ -64,6 +67,9 @@ public sealed class ChainsViewModel : ObservableObject
         _briefFolderName = briefFolderName;
         _changed = changed;
         _showCard = showCard;
+
+        Decisions = new LinkDecisions(_ => null, _ => null, (id, reason) => Changed(_book.AcceptWithoutReport(id, reason)),
+            (id, reason) => Changed(_book.CloseAsNotNeeded(id, reason)), (id, reason) => Changed(_book.Satisfy(id, reason)), (_, _) => { });
 
         ToggleCommand = new Command(_ => IsOpen = !IsOpen);
         OpenCommand = new Command(_ => IsOpen = true);
@@ -123,6 +129,47 @@ public sealed class ChainsViewModel : ObservableObject
                 _folds = new Dictionary<string, bool>(read.ChainsFolds, StringComparer.OrdinalIgnoreCase);
             }
         }
+    }
+
+    /// <summary>Follows the board's filter from now on, as the board and the project view do.</summary>
+    public void FollowBoard(BoardViewModel board)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+
+        _boardFilterOf = () => FilterOf(board);
+        board.Search.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(BoardSearchViewModel.Filter))
+            {
+                ApplyView();
+            }
+        };
+        board.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(BoardViewModel.ShowArchived))
+            {
+                ApplyView();
+            }
+        };
+        ApplyView();
+    }
+
+    // Read afresh on each view, since Show archived changes the board's filter without the search saying so.
+    private static ChainBoardFilter FilterOf(BoardViewModel board)
+    {
+        CardFilter filter = board.Filter;
+
+        if (!filter.IsOn && !filter.HidesAnything)
+        {
+            return ChainBoardFilter.None;
+        }
+
+        Dictionary<string, WorkstreamCardViewModel> cards = board.Cards.ToDictionary(card => card.Key, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, IReadOnlyList<string>> projectTags =
+            board.ProjectCards.ToDictionary(project => project.Name, project => project.Tags, StringComparer.OrdinalIgnoreCase);
+
+        return new ChainBoardFilter(filter, key => cards.TryGetValue(key, out WorkstreamCardViewModel? card) ? board.Filtering.Filterable(card) : null,
+            project => projectTags.TryGetValue(project, out IReadOnlyList<string>? tags) ? tags : []);
     }
 
     /// <summary>Whether a start of the card, by key, waits for the owner's Allow. Set by the app; null means none does.</summary>
@@ -199,7 +246,7 @@ public sealed class ChainsViewModel : ObservableObject
     {
         get
         {
-            if (_filters.Count == 0 && string.IsNullOrWhiteSpace(_searchText))
+            if (_filters.Count == 0 && string.IsNullOrWhiteSpace(_searchText) && !_boardFilter.Narrows)
             {
                 return string.Empty;
             }
@@ -209,6 +256,7 @@ public sealed class ChainsViewModel : ObservableObject
                 (_filters.HideCompleted, _view.HiddenByHideCompleted, "Hide completed"),
                 (_filters.ActiveOnly, _view.HiddenByActiveOnly, "Active only"),
                 (_filters.WaitingOnMe, _view.HiddenByWaitingOnMe, "Waiting on me"),
+                (_boardFilter.Narrows, _view.HiddenByBoard, "the board's filter"),
             }.Where(filter => filter.Item1 && filter.Item2 > 0).Select((filter, index) =>
                 index == 0 ? $"{filter.Item2} hidden by {filter.Item3}" : $"{filter.Item2} by {filter.Item3}");
 
@@ -222,9 +270,13 @@ public sealed class ChainsViewModel : ObservableObject
         : string.Empty;
 
     /// <summary>Said in place of the tree when the filters alone hide every chain (criterion 10).</summary>
-    public string AllHiddenText => SearchQuery.Parse(_searchText).IsEmpty && _filters.Count > 0 && _view.Total > 0 && _view.Shown == 0
-        ? "Every chain is hidden by your filters"
+    public string AllHiddenText => !SearchQuery.Parse(_searchText).IsEmpty || _view.Total == 0 || _view.Shown != 0 ? string.Empty
+        : _filters.Count > 0 ? "Every chain is hidden by your filters"
+        : _boardFilter.Narrows ? "Every chain is hidden by the board's filter: clear it on the board to see them"
         : string.Empty;
+
+    /// <summary>Whether Clear filters beside that line can bring a chain back: only the panel's own filters are its to clear.</summary>
+    public bool CanClearWhatHides => _filters.Count > 0;
 
     /// <summary>The Ready cards the panel's search keeps (criterion 4).</summary>
     public ObservableCollection<ChainNodeViewModel> ShownReady { get; } = [];
@@ -337,7 +389,7 @@ public sealed class ChainsViewModel : ObservableObject
     /// <summary>The cards whose every input has been accepted and which have not run since.</summary>
     public ObservableCollection<ChainNodeViewModel> Ready { get; } = [];
 
-    /// <summary>Reports waiting for the owner's Confirm, and reports lost; set-aside ones last.</summary>
+    /// <summary>Reports waiting for the owner's Confirm, and cards that ended without one; set-aside ones last.</summary>
     public ObservableCollection<NeedsYouRowViewModel> NeedsYou { get; } = [];
 
     /// <summary>Every link ever made, removed ones included, for what is read from links elsewhere, such as a verifier having ended.</summary>
@@ -417,6 +469,15 @@ public sealed class ChainsViewModel : ObservableObject
 
     /// <summary>The links of the card open in the drawer.</summary>
     public ObservableCollection<RelatedLinkViewModel> Related { get; } = [];
+
+    /// <summary>What the user decided about the card's links, with their reasons, closed links included.</summary>
+    public ObservableCollection<DecidedReasonViewModel> Reasons { get; } = [];
+
+    /// <summary>The specs sent back to a card, which have no link to keep their reasons; the app sets it.</summary>
+    public Func<string, IEnumerable<SentBack>> SpecsSentBack { get; set; } = _ => [];
+
+    /// <summary>What the user can decide about a link from its row; the app adds what asks for a reason and what reaches a card.</summary>
+    public LinkDecisions Decisions { get; set; }
 
     /// <summary>The card the open card takes over from: one at most.</summary>
     public ObservableCollection<RelatedLinkViewModel> Parents { get; } = [];
@@ -693,32 +754,25 @@ public sealed class ChainsViewModel : ObservableObject
             WorkstreamCardViewModel? writer = cards.FirstOrDefault(card => Same(card.Key, link.From));
 
             NeedsYou.Add(new NeedsYouRowViewModel(link, state, $"{Title(link.From)} → {Title(link.To)}",
-                Detail(link, state, writer), writer?.ColorHex ?? "#808080",
-                writer is null ? null : Theseus.Model.Stopping.HandoffPath.For(writer.Workstream),
-                setAside, Read, Satisfy, SetAside));
+                Detail(link), writer?.ColorHex ?? "#808080", setAside, Read, SetAside, Lost(link, state)));
         }
 
         CountWaiting();
         RaiseButton();
     }
 
-    private static string Detail(Link link, LinkState state, WorkstreamCardViewModel? writer)
-    {
-        if (state == LinkState.Reported && link.LatestReport is { } report)
-        {
-            return $"reported {report.AtUtc.ToLocalTime():ddd HH:mm}"
-                   + (report.Verdict is { } verdict ? $" · verdict {verdict}" : " · no verdict")
-                   + $" · {System.IO.Path.GetFileName(report.Document)}";
-        }
+    private static string Detail(Link link) => link.LatestReport is { } report
+        ? $"reported {report.AtUtc.ToLocalTime():ddd HH:mm}"
+          + (report.Verdict is { } verdict ? $" · verdict {verdict}" : " · no verdict")
+          + $" · {System.IO.Path.GetFileName(report.Document)}"
+        : string.Empty;
 
-        return writer switch
-        {
-            { IsArchived: true } => "no report, and the card is archived",
-            { IsInLastStage: true } => "no report, and the card is in Done",
-            { LastRunCrashed: true } => "no report, and its last run ended unexpectedly",
-            _ => "no report",
-        };
-    }
+    /// <summary>Opens a link's document or a card's handoff in its editor. Set by the app.</summary>
+    public Action<string> OpenFile { get; set; } = _ => { };
+
+    private LostReportViewModel? Lost(Link link, LinkState state) => state != LinkState.ReportLost ? null
+        : new LostReportViewModel(link, Title(link.From),
+            _cards().FirstOrDefault(card => Same(card.Key, link.From)) is { } writer ? Theseus.Model.Stopping.HandoffPath.For(writer.Workstream) : null, Decisions, path => OpenFile(path));
 
     private void AnnounceReports()
     {
@@ -936,7 +990,8 @@ public sealed class ChainsViewModel : ObservableObject
     private void ApplyView()
     {
         SearchQuery query = SearchQuery.Parse(_searchText);
-        ChainViewResult view = ChainView.Apply(_entries, query, _filters);
+        _boardFilter = _boardFilterOf();
+        ChainViewResult view = ChainView.Apply(_entries, query, _filters, _boardFilter);
 
         foreach ((string? key, ChainNodeViewModel? node) in _shown)
         {
@@ -955,7 +1010,7 @@ public sealed class ChainsViewModel : ObservableObject
 
         _view = view;
         CardFilter search = new CardFilter(query, [], TagMatch.Any);
-        List<ChainNodeViewModel> ready = Ready.Where(node => _searchable.TryGetValue(node.Key, out SearchableCard? card) && search.Admits(card)).ToList();
+        List<ChainNodeViewModel> ready = Ready.Where(node => _searchable.TryGetValue(node.Key, out SearchableCard? card) && search.Admits(card) && _boardFilter.Keeps(card)).ToList();
 
         if (!ready.SequenceEqual(ShownReady))
         {
@@ -975,6 +1030,7 @@ public sealed class ChainsViewModel : ObservableObject
         Raise(nameof(FilterHelpText));
         Raise(nameof(NoMatchText));
         Raise(nameof(AllHiddenText));
+        Raise(nameof(CanClearWhatHides));
     }
 
     // A search unfolds the rows above its matches for as long as it lasts, and the folds go back as they were when it is
@@ -1025,15 +1081,18 @@ public sealed class ChainsViewModel : ObservableObject
         Children.Clear();
         Inputs.Clear();
         Outputs.Clear();
+        Reasons.Clear();
 
         if (_focusKey is { } key)
         {
+            List<DecidedReasonViewModel> reasons = [.. SpecsSentBack(key).Select(sent => new DecidedReasonViewModel(sent))];
+
             foreach (Link? link in _status.For(key).OrderBy(link => link.CreatedUtc))
             {
                 bool here = string.Equals(link.From, key, StringComparison.OrdinalIgnoreCase);
                 string other = here ? link.To : link.From;
-                RelatedLinkViewModel row = new RelatedLinkViewModel(link, Describe(key, link), _status.StateOf(link), Satisfy, Remove,
-                    other, Title(other), new Command(_ => _showCard(other)), Read);
+                RelatedLinkViewModel row = new RelatedLinkViewModel(link, Describe(key, link), _status.StateOf(link), Decisions, Remove,
+                    other, Title(other), new Command(_ => _showCard(other)), path => OpenFile(path), Read, Lost(link, _status.StateOf(link)));
 
                 ObservableCollection<RelatedLinkViewModel> group = (link.Kind, here) switch
                 {
@@ -1045,6 +1104,16 @@ public sealed class ChainsViewModel : ObservableObject
 
                 Related.Add(row);
                 group.Add(row);
+            }
+
+            foreach (Link link in _book.All.Where(link => Same(link.From, key) || Same(link.To, key)))
+            {
+                reasons.AddRange(link.History.Select(reason => new DecidedReasonViewModel(reason, $"{Title(link.From)} → {Title(link.To)}")));
+            }
+
+            foreach (DecidedReasonViewModel reason in reasons.OrderBy(reason => reason.AtUtc))
+            {
+                Reasons.Add(reason);
             }
         }
 
@@ -1072,8 +1141,6 @@ public sealed class ChainsViewModel : ObservableObject
             _ => $"{other} reports back to this card",
         };
     }
-
-    private string? Satisfy(string id, string reason) => Changed(_book.Satisfy(id, reason));
 
     /// <summary>Rejects a link's report for the reason given; it leaves NEEDS YOU on the update.</summary>
     public string? Reject(string id, string reason)

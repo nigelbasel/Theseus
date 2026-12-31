@@ -12,6 +12,7 @@ public sealed class SentBackBook
     private readonly JsonLinesLog<SentBack> _history;
     private readonly object _gate = new();
     private Dictionary<string, SentBack>? _sent;
+    private List<SentBack>? _past;
 
     /// <summary>Creates the book over its two files: the latest per card, read when first asked, and the history.</summary>
     public SentBackBook(string path, string historyPath, StoreHealth? health = null)
@@ -40,6 +41,7 @@ public sealed class SentBackBook
             Dictionary<string, SentBack> all = Sent();
             all[sent.CardKey] = sent;
             _store.Save(all);
+            Past().Add(sent);
         }
 
         _history.Append(sent);
@@ -50,11 +52,9 @@ public sealed class SentBackBook
     /// </summary>
     public IReadOnlyList<SentBack> History()
     {
-        IReadOnlyList<SentBack> past = _history.Read();
-
         lock (_gate)
         {
-            return [.. past.Concat(Sent().Values).Distinct().OrderBy(sent => sent.AtUtc)];
+            return [.. Past().Concat(Sent().Values).Distinct().OrderBy(sent => sent.AtUtc)];
         }
     }
 
@@ -75,6 +75,8 @@ public sealed class SentBackBook
             return true;
         }
     }
+
+    private List<SentBack> Past() => _past ??= [.. _history.Read()];
 
     private Dictionary<string, SentBack> Sent() =>
         _sent ??= new Dictionary<string, SentBack>(_store.Load() ?? [], StringComparer.OrdinalIgnoreCase);

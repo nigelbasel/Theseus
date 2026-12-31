@@ -74,6 +74,9 @@ Ad hoc work can be promoted to a project. Its handoff becomes the project's firs
 - **Stop patching when the edges keep coming.** When fix passes keep uncovering the next edge in the same place (a
   third pass is the signal), stop: record what is known as limits and propose a feature with a spec instead.
   (resumed-stop P10; guard-mentions and resumed-stop both took three passes.)
+- **Do not special-case tests to make them pass.** No code that knows it is being tested, no answer written in for a
+  test's own input, and no test deleted, loosened or skipped. When a test expects the wrong thing, correct it and say so
+  in implementation.md; when the spec and the tests disagree, change neither, and stop and ask.
 - **New tests go in a new file,** never beside a reproduction test, so "the reproduction test is unchanged since it
   failed" stays a plain diff check. (resumed-stop P9.)
 - **Text a user acts on is checked against its source,** not against the code that prints it: an instruction, the name
@@ -138,8 +141,9 @@ Ad hoc work can be promoted to a project. Its handoff becomes the project's firs
   done in a worktree, `<work>/<workstream>/<repo>`, one per repo, all on the workstream's one branch name; a team or a
   person may set its own layout. A branch whose work is fully merged into the trunk is deleted, on the server and
   locally, with its worktrees, without asking: the system is left clean. Never the trunk or a primary, never a branch
-  with work the trunk does not hold (one merged only into its primary waits for the primary's pull request), and never
-  one a live session is still working on. The trunk guard asks before any other branch deletion, and before deleting a
+  with work the trunk does not hold, and never one a live session is still working on. A branch merged only into its
+  primary waits for the primary's pull request, or for the board that runs the project, which clears it up once the
+  report is accepted and the primary on the server is proved to hold every commit. The trunk guard asks before any other branch deletion, and before deleting a
   branch still checked out in a worktree.
 - **Up to date first.** At a session's start, bring the branch up to date with its base (the primary in a project,
   else the trunk) and say what came in. Merging the base in needs no asking; resolving a conflict that changes someone
@@ -289,6 +293,7 @@ Further rules for unattended runs:
   - `sed -i` turns a CRLF file into LF, so a one-line edit becomes a whole-file diff.
   - A Windows path written through a heredoc can turn `\b` and `\f` into control characters.
   - An environment variable whose value starts with `/` is rewritten into a Windows path for a native program.
+  - `grep -i` together with `-F` can crash and look like "no match"; drop one of them.
 - **Never rewrite a text file through Windows PowerShell 5.1's `Get-Content`.** It reads UTF-8 without a BOM as ANSI,
   and writing it back double-encodes every non-ASCII character. Use the editor tool, or .NET with an explicit UTF-8
   encoding. Sub-agent briefs carry this rule.
@@ -397,6 +402,7 @@ flowchart TB
 | 2026-12-14 | Read-only queries on production-like data go through the team's approved route; a decision is written as options with tradeoffs and asked with the question tool | Owner |
 | 2026-12-14 | Every gate says where a rejection goes, and a team may add its own pipelines | Owner |
 | 2026-12-14 | "Fully merged" means merged into the trunk: a guard can prove that, but cannot tell a primary from another branch, so a branch merged only into its primary is asked about until the primary reaches the trunk | Workstream default, for the owner's review |
+| 2026-12-28 | In a project with branch rules, the board that runs it clears up a finished workstream's branch once the server's primary holds it: unlike the guard, it knows the primary | Owner |
 
 ## Open questions
 
