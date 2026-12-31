@@ -25,7 +25,7 @@ public sealed partial class ShellViewModel
     private ProjectCommands? _projectActions;
     private ProjectRun? _runner;
     private bool _projectStartSaid;
-    private (string Project, string Sentence) _grantToSay = (string.Empty, string.Empty);
+    private readonly Dictionary<string, string> _grantsToSay = new(StringComparer.OrdinalIgnoreCase);
     private readonly ProjectViewHost _viewHost;
     private IReadOnlyList<ProjectChoice> _openProjectChoices = [];
     private IReadOnlyList<ProjectChoice> _openSpecChoices = [];
@@ -872,7 +872,7 @@ public sealed partial class ShellViewModel
             return () =>
             {
                 Notice = $"Started project {details.Name} in {home}. Its project card is on the board.";
-                _grantToSay = (details.Name, granted);
+                _grantsToSay[details.Name] = granted;
                 ProjectWritten(details.Name);
                 started(home);
             };
@@ -914,10 +914,9 @@ public sealed partial class ShellViewModel
 
     private void SayGrant(string project)
     {
-        if (_grantToSay.Project == project && _grantToSay.Sentence is { Length: > 0 } sentence)
+        if (_grantsToSay.Remove(project, out string? sentence) && sentence.Length > 0)
         {
             Extend(string.IsNullOrWhiteSpace(Notice) ? sentence : $"{Notice} {sentence}");
-            _grantToSay = (string.Empty, string.Empty);
         }
     }
 
