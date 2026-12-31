@@ -49,7 +49,7 @@ public sealed partial class BackgroundWorkTests
 
     // Work left with its default name line is shown nowhere, and nothing else would say so.
     [Test]
-    public void EachClassThatStartsNamedWork_IsGivenTheBusyLine()
+    public void AsManyPlacesGiveTheBusyLine_AsClassesAskForIt()
     {
         string code = string.Concat(Directory.EnumerateFiles(_source.App, "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
 

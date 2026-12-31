@@ -29,7 +29,7 @@ public sealed class UsageViewModel : ObservableObject, IDisposable
         _schedule = schedule;
         _clock = clock;
 
-        RefreshCommand = new Command(_ => _ = PollAsync(), _ => _schedule.MayPollNow && !_isReading, this);
+        RefreshCommand = new Command(_ => ReadNowAsync(), _ => _schedule.MayPollNow && !_isReading, this);
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         _timer.Tick += (_, _) => _ = PollAsync();
@@ -37,6 +37,9 @@ public sealed class UsageViewModel : ObservableObject, IDisposable
 
         _ = PollAsync();
     }
+
+    /// <summary>Names a reading the owner asks for on the busy line; the ones on the timer are not named. Set by the app.</summary>
+    public ShownWork Work { get; set; } = ShownWork.Unshown;
 
     /// <summary>Reads usage now, if the schedule allows it.</summary>
     public Command RefreshCommand { get; }
@@ -101,6 +104,12 @@ public sealed class UsageViewModel : ObservableObject, IDisposable
         _timer.Stop();
         _stopping.Cancel();
         _stopping.Dispose();
+    }
+
+    private async Task ReadNowAsync()
+    {
+        using BusyScope reading = Work.Begin("Reading the account's usage…");
+        await PollAsync();
     }
 
     private async Task PollAsync()

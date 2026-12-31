@@ -1,4 +1,8 @@
 using Theseus.App.ViewModels;
+using Theseus.Model.Running;
+using Theseus.Model.Updates;
+using Theseus.Model.Usage;
+using Theseus.ViewModels.Primitives;
 
 namespace Theseus.Tests.ViewModels;
 
@@ -84,5 +88,77 @@ public class NamedWorkTests
         await press;
 
         Assert.That((whileSaving, Shell.BusyLine.IsBusy), Is.EqualTo(("Saving Widget: overview report as PDF…", false)));
+    }
+
+    [Test]
+    public void OpeningACardThatRunsHeadless_InATab()
+    {
+        HeadlessRunner runner = new(new RunLedger(Path.Combine(_fixture.Folders.Data, "ledger.jsonl")), _fixture.Settings.Read, _fixture.Clock,
+            (_, _, _) => throw new InvalidOperationException("no process is started"), Path.Combine(_fixture.Folders.Data, "runs"))
+        {
+            InBackground = _ => { },
+        };
+        (Shell.Headless, _fixture.Launcher.Headless) = (runner, runner);
+        Shell.RunHeadlessCommand.Execute(Card);
+        Shell.StartCardCommand.Execute(Card);
+        Shell.OpenInTabCommand.Execute(Card);
+
+        Assert.That(_said, Has.Some.StartsWith($"Opening {Card.Title} in a tab…"));
+    }
+
+    [Test]
+    public async Task CheckingForANewVersion_OnARefresh()
+    {
+        BusyLineViewModel line = new();
+        HeldFeed feed = new();
+        UpdateViewModel updates = new(feed, "2026.10.28.20000", "unused", _ => { }) { BusyLine = line };
+        Task<string> checking = updates.CheckForRefreshAsync();
+        string text = line.Text;
+        feed.Land();
+        await checking;
+
+        Assert.That((text, line.IsBusy), Is.EqualTo(("Checking for a new version of Theseus…", false)));
+    }
+
+    [Test]
+    public void ReadingUsageWhenAsked_ButNotOnTheTimer()
+    {
+        BusyLineViewModel line = new();
+        HeldUsage client = new();
+        UsageViewModel usage = new(client, new UsagePollSchedule(_fixture.Clock), _fixture.Clock) { Work = line.Work };
+        bool isNamedOnTheTimer = line.IsBusy;
+        client.Land();
+        _fixture.Clock.UtcNow = Now.AddHours(2);
+        SpinWait.SpinUntil(() => usage.RefreshCommand.CanExecute(null), TimeSpan.FromSeconds(10));
+        CommandPress? press = null;
+        CommandPress.Pressed += Take;
+        usage.RefreshCommand.Execute(null);
+        CommandPress.Pressed -= Take;
+        (string text, bool isUnderWay) = (line.Text, press!.IsUnderWay);
+        client.Land();
+
+        Assert.That((isNamedOnTheTimer, text, isUnderWay), Is.EqualTo((false, "Reading the account's usage…", true)));
+
+        void Take(CommandPress pressed) => press = pressed;
+    }
+
+    private sealed class HeldFeed : IReleaseFeed
+    {
+        private readonly TaskCompletionSource<AvailableRelease?> _held = new();
+
+        public Task<AvailableRelease?> LatestAsync(CancellationToken cancellationToken) => _held.Task;
+
+        public Task<byte[]> DownloadAsync(Uri uri, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public void Land() => _held.SetResult(null);
+    }
+
+    private sealed class HeldUsage : IUsageClient
+    {
+        private TaskCompletionSource<UsageFetchResult> _held = new();
+
+        public Task<UsageFetchResult> FetchAsync(CancellationToken cancellationToken) => (_held = new()).Task;
+
+        public void Land() => _held.SetResult(UsageFetchResult.Ok(AccountUsage.None));
     }
 }

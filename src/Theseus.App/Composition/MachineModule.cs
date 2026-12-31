@@ -39,6 +39,7 @@ public sealed class MachineModule(StartupState startup)
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
 
         startup.Usage = services.GetRequiredService<UsageViewModel>();
+        startup.Usage.Work = shell.BusyLine.Work;
         shell.Usage = startup.Usage;
 
         startup.Resources = services.GetRequiredService<ResourcesViewModel>();

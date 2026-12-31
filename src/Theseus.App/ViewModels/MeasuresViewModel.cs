@@ -26,7 +26,7 @@ public sealed class MeasuresViewModel : ObservableObject
     public MeasuresViewModel(string project)
     {
         _project = project;
-        ExportCommand = new Command(_ => Exporting = ExportAsync(), _ => _measures is { Steps.Count: > 0 }, this);
+        ExportCommand = new Command(_ => { Exporting = ExportAsync(); }, _ => _measures is { Steps.Count: > 0 }, this);
     }
 
     /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>

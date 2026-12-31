@@ -135,7 +135,7 @@ public sealed class InstructionsViewModel : ObservableObject
 
             FillCommands();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             TheseusLog.Warning(exception, "Could not work out what {Directory} sessions read", workingDirectory);
             Summary = $"Could not look through {workingDirectory}: {exception.Message}";
