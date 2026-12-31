@@ -33,6 +33,9 @@ public sealed class EdgeDiagramDrawing : IDiagramDrawing
         _profile = NewProfile();
     }
 
+    /// <summary>The profile folder the next batch is drawn in.</summary>
+    public string Profile => _profile;
+
     private string NewProfile() => Path.Combine(_folder, "profiles", Guid.NewGuid().ToString("N"));
 
     /// <inheritdoc />

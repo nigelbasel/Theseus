@@ -92,7 +92,7 @@ internal sealed class PerformanceMeasures : IDisposable
         new("runs read", () => new RunLog(_paths.Runs).Read()),
         new("ledger read", () => new RunLedger(_paths.Ledger).Read()),
         new($"settings read x{SettingsReadsPerPass}", ReadSettingsAsOnePassDoes),
-        new("handoff search", SearchHandoffs),
+        new("handoff search", SearchHandoffs) { Calibration = new Measure("folder listing", ListTheSearchedFolders) },
         new("mcp tool", () => Mcp.Handle("session-1", ToolCall("whoami"), null)),
         new($"lock check x{LockChecksPerRun}", CheckTheLock),
         (_projectsStep ??= new ProjectsStepMeasure(_paths)).Measure("projects step"),
@@ -110,8 +110,9 @@ internal sealed class PerformanceMeasures : IDisposable
     }
 
     /// <summary>
-    /// A fixed piece of work that budgets are expressed in units of: serialising and parsing runs in memory. It does no
-    /// file work, whose cost swings with the disk cache from run to run, far more than the code being measured.
+    /// The shared fixed piece of work that a budget is expressed in units of, for every measure that names no calibration of
+    /// its own, and whose recorded time the window-response limits are scaled by: serialising and parsing runs in memory. It
+    /// does no file work, whose cost swings with the disk cache from run to run, far more than the code being measured.
     /// </summary>
     public static Measure Calibration()
     {
@@ -181,6 +182,21 @@ internal sealed class PerformanceMeasures : IDisposable
         foreach (WorkstreamCardViewModel card in _board.Cards.Where(card => !card.Workstream.IsArchived))
         {
             HandoffPath.For(card.Workstream);
+        }
+    }
+
+    // The folders the handoff search reads, each listed once: the file system's part of the search without Theseus's.
+    private void ListTheSearchedFolders()
+    {
+        foreach (WorkstreamCardViewModel card in _board.Cards.Where(card => !card.Workstream.IsArchived))
+        {
+            foreach (string root in card.Workstream.AddDirectories.Prepend(card.Workstream.WorkingDirectory).Where(Directory.Exists))
+            {
+                foreach (string folder in Directory.EnumerateDirectories(root).Prepend(root))
+                {
+                    _ = Directory.EnumerateFileSystemEntries(folder).Count();
+                }
+            }
         }
     }
 

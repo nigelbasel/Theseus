@@ -53,11 +53,11 @@
       "AllowedKilobytes": 3271
     },
     "handoff search": {
-      "Milliseconds": 44.138,
-      "Units": 12.4656,
-      "AllocatedKilobytes": 464,
-      "AllowedUnits": 14.95872,
-      "AllowedKilobytes": 621
+      "Milliseconds": 21.995,
+      "Units": 2.8327,
+      "AllocatedKilobytes": 480,
+      "AllowedUnits": 3.39924,
+      "AllowedKilobytes": 640
     },
     "mcp tool": {
       "Milliseconds": 774.068,

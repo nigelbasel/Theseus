@@ -173,9 +173,16 @@ public sealed class DataSnapshots
                     cancellation.ThrowIfCancellationRequested();
                     ZipArchiveEntry entry = archive.CreateEntry(Path.GetRelativePath(_dataDirectory, file).Replace('\\', '/'),
                         CompressionLevel.Fastest);
-                    using FileStream source = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    using Stream target = entry.Open();
-                    source.CopyTo(target);
+                    // Compressed in its turn, so a save of this file waits for it, uncounted against its retries. The large files
+                    // are logs, which are appended to and only now and then shortened by a save.
+                    SaveMoves.Shared.Read(file, () =>
+                    {
+                        using FileStream source = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        using Stream target = entry.Open();
+                        source.CopyTo(target);
+
+                        return entry;
+                    });
                 }
             }
 
