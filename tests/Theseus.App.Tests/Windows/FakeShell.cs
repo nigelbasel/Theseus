@@ -46,7 +46,7 @@ internal sealed class FakeShell : System.ComponentModel.INotifyPropertyChanged
     public FakeShell(BoardViewModel board, ISessionPlanFiles plans)
     {
         Board = board;
-        Drawer = new DetailDrawerViewModel(plans, new NoRunLog(), new NoWorkflowRuns(), board.Persist) { Desktop = new Theseus.Tests.ViewModels.RecordingDesktop() };
+        Drawer = new DetailDrawerViewModel(plans, new NoRunLog(), new NoWorkflowRuns(), board.Persist) { Desktop = new Theseus.Tests.ViewModels.RecordingDesktop(), Board = board };
         ChosenCard = new ChosenCardCommands(() => board.ChosenCards, () => "Select a workstream first", new CommandSet(), this,
             new Command(_ => { }, _ => false), _ => { });
         ProjectMenu = new ProjectMenuCommands(() => null, () => "Open a project's tab to act on it", () => board.ChosenProjects, () => null, new CommandSet(), this,

@@ -98,6 +98,9 @@ public sealed class DetailDrawerViewModel : ObservableObject
     /// <summary>Opens the card's working folder and handover file.</summary>
     public required IDesktop Desktop { get; init; }
 
+    /// <summary>The board the card is on, which shows what is being saved of it.</summary>
+    public required BoardViewModel Board { get; init; }
+
     /// <summary>The card's Tags field (card-search-and-tags item 10); a change applies at once, as the rest of the panel does.</summary>
     public TagEditorViewModel TagEditor { get; }
 
@@ -713,17 +716,27 @@ public sealed class DetailDrawerViewModel : ObservableObject
         SessionPlan unwritten = new SessionPlan(BoardOrder, Title, ColorHex, WorkingDirectory, [], card.Workstream.LastSessionId,
             DateTimeOffset.Now.ToString("s"), Prompt);
 
-        _ = Presses.Run($"save:{card.Key}", $"Saving {card.Title}…", () =>
-        {
-            WritePlan(card.Key, saved, unwritten);
+        card.Workstream = saved;
+        Raise(nameof(IsSetupDirty));
+        _ = Save(card, typed, () => WritePlan(card.Key, saved, unwritten));
+    }
 
-            return () =>
-            {
-                card.Workstream = typed(card.Workstream);
-                Raise(nameof(IsSetupDirty));
-                _saved(card);
-            };
-        }, why => NotSaved?.Invoke($"{card.Title} was not saved: {why}"));
+    private async Task Save(WorkstreamCardViewModel card, Func<Workstream, Workstream> typed, Action write)
+    {
+        string? whyNot = null;
+        await Board.Saves.InTurn(card.Key, typed, () => Presses.Run($"save:{card.Key}", $"Saving {card.Title}…", () =>
+        {
+            write();
+
+            return () => _saved(Board.Newest(card));
+        }, why => whyNot = why));
+
+        if (whyNot is not null)
+        {
+            Board.ShowSaved();
+            Raise(nameof(IsSetupDirty));
+            NotSaved?.Invoke($"{card.Title} was not saved: {whyNot}");
+        }
     }
 
     private static Func<Workstream, Workstream> Typed(string folder, IReadOnlyList<string> directories, string prompt, int order, string? handover, string? window, string? everyStart) =>
@@ -798,7 +811,23 @@ public sealed class DetailDrawerViewModel : ObservableObject
         IsConfirmingDelete = false;
         _card = null;
         IsOpen = false;
-        _removed?.Invoke(card);
+
+        if (Board.Saves.Ended(card.Key).IsCompleted)
+        {
+            _removed?.Invoke(card);
+        }
+        else
+        {
+            _ = DeleteOnceSaved(card);
+        }
+    }
+
+    // A save writes the plan of a card that has none, so one still to run would bring a deleted card back.
+    private async Task DeleteOnceSaved(WorkstreamCardViewModel card)
+    {
+        await Board.Saves.Ended(card.Key);
+        await Presses.Run($"delete:{card.Key}", $"Deleting {card.Title}…", () => () => _removed?.Invoke(Board.Newest(card)),
+            why => NotSaved?.Invoke($"{card.Title} was not deleted: {why}"));
     }
 
     private static string? Blank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

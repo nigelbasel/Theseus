@@ -23,6 +23,7 @@ public class DetailDrawerHistoryTests
         _drawer = new DetailDrawerViewModel(_fixture.Plans, new NoRunLog(), new NoWorkflowRuns(), _ => { })
         {
             Desktop = new RecordingDesktop(),
+            Board = _fixture.Board,
             EventsOf = key => [new CardEvent(DateTimeOffset.UnixEpoch, key, $"{key} was made")],
             OffThread = (_, read) =>
             {

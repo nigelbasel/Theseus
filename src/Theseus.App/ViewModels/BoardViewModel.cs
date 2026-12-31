@@ -530,7 +530,7 @@ public sealed class BoardViewModel : ObservableObject
 
         reading = _plans.Take(reading);
         int unreadable = reading.Unreadable;
-        IReadOnlyList<Workstream> assembled = WorkstreamAssembler.Assemble(reading.Plans, _board.Read());
+        IReadOnlyList<Workstream> assembled = [.. WorkstreamAssembler.Assemble(reading.Plans, _board.Read()).Select(Saves.With)];
         Everything = assembled;
         List<Workstream> workstreams = assembled.Where(workstream => workstream.IsArchived == ShowArchived).ToList();
         _archived = ShowArchived ? [] : [.. assembled.Where(workstream => workstream.IsArchived)];
@@ -1664,6 +1664,13 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>Finds a card by its workstream key.</summary>
     public WorkstreamCardViewModel? Card(string key) =>
         Cards.FirstOrDefault(card => string.Equals(card.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>What is being saved of the cards.</summary>
+    public CardSaves Saves { get; } = new();
+
+    /// <summary>The card the board now has for a workstream, which is another one once it was archived and restored; the card given when it has none.</summary>
+    public WorkstreamCardViewModel Newest(WorkstreamCardViewModel card) =>
+        _all.FirstOrDefault(each => string.Equals(each.Key, card.Key, StringComparison.OrdinalIgnoreCase)) ?? card;
 
     /// <summary>Every workstream as last read, archived or not, whatever the board shows.</summary>
     public IReadOnlyList<Workstream> Everything { get; private set; } = [];

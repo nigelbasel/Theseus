@@ -120,8 +120,6 @@ public class CardSaveReadTests
 
         _window.Run(() => Shell.Drawer.SaveCommand.Execute(null));
         Press(() => Shell.ArchiveCardCommand.Execute(Card("card-01")));
-        _window.RunToEnd(() => WaitFor(() => Card("card-00").Workstream.Prompt == "Do something else."));
-        Settle();
 
         Assert.That(Card("card-00").Workstream.Prompt, Is.EqualTo("Do something else."));
         AssertNoPlanWasRead();
@@ -177,14 +175,6 @@ public class CardSaveReadTests
     {
         _fixture.ResetCounts();
         _window.Run(press);
-    }
-
-    private static async Task WaitFor(Func<bool> isSo)
-    {
-        while (!isSo())
-        {
-            await Task.Delay(20);
-        }
     }
 
     private void Settle() => _window.Settle(TimeSpan.FromMilliseconds(300));
