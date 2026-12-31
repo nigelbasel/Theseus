@@ -72,8 +72,10 @@ public sealed class DetailDrawerViewModel : ObservableObject
         EditSetupCommand = new Command(_ => IsEditingSetup = true, _ => _card is not null, this);
         SaveCommand = new Command(_ =>
         {
-            SaveSetup();
+            Task saving = SaveSetup();
             IsEditingSetup = false;
+
+            return saving;
         }, _ => _card is not null && IsSetupDirty, this);
         CancelSetupCommand = new Command(_ =>
         {
@@ -703,11 +705,11 @@ public sealed class DetailDrawerViewModel : ObservableObject
         _saved(_card);
     }
 
-    private void SaveSetup()
+    private Task SaveSetup()
     {
         if (_card is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         WorkstreamCardViewModel card = _card;
@@ -726,7 +728,8 @@ public sealed class DetailDrawerViewModel : ObservableObject
 
         card.Workstream = edit.After;
         Raise(nameof(IsSetupDirty));
-        _ = Save(card, edit, unwritten);
+
+        return Save(card, edit, unwritten);
     }
 
     private async Task Save(WorkstreamCardViewModel card, SetupEdit edit, SessionPlan unwritten)
@@ -797,11 +800,11 @@ public sealed class DetailDrawerViewModel : ObservableObject
         _archived?.Invoke(card, archived);
     }
 
-    private void Delete()
+    private Task Delete()
     {
         if (_card is not { } card)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         IsConfirmingDelete = false;
@@ -811,11 +814,11 @@ public sealed class DetailDrawerViewModel : ObservableObject
         if (Board.Saves.Ended(card.Key).IsCompleted)
         {
             _removed?.Invoke(card);
+
+            return Task.CompletedTask;
         }
-        else
-        {
-            _ = DeleteOnceSaved(card);
-        }
+
+        return DeleteOnceSaved(card);
     }
 
     // A save writes the plan of a card that has none, so one still to run would bring a deleted card back.
@@ -826,8 +829,20 @@ public sealed class DetailDrawerViewModel : ObservableObject
             await Board.Saves.Ended(card.Key);
         }
 
-        await Presses.Run($"delete:{card.Key}", $"Deleting {card.Title}…", () => () => _removed?.Invoke(card),
+        await Presses.Run($"delete:{card.Key}", $"Deleting {card.Title}…", () => () => RemoveUnlessStarted(card),
             why => NotSaved?.Invoke($"{card.Title} was not deleted: {why}"));
+    }
+
+    private void RemoveUnlessStarted(WorkstreamCardViewModel card)
+    {
+        if (Board.Card(card.Key) is { IsLive: true })
+        {
+            NotSaved?.Invoke($"{card.Title} was not deleted: it was started while its last change was being saved.");
+
+            return;
+        }
+
+        _removed?.Invoke(card);
     }
 
     private static string? Blank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

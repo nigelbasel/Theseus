@@ -465,6 +465,7 @@ public sealed partial class ShellViewModel
         }
 
         _settings.Write(settings with { ProjectBranchRules = rules });
+        _grantsToSay.Remove(card.Name);
         TheseusLog.Information("Branch rules for {Project} {Change} by the owner", card.Name, grant ? "granted" : "withdrawn");
         Notice = grant
             ? kind == BranchGrantKind.ItemBranches
@@ -894,13 +895,12 @@ public sealed partial class ShellViewModel
         }
 
         string primary = details.PrimaryBranch.Trim();
-        ProjectBranchGrant grant = new(_clock.UtcNow.ToLocalTime(), primary);
 
         try
         {
             _settings.Update(now => now with
             {
-                ProjectBranchRules = new Dictionary<string, ProjectBranchGrant>(now.ProjectBranchRules, StringComparer.OrdinalIgnoreCase) { [details.Name] = grant },
+                ProjectBranchRules = new Dictionary<string, ProjectBranchGrant>(now.ProjectBranchRules, StringComparer.OrdinalIgnoreCase) { [details.Name] = new(_clock.UtcNow.ToLocalTime(), primary) },
             });
             TheseusLog.Information("Branch rules for {Project} granted by the owner in New project", details.Name);
 

@@ -104,6 +104,25 @@ public class CardSavesInBackgroundTests
     }
 
     [Test]
+    public void ACardDeleted_WhileItIsBeingSaved_IsKept_WhenItWasStartedMeanwhile()
+    {
+        const string running = "a1b2c3d4-0000-4000-8000-000000000001";
+        Save("Do something else.");
+        Shell.Drawer.DeleteCommand.Execute(null);
+        Shell.Drawer.ConfirmDeleteCommand.Execute(null);
+        Shell.ReadOffThread = null;
+        _fixture.Plans.Update("one", plan => plan with { ResumeSessionId = running });
+        _fixture.Live(running, "busy", _fixture.Clock.UtcNow);
+        Shell.Refresh();
+        Assert.That(Card.IsLive, Is.True, "the card was never started");
+        Shell.ReadOffThread = _held.Run;
+        _held.LandAll();
+
+        Assert.That((Shell.Board.Card("one")?.IsLive, Written), Is.EqualTo(((bool?)true, "Do something else.")));
+        Assert.That(Shell.Notice, Does.Contain("was not deleted"));
+    }
+
+    [Test]
     public void ACardArchivedAndRestored_WhileItIsBeingSaved_StaysRestored_WithWhatWasTyped()
     {
         Save("Do something else.", "left");
