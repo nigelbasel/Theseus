@@ -1114,11 +1114,8 @@ public sealed partial class ShellViewModel
             () => WireProjectChoices(), _launcher.RunModes, PlanAsks?.Choose, () => Readable(project)?.File,
             () => DateOnly.FromDateTime(_clock.UtcNow.ToLocalTime().DateTime), decision => PieceEvents?.OwnerDecided(project, decision)) with { AskReason = asked => PlanAsks?.Reason?.Invoke(asked) };
 
-    /// <summary>
-    /// Reads the projects in the projects folder; the cards they name are put in them when the read lands. With no folder
-    /// set nothing runs and nothing on the board changes (project-view AC 22; 1.1b AC 1 and 13; 1.1c AC 1).
-    /// </summary>
-    private void WireProjects() => ReadProjects()()();
+    // With no projects folder set, nothing on the board changes.
+    private void WireProjects() => _ = Unwatched.Run("Reading the projects…", ReadProjects());
 
     /// <summary>
     /// The projects step of a refresh: asks for the project files on the window's thread, reads the holdout folders and the
@@ -1172,7 +1169,9 @@ public sealed partial class ShellViewModel
         WireProjectChoices();
     }
 
-    private async void WireProjectChoicesInBackground() => await ReadShown("Laying out the projects…", LaidOut(ProjectsReadingFor(readStores: true)));
+    private void WireProjectChoicesInBackground() => _ = Unwatched.Run("Laying out the projects…", LaidOut(ProjectsReadingFor(readStores: true)));
+
+    private UnwatchedReads Unwatched => field ??= new UnwatchedReads(ReadShown, NotMade);
 
     private async Task ReadShown(string what, Func<Action> read)
     {
@@ -1570,7 +1569,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        SayFocus(TerminalFocus.FocusSession(session.Pid, session.Name), session.Name);
+        BringForward(session.Pid, session.Name, session.Name);
     }
 
     /// <summary>

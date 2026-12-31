@@ -1,9 +1,10 @@
-using System.Diagnostics;
 using Theseus.App.Services;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
 using Theseus.Model.Reporting;
+using Theseus.Model.Sessions;
 using Theseus.Model.Stopping;
+using Theseus.ViewModels.Ports;
 
 namespace Theseus.App.ViewModels;
 
@@ -19,32 +20,42 @@ public sealed class DayReportViewModel : ObservableObject
 {
     private readonly IRunLog _runs;
     private readonly Func<IReadOnlyList<Workstream>> _workstreams;
-    private readonly Func<string, bool> _isLive;
+    private readonly Func<SessionRegistrySnapshot> _sessions;
+    private readonly IDesktop _desktop;
+    private readonly string _folder;
+    private readonly Func<string, Func<Action>, Task> _offThread;
+    private readonly Lock _writing = new();
+    private int _builds;
     private bool _isOpen;
     private string _markdown = string.Empty;
     private string _path = string.Empty;
     private DateOnly _day = DateOnly.FromDateTime(DateTime.Now);
 
     /// <summary>Creates the report over the run log it reads.</summary>
+    /// <param name="offThread">Runs work off the window's thread, shown as named, then what it gives back on it.</param>
     public DayReportViewModel(
-        IRunLog runs, Func<IReadOnlyList<Workstream>> workstreams, Func<string, bool> isLive)
+        IRunLog runs, Func<IReadOnlyList<Workstream>> workstreams, Func<SessionRegistrySnapshot> sessions, IDesktop desktop, string folder,
+        Func<string, Func<Action>, Task> offThread)
     {
+        _offThread = offThread;
+        _desktop = desktop;
+        _folder = folder;
         _runs = runs;
         _workstreams = workstreams;
-        _isLive = isLive;
+        _sessions = sessions;
 
-        OpenCommand = new Command(_ =>
+        OpenCommand = new Command(async _ =>
         {
-            Build(DateOnly.FromDateTime(DateTime.Now));
+            await BuildAsync(DateOnly.FromDateTime(DateTime.Now));
             IsOpen = true;
         });
 
         CloseCommand = new Command(_ => IsOpen = false);
-        RefreshCommand = new Command(_ => Build(_day));
-        YesterdayCommand = new Command(_ => Build(_day.AddDays(-1)));
-        TomorrowCommand = new Command(_ => Build(_day.AddDays(1)),
+        RefreshCommand = new Command(async _ => await BuildAsync(_day));
+        YesterdayCommand = new Command(async _ => await BuildAsync(_day.AddDays(-1)));
+        TomorrowCommand = new Command(async _ => await BuildAsync(_day.AddDays(1)),
             _ => _day < DateOnly.FromDateTime(DateTime.Now), this);
-        OpenFolderCommand = new Command(_ => Reveal(DayReportFile.Folder));
+        OpenFolderCommand = new Command(_ => Reveal(_folder));
     }
 
     /// <summary>Builds today's report and shows it.</summary>
@@ -94,16 +105,40 @@ public sealed class DayReportViewModel : ObservableObject
     /// progress changes, and the file should say what was true when it was last asked rather than
     /// whatever it said the first time.
     /// </summary>
-    public void Build(DateOnly day)
+    private async Task BuildAsync(DateOnly day)
     {
         _day = day;
+        int build = ++_builds;
+        IReadOnlyList<Workstream> workstreams = [.. _workstreams()];
+        SessionRegistrySnapshot sessions = _sessions();
 
-        IReadOnlyList<DayReportEntry> entries = DayReport.For(
-            day, _runs.Read(), _workstreams(), HandedOverToday, _isLive, DateTimeOffset.Now);
+        await _offThread("Writing the day report…", () =>
+        {
+            IReadOnlyList<DayReportEntry> entries = DayReport.For(
+                day, _runs.Read(), workstreams, key => HandedOver(workstreams, key, day),
+                sessionId => sessions.WithSessionId(sessionId).Count > 0, DateTimeOffset.Now);
+            string markdown = DayReportMarkdown.For(day, entries);
+            string path;
 
-        Markdown = DayReportMarkdown.For(day, entries);
-        Path = DayReportFile.Write(day, Markdown) ?? "could not be written";
+            // Two looks at the same day write the same file.
+            lock (_writing)
+            {
+                path = DayReportFile.Write(_folder, day, markdown) ?? "could not be written";
+            }
 
+            return () => Show(markdown, path, build);
+        });
+    }
+
+    private void Show(string markdown, string path, int build)
+    {
+        if (build != _builds)
+        {
+            return;
+        }
+
+        Markdown = markdown;
+        Path = path;
         Raise(nameof(Day));
     }
 
@@ -111,9 +146,9 @@ public sealed class DayReportViewModel : ObservableObject
     /// Whether a workstream's handover was written on the day being reported on. It reads the file's
     /// timestamp, which is why it is here and not in the report itself.
     /// </summary>
-    private bool HandedOverToday(string key)
+    private static bool HandedOver(IReadOnlyList<Workstream> workstreams, string key, DateOnly day)
     {
-        Workstream? workstream = _workstreams().FirstOrDefault(candidate =>
+        Workstream? workstream = workstreams.FirstOrDefault(candidate =>
             string.Equals(candidate.Key, key, StringComparison.OrdinalIgnoreCase));
 
         if (workstream is null || HandoffPath.For(workstream) is not { } path)
@@ -124,7 +159,7 @@ public sealed class DayReportViewModel : ObservableObject
         try
         {
             return System.IO.File.Exists(path)
-                   && DateOnly.FromDateTime(System.IO.File.GetLastWriteTime(path)) == _day;
+                   && DateOnly.FromDateTime(System.IO.File.GetLastWriteTime(path)) == day;
         }
         catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException)
         {
@@ -132,12 +167,12 @@ public sealed class DayReportViewModel : ObservableObject
         }
     }
 
-    private static void Reveal(string path)
+    private void Reveal(string path)
     {
         try
         {
             System.IO.Directory.CreateDirectory(path);
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            _desktop.Open(path);
         }
         catch (Exception exception)
             when (exception is System.ComponentModel.Win32Exception or System.IO.IOException)

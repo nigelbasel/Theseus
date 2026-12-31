@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using Theseus.Model.Links;
 
@@ -20,11 +19,12 @@ public sealed class RelatedLinkViewModel : ObservableObject
     /// <param name="otherKey">The card at the other end of the link.</param>
     /// <param name="otherTitle">That card's title.</param>
     /// <param name="showOther">Opens that card's details.</param>
+    /// <param name="open">Opens a file in its editor.</param>
     /// <param name="read">Opens the link's report in the Report window, where it is accepted or sent back.</param>
     /// <param name="lost">The ways on when the card ended without handing in its document, or null.</param>
     public RelatedLinkViewModel(Link link, string description, LinkState state,
         LinkDecisions decisions, Func<string, string?> remove,
-        string otherKey, string otherTitle, System.Windows.Input.ICommand showOther, Action<string>? read = null, LostReportViewModel? lost = null)
+        string otherKey, string otherTitle, System.Windows.Input.ICommand showOther, Action<string> open, Action<string>? read = null, LostReportViewModel? lost = null)
     {
         Link = link;
         Description = description;
@@ -41,9 +41,9 @@ public sealed class RelatedLinkViewModel : ObservableObject
             {
                 read(link.Id);
             }
-            else
+            else if (Document is { } document)
             {
-                Open(Document);
+                open(document);
             }
         }, _ => Document is { } path && File.Exists(path), this);
         SatisfyCommand = new Command(_ => Refusal = decisions.With(ReasonAsked.ToMarkSatisfied, link.Id, decisions.Satisfy), _ => CanSatisfy, this);
@@ -157,12 +157,4 @@ public sealed class RelatedLinkViewModel : ObservableObject
 
     /// <summary>Keeps it after all.</summary>
     public Command KeepCommand { get; }
-
-    private static void Open(string? path)
-    {
-        if (path is not null && File.Exists(path))
-        {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-        }
-    }
 }

@@ -162,7 +162,7 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
 
         if (!rows.Select(row => row.Display + row.Url + row.Tooltip).SequenceEqual(StatusItems.Select(row => row.Display + row.Url + row.Tooltip)))
         {
-            StatusItems = rows;
+            StatusItems = Opening(rows);
         }
     }
 
@@ -345,7 +345,7 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
     {
         if (!jira.Select(row => row.Display + row.Url).SequenceEqual(JiraItems.Select(row => row.Display + row.Url)))
         {
-            JiraItems = jira;
+            JiraItems = Opening(jira);
         }
 
         // The tooltip is compared too: a PR that cannot be opened says why there, and the reason changes with the
@@ -353,8 +353,21 @@ public sealed class WorkstreamCardViewModel : ObservableObject, IBoardCard
         if (!pullRequests.Select(row => row.Display + row.Url + row.Tooltip)
                 .SequenceEqual(PullRequestItems.Select(row => row.Display + row.Url + row.Tooltip)))
         {
-            PullRequestItems = pullRequests;
+            PullRequestItems = Opening(pullRequests);
         }
+    }
+
+    /// <summary>Opens a Jira issue, pull request or CI run in the browser. Set by the shell.</summary>
+    public Action<string> OpenLink { get; set; } = _ => { };
+
+    private IReadOnlyList<CardItemRow> Opening(IReadOnlyList<CardItemRow> rows)
+    {
+        foreach (CardItemRow row in rows)
+        {
+            row.Open = link => OpenLink(link);
+        }
+
+        return rows;
     }
 
     /// <summary>Whether the work is blocked, shown as a flag rather than a column.</summary>

@@ -42,17 +42,9 @@ public sealed class AnswerAcrossARestartTests
         ShellFixture after = Restarted(Started.AddMinutes(10));
         after.Shell.Refresh();
         Assert.That(Waiting(after), Is.EqualTo(Answer));
-        string? told = null;
-        after.Launcher.BranchRulesFor = opened =>
-        {
-            told = opened.StartInstruction;
-
-            return null;
-        };
-
         after.Shell.StartCardCommand.Execute(after.Shell.Board.Card(Card));
 
-        Assert.That(told, Does.Contain(Answer));
+        Assert.That(after.OpeningOfTheLastTab(), Does.Contain(Answer));
         Assert.That(Waiting(after), Is.Null, "the next start took it");
     }
 
@@ -62,17 +54,9 @@ public sealed class AnswerAcrossARestartTests
         ShellFixture after = Restarted(Started.AddMinutes(1));
         after.Shell.Refresh();
         Assert.That(Waiting(after), Is.Null, "its session may still be opening");
-        string? told = null;
-        after.Launcher.BranchRulesFor = opened =>
-        {
-            told = opened.StartInstruction;
-
-            return null;
-        };
-
         after.Shell.StartCardCommand.Execute(after.Shell.Board.Card(Card));
 
-        Assert.That(told, Does.Contain(Answer));
+        Assert.That(after.OpeningOfTheLastTab(), Does.Contain(Answer));
     }
 
     [Test]

@@ -16,7 +16,6 @@ public sealed class StandupViewModel : ObservableObject
     public const string AllLabel = "All";
 
     private readonly Func<DateOnly, Func<StandupReport>> _prepare;
-    private readonly StandupActions _actions;
     private readonly Func<DateTimeOffset> _now;
     private readonly TimeZoneInfo _zone;
     private StandupReport? _report;
@@ -25,6 +24,9 @@ public sealed class StandupViewModel : ObservableObject
     private bool _isBusy;
     private string _status = string.Empty;
     private IReadOnlyList<StandupRow> _rows = [];
+
+    /// <summary>What it does outside itself.</summary>
+    public StandupActions Actions { get; internal set; }
 
     /// <summary>Creates the window's model.</summary>
     /// <param name="prepare">
@@ -37,7 +39,7 @@ public sealed class StandupViewModel : ObservableObject
     public StandupViewModel(Func<DateOnly, Func<StandupReport>> prepare, StandupActions actions, Func<DateTimeOffset> now, TimeZoneInfo? zone = null)
     {
         _prepare = prepare;
-        _actions = actions;
+        Actions = actions;
         _now = now;
         _zone = zone ?? TimeZoneInfo.Local;
         _day = Today;
@@ -49,12 +51,12 @@ public sealed class StandupViewModel : ObservableObject
         NextCommand = new Command(_ => _ = NextAsync(), _ => !IsBusy && StandupDay.Next(_day, Today) is not null, this);
         CopyCommand = new Command(_ => Copy(), _ => _report is not null, this);
         ExportCommand = new Command(_ => Export(), _ => _report is not null, this);
-        OpenFolderCommand = new Command(_ => _actions.Reveal(DayReportFile.Folder));
+        OpenFolderCommand = new Command(_ => Actions.Reveal(DayReportFile.Folder));
         OpenLinkCommand = new Command(url =>
         {
             if (url is string link)
             {
-                _actions.Open(link);
+                Actions.Open(link);
             }
         });
         SelectTabCommand = new Command(tab =>
@@ -221,7 +223,7 @@ public sealed class StandupViewModel : ObservableObject
         }
 
         StandupTab? tab = Tabs.FirstOrDefault(each => each.IsSelected);
-        bool copied = _actions.Copy(tab switch
+        bool copied = Actions.Copy(tab switch
         {
             { IsSummary: true } => StandupText.OfSummary(_report),
             { Project: { } project } => StandupText.OfProject(_report, project),
@@ -232,7 +234,7 @@ public sealed class StandupViewModel : ObservableObject
 
     private void Export()
     {
-        if (_report is null || _actions.ChooseFile(StandupMarkdown.FileName(_report.Span.Day)) is not { } path)
+        if (_report is null || Actions.ChooseFile(StandupMarkdown.FileName(_report.Span.Day)) is not { } path)
         {
             return;
         }
@@ -241,7 +243,7 @@ public sealed class StandupViewModel : ObservableObject
 
         try
         {
-            _actions.Write(path, asText ? StandupText.Of(_report) : StandupMarkdown.Of(_report));
+            Actions.Write(path, asText ? StandupText.Of(_report) : StandupMarkdown.Of(_report));
             Status = $"Saved to {path}";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

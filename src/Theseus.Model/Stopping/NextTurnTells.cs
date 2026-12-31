@@ -10,9 +10,9 @@ public sealed class NextTurnTells
     // Shared by every instance: they reach the same folder from different threads, and two joins at once lose a text.
     private static readonly Lock Joining = new();
 
-    private readonly StopRequestStore _waiting;
+    private readonly IStopRequestStore _waiting;
 
-    public NextTurnTells(StopRequestStore waiting) => _waiting = waiting;
+    public NextTurnTells(IStopRequestStore waiting) => _waiting = waiting;
 
     /// <summary>Leaves it for the session until <paramref name="expires"/> or later; whether it was left.</summary>
     public bool Queue(string cardKey, string cardTitle, string? sessionId, string text, DateTimeOffset now, DateTimeOffset expires)
@@ -20,7 +20,7 @@ public sealed class NextTurnTells
         ArgumentException.ThrowIfNullOrWhiteSpace(cardKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
 
-        if (string.IsNullOrWhiteSpace(sessionId) || StopRequestPath.For(_waiting.Root, sessionId) is null)
+        if (string.IsNullOrWhiteSpace(sessionId))
         {
             return false;
         }

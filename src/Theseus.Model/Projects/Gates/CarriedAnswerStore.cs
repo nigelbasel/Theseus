@@ -1,54 +1,72 @@
+using System.Collections.Concurrent;
 using Theseus.Model.Persistence;
 
 namespace Theseus.Model.Projects;
 
-/// <summary>What each card's last start carried to its session and may not have been read yet, by card, kept across a restart of Theseus.</summary>
+/// <summary>What each card's last start carried to its session and may not have been read yet, by card, kept across a restart of Theseus. Safe on any thread.</summary>
 public sealed class CarriedAnswerStore
 {
     private readonly JsonDocumentStore<Dictionary<string, CarriedAnswer>> _store;
-    private readonly Dictionary<string, CarriedAnswer> _carried;
-    private readonly HashSet<string> _inherited;
+    private readonly ConcurrentDictionary<string, CarriedAnswer> _carried;
+    private readonly ConcurrentDictionary<string, bool> _inherited;
+    private readonly Lock _writing = new();
 
     /// <summary>Opens it over its file.</summary>
     public CarriedAnswerStore(string path, StoreHealth? health = null)
     {
         _store = new JsonDocumentStore<Dictionary<string, CarriedAnswer>>(path, "the answers on their way to a session", StoreFailureMode.ReadOnly, health);
-        _carried = new Dictionary<string, CarriedAnswer>(_store.Load() ?? [], StringComparer.OrdinalIgnoreCase);
-        _inherited = new HashSet<string>(_carried.Keys, StringComparer.OrdinalIgnoreCase);
+        _carried = new ConcurrentDictionary<string, CarriedAnswer>(_store.Load() ?? [], StringComparer.OrdinalIgnoreCase);
+        _inherited = new ConcurrentDictionary<string, bool>(_carried.Keys.Select(key => KeyValuePair.Create(key, true)), StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>What a card's last start carried, or null.</summary>
     public CarriedAnswer? Of(string cardKey) => _carried.GetValueOrDefault(cardKey);
 
     /// <summary>Whether that start was made before Theseus last started, so nothing will say how it ended.</summary>
-    public bool IsInherited(string cardKey) => _inherited.Contains(cardKey);
+    public bool IsInherited(string cardKey) => _inherited.ContainsKey(cardKey);
 
     /// <summary>Keeps what a card's start carries, in place of what its last one did.</summary>
     public void Keep(string cardKey, CarriedAnswer answer)
     {
-        _inherited.Remove(cardKey);
-        _carried[cardKey] = answer;
-        _store.Save(_carried);
+        lock (_writing)
+        {
+            _inherited.TryRemove(cardKey, out _);
+            _carried[cardKey] = answer;
+            Save();
+        }
     }
 
     /// <summary>Notes when the session a card's start opened began.</summary>
     public void Opened(string cardKey, DateTimeOffset atUtc)
     {
-        if (Of(cardKey) is { } carried && carried.AtUtc < atUtc)
+        if (Of(cardKey) is not { } known || known.AtUtc >= atUtc)
         {
-            _carried[cardKey] = carried with { AtUtc = atUtc };
-            _store.Save(_carried);
+            return;
+        }
+
+        lock (_writing)
+        {
+            if (Of(cardKey) is { } carried && carried.AtUtc < atUtc)
+            {
+                _carried[cardKey] = carried with { AtUtc = atUtc };
+                Save();
+            }
         }
     }
 
     /// <summary>Forgets what a card's start carried: it was read, or waits again.</summary>
     public void Forget(string cardKey)
     {
-        _inherited.Remove(cardKey);
-
-        if (_carried.Remove(cardKey))
+        lock (_writing)
         {
-            _store.Save(_carried);
+            _inherited.TryRemove(cardKey, out _);
+
+            if (_carried.TryRemove(cardKey, out _))
+            {
+                Save();
+            }
         }
     }
+
+    private void Save() => _store.Save(new Dictionary<string, CarriedAnswer>(_carried, StringComparer.OrdinalIgnoreCase));
 }

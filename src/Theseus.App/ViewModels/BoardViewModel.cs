@@ -47,8 +47,6 @@ public sealed class BoardViewModel : ObservableObject
 
         SyncConfigured(ConfiguredLanes(), ConfiguredAreas());
         Place();
-
-        RefreshCommand = new Command(_ => Refresh());
     }
 
     /// <summary>The search box and tag filter (card-search-and-tags): applied on every placing of the cards.</summary>
@@ -368,8 +366,6 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>Raised when the grid itself has changed, not merely the cards in it.</summary>
     public event EventHandler? LanesChanged;
 
-    /// <summary>Re-reads the plans and rebuilds every column.</summary>
-    public Command RefreshCommand { get; }
 
     /// <summary>What the strip under the title bar says.</summary>
     public string Status

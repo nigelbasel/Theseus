@@ -13,25 +13,25 @@ namespace Theseus.App.Services;
 /// </summary>
 public static class DayReportFile
 {
-    /// <summary>The folder the reports are kept in.</summary>
+    /// <summary>The folder the reports are kept in unless Theseus is given another.</summary>
     public static string Folder { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Theseus", "Reports");
 
     /// <summary>The file one day's report belongs in.</summary>
-    public static string PathFor(DateOnly day) => Path.Combine(Folder, $"{day:yyyy-MM-dd}.md");
+    public static string PathFor(string folder, DateOnly day) => Path.Combine(folder, $"{day:yyyy-MM-dd}.md");
 
     /// <summary>
     /// Writes the report, replacing the day's previous one. Rewriting is right rather than appending:
     /// a day's report is a statement about that day, and running it twice should not double it.
     /// </summary>
     /// <returns>Where it was written, or null if it could not be.</returns>
-    public static string? Write(DateOnly day, string markdown)
+    public static string? Write(string folder, DateOnly day, string markdown)
     {
-        string path = PathFor(day);
+        string path = PathFor(folder, day);
 
         try
         {
-            Directory.CreateDirectory(Folder);
+            Directory.CreateDirectory(folder);
             File.WriteAllText(path, markdown);
 
             TheseusLog.Information("Wrote the report for {Day} to {Path}", day, path);

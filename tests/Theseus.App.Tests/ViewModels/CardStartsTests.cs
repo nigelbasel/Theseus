@@ -65,7 +65,7 @@ public class CardStartsTests
     public void ALaunchThatThrowsInPlace_IsItsOwnCardsRefusal_AndTheRestStillOpen()
     {
         CardStarts starts = new(new BusyLineViewModel());
-        CardStart broken = new(Card("first"), null, null, () => throw new IOException("the disk is gone"), OnTheWindowsThread: true);
+        CardStart broken = new(Card("first"), null, _ => throw new IOException("the disk is gone"), onTheWindowsThread: true);
         List<string?> refusals = [];
 
         starts.Run([broken, Start("second")], inPlace: true, _ => { }, (_, outcome) => refusals.Add(outcome.Refusal), () => { });
@@ -116,7 +116,7 @@ public class CardStartsTests
             },
         };
 
-        starts.Run([Start("tab"), Start("headless") with { OnTheWindowsThread = true }], inPlace: false, _ => { }, (_, _) => { }, () => { });
+        starts.Run([Start("tab"), Start("headless", onTheWindowsThread: true)], inPlace: false, _ => { }, (_, _) => { }, () => { });
 
         Assert.That(offThread, Is.EqualTo(new[] { "tab" }));
     }
@@ -150,7 +150,7 @@ public class CardStartsTests
         return one.Task;
     }
 
-    private static CardStart Start(string key) => new(Card(key), null, null, () => Opened(key), OnTheWindowsThread: false);
+    private static CardStart Start(string key, bool onTheWindowsThread = false) => new(Card(key), null, _ => Opened(key), onTheWindowsThread);
 
     private static LaunchOutcome Opened(string key) => new(key, null, null);
 

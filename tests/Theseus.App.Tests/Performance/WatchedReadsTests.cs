@@ -24,7 +24,8 @@ public class WatchedReadsTests
     {
         _fixture.Shell.Reconcile.Run();
 
-        Assert.That(_fixture.Reads.OnTheWindow, Is.SupersetOf(new[] { "ISessionPlanFiles.Keys", "ISessionPlanFiles.TryRead", "IStopRequestStore.Pending" }));
+        IEnumerable<string> read = _fixture.Reads.OnTheWindow.Select(said => said.Split(", asked for by ")[0]);
+        Assert.That(read, Is.SupersetOf(new[] { "ISessionPlanFiles.Keys", "ISessionPlanFiles.TryRead", "IStopRequestStore.Pending" }));
     }
 
     [Test]

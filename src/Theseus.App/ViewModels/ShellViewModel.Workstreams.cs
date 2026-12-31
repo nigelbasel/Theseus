@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
@@ -197,6 +196,7 @@ public sealed partial class ShellViewModel
 
             IReadOnlyList<WorkItem> recorded = WorkItems?.For(card.Key) ?? [];
             reading.ShowOn(card);
+            card.OpenLink = _stores.Desktop.Open;
             card.SetItems(
                 CardItemRows.Jira(card.JiraKeys, recorded, jiraBase, key => WorkItems?.TitleOf(WorkItemKind.Jira, key)),
                 CardItemRows.PullRequests(card.PullRequests, recorded, number => WorkItems?.TitleOf(WorkItemKind.PullRequest, number)));
@@ -414,14 +414,6 @@ public sealed partial class ShellViewModel
         Refresh();
     }
 
-    private static void OpenPullRequest(object? parameter)
-    {
-        if (parameter is PullRequestLink { Url: { } url })
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
-    }
-
     private void OpenJira(object? parameter)
     {
         if (parameter is not string key)
@@ -431,7 +423,7 @@ public sealed partial class ShellViewModel
 
         if (JiraSite.IssueUrl(_settings.Read().JiraBaseUrl, key) is { } url)
         {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            _stores.Desktop.Open(url);
 
             return;
         }

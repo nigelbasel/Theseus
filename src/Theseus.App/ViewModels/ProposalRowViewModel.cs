@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using Theseus.Model.Proposals;
 
@@ -15,16 +14,16 @@ public sealed class ProposalRowViewModel : ObservableObject
     /// <param name="requesterTitle">The proposing card's title, or its key when it is not on the board.</param>
     /// <param name="colorHex">The proposing card's colour, as the row's left border.</param>
     /// <param name="review">Opens the proposal window for this proposal.</param>
-    /// <param name="showBrief">Shows the brief in Theseus's Markdown view; null opens it with the system's handler.</param>
+    /// <param name="showBrief">Shows the brief in Theseus's Markdown view.</param>
     public ProposalRowViewModel(WorkstreamProposal proposal, string requesterTitle, string colorHex,
-        Action<WorkstreamProposal> review, Action<string>? showBrief = null)
+        Action<WorkstreamProposal> review, Action<string> showBrief)
     {
         Proposal = proposal;
         RequesterTitle = requesterTitle;
         ColorHex = colorHex;
 
         ReviewCommand = new Command(_ => review(proposal));
-        OpenBriefCommand = new Command(_ => (showBrief ?? Open)(proposal.Request.Brief), _ => File.Exists(proposal.Request.Brief), this);
+        OpenBriefCommand = new Command(_ => showBrief(proposal.Request.Brief), _ => File.Exists(proposal.Request.Brief), this);
     }
 
     /// <summary>The proposal shown.</summary>
@@ -61,12 +60,4 @@ public sealed class ProposalRowViewModel : ObservableObject
 
     /// <summary>Opens the brief.</summary>
     public Command OpenBriefCommand { get; }
-
-    private static void Open(string path)
-    {
-        if (File.Exists(path))
-        {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-        }
-    }
 }

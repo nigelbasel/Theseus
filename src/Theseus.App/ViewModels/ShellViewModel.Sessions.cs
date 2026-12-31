@@ -219,7 +219,7 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>Grouping and placing the terminal windows on the desktop.</summary>
-    public ArrangeViewModel Arrange { get; } = new();
+    public ArrangeViewModel Arrange => field ??= new ArrangeViewModel(_stores.Terminals, ReadShown);
 
     /// <summary>Asks one workstream session to write a handoff and exit.</summary>
     public Command StopCardCommand { get; }
@@ -473,7 +473,7 @@ public sealed partial class ShellViewModel
                     // when that cannot join the console, and for cutting a turn short.
                     ConsoleTypingOutcome woken = cutIn ? ConsoleTypingOutcome.NotAttached : Wake(step, StopRouting.NudgeMarker);
                     NudgeOutcome nudge = woken == ConsoleTypingOutcome.Sent ? NudgeOutcome.Sent
-                        : NothingTyped(woken) ? TabNudge.Nudge(step.Pid, step.SessionName, StopRouting.NudgeMarker, cutIn)
+                        : NothingTyped(woken) ? _stores.TypeInTab(step.Pid, step.SessionName, StopRouting.NudgeMarker, cutIn)
                         : NudgeOutcome.Refused;
 
                     TheseusLog.Information(
@@ -611,7 +611,7 @@ public sealed partial class ShellViewModel
         StopStep step = _stopQueue[0];
         _stopQueue.RemoveAt(0);
 
-        if (!ClipboardText.Desktop.TryCopy(step.Text))
+        if (!_stores.Desktop.TryCopy(step.Text))
         {
             Fail("The stop request could not be put on the clipboard. The log has the reason.");
 
@@ -689,6 +689,7 @@ public sealed partial class ShellViewModel
     }
 
     private readonly KnownHandoffs _handoffs = new();
+
     private void SyncLifecycles(LifecycleReading? reading)
     {
         DateTimeOffset now = _clock.UtcNow.ToLocalTime();
@@ -738,7 +739,12 @@ public sealed partial class ShellViewModel
             (card.LifecycleSinceUtc, card.LastExitedUtc, card.LastStartedUtc) = (state.Since, state.LastExitedUtc, state.LastStartedUtc);
             card.WaitsHeld = new HeldCard(reasons).HoldsWaitsOf(card.Workstream);
             StartRefusals.Recheck(card.Key, card.WaitsHeld || ProjectClosures.Holds(reasons, card.Workstream), live);
-            CarriedAnswers.Recheck(card.Workstream, session?.StartedUtc);
+
+            if (!CardStarts.IsStarting(card.Key))
+            {
+                CarriedAnswers.Recheck(card.Workstream, session?.StartedUtc);
+            }
+
             card.IsInLastStage = lastStage is not null && string.Equals(card.Column, lastStage, StringComparison.OrdinalIgnoreCase);
             card.StopReason = CardStopReasons.For(card, reasons.ProjectRunStates, ProjectTitle, reasons.CardsStoppedByOwner,
                 Chains?.AllLinks ?? [], key => Board.Card(key)?.Title ?? key);
@@ -925,7 +931,7 @@ public sealed partial class ShellViewModel
 
         ConsoleTypingOutcome typed = ConsoleTyping.TypeLine(session.Pid, SessionClosing.ExitCommand);
         NudgeOutcome outcome = typed == ConsoleTypingOutcome.Sent ? NudgeOutcome.Sent
-            : NothingTyped(typed) ? TabNudge.Nudge(session.Pid, session.Name, SessionClosing.ExitCommand)
+            : NothingTyped(typed) ? _stores.TypeInTab(session.Pid, session.Name, SessionClosing.ExitCommand, false)
             : NudgeOutcome.Refused;
 
         _closed.Attempted(delivered!, new ExitAttempt(ExitResults.From(outcome), _clock.UtcNow));
@@ -983,17 +989,17 @@ public sealed partial class ShellViewModel
     }
 
     // The sessions are re-read first: in the last refresh's snapshot, a session that left idle since still looks idle.
-    private async Task CloseAfterReadingAsync()
+    private Task CloseAfterReadingAsync() => Unwatched.Run("Reading the sessions…", Sessions.Reading(), () =>
     {
-        await ReadShown("Reading the sessions…", Sessions.Reading());
         (List<CardSession> cards, IReadOnlyList<LiveSession> live, SessionFiles files) = (CardSessions(), Sessions.Snapshot.Live, Files);
-        await ReadShown("Reading the sessions…", () =>
+
+        return () =>
         {
             files.AndIdle(cards, live);
 
             return () => CloseFinishedSessions(files);
-        });
-    }
+        };
+    });
 
     /// <summary>Tells each card whether a stop is under way for it, how far it has got, and whether Close now is offered.</summary>
     private void SyncStopStates(SessionFiles files)
@@ -1118,37 +1124,6 @@ public sealed partial class ShellViewModel
         Raise(nameof(HeldForInputsSummary));
     }
 
-    /// <summary>
-    /// Which of these already have a tab of their own name with nothing running in it.
-    ///
-    /// Reading every terminal's tab titles is a UI Automation walk, measured at 120–340ms on a developer's
-    /// machine — cheap enough for a Start press, and paid once for the whole batch rather than per
-    /// workstream. A terminal running elevated cannot be read at all, so this finds what it can.
-    /// </summary>
-    private IReadOnlyList<Workstream> Abandoned(IReadOnlyList<Workstream> workstreams)
-    {
-        try
-        {
-            List<string> titles = TerminalWindows.All()
-                .SelectMany(window => window.Tabs)
-                .ToList();
-
-            HashSet<string> starting = workstreams.Select(workstream => workstream.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            List<string> occupied = Board.Cards
-                .Where(card => card.IsLive && !starting.Contains(card.Key))
-                .Select(card => card.Title)
-                .ToList();
-
-            return AbandonedTabs.Among(workstreams, titles, Sessions.Snapshot, occupied);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException)
-        {
-            TheseusLog.Debug("The terminal's tabs could not be read before starting: {Reason}", exception.Message);
-
-            return [];
-        }
-    }
-
     private IReadOnlyList<Workstream> ChosenToStart() =>
         StartSelection.ForCards(
             [.. Chosen().Select(card => card.Workstream)], [.. Board.Stages], Sessions.Snapshot);
@@ -1265,21 +1240,22 @@ public sealed partial class ShellViewModel
     private void LaunchPrepared(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> preparations,
         StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain, bool inPlace, bool byOwner)
     {
+        List<string> refusals = new List<string>();
+
         // Again at launch: the project may have been stopped while its worktrees were being prepared.
         if (new StartsHeldBack(_settings.Read(), workstreams, byOwner, ProjectTitle) is { Said: { } stoppedMeanwhile } recheck)
         {
             Warn(stoppedMeanwhile);
+            refusals.Add(stoppedMeanwhile);
             recheck.Held.ToList().ForEach(kept => StartRefusals.HeldBack(kept.Key, "its project was stopped or closed meanwhile"));
             preparations = [.. workstreams.Zip(preparations).Where(pair => recheck.Free.Contains(pair.First)).Select(pair => pair.Second)];
             workstreams = recheck.Free;
         }
 
-        IReadOnlyList<Workstream> withOldTabs = Abandoned(workstreams);
-
+        OldTabs oldTabs = new(workstreams, Board.Cards, Sessions.Snapshot, _stores.Terminals);
         List<string> started = new List<string>();
         HashSet<string> startedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         List<string> startedFolders = new List<string>();
-        List<string> refusals = new List<string>();
         List<(StartBlock Block, Workstream Asked)> blocks = new List<(StartBlock Block, Workstream Asked)>();
         List<string> worktreeNotes = new List<string>();
         List<CardStart> starts = new List<CardStart>();
@@ -1291,31 +1267,28 @@ public sealed partial class ShellViewModel
                 continue;
             }
 
-            // What its last session was still to be told is given with this start instead: neither lost nor told twice.
-            string? previousSession = workstream.LastSessionId;
-            string? tookTell = CardStarts.IsStarting(workstream.Key) || _launcher.HasRunUnderWay(workstream) ? null : CarriedAnswers.Take(workstream);
-
-            if (tookTell is { } waitingTell)
-            {
-                workstream = workstream with
-                {
-                    StartInstruction = string.IsNullOrWhiteSpace(workstream.StartInstruction)
-                        ? waitingTell
-                        : $"{workstream.StartInstruction}{Environment.NewLine}{Environment.NewLine}{waitingTell}",
-                };
-            }
-
+            CarriedAnswers? carried = CardStarts.IsStarting(workstream.Key) || _launcher.HasRunUnderWay(workstream) ? null : CarriedAnswers;
             LaunchInputs inputs = _launcher.Gather(workstream);
             string planPath = _plans.PathFor(workstream.Key);
-            starts.Add(new CardStart(workstream, previousSession, tookTell, () =>
+            starts.Add(new CardStart(workstream, carried, asked =>
             {
+                if (inputs.RunMode != RunMode.Headless)
+                {
+                    oldTabs.Look();
+                }
+
                 // The base folders' records are checked before the tab opens, so a card under one is not asked (objective 1.3f).
                 string? trusted = Settings.FolderTrust?.Keep() is { } kept && (kept.Trusted.Count > 0 || kept.Failure is not null)
                     ? kept.Failure ?? $"Trusted {string.Join(", ", kept.Trusted)} in Claude Code."
                     : null;
 
-                LaunchOutcome opened = _launcher.Open(workstream, inputs, planPath, startMode, RunReason.Owner, chosenOnTheCard);
-                string? unsaved = opened.SessionId is { } session && session != previousSession ? new ResumePoint(_plans).Remember(workstream.Key, session) : null;
+                LaunchOutcome opened = _launcher.Open(asked, inputs, planPath, startMode, RunReason.Owner, chosenOnTheCard);
+                string? unsaved = opened.SessionId is { } session && session != asked.LastSessionId ? new ResumePoint(_plans).Remember(asked.Key, session) : null;
+
+                if (opened.SessionId is { } running)
+                {
+                    _stores.StopRequests.StartedAgain(asked.Key, running, _closed.IsFinished, _clock.UtcNow);
+                }
 
                 return opened with { Note = trusted is null ? unsaved : $"{trusted} {unsaved}".TrimEnd() };
             }, inputs.RunMode == RunMode.Headless));
@@ -1337,11 +1310,10 @@ public sealed partial class ShellViewModel
         }, () =>
         {
             List<string> untrusted = Settings.FolderTrust?.NeedsFor(startedFolders).Select(need => need.Key).ToList() ?? [];
-            List<string> oldTabs = withOldTabs.Where(workstream => startedKeys.Contains(workstream.Key)).Select(workstream => workstream.Title).ToList();
             SetNotice(refusals.Count > 0 ? NoticeSeverity.Warning : NoticeSeverity.Information, string.Join(" ", new[]
             {
                 StartNotice.For(started, refusals), worktreeNotes.Count == 0 ? null : string.Join(" ", worktreeNotes),
-                StartNotice.OldTabLine(oldTabs), StartNotice.TrustLine(untrusted),
+                oldTabs.Line(startedKeys), StartNotice.TrustLine(untrusted),
             }.OfType<string>()));
 
             Refresh();
@@ -1381,7 +1353,6 @@ public sealed partial class ShellViewModel
         }
 
         CarriedAnswers.Launched(start, sessionId);
-        _stores.StopRequests.StartedAgain(workstream.Key, sessionId, _closed.IsFinished, _clock.UtcNow);
         _verifierStartFailures.Remove(workstream.Key);
         RunCommands.Started(workstream.Key);
         StartRefusals.Forget(workstream.Key);
@@ -1555,16 +1526,15 @@ public sealed partial class ShellViewModel
         // A tab at Claude Code's folder trust question has no session in the registry yet; Theseus titled the tab itself.
         if (Sessions.Find(card.Workstream.LastSessionId) is not { } session)
         {
-            if (card.Workstream.LastSessionId is { } launching && _notYetRegistered.ContainsKey(launching)
-                && _launcher.InFlight.IsInFlight(card.Key))
+            if (card.Workstream.LastSessionId is { } launching && _notYetRegistered.ContainsKey(launching) && _launcher.InFlight.IsInFlight(card.Key))
             {
-                SayFocus(TerminalFocus.FocusSession(0, card.Title), card.Title);
+                BringForward(0, card.Title, card.Title);
             }
 
             return;
         }
 
-        SayFocus(TerminalFocus.FocusSession(session.Pid, session.Name), card.Title);
+        BringForward(session.Pid, session.Name, card.Title);
     }
 
     /// <summary>
@@ -1572,8 +1542,8 @@ public sealed partial class ShellViewModel
     /// outcome for a session Theseus did not launch, and saying so beats leaving the operator to
     /// wonder why the wrong tab is showing.
     /// </summary>
-    private void SayFocus(FocusOutcome outcome, string title) =>
-        SetNotice(outcome == FocusOutcome.TabSelected ? NoticeSeverity.Information : NoticeSeverity.Warning, Describe(outcome, title));
+    private void BringForward(int processId, string? tab, string title) => _ = Sessions.Forward?.Bring(processId, tab, title, outcome =>
+        SetNotice(outcome == FocusOutcome.TabSelected ? NoticeSeverity.Information : NoticeSeverity.Warning, Describe(outcome, title)));
 
     private static string Describe(FocusOutcome outcome, string title) => outcome switch
     {

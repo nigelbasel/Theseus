@@ -4,40 +4,56 @@ using Theseus.App.ViewModels;
 namespace Theseus.Tests.Performance;
 
 /// <summary>
-/// The window never freezes: pressing a command holds the window's thread for no more than the budget, over a board
-/// shaped as one is after weeks of projects. Every command is in CommandBudget.txt, so a new one is measured, or is
-/// said there not to be.
+/// The window never freezes: pressing a command holds the window's thread for no more than the budget, over a board shaped as
+/// one is after weeks of projects, and makes no watched read on it. The plans, the project files, the run log, the stop
+/// requests, the messages for sessions, the workflow files and the looks at the terminal windows are watched. The board file, the
+/// stores <see cref="ShellStores"/> gives as classes, and code that opens a file itself are held by the timing alone. The
+/// settings, the session registry, the session titles and the to-do lists are kept in memory here, so what they cost on a real
+/// disk is not measured. Every command is in CommandBudget.txt with the state it is pressed in, so a new one is pressed too.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
+[Apartment(ApartmentState.STA)]
 public class CommandBudgetTests
 {
     private const int Presses = 3;
     private static readonly TimeSpan StoreReadTakes = TimeSpan.FromMilliseconds(150);
 
-    private SyntheticDataFolder _fixture = null!;
-    private StagedShell _shell = null!;
     private WindowThreadAllowance _allowance = null!;
+    private PressedBoard _full = null!;
+    private PressedBoard _small = null!;
 
-    public static IEnumerable<string> Measured() =>
-        new CommandBudgetList().Entries.Where(entry => entry.Value != CommandBudgetList.NotMeasured).Select(entry => entry.Key);
+    // In the order of their states, so that a state is reached again only when a press used it up.
+    public static IEnumerable<string> Pressed() =>
+        new CommandBudgetList().Entries.Where(entry => CommandStates.All.ContainsKey(entry.Value))
+            .OrderBy(entry => entry.Value, StringComparer.Ordinal).Select(entry => entry.Key);
 
     [OneTimeSetUp]
     public void Build()
     {
-        _fixture = SyntheticDataFolder.CreateWithVerifiers();
-        _shell = new StagedShell(_fixture.Paths);
-        _shell.Shell.ReadOffThread = read => Task.Run(read);
-        _shell.Shell.CardStarts.OffThread = open => Task.Run(open);
-        _shell.Shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
+        _full = new PressedBoard(SyntheticDataFolder.CreateWithCardsAside);
+        _small = new PressedBoard(SyntheticDataFolder.CreateSmallWithCardsAside);
         _allowance = new WindowThreadAllowance();
+    }
+
+    [Test]
+    [Order(1)]
+    public void AReadOnTheWindowsThread_IsNoted()
+    {
+        _ = _small.Ready("ShellViewModel.RefreshCommand");
+        WatchedReads reads = _small.Shell.Fixture.Reads;
+        reads.Takes = TimeSpan.FromTicks(1);
+        _small.Shell.Window.Run(() => _small.Shell.Fixture.Stores.StopRequests.Pending());
+        reads.Takes = TimeSpan.Zero;
+
+        Assert.That(reads.OnTheWindow, Is.EqualTo(new[] { "IStopRequestStore.Pending, asked for by the test" }));
     }
 
     [OneTimeTearDown]
     public void Finish()
     {
-        _shell.Dispose();
-        _fixture.Dispose();
+        _full.Dispose();
+        _small.Dispose();
     }
 
     [Test]
@@ -54,111 +70,91 @@ public class CommandBudgetTests
     public void EveryCommandInTheList_IsMeasuredInAKnownWay()
     {
         Assert.That(new CommandBudgetList().Entries.Where(entry =>
-            entry.Value is not (CommandBudgetList.Board or CommandBudgetList.Project or CommandBudgetList.NotMeasured)), Is.Empty);
+            !entry.Value.StartsWith(CommandBudgetList.PassesTo, StringComparison.Ordinal)
+            && !CommandStates.All.ContainsKey(CommandBudgetList.StateOf(entry.Value))), Is.Empty);
     }
 
-    [TestCaseSource(nameof(Measured))]
-    public void ACommand_GivesTheWindowBack_WithinTheBudget(string name)
+    [Test]
+    public void ACommandThatOnlyPassesThePressOn_PassesItToOneWithAStateOfItsOwn()
+    {
+        CommandBudgetList list = new();
+
+        Assert.That(list.PassedOn.Where(entry => !CommandStates.All.ContainsKey(CommandBudgetList.StateOf(list.Entries.GetValueOrDefault(entry.Value, string.Empty)))), Is.Empty);
+    }
+
+    [TestCaseSource(nameof(Pressed))]
+    public void ACommand_GivesTheWindowBack_WithinTheBudget_AndReadsNoStoreOnIt(string name)
+    {
+        string timed = Timed(name, out bool isWithinBudget);
+        IReadOnlyCollection<string> read = ReadOnTheWindow(name, out string failure);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(isWithinBudget, Is.True, timed);
+            Assert.That(read, Is.Empty, $"{name} read these on the window's thread");
+            Assert.That(failure, Is.Empty, $"{name} failed, so its press shows nothing");
+        });
+    }
+
+    private string Timed(string name, out bool isWithinBudget)
     {
         List<HeldPress> presses = [];
 
-        for (int press = 0; press < Presses; press++)
+        // One press within the budget is enough: a slower one shared the machine with something else.
+        while (presses.Count < Presses && !presses.Any(press => press.IsWithinBudget))
         {
-            Prepare(new CommandBudgetList().Entries[name]);
-            (ICommand command, object? parameter) = Pressable(name);
+            // Each further press has a board to itself, so that none is quick only because an earlier one did its work, nor slow
+            // for what one left running.
+            if (presses.Count > 0)
+            {
+                _full.MakeAgain();
+            }
 
-            presses.Add(_allowance.Time(() => _shell.Window.Run(() => command.Execute(parameter))));
-            _shell.Window.Settle(TimeSpan.FromMilliseconds(100));
+            (ICommand command, object? parameter) = _full.Ready(name);
+
+            presses.Add(_allowance.Time(() => _full.Shell.Window.Run(() => command.Execute(parameter))));
+            _full.Shell.Window.Settle(TimeSpan.FromMilliseconds(100));
         }
 
         string said = $"{name}: {string.Join("; ", presses)}";
         TestContext.Out.WriteLine(said);
-        Assert.That(presses.Any(press => press.IsWithinBudget), Is.True, said);
+        isWithinBudget = presses.Any(press => press.IsWithinBudget);
+
+        return said;
     }
 
-    [TestCaseSource(nameof(Measured))]
-    public void ACommand_ReadsNoStore_OnTheWindowsThread(string name)
+    // Over a small board: where a read is made does not depend on how much there is to read.
+    private IReadOnlyCollection<string> ReadOnTheWindow(string name, out string failure)
     {
-        Prepare(new CommandBudgetList().Entries[name]);
-        (ICommand command, object? parameter) = Pressable(name);
-        WatchedReads reads = _shell.Fixture.Reads;
-        _shell.Settle();
+        (ICommand command, object? parameter) = _small.Ready(name);
+        StagedShell shell = _small.Shell;
+        WatchedReads reads = shell.Fixture.Reads;
+        shell.Settle();
+
+        // A run has just ended elsewhere, so the run log has to be gone through again.
+        shell.Fixture.RanAndCrashed("a-card-long-gone", shell.Fixture.Clock.UtcNow.AddDays(-9));
         reads.OnTheWindow.Clear();
+        shell.Shell.Say(string.Empty);
         reads.Takes = StoreReadTakes;
 
         try
         {
-            _shell.Window.Run(() => command.Execute(parameter));
-            _shell.Settle();
+            shell.Window.Run(() => command.Execute(parameter));
+            shell.Window.Settle(StoreReadTakes * 2);
+
+            // Noted still, but no longer slowed: only a press can wait for a read, and a refresh makes hundreds.
+            reads.Takes = TimeSpan.FromTicks(1);
+            shell.SettleAfterPress();
         }
         finally
         {
             reads.Takes = TimeSpan.Zero;
         }
 
-        Assert.That(reads.OnTheWindow, Is.Empty, name);
+        failure = shell.Shell.NoticeSeverity == NoticeSeverity.Error ? shell.Shell.Notice : string.Empty;
+
+        return [.. reads.OnTheWindow];
     }
-
-    private ShellViewModel Shell => _shell.Shell;
-
-    private WorkstreamCardViewModel Card => Shell.Board.Cards.First(card => !card.Workstream.IsArchived);
-
-    // Each press starts from two cards selected and one in the drawer, on the board or in a project.
-    private void Prepare(string where) => _shell.Window.Run(() =>
-    {
-        if (Shell.IsProjectOpen)
-        {
-            Shell.CloseProjectCommand.Execute(null);
-        }
-
-        foreach (WorkstreamCardViewModel card in Shell.Board.Cards)
-        {
-            card.IsSelected = false;
-        }
-
-        foreach (WorkstreamCardViewModel card in Shell.Board.Cards.Where(card => !card.Workstream.IsArchived).Take(2))
-        {
-            card.IsSelected = true;
-        }
-
-        Shell.SelectCardCommand.Execute(Card);
-
-        if (where == CommandBudgetList.Project)
-        {
-            Shell.Board.ProjectCards.First().OpenCommand!.Execute(null);
-        }
-    });
-
-    private (ICommand Command, object? Parameter) Pressable(string name)
-    {
-        string[] parts = name.Split('.');
-        object owner = Owner(parts[0]);
-        ICommand command = owner.GetType().GetProperty(parts[1])!.GetValue(owner) as ICommand
-            ?? throw new AssertionException($"{name} is not set on the test board, so it cannot be pressed.");
-
-        foreach (object? parameter in new object?[] { Card, "1", null })
-        {
-            if (command.CanExecute(parameter))
-            {
-                return (command, parameter);
-            }
-        }
-
-        throw new AssertionException($"{name} cannot be pressed on the test board.");
-    }
-
-    private object Owner(string type) => type switch
-    {
-        nameof(ShellViewModel) => Shell,
-        nameof(BoardViewModel) => Shell.Board,
-        nameof(BoardSearchViewModel) => Shell.Board.Search,
-        nameof(DetailDrawerViewModel) => Shell.Drawer,
-        nameof(WorkstreamCardViewModel) => Card,
-        nameof(ProjectCardViewModel) => Shell.Board.ProjectCards.First(),
-        nameof(ProjectViewModel) => Shell.ProjectView ?? throw new AssertionException("No project is open on the test board."),
-        nameof(ViewMenuCommands) => Shell.ViewMenu,
-        _ => throw new AssertionException($"The tests have no {type} to press a command of."),
-    };
 
     private static IEnumerable<string> Offered() =>
         new[] { typeof(ShellViewModel).Assembly, typeof(Theseus.ViewModels.Primitives.Command).Assembly }
