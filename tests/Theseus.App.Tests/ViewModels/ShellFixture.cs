@@ -73,6 +73,9 @@ internal sealed class ShellFixture : IDisposable
     {
     }
 
+    /// <summary>Builds the shell over empty temporary folders, where an earlier run had asked a session to stop and left before it did.</summary>
+    public static ShellFixture LeftStopping(DateTimeOffset now, string session) => new(now, copyOf: null, window: null, session);
+
     private ShellFixture(DateTimeOffset now, DataFolderPaths? copyOf, IUiDispatcher? window, string? leftStopping = null)
     {
         Clock = new DutyTestClock(now);

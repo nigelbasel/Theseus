@@ -1059,10 +1059,15 @@ public sealed partial class ShellViewModel
     private void Declined(string sessionId)
     {
         PendingStopRequest? handed = _stores.StopRequests.Delivered(sessionId);
+        bool isRetired = _stores.StopRequests.Retire(sessionId);
 
-        if (_stores.StopRequests.Retire(sessionId) && handed is not null)
+        if (isRetired && handed is not null)
         {
             StopTiming.ReportUnfinished(handed, delivered: true, StopRemoval.Declined, _clock.UtcNow);
+        }
+        else if (!isRetired && _stores.StopRequests.Delivered(sessionId) is not null)
+        {
+            throw new IOException("a request could not be removed");
         }
     }
 
