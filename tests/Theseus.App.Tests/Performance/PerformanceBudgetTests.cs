@@ -4,7 +4,8 @@ namespace Theseus.Tests.Performance;
 /// The speed budgets: each measure on the synthetic fixture fails when it is
 /// more than 20% over the checked-in baseline, in calibration units or in bytes allocated, so no change makes Theseus
 /// slower unnoticed. Time is compared as a ratio to a calibration run beside it, so a slower or busier machine, such as a
-/// CI runner, is held to the same budget. The ratio still depends on the processor, the disk and the virus scanner, so
+/// CI runner, is held to the same budget. A measure that mostly lists folders is timed against listing them instead, because
+/// a busy machine slows that by more than it slows work in memory. The ratio still depends on the processor, the disk and the virus scanner, so
 /// time is compared only on the machine that recorded the baseline; bytes allocated are the same anywhere for the same
 /// code and data, and are compared everywhere, CI included. To record a new baseline after a change meant to move one, run these with
 /// <c>THESEUS_BUDGETS_RECORD=1</c> as part of the whole suite, as CI runs them, and commit budgets.json: run alone, the
@@ -74,7 +75,8 @@ public class PerformanceBudgetTests
     public void AMeasure_OnTheSyntheticFixture_IsNoMoreThanTwentyPercentOverItsBaseline(string name)
     {
         Measure measure = _measures.All().Single(each => each.Name == name);
-        Timing timing = Timing.Against(measure, PerformanceMeasures.Calibration(), Recording ? Runs * 3 : Runs);
+        Measure calibration = measure.Calibration ?? PerformanceMeasures.Calibration();
+        Timing timing = Timing.Against(measure, calibration, Recording ? Runs * 3 : Runs);
 
         _measured[name] = new BudgetEntry(Math.Round(timing.Fastest, 3), Math.Round(timing.Units, 4), timing.AllocatedBytes / 1024);
         TestContext.Out.WriteLine($"{name}: {timing.Fastest:0.00} ms, {timing.Units:0.000} units, {timing.AllocatedBytes / 1024} KB");
@@ -92,7 +94,7 @@ public class PerformanceBudgetTests
         // A busy machine disturbs one burst of runs, not two: only a measure over budget twice running fails.
         if (timed && units > budget.AllowedUnits)
         {
-            double again = Timing.Against(measure, PerformanceMeasures.Calibration(), Runs * 2).Units;
+            double again = Timing.Against(measure, calibration, Runs * 2).Units;
 
             TestContext.Out.WriteLine($"{name} was {units:0.000} units, over budget; measured again: {again:0.000}");
             units = Math.Min(units, again);

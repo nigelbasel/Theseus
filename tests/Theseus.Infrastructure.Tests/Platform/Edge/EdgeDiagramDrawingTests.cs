@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Diagnostics;
 using Theseus.Infrastructure.Platform.Edge;
 using Theseus.Model.Markdown;
 
@@ -60,18 +59,18 @@ public class EdgeDiagramDrawingTests
         string edge = new EdgeExecutable().Find() ?? throw new InconclusiveException("Microsoft Edge is not installed here.");
         EdgeDiagramDrawing drawing = new(_folder, () => edge, TimeSpan.FromMinutes(2));
         DiagramStyle style = new(DiagramTheme.Light, 1);
-        await drawing.DrawAsync(["flowchart TB\n  A --> B"], style, CancellationToken.None);
-        string profile = Directory.GetDirectories(Path.Combine(_folder, "profiles")).Single();
-        Task<IReadOnlyList<DiagramDrawing>> second;
+        string profile = drawing.Profile;
+        Task<IReadOnlyList<DiagramDrawing>> drawn;
 
-        using (await HoldOnceLetGo(profile))
+        using (Hold(profile))
         {
-            second = drawing.DrawAsync(["flowchart TB\n  C --> D"], style, CancellationToken.None);
-            Task first = await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(5)));
-            Assert.That(first, Is.Not.SameAs(second), "Edge refuses a profile another Edge still holds, so it is not started yet");
+            drawn = drawing.DrawAsync(["flowchart TB\n  C --> D"], style, CancellationToken.None);
+            Task first = await Task.WhenAny(drawn, Task.Delay(TimeSpan.FromSeconds(5)));
+            Assert.That(first, Is.Not.SameAs(drawn), "Edge refuses a profile another Edge still holds, so it is not started yet");
         }
 
-        Assert.That((await second).Single().IsDrawn, Is.True);
+        Assert.That((await drawn).Single().IsDrawn, Is.True);
+        Assert.That(drawing.Profile, Is.EqualTo(profile), "drawn in the profile it waited for");
     }
 
     [Test]
@@ -80,12 +79,12 @@ public class EdgeDiagramDrawingTests
         string edge = new EdgeExecutable().Find() ?? throw new InconclusiveException("Microsoft Edge is not installed here.");
         EdgeDiagramDrawing drawing = new(_folder, () => edge, TimeSpan.FromMinutes(2));
         DiagramStyle style = new(DiagramTheme.Light, 1);
-        await drawing.DrawAsync(["flowchart TB\n  A --> B"], style, CancellationToken.None);
-        string profile = Directory.GetDirectories(Path.Combine(_folder, "profiles")).Single();
+        string profile = drawing.Profile;
 
-        using FileStream held = await HoldOnceLetGo(profile);
+        using FileStream held = Hold(profile);
 
         Assert.That((await drawing.DrawAsync(["flowchart TB\n  C --> D"], style, CancellationToken.None)).Single().IsDrawn, Is.True);
+        Assert.That(drawing.Profile, Is.Not.EqualTo(profile), "drawn in a new profile");
     }
 
     [Test]
@@ -112,24 +111,12 @@ public class EdgeDiagramDrawingTests
         }));
     }
 
-    // A closing Edge, or a scanner reading what it left, can take the file again just after it was let go.
-    private async Task<FileStream> HoldOnceLetGo(string profile)
+    // Held as an Edge holds it, before any Edge has used it: one that was ended can take minutes to let go of a profile.
+    private static FileStream Hold(string profile)
     {
-        Stopwatch waited = Stopwatch.StartNew();
+        Directory.CreateDirectory(profile);
 
-        while (true)
-        {
-            await new EdgeProfile(profile).WhenLetGoAsync(TimeSpan.FromMinutes(1), CancellationToken.None);
-
-            try
-            {
-                return new FileStream(Path.Combine(profile, EdgeProfile.LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-            }
-            catch (IOException) when (waited.Elapsed < TimeSpan.FromMinutes(1))
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(100));
-            }
-        }
+        return new FileStream(Path.Combine(profile, EdgeProfile.LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     }
 
     private static int PixelWidth(byte[] png) => (int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16, 4));

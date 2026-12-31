@@ -8,6 +8,11 @@ namespace Theseus.Tests.Worktrees;
 /// </summary>
 public sealed class ScratchRepos : IDisposable
 {
+    // Under a full suite's load a local push can take longer than the minute the app allows a query.
+    private static readonly TimeSpan GitCap = TimeSpan.FromMinutes(5);
+
+    private static readonly TimeSpan FolderRelease = TimeSpan.FromMinutes(1);
+
     public ScratchRepos()
     {
         Root = Path.Combine(Path.GetTempPath(), $"theseus-worktrees-{Guid.NewGuid():N}");
@@ -23,7 +28,7 @@ public sealed class ScratchRepos : IDisposable
 
     public string Worktrees { get; }
 
-    public IGit Git { get; } = new GitProcess();
+    public IGit Git { get; } = new GitProcess(queryCap: GitCap);
 
     /// <summary>Makes a repo with one commit on main, pushed to its origin, and returns its clone.</summary>
     public string Repo(string name)
@@ -84,12 +89,26 @@ public sealed class ScratchRepos : IDisposable
             return;
         }
 
-        // Git writes its objects read-only.
-        foreach (string file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
+        // A git stopped at its cap, or a virus scanner, can hold a file a little after the call returns.
+        DateTime giveUp = DateTime.UtcNow + FolderRelease;
 
-        Directory.Delete(Root, recursive: true);
+        while (true)
+        {
+            try
+            {
+                // Git writes its objects read-only, and one still exiting can write another.
+                foreach (string file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+
+                Directory.Delete(Root, recursive: true);
+                return;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException && DateTime.UtcNow < giveUp)
+            {
+                Thread.Sleep(TimeSpan.FromMilliseconds(250));
+            }
+        }
     }
 }
