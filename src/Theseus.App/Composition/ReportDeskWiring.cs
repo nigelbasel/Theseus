@@ -28,6 +28,7 @@ internal sealed class ReportDeskWiring(ShellViewModel shell, ChainsViewModel cha
         Reject = chains.Reject,
         ChangeProject = shell.ChangeProjectFromTool,
         InBackground = shell.InBackground,
+        Log = shell.Log,
         PieceEvents = () => shell.PieceEvents,
         Now = () => DateTimeOffset.UtcNow,
         CardOfPiece = (project, slug) => shell.ProjectReadingOf(project)?.File?.Workstreams

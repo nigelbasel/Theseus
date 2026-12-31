@@ -1341,7 +1341,7 @@ sequenceDiagram
     Shell->>Shell: card offers Adopt
     alt adopt onto its card
         User->>Shell: AdoptLostCommand
-        Shell->>Shell: Remember(card, session id)
+        Shell->>Plans: Remember(card, session id), in the background
     else a running session no card has
         User->>Sessions: New workstream from this session
         Shell->>Plans: AddNew(plan with the session id, taken keys)
@@ -1358,14 +1358,18 @@ newer session. The board offers to follow it again, or to make a card for it, so
 sequenceDiagram
     actor User
     participant Shell as ShellViewModel
+    participant Press as StopPress
+    participant Exit as SessionExit
     participant Store as StopRequestStore
     participant CC as Claude Code
     participant H as Theseus.Hook
     participant Tab as the session's console
     participant Log as RunLog
     User->>Shell: Stop on a card
-    Shell->>Shell: StopRouting.For(lifecycle, hook installed)
-    Shell->>Store: Write(PendingStopRequest)
+    Shell->>Press: Carry(sessions), in the background
+    Press->>Press: StopRouting.For(lifecycle, hook installed)
+    Press->>Store: Write(PendingStopRequest)
+    Press-->>Shell: StoppedSession for each, on the window's thread
     CC->>H: Stop event at the end of its turn
     H->>Store: Waiting(session), then Claim
     H-->>CC: the stop text, exit code 2
@@ -1373,9 +1377,10 @@ sequenceDiagram
     loop each refresh, or the close recheck timer
         Shell->>Shell: SessionClosing.Decide(delivered, handoff, status)
     end
-    Shell->>Tab: ConsoleTyping.TypeLine("/exit")
-    Shell->>Store: Retire(session)
-    Shell->>Log: AppendEnd(closed cleanly)
+    Shell->>Exit: Type(card, session), in the background
+    Exit->>Tab: ConsoleTyping.TypeLine("/exit")
+    Exit->>Store: Retire(session)
+    Exit->>Log: AppendEnd(closed cleanly)
     CC-->>Shell: the session leaves the registry
 ```
 
@@ -1383,6 +1388,10 @@ On a Stop event the hook exits with code 2, which refuses the ending and makes C
 instruction. The shell then waits, re-checking at the moment the quiet period ends rather than waiting for a full
 refresh, and types `/exit` only once the handoff is written. Theseus records the clean ending itself, because this is
 the one ending it causes and can be sure of.
+
+`StopPress` and `SessionExit` read and write files and wait on terminals, so neither runs on the window's thread. A second
+Stop on a session whose stop is under way asks nothing more, and one session that cannot be asked does not hold up the
+others: the notice names it and says why.
 
 ### Stopping an idle session or one with no hook
 
@@ -1420,23 +1429,26 @@ clipboard and brings the tab forward, one card at a time.
 sequenceDiagram
     actor User
     participant Shell as ShellViewModel
+    participant Exit as SessionExit
     participant Typing as ConsoleTyping
     participant Nudge as TabNudge
     participant Store as StopRequestStore
-    Shell->>Typing: TypeLine(pid, "/exit")
+    Shell->>Exit: Type(card, session), in the background
+    Exit->>Typing: TypeLine(pid, "/exit")
     alt typed
-        Typing-->>Shell: Sent
-        Shell->>Store: Retire(session)
+        Typing-->>Exit: Sent
+        Exit->>Store: Retire(session)
     else nothing reached the console
-        Typing-->>Shell: no console
-        Shell->>Nudge: Nudge(pid, name, "/exit")
-        Nudge-->>Shell: Sent, or Refused
+        Typing-->>Exit: no console
+        Exit->>Nudge: Nudge(pid, name, "/exit")
+        Nudge-->>Exit: Sent, or Refused
     end
+    Exit-->>Shell: ExitAttempt, on the window's thread
     alt still not sent
-        Shell->>Shell: ExitAttempt recorded, card shows the exit failed
+        Shell->>Shell: card shows the exit failed
         Note over Shell,Store: the request stays, so there is still something to do
         User->>Shell: Close now
-        Shell->>Typing: TypeLine again
+        Shell->>Exit: Type again
     end
 ```
 

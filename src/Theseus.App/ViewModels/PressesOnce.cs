@@ -2,7 +2,8 @@ namespace Theseus.App.ViewModels;
 
 /// <summary>Carries out presses in the background, each once: pressing the same thing again while it is under way does nothing.</summary>
 /// <param name="offThread">Runs work off the window's thread, saying what it does, and applies what it returns on it.</param>
-public sealed class PressesOnce(Func<string, Func<Action>, Task> offThread)
+/// <param name="log">Where a press that failed is logged.</param>
+public sealed class PressesOnce(Func<string, Func<Action>, Task> offThread, BackgroundLog log)
 {
     private readonly HashSet<string> _underWay = new(StringComparer.OrdinalIgnoreCase);
 
@@ -32,7 +33,7 @@ public sealed class PressesOnce(Func<string, Func<Action>, Task> offThread)
         }
     }
 
-    private static Action Carried(string press, Func<Action> work, Action<string> failed)
+    private Action Carried(string press, Func<Action> work, Action<string> failed)
     {
         try
         {
@@ -46,7 +47,7 @@ public sealed class PressesOnce(Func<string, Func<Action>, Task> offThread)
         }
     }
 
-    private static void Applied(string press, Action done, Action<string> failed)
+    private void Applied(string press, Action done, Action<string> failed)
     {
         try
         {
@@ -58,9 +59,9 @@ public sealed class PressesOnce(Func<string, Func<Action>, Task> offThread)
         }
     }
 
-    private static void Failed(string press, Exception failure, Action<string> failed)
+    private void Failed(string press, Exception failure, Action<string> failed)
     {
-        Theseus.Model.Diagnostics.TheseusLog.Error(failure, "{Press} failed", press);
+        log.Error(failure, "{Press} failed", [press]);
         failed(failure.Message);
     }
 }

@@ -1133,7 +1133,7 @@ public sealed class BoardViewModel : ObservableObject
         };
 
         Persist(card);
-        Refresh();
+        ShowSaved();
     }
 
     /// <summary>Folds a row away, or opens it, and remembers which way it was left.</summary>
@@ -1593,9 +1593,9 @@ public sealed class BoardViewModel : ObservableObject
         foreach (WorkstreamCardViewModel card in cards)
         {
             card.Workstream = archived ? card.Workstream.Archive() : card.Workstream.Unarchive();
-            Persist(card);
         }
 
+        Persist(cards);
         ShowSaved();
     }
 
@@ -1679,9 +1679,24 @@ public sealed class BoardViewModel : ObservableObject
     public IReadOnlyList<WorkstreamCardViewModel> CardsOf(IEnumerable<string> keys) => [.. keys.Select(Card).OfType<WorkstreamCardViewModel>()];
 
     /// <summary>Writes one card back to the board file.</summary>
-    public void Persist(WorkstreamCardViewModel card)
+    public void Persist(WorkstreamCardViewModel card) => Persist([card]);
+
+    /// <summary>Writes several cards back to the board file, in one save.</summary>
+    private void Persist(IReadOnlyCollection<WorkstreamCardViewModel> cards)
     {
         List<WorkstreamSidecar> sidecars = _board.Read().ToList();
+
+        foreach (WorkstreamCardViewModel card in cards)
+        {
+            Put(sidecars, card);
+        }
+
+        _board.Write(sidecars);
+        Tags.EnsureColours(cards.SelectMany(card => card.Workstream.Tags));
+    }
+
+    private void Put(List<WorkstreamSidecar> sidecars, WorkstreamCardViewModel card)
+    {
         int index = sidecars.FindIndex(s => string.Equals(s.Key, card.Key, StringComparison.OrdinalIgnoreCase));
         WorkstreamSidecar? stored = index >= 0 ? sidecars[index] : null;
         DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -1694,8 +1709,7 @@ public sealed class BoardViewModel : ObservableObject
             card.Workstream = stamped;
         }
 
-        Write(sidecars, index, _documents.Write(card.Workstream, card.Column, card.JiraKeys, stored, now));
-        Tags.EnsureColours(card.Workstream.Tags);
+        Put(sidecars, index, _documents.Write(card.Workstream, card.Column, card.JiraKeys, stored, now));
     }
 
     /// <summary>Saves a workstream the board may not show, such as one just written while the board shows archived cards.</summary>
@@ -1705,12 +1719,13 @@ public sealed class BoardViewModel : ObservableObject
 
         List<WorkstreamSidecar> sidecars = _board.Read().ToList();
         int index = sidecars.FindIndex(s => string.Equals(s.Key, workstream.Key, StringComparison.OrdinalIgnoreCase));
-        Write(sidecars, index, _documents.Write(workstream, workstream.Column, workstream.JiraKeys, index >= 0 ? sidecars[index] : null,
+        Put(sidecars, index, _documents.Write(workstream, workstream.Column, workstream.JiraKeys, index >= 0 ? sidecars[index] : null,
             DateTimeOffset.UtcNow));
+        _board.Write(sidecars);
         Everything = [.. Everything.Where(each => !string.Equals(each.Key, workstream.Key, StringComparison.OrdinalIgnoreCase)), workstream];
     }
 
-    private void Write(List<WorkstreamSidecar> sidecars, int index, WorkstreamSidecar updated)
+    private static void Put(List<WorkstreamSidecar> sidecars, int index, WorkstreamSidecar updated)
     {
         if (index >= 0)
         {
@@ -1720,7 +1735,5 @@ public sealed class BoardViewModel : ObservableObject
         {
             sidecars.Add(updated);
         }
-
-        _board.Write(sidecars);
     }
 }

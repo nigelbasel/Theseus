@@ -28,7 +28,7 @@ public sealed class ReportDesk
     {
         _shell = shell ?? throw new ArgumentNullException(nameof(shell));
         _sentBack = sentBack ?? throw new ArgumentNullException(nameof(sentBack));
-        _opening = new PressesOnce(shell.InBackground);
+        _opening = new PressesOnce(shell.InBackground, shell.Log);
     }
 
     /// <summary>Shows a Report window. Set by the app; null leaves the report opened in its editor.</summary>

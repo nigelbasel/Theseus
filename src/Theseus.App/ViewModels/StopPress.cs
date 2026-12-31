@@ -17,8 +17,9 @@ namespace Theseus.App.ViewModels;
 /// <param name="wake">Types into an idle session's console.</param>
 /// <param name="askHeadless">Asks a card's headless run to stop; whether its turn was still going.</param>
 /// <param name="now">The time now.</param>
+/// <param name="log">Where each stop is logged.</param>
 public sealed class StopPress(ShellStores stores, StopAsking asking, ExitsTyped exits, Func<string?> hookSettings,
-    Func<StopStep, string, ConsoleTypingOutcome> wake, Func<string, bool> askHeadless, Func<DateTimeOffset> now)
+    Func<StopStep, string, ConsoleTypingOutcome> wake, Func<string, bool> askHeadless, Func<DateTimeOffset> now, BackgroundLog log)
 {
     /// <summary>Asks each session in turn. One that cannot be asked does not hold up the rest.</summary>
     /// <param name="sessions">The sessions.</param>
@@ -39,7 +40,7 @@ public sealed class StopPress(ShellStores stores, StopAsking asking, ExitsTyped 
         }
         catch (Exception failure) when (failure is not OutOfMemoryException)
         {
-            TheseusLog.Error(failure, "Could not ask {Workstream} to stop", session.Step.WorkstreamKey);
+            log.Error(failure, "Could not ask {Workstream} to stop", [session.Step.WorkstreamKey]);
 
             return new StoppedSession(session.Step, StopResult.Failed) { Failure = failure.Message };
         }
@@ -48,7 +49,7 @@ public sealed class StopPress(ShellStores stores, StopAsking asking, ExitsTyped 
     // A headless run has no console to type into: its stop is written into the run itself.
     private StoppedSession StoppedHeadless(StopStep step)
     {
-        TheseusLog.Information("Asked the headless run of {Workstream} to hand over and stop", step.WorkstreamKey);
+        log.Information("Asked the headless run of {Workstream} to hand over and stop", [step.WorkstreamKey]);
 
         return new StoppedSession(step, askHeadless(step.WorkstreamKey) ? StopResult.Asked : StopResult.Ending);
     }
@@ -62,7 +63,7 @@ public sealed class StopPress(ShellStores stores, StopAsking asking, ExitsTyped 
         switch (StopRouting.For(step.Lifecycle, installed, unread is not null, delivered is not null, cutShortWaits))
         {
             case StopRoute.AlreadyDelivered:
-                TheseusLog.Information("Did not ask {Workstream} again: it has already been handed its stop", step.WorkstreamKey);
+                log.Information("Did not ask {Workstream} again: it has already been handed its stop", [step.WorkstreamKey]);
 
                 return new StoppedSession(step, StopResult.AlreadyHanded)
                 {
@@ -114,10 +115,10 @@ public sealed class StopPress(ShellStores stores, StopAsking asking, ExitsTyped 
             _ => NudgeOutcome.Refused,
         };
 
-        TheseusLog.Information(isCutIn
+        log.Information(isCutIn
                 ? "Interrupted {Workstream}, which was still working after being asked, or waiting on its user when its project stopped: {Outcome}"
                 : "Nudged {Workstream}, which was idle and would otherwise never take another turn: {Outcome}",
-            step.WorkstreamKey, nudge);
+            [step.WorkstreamKey, nudge]);
 
         return requested with
         {

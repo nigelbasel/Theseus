@@ -42,6 +42,15 @@ public sealed class HoldoutConventionLookup
         return now.Convention;
     }
 
+    /// <summary>Finds every project's convention, so that asking for one later reads nothing.</summary>
+    public void FindAll()
+    {
+        foreach (string project in _inputs.Keys)
+        {
+            Of(project);
+        }
+    }
+
     /// <summary>Each convention found so far, with its project's inputs.</summary>
     public IReadOnlyList<(string Project, HoldoutConventionInput Input, HoldoutConventionFound Found)> Found
     {

@@ -1391,7 +1391,7 @@ sequenceDiagram
     participant Git as GitProcess
     User->>Shell: ArchiveCardCommand, enabled only when not IsLive
     Shell->>Board: SetArchived(card, true)
-    Board->>Board: card.Workstream.Archive(), Persist(card), ShowSaved()
+    Board->>Board: card.Workstream.Archive(), Persist(cards), ShowSaved()
     Shell->>Shell: OfferWorktreeRemoval([card])
     Shell->>Clear: Find(worktreesFolder, slug, branch, usedElsewhere)
     Clear->>Git: worktree list, status of each

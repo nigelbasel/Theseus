@@ -15,7 +15,8 @@ namespace Theseus.App.ViewModels;
 /// <param name="stores">The requests, the cards' histories and the terminals to type into.</param>
 /// <param name="runs">The runs its end is recorded in.</param>
 /// <param name="now">The time now.</param>
-public sealed class SessionExit(ShellStores stores, IRunLog runs, Func<DateTimeOffset> now)
+/// <param name="log">Where each attempt is logged.</param>
+public sealed class SessionExit(ShellStores stores, IRunLog runs, Func<DateTimeOffset> now, BackgroundLog log)
 {
     /// <summary>Types it into the session's own console, which takes no focus, or into its tab when that console cannot be joined.</summary>
     /// <param name="workstream">The session's card.</param>
@@ -28,7 +29,7 @@ public sealed class SessionExit(ShellStores stores, IRunLog runs, Func<DateTimeO
         ArgumentNullException.ThrowIfNull(delivered);
         NudgeOutcome outcome = Typed(session);
 
-        TheseusLog.Information("Closing {Workstream}, which was asked to stop and has handed over: {Outcome}", workstream, outcome);
+        log.Information("Closing {Workstream}, which was asked to stop and has handed over: {Outcome}", [workstream, outcome]);
 
         // A request whose keystrokes never landed is left, and Sweep expires it.
         if (outcome == NudgeOutcome.Sent)
@@ -54,7 +55,7 @@ public sealed class SessionExit(ShellStores stores, IRunLog runs, Func<DateTimeO
         }
         catch (Exception failure) when (failure is not OutOfMemoryException)
         {
-            TheseusLog.Error(failure, "Typing into the terminal of process {Pid} failed", session.Pid);
+            log.Error(failure, "Typing into the terminal of process {Pid} failed", [session.Pid]);
 
             return NudgeOutcome.Refused;
         }

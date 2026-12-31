@@ -440,7 +440,7 @@ public sealed partial class ShellViewModel
 
     private StopsUnderWay StopsUnderWay => field ??= new StopsUnderWay(ReadShown);
 
-    private StopPress StopPress => new(_stores, StopAsking, _closed, SettingsFile, Wake, card => Headless?.AskToStop(card) == true, () => _clock.UtcNow);
+    private StopPress StopPress => new(_stores, StopAsking, _closed, SettingsFile, Wake, card => Headless?.AskToStop(card) == true, () => _clock.UtcNow, Log);
 
     private SessionToStop ToStop(StopStep step)
     {
@@ -859,7 +859,7 @@ public sealed partial class ShellViewModel
 
         _closed.Typing(delivered!);
 
-        SessionExit exit = new(_stores, _runs, () => _clock.UtcNow);
+        SessionExit exit = new(_stores, _runs, () => _clock.UtcNow, Log);
         _ = ReadShown($"Closing {card.Title}…", () =>
         {
             ExitAttempt attempt = exit.Type(card.Key, session, delivered!, handoffWritten);
@@ -1052,7 +1052,10 @@ public sealed partial class ShellViewModel
         }, why => Warn($"The sessions' stops could not be withdrawn: {why}"));
     }
 
-    private PressesOnce Presses => field ??= new PressesOnce(ReadShown);
+    private PressesOnce Presses => field ??= new PressesOnce(ReadShown, Log);
+
+    /// <summary>Where work done in the background is logged.</summary>
+    internal BackgroundLog Log { get; } = new(TheseusLog.Information, TheseusLog.Error);
 
     private NewCards NewCards => field ??= new NewCards(Board, Presses, () => Chains?.TakenKeys ?? [], Warn);
 

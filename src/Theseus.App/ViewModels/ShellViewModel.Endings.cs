@@ -37,13 +37,6 @@ public sealed partial class ShellViewModel
         return outcome;
     }
 
-    /// <summary>
-    /// Whether typing into the tab may be tried after the console was not: only when nothing reached the console, since a
-    /// line partly written there would be typed a second time.
-    /// </summary>
-    private static bool NothingTyped(ConsoleTypingOutcome outcome) =>
-        outcome is ConsoleTypingOutcome.NotAttached or ConsoleTypingOutcome.NoInput;
-
     private string? HandInForSession(WorkstreamCardViewModel card, string instruction, string caller)
     {
         if (!HookInstallation.IsInstalled(SettingsFile()))

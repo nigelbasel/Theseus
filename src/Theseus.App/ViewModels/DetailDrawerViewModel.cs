@@ -754,7 +754,10 @@ public sealed class DetailDrawerViewModel : ObservableObject
         });
     }
 
-    private PressesOnce Presses => field ??= new PressesOnce((what, work) => OffThread(what, work));
+    private PressesOnce Presses => field ??= new PressesOnce((what, work) => OffThread(what, work), Log);
+
+    /// <summary>Where a save that failed is logged.</summary>
+    public BackgroundLog Log { get; init; } = new();
 
     /// <summary>Told why what was typed could not be saved.</summary>
     public Action<string>? NotSaved { get; set; }
