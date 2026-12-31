@@ -48,10 +48,14 @@ internal sealed class StagedShell : IDisposable
     /// <summary>Its background work, once that is told of; until then only a quiet spell says it is over.</summary>
     public BackgroundWork? Background { get; set; }
 
-    public void Settle()
+    public void Settle() => Settle(Background is null ? UntoldQuiet : ToldQuiet);
+
+    /// <summary>Settles after a press, long enough for work it set going that nothing tells of, such as a watched folder's change.</summary>
+    public void SettleAfterPress() => Settle(UntoldQuiet + ToldQuiet);
+
+    private void Settle(TimeSpan quiet)
     {
         Stopwatch waited = Stopwatch.StartNew();
-        TimeSpan quiet = Background is null ? UntoldQuiet : ToldQuiet;
         Window.Settle(quiet);
 
         // Reading the project files can outlast any quiet spell, so the busy line decides when it is done.

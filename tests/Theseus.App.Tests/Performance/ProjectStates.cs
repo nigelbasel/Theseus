@@ -35,8 +35,10 @@ internal sealed class ProjectStates(StagedShell staged, PanelStates panels)
         File.WriteAllText(file, $"{phases[0]}- [ ] A criterion.\n  Waiting: on the gateway team: the answers\n{phases[1]}- [ ] A criterion.\n  Waiting: owner: decide the size\n"
             + string.Join("- [ ] A criterion.\n", phases[2..]));
         After(Shell.Refresh);
+        object root = Open();
+        staged.SettleUntil(() => Shell.ProjectView?.OtherWaits.Count > 0, "the criteria that wait");
 
-        return Open();
+        return root;
     }
 
     private object LaterReport()

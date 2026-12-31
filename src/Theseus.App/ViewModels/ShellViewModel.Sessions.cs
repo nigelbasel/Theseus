@@ -926,9 +926,9 @@ public sealed partial class ShellViewModel
 
     private async Task AfterReadingSessions(Action<SessionFiles> then)
     {
-        await ReadShown("Reading the sessions…", Sessions.Reading());
+        await Unwatched.Run("Reading the sessions…", Sessions.Reading());
         (List<CardSession> cards, IReadOnlyList<LiveSession> live, SessionFiles files) = (CardSessions(), Sessions.Snapshot.Live, Files);
-        await ReadShown("Reading the sessions…", () =>
+        await Unwatched.Run("Reading the sessions…", () =>
         {
             files.AndIdle(cards, live);
 
