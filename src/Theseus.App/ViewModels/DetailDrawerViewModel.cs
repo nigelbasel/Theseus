@@ -840,7 +840,7 @@ public sealed class DetailDrawerViewModel : ObservableObject
     {
         if (card.IsLive || IsUnderWay(card.Key))
         {
-            NotSaved?.Invoke($"{card.Title} was not deleted: its session is starting or running.");
+            NotSaved?.Invoke($"{card.Title} was not deleted: its session is starting, running or queued.");
 
             return;
         }
