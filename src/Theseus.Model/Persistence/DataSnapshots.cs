@@ -173,8 +173,8 @@ public sealed class DataSnapshots
                     cancellation.ThrowIfCancellationRequested();
                     ZipArchiveEntry entry = archive.CreateEntry(Path.GetRelativePath(_dataDirectory, file).Replace('\\', '/'),
                         CompressionLevel.Fastest);
-                    // Compressed in its turn rather than read into memory first: the large files are logs that are appended to,
-                    // never replaced, so no save waits on them, and reading the whole data folder into memory is dear.
+                    // Compressed in its turn, so a save of this file waits for it, uncounted against its retries. The large files
+                    // are logs, which are appended to and only now and then shortened by a save.
                     SaveMoves.Shared.Read(file, () =>
                     {
                         using FileStream source = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

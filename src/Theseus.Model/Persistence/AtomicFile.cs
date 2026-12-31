@@ -166,7 +166,7 @@ public static class AtomicFile
         }
         finally
         {
-            if ((retries > 0 || turns > TimeSpan.Zero) && elapsed.Elapsed > LongWait)
+            if ((retries > 0 && elapsed.Elapsed > LongWait) || turns > LongWait)
             {
                 TheseusLog.Warning("Saving {Path} waited {Milliseconds} ms because it was open elsewhere, {Thread}", path,
                     elapsed.ElapsedMilliseconds, SynchronizationContext.Current is null ? "in the background" : "on the window's thread");
