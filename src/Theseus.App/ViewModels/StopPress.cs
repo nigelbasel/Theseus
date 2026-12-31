@@ -75,16 +75,18 @@ public sealed class StopPress(ShellStores stores, StopAsking asking, ExitsTyped 
                 return Requested(session, StopResult.Asked);
 
             case StopRoute.Interrupt:
-                return Typed(session, isCutIn: true);
+                return Reached(Requested(session, StopResult.Asked), requested => Typed(requested, step, isCutIn: true));
 
             case StopRoute.Nudge:
-                return Typed(session, isCutIn: false);
+                return Reached(Requested(session, StopResult.Asked), requested => Typed(requested, step, isCutIn: false));
 
             case StopRoute.AnswerItFirst:
-                StoppedSession waiting = Requested(session, StopResult.WaitsOnTheUser);
-                stores.Focus(step.Pid, step.SessionName);
+                return Reached(Requested(session, StopResult.WaitsOnTheUser), waiting =>
+                {
+                    stores.Focus(step.Pid, step.SessionName);
 
-                return waiting;
+                    return waiting;
+                });
 
             case StopRoute.PasteYourself:
                 return new StoppedSession(step, StopResult.ToPaste);
@@ -104,12 +106,25 @@ public sealed class StopPress(ShellStores stores, StopAsking asking, ExitsTyped 
         return new StoppedSession(session.Step, result) { IsRequested = true };
     }
 
+    // Its request stands whatever the terminal does, so a terminal that fails leaves the session asked, not the stop failed.
+    private StoppedSession Reached(StoppedSession requested, Func<StoppedSession, StoppedSession> reach)
+    {
+        try
+        {
+            return reach(requested);
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            log.Error(failure, "{Workstream} was asked to stop, but its terminal could not be reached", [requested.Step.WorkstreamKey]);
+
+            return requested with { Result = StopResult.NotReached };
+        }
+    }
+
     // An idle session is woken through its console first, which takes no focus; typing into its tab is kept for when that
     // cannot join the console, and for cutting a turn short.
-    private StoppedSession Typed(SessionToStop session, bool isCutIn)
+    private StoppedSession Typed(StoppedSession requested, StopStep step, bool isCutIn)
     {
-        StopStep step = session.Step;
-        StoppedSession requested = Requested(session, StopResult.Asked);
         ConsoleTypingOutcome woken = isCutIn ? ConsoleTypingOutcome.NotAttached : wake(step, StopRouting.NudgeMarker);
         NudgeOutcome nudge = woken switch
         {

@@ -51,6 +51,17 @@ public class FailedStopPutsTheCardBackTests
     }
 
     [Test]
+    public void APause_WhileAnEarlierStopIsUnderWay_IsTakenBackWhenThatStopFails()
+    {
+        Shell.StopCardCommand.Execute(Card);
+        Card.PauseCommand!.Execute(null);
+        bool pausedAtThePress = Card.Workstream.IsPaused;
+        _held.LandAll();
+
+        Assert.That((pausedAtThePress, Card.Workstream.IsPaused), Is.EqualTo((true, false)));
+    }
+
+    [Test]
     public void TheMenusPause_IsTakenBack()
     {
         Card.MenuPauseCommand!.Execute(null);

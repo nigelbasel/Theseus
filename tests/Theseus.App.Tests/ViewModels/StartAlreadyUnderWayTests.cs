@@ -48,6 +48,33 @@ public class StartAlreadyUnderWayTests
     }
 
     [Test]
+    public void AllowingAStartThatNeverBegins_PutsThePauseBack_AndTheRequestCanBeAnsweredAgain()
+    {
+        _fixture.Card(Card);
+        _fixture.Card("lead");
+        Shell.Refresh();
+        TaskCompletionSource<LaunchOutcome> opening = new();
+        Shell.CardStarts.OffThread = _ => opening.Task;
+        WorkstreamCardViewModel card = Shell.Board.Card(Card)!;
+        Shell.StartCardCommand.Execute(card);
+        card.Workstream = card.Workstream.Pause();
+        Shell.Board.Persist(card);
+        string request = Shell.StartRequests.Ask(Card, "lead", "More work.", null).Request.Id;
+
+        Shell.AnswerStartRequest(request, decided: true);
+        bool isPaused = Shell.Board.Card(Card)!.Workstream.IsPaused;
+        Shell.Say("Something else.");
+        Shell.AnswerStartRequest(request, decided: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(isPaused, Is.True);
+            Assert.That(Shell.StartRequests.Find(request)!.IsPending, Is.True);
+            Assert.That(Shell.Notice, Does.Contain("Your pause stands"), "the second answer is taken, not refused as still being carried out");
+        });
+    }
+
+    [Test]
     public void AProjectWithNoLead_StartedAgainBeforeItIsReadAgain_GetsOneLead()
     {
         ProjectStarter.Start(_projects.Folder, new NewProjectDetails(Project, "Ledger", "Export the ledger.", "me/ledger"), _fixture.Stores.Method.StarterProject);

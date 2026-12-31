@@ -37,6 +37,17 @@ public class StopNotAskedTests
     }
 
     [Test]
+    public void APressWhileTheFirstIsStillBeingAsked_LeavesTheMarkToBeTakenBack()
+    {
+        _commands.IsBeingAsked = _ => true;
+        _commands.StopCard(_card);
+        _commands.StopCard(_card);
+        _commands.NotStopped(Card);
+
+        Assert.That(_settings.Read().CardsStoppedByOwner, Is.Empty);
+    }
+
+    [Test]
     public void ALaterPressThatFails_LeavesTheMarkOfTheStopThatWasAsked()
     {
         _commands.StopCard(_card);

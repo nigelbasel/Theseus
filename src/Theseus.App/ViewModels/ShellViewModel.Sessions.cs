@@ -211,6 +211,7 @@ public sealed partial class ShellViewModel
         keys => BeginStop(StepsFor(Board.CardsOf(keys)), notAsked: key => RunCommands.NotStopped(key)))
     {
         StopProject = project => Stopper.Stop(project.OnBoard),
+        IsBeingAsked = key => StopsUnderWay.Covers(Board.Card(key)?.Workstream.LastSessionId),
     };
 
     /// <summary>Start selected (1.1e AC 10, 11).</summary>
@@ -430,8 +431,7 @@ public sealed partial class ShellViewModel
     ///
     /// Nothing is killed either way. The point of stopping is the handoff written on the way out,
     /// and a killed process writes nothing.
-    /// </summary>
-    /// <summary>
+    ///
     /// How long a stop request stays worth delivering. Long enough to survive a session deep in a
     /// slow turn, short enough that one made this evening cannot interrupt tomorrow morning.
     /// </summary>
@@ -460,16 +460,11 @@ public sealed partial class ShellViewModel
         StopPress press = StopPress;
         StopsUnderWay.Begin([.. steps.Select(ToStop)], sessions => press.Carry(sessions, cutShortWaits),
             sessions => Board.CardsOf([.. sessions.Select(session => session.Step.WorkstreamKey)]).ToList().ForEach(card => card.StopPending = true),
-            stopped => Stopped(stopped, notAsked));
+            notAsked, Stopped);
     }
 
-    private void Stopped(IReadOnlyList<StoppedSession> stopped, Action<string>? notAsked)
+    private void Stopped(IReadOnlyList<StoppedSession> stopped)
     {
-        foreach (StoppedSession session in stopped.Where(session => session.Result == StopResult.Failed))
-        {
-            notAsked?.Invoke(session.Step.WorkstreamKey);
-        }
-
         Asked([.. stopped.Where(session => session.IsRequested).Select(session => session.Step)]);
         _stopQueue.AddRange(stopped.Where(session => session.Result == StopResult.ToPaste).Select(session => session.Step));
 
@@ -481,6 +476,11 @@ public sealed partial class ShellViewModel
         if (_stopQueue.Count > 0)
         {
             AdvanceStop();
+
+            if (stopped.Where(session => session.Result == StopResult.Failed).ToList() is { Count: > 0 } failed)
+            {
+                Warn($"{new StopNotice(failed, _unconfirmed.Contains, StateOf).Text(TimeZoneInfo.Local)} {Notice}");
+            }
 
             return;
         }

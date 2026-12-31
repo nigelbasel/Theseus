@@ -63,6 +63,9 @@ public sealed class CardRunCommands
     /// <summary>Stop the project, asked about once; false when the owner cancelled. Null stops a ticked project's sessions only.</summary>
     public Func<ProjectCardViewModel, bool>? StopProject { get; set; }
 
+    /// <summary>Whether an earlier press is still asking the session of a card, by its key, to stop.</summary>
+    public Func<string, bool> IsBeingAsked { get; set; } = _ => false;
+
     /// <summary>
     /// Stop selected: asks about the selected live cards no selected project covers, marks them stopped by you and stops
     /// them; each selected project is stopped by <see cref="StopProject"/>. Without it, records each selected project's run
@@ -213,7 +216,7 @@ public sealed class CardRunCommands
         if (caught.Count > 0)
         {
             TheseusSettings settings = _settings.Read();
-            _marked.ExceptWith(caught);
+            _marked.ExceptWith(caught.Where(key => !IsBeingAsked(key)));
             _marked.UnionWith(caught.Except(settings.CardsStoppedByOwner, StringComparer.OrdinalIgnoreCase));
             _settings.Write(settings with
             {
