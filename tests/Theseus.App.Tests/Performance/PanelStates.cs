@@ -312,6 +312,7 @@ internal sealed class PanelStates(StagedShell staged, WorkstreamCardViewModel qu
             Shell.AnswerQuestion(quiet.Key, null);
             asked!.OwnWords = "Neither.";
         });
+        new PressAnswers(staged).Give();
 
         return asked!;
     }

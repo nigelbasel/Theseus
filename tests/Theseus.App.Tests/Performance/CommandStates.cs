@@ -65,7 +65,7 @@ internal sealed class CommandStates(StagedShell staged)
     private ProjectStates Projects => new(staged, Panels);
 
     // One on the board itself: a card inside a project's tile is not among those the board's commands act on.
-    private WorkstreamCardViewModel Quiet => Shell.Board.ShownCards.First(card => !card.IsLive);
+    private WorkstreamCardViewModel Quiet => Shell.Board.ShownCards.First(card => !card.IsLive && !card.IsPaused);
 
     /// <summary>A shell over the board, reading in the background as the app does.</summary>
     public static StagedShell Stage(DataFolderPaths paths)

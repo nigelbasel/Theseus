@@ -8,8 +8,8 @@ namespace Theseus.Tests.Performance;
 internal class WatchedStore<TStore> : DispatchProxy
     where TStore : class
 {
-    // Every other call is taken to read, so that one added later is watched.
-    private static readonly string[] OnlyWrites = ["Append", "AppendEnd", "Write", "Delete", "Cancel", "Retire", "PathFor", "get_ActiveCards", "set_ActiveCards"];
+    // Every other call is taken to read, so that one added later is watched. A write of a stop request reads what it replaces.
+    private static readonly string[] OnlyWrites = ["Append", "AppendEnd", "ISessionPlanFiles.Write", "Delete", "Cancel", "Retire", "PathFor", "get_ActiveCards", "set_ActiveCards"];
 
     private TStore _store = null!;
     private WatchedReads _watch = null!;
@@ -24,9 +24,11 @@ internal class WatchedStore<TStore> : DispatchProxy
     {
         ArgumentNullException.ThrowIfNull(called);
 
-        if (!OnlyWrites.Contains(called.Name))
+        string what = $"{typeof(TStore).Name}.{called.Name}";
+
+        if (!OnlyWrites.Contains(called.Name) && !OnlyWrites.Contains(what))
         {
-            _watch.Reading($"{typeof(TStore).Name}.{called.Name}");
+            _watch.Reading(what);
         }
 
         try

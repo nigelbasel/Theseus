@@ -17,7 +17,7 @@ internal sealed class PressedBoard(Func<SyntheticDataFolder> make) : IDisposable
     {
         string state = new CommandBudgetList().Entries[name];
 
-        if (_state == state && Tried(() => IsStillIn(state)) && Pressable(name) is { } ready)
+        if (_state == state && IsPutBack(state) && Tried(() => IsStillIn(state)) && Pressable(name) is { } ready)
         {
             return ready;
         }
@@ -78,10 +78,12 @@ internal sealed class PressedBoard(Func<SyntheticDataFolder> make) : IDisposable
         return true;
     }
 
-    // The board and an open project are put back between presses rather than made again; every other state is as it was left.
+    // Every other state is reached afresh for each command: after one Pause, the next would press Unpause on the same card.
+    private static bool IsPutBack(string state) => state is CommandBudgetList.Board or CommandBudgetList.Project;
+
     private bool IsStillIn(string state)
     {
-        if (state is CommandBudgetList.Board or CommandBudgetList.Project)
+        if (IsPutBack(state))
         {
             if (!Shell.Shell.Board.ProjectCards.Any())
             {

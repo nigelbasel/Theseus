@@ -4,11 +4,12 @@ using Theseus.App.ViewModels;
 namespace Theseus.Tests.Performance;
 
 /// <summary>
-/// The window never freezes: pressing a command holds the window's thread for no more than the budget, over a
-/// board shaped as one is after weeks of projects, and makes no watched read on it. The plans, the project files, the run log, the stop
-/// requests, the messages for sessions, the workflow files and the looks at the terminal windows are watched; the settings, the
-/// stores <see cref="ShellStores"/> gives as classes, and code that opens a file itself are held by the timing alone. Every command is in CommandBudget.txt with the state it is pressed
-/// in, so a new one is pressed too.
+/// The window never freezes: pressing a command holds the window's thread for no more than the budget, over a board shaped as
+/// one is after weeks of projects, and makes no watched read on it. The plans, the project files, the run log, the stop
+/// requests, the messages for sessions, the workflow files and the looks at the terminal windows are watched. The board file, the
+/// stores <see cref="ShellStores"/> gives as classes, and code that opens a file itself are held by the timing alone. The
+/// settings, the session registry, the session titles and the to-do lists are kept in memory here, so what they cost on a real
+/// disk is not measured. Every command is in CommandBudget.txt with the state it is pressed in, so a new one is pressed too.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -85,12 +86,13 @@ public class CommandBudgetTests
     public void ACommand_GivesTheWindowBack_WithinTheBudget_AndReadsNoStoreOnIt(string name)
     {
         string timed = Timed(name, out bool isWithinBudget);
-        IReadOnlyCollection<string> read = ReadOnTheWindow(name);
+        IReadOnlyCollection<string> read = ReadOnTheWindow(name, out string failure);
 
         Assert.Multiple(() =>
         {
             Assert.That(isWithinBudget, Is.True, timed);
             Assert.That(read, Is.Empty, $"{name} read these on the window's thread");
+            Assert.That(failure, Is.Empty, $"{name} failed, so its press shows nothing");
         });
     }
 
@@ -122,7 +124,7 @@ public class CommandBudgetTests
     }
 
     // Over a small board: where a read is made does not depend on how much there is to read.
-    private IReadOnlyCollection<string> ReadOnTheWindow(string name)
+    private IReadOnlyCollection<string> ReadOnTheWindow(string name, out string failure)
     {
         (ICommand command, object? parameter) = _small.Ready(name);
         StagedShell shell = _small.Shell;
@@ -132,6 +134,7 @@ public class CommandBudgetTests
         // A run has just ended elsewhere, so the run log has to be gone through again.
         shell.Fixture.RanAndCrashed("a-card-long-gone", shell.Fixture.Clock.UtcNow.AddDays(-9));
         reads.OnTheWindow.Clear();
+        shell.Shell.Say(string.Empty);
         reads.Takes = StoreReadTakes;
 
         try
@@ -141,12 +144,14 @@ public class CommandBudgetTests
 
             // Noted still, but no longer slowed: only a press can wait for a read, and a refresh makes hundreds.
             reads.Takes = TimeSpan.FromTicks(1);
-            shell.Settle();
+            shell.SettleAfterPress();
         }
         finally
         {
             reads.Takes = TimeSpan.Zero;
         }
+
+        failure = shell.Shell.NoticeSeverity == NoticeSeverity.Error ? shell.Shell.Notice : string.Empty;
 
         return [.. reads.OnTheWindow];
     }

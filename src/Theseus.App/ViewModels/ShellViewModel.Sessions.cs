@@ -991,9 +991,9 @@ public sealed partial class ShellViewModel
     // The sessions are re-read first: in the last refresh's snapshot, a session that left idle since still looks idle.
     private async Task CloseAfterReadingAsync()
     {
-        await ReadShown("Reading the sessions…", Sessions.Reading());
+        await Unwatched.Run("Reading the sessions…", Sessions.Reading());
         (List<CardSession> cards, IReadOnlyList<LiveSession> live, SessionFiles files) = (CardSessions(), Sessions.Snapshot.Live, Files);
-        await ReadShown("Reading the sessions…", () =>
+        await Unwatched.Run("Reading the sessions…", () =>
         {
             files.AndIdle(cards, live);
 
