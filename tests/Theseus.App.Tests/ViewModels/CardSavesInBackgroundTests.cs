@@ -1,3 +1,4 @@
+using Theseus.App.Services;
 using Theseus.App.ViewModels;
 using Theseus.Model.Stopping;
 
@@ -101,6 +102,36 @@ public class CardSavesInBackgroundTests
 
         Assert.That((Shell.Board.Card("one"), _fixture.Plans.TryRead("one")), Is.EqualTo(((object?)null, (object?)null)));
         Assert.That(Shell.Board.Stored("one"), Is.Null);
+    }
+
+    [Test]
+    public void ACardDeleted_WhileItIsBeingSaved_IsKept_WhenItsStartIsStillUnderWay()
+    {
+        TaskCompletionSource<LaunchOutcome> opening = new();
+        Shell.CardStarts.OffThread = (_, _) => opening.Task;
+        Save("Do something else.");
+        Shell.Drawer.DeleteCommand.Execute(null);
+        Shell.Drawer.ConfirmDeleteCommand.Execute(null);
+        Shell.StartCardCommand.Execute(Card);
+        Assert.That((Shell.CardStarts.IsStarting("one"), Card.IsLive), Is.EqualTo((true, false)), "the card is not still starting");
+        _held.LandAll();
+
+        Assert.That((Shell.Board.Card("one") is not null, _fixture.Plans.TryRead("one")?.Prompt), Is.EqualTo((true, "Do something else.")));
+        Assert.That(Shell.Notice, Does.Contain("was not deleted"));
+    }
+
+    [Test]
+    public void ACardStillStarting_IsNotDeleted()
+    {
+        TaskCompletionSource<LaunchOutcome> opening = new();
+        Shell.CardStarts.OffThread = (_, _) => opening.Task;
+        Shell.StartCardCommand.Execute(Card);
+        Shell.Drawer.DeleteCommand.Execute(null);
+        Shell.Drawer.ConfirmDeleteCommand.Execute(null);
+        _held.LandAll();
+
+        Assert.That((Shell.Board.Card("one") is not null, _fixture.Plans.TryRead("one") is not null), Is.EqualTo((true, true)));
+        Assert.That(Shell.Notice, Does.Contain("was not deleted"));
     }
 
     [Test]

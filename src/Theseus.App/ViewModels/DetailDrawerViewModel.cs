@@ -771,6 +771,9 @@ public sealed class DetailDrawerViewModel : ObservableObject
     /// <summary>Where a save that failed is logged.</summary>
     public BackgroundLog Log { get; init; } = new();
 
+    /// <summary>Whether a card's session is starting or running.</summary>
+    public Func<string, bool> IsUnderWay { get; init; } = _ => false;
+
     /// <summary>Told why what was typed could not be saved.</summary>
     public Action<string>? NotSaved { get; set; }
 
@@ -813,7 +816,7 @@ public sealed class DetailDrawerViewModel : ObservableObject
 
         if (Board.Saves.Ended(card.Key).IsCompleted)
         {
-            _removed?.Invoke(card);
+            RemoveUnlessStarted(card);
 
             return Task.CompletedTask;
         }
@@ -835,9 +838,9 @@ public sealed class DetailDrawerViewModel : ObservableObject
 
     private void RemoveUnlessStarted(WorkstreamCardViewModel card)
     {
-        if (Board.Card(card.Key) is { IsLive: true })
+        if (card.IsLive || IsUnderWay(card.Key))
         {
-            NotSaved?.Invoke($"{card.Title} was not deleted: it was started while its last change was being saved.");
+            NotSaved?.Invoke($"{card.Title} was not deleted: its session is starting or running.");
 
             return;
         }
