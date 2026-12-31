@@ -1,8 +1,9 @@
 # Files of the app that start background work without naming it on the busy line: file | how many places | why.
-# Everything else starts through ShownWork. Readings on a timer that the owner would only see flicker, and nothing a press starts.
+# Everything else starts through ShownWork. A line that declares a thread or a timer counts as one that starts it.
 src/Theseus.App/Services/AttentionSampler.cs | 1 | A timed reading: which tab is in front, every few seconds.
 src/Theseus.App/ViewModels/ResourcesViewModel.cs | 1 | A timed reading: the machine's resource figures.
 src/Theseus.App/ViewModels/LocksViewModel.cs | 2 | A timed reading: free memory and the test containers running, twice a minute.
 src/Theseus.App/Services/McpHttpServer.cs | 2 | Listens for the sessions' own calls for as long as Theseus runs; a call that changes something names it.
 src/Theseus.App/Services/StartupSplash.cs | 1 | The splash screen's own window, before there is a busy line.
 src/Theseus.App/Composition/StartupState.cs | 3 | Before the main window is first drawn and after it closes, when there is no busy line to show.
+src/Theseus.App/Services/StandupRecordsReader.cs | 1 | Spreads the standup's own reading over threads, inside the job that is named.

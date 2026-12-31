@@ -14,7 +14,7 @@ public sealed class ShownWork(BusyLineViewModel line)
     public BusyScope Begin(string what) => line.Begin(what);
 
     /// <summary>Does <paramref name="work"/> every <paramref name="period"/> in the background, named <paramref name="what"/> on the busy line each time.</summary>
-    public Timer Every(string what, TimeSpan first, TimeSpan period, Action work)
+    public IAsyncDisposable Every(string what, TimeSpan first, TimeSpan period, Action work)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(what);
 

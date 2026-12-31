@@ -11,14 +11,14 @@ internal sealed class PressedPlace
 {
     private readonly object? _card;
 
-    public PressedPlace(FrameworkElement pressed)
+    public PressedPlace(FrameworkElement pressed, bool isClick)
     {
         FrameworkElement? on = pressed is MenuItem item ? OpenedFrom(item) : pressed;
-        Button = on is ButtonBase or MenuItem ? on : null;
         (_card, CardElement) = CardOf(on);
+        Button = (isClick && on is ButtonBase or MenuItem) || (pressed is MenuItem && _card is null) ? on : null;
     }
 
-    /// <summary>The button, or null when a key was pressed or a card's own menu used.</summary>
+    /// <summary>The button, or what is no card whose menu was used; null when a card, a key or a card's own menu was.</summary>
     public FrameworkElement? Button { get; }
 
     /// <summary>What draws the card, project or piece of work pressed on; null when there is none.</summary>
@@ -74,7 +74,7 @@ internal sealed class PressedPlace
                 continue;
             }
 
-            if (card is null && element.DataContext is WorkstreamCardViewModel or ProjectCardViewModel or PieceNodeViewModel)
+            if (card is null && element.DataContext is WorkstreamCardViewModel or ProjectCardViewModel or PieceNodeViewModel or KanbanCardViewModel)
             {
                 card = element.DataContext;
             }

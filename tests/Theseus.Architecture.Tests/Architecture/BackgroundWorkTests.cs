@@ -33,12 +33,32 @@ public sealed partial class BackgroundWorkTests
     [TestCase("new Thread(work).Start();", 1)]
     [TestCase("_sweep = new Timer(_ => work(), null, first, every);", 1)]
     [TestCase("Timer sweep = new(_ => work(), null, first, every);", 1)]
+    [TestCase("Task.Run<int>(work);", 1)]
+    [TestCase("off = Task.Run;", 1)]
+    [TestCase("new Task(work).Start();", 1)]
+    [TestCase("System.Timers.Timer sweep = new(1000);", 1)]
+    [TestCase("private readonly Timer? _sweep;", 1)]
+    [TestCase("Parallel.For(0, 10, work);", 1)]
+    [TestCase("ThreadPool.RegisterWaitForSingleObject(handle, work, null, 0, true);", 1)]
+    [TestCase("ShownWork.Unshown.Run(\"Reading…\", work);", 1)]
+    [TestCase("public ShownWork Work { get; set; } = ShownWork.Unshown;", 0)]
     [TestCase("// Task.Run(work) in a comment", 0)]
     [TestCase("DispatcherTimer timer = new() { Interval = every };", 0)]
     [TestCase("shell.BusyLine.Work.Run(\"Reading…\", work);", 0)]
     public void TheCount_SeesEachWayToStartIt(string line, int starts) => Assert.That(Starts(line), Is.EqualTo(starts));
 
-    private static int Starts(string code) => code.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)).Sum(line => Start().Count(line));
+    // Work left with its default name line is shown nowhere, and nothing else would say so.
+    [Test]
+    public void EachClassThatStartsNamedWork_IsGivenTheBusyLine()
+    {
+        string code = string.Concat(Directory.EnumerateFiles(_source.App, "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
+
+        const int ASecondPlaceThatMakesTheReportWindow = 1;
+
+        Assert.That(Given().Count(code), Is.EqualTo(Asked().Count(code) + ASecondPlaceThatMakesTheReportWindow));
+    }
+
+    private static int Starts(string code) => code.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)).Count(line => Start().IsMatch(line));
 
     private Dictionary<string, int> Listed()
     {
@@ -54,6 +74,12 @@ public sealed partial class BackgroundWorkTests
         return listed;
     }
 
-    [GeneratedRegex(@"\bTask\.Run\(|\bTask\.Factory\.StartNew\b|\bThreadPool\.(Unsafe)?QueueUserWorkItem\b|\bnew (System\.Threading\.)?(Thread|Timer|PeriodicTimer)\(|(?<![\w.])(Thread|Timer|PeriodicTimer) \w+ = new\(")]
+    [GeneratedRegex(@"\bTask\.(Run|Factory)\b|\bnew Task(<[^>]+>)?\(|\bParallel\.\w|\bThreadPool\.(Unsafe)?(Queue|Register)|\bTimers\.Timer\b|\bnew (System\.Threading\.)?(Thread|Timer|PeriodicTimer)\(|(?<![\w.])(Thread|Timer|PeriodicTimer)\??\s+\w+\s*[;={]|\bUnshown\.(Run|Begin|Every)\b")]
     private static partial Regex Start();
+
+    [GeneratedRegex(@"ShownWork (Work|Shown) \{[^}]*\} = ShownWork\.Unshown")]
+    private static partial Regex Asked();
+
+    [GeneratedRegex(@"\b(Work|Shown) = [\w.!]*\bWork\b")]
+    private static partial Regex Given();
 }

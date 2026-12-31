@@ -76,6 +76,7 @@ public sealed class CommandPress
             lock (_gate)
             {
                 _isRunning = false;
+                LetGoIfOver();
             }
         }
     }
@@ -97,6 +98,20 @@ public sealed class CommandPress
 
         Changed?.Invoke();
         within?.Dispose();
+
+        lock (_gate)
+        {
+            LetGoIfOver();
+        }
+    }
+
+    // A timer first made during a press keeps the press for as long as it runs, and must not keep the window's elements with it.
+    private void LetGoIfOver()
+    {
+        if (!_isRunning && _works == 0)
+        {
+            Changed = null;
+        }
     }
 
     private sealed class Held(CommandPress press) : IDisposable

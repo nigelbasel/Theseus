@@ -4,6 +4,8 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using Theseus.App.Controls.UnderWay;
 using Theseus.App.ViewModels;
@@ -34,6 +36,7 @@ public class PressFeedbackTests
     private readonly Border _card = new() { Width = 200, Height = 100 };
     private readonly AdornerDecorator _root = new();
     private BusyScope? _work;
+    private Window? _window;
 
     [SetUp]
     public void SetUp()
@@ -55,6 +58,13 @@ public class PressFeedbackTests
         _work = null;
         _root.Child = null;
         _card.Child = null;
+
+        if (_window is not null)
+        {
+            _window.Content = null;
+            _window = null;
+        }
+
         _card.ContextMenu = null;
     }
 
@@ -98,6 +108,61 @@ public class PressFeedbackTests
     }
 
     [Test]
+    public void AMenuOfSomethingThatIsNoCard_ShowsItThere()
+    {
+        _card.DataContext = null;
+        MenuItem item = new() { Header = "Do it", Command = _button.Command };
+        _card.ContextMenu = new ContextMenu { PlacementTarget = _card, Items = { item } };
+        ((IInvokeProvider)new MenuItemAutomationPeer(item).GetPattern(PatternInterface.Invoke)).Invoke();
+        WaitUntil(() => _work is not null);
+
+        Assert.That(() => WaitUntil(() => IsMarked(_card)), Throws.Nothing);
+    }
+
+    [Test]
+    public void AWindowsShortcut_ShowsNothingOnTheCardThatHasTheFocus()
+    {
+        PressKey(Key.F5);
+        long until = Environment.TickCount64 + 700;
+        WaitUntil(() => Environment.TickCount64 > until);
+
+        Assert.That((IsMarked(_button), IsMarked(_card)), Is.EqualTo((false, false)));
+    }
+
+    [Test]
+    public void AKeyPressedOnACard_ShowsItOnTheCard()
+    {
+        PressKey(Key.Return);
+        WaitUntil(() => IsMarked(_card));
+
+        Assert.That(IsMarked(_button), Is.False);
+    }
+
+    [Test]
+    public void AMousePressOnACard_ShowsItOnTheCard()
+    {
+        InAWindow();
+        _card.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseUpEvent });
+        _button.Command.Execute(null);
+
+        Assert.That(() => WaitUntil(() => IsMarked(_card)), Throws.Nothing);
+    }
+
+    [Test]
+    public void ACardDrawnAfreshBeforeItsWorkShows_IsMarkedWhereItIsNow()
+    {
+        InAWindow();
+        Press(_button);
+        Border afresh = new() { Width = 200, Height = 100, DataContext = _card.DataContext };
+        _root.Child = afresh;
+        Draw();
+        WaitUntil(() => IsMarked(afresh));
+        _work!.Dispose();
+
+        Assert.That(() => WaitUntil(() => !IsMarked(afresh)), Throws.Nothing);
+    }
+
+    [Test]
     public void ACommandTheOwnerDidNotPress_IsShownNowhere()
     {
         _button.Command.Execute(null);
@@ -111,6 +176,20 @@ public class PressFeedbackTests
     {
         ((IInvokeProvider)new ButtonAutomationPeer(button).GetPattern(PatternInterface.Invoke)).Invoke();
         WaitUntil(() => _work is not null);
+    }
+
+    private void PressKey(Key key)
+    {
+        InAWindow();
+        using HwndSource source = new(new HwndSourceParameters("keys", 1, 1) { WindowStyle = 0 });
+        _button.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        _button.Command.Execute(null);
+    }
+
+    private void InAWindow()
+    {
+        _window = new Window { Content = _root };
+        Draw();
     }
 
     private void Draw()

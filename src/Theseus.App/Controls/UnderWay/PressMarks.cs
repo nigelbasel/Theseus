@@ -19,9 +19,10 @@ internal sealed class PressMarks
     private readonly PressedPlace _place;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _wait;
-    private readonly Window? _window;
+    private readonly DependencyObject? _contents;
     private UnderWayMark? _onButton;
     private UnderWayMark? _onCard;
+    private FrameworkElement? _card;
 
     public PressMarks(CommandPress press, PressedPlace place)
     {
@@ -30,7 +31,7 @@ internal sealed class PressMarks
         _dispatcher = Dispatcher.CurrentDispatcher;
         _wait = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher) { Interval = Noticed };
         _wait.Tick += (_, _) => Mark();
-        _window = (place.Button ?? place.CardElement) is { } element ? Window.GetWindow(element) : null;
+        _contents = (place.Button ?? place.CardElement) is { } element ? Window.GetWindow(element)?.Content as DependencyObject : null;
         press.Changed += () => _dispatcher.BeginInvoke(Follow);
     }
 
@@ -51,9 +52,15 @@ internal sealed class PressMarks
         _onButton = null;
         _place.Button?.ClearValue(AutomationProperties.ItemStatusProperty);
 
-        if (_place.CardElement is { } card)
+        LeaveCard();
+    }
+
+    private void LeaveCard()
+    {
+        if (_card is not null)
         {
-            card.Unloaded -= DrawnAfresh;
+            _card.Unloaded -= DrawnAfresh;
+            _card = null;
         }
 
         _onCard?.Remove();
@@ -70,20 +77,30 @@ internal sealed class PressMarks
             button.SetValue(AutomationProperties.ItemStatusProperty, Status);
         }
 
-        if (_place.CardElement is { } card && _onCard is null)
+        if (_onCard is null && _place.CardElement is { } card)
         {
-            _onCard = MarkOn(card);
-            card.Unloaded += DrawnAfresh;
+            MarkCard(card);
         }
     }
 
-    // A card that moves to another cell is drawn by another element.
+    // A card that moves to another cell is drawn by another element, perhaps before its work has lasted long enough to show.
+    private void MarkCard(FrameworkElement drawn)
+    {
+        LeaveCard();
+        _card = AdornerLayer.GetAdornerLayer(drawn) is null && _contents is not null ? _place.CardUnder(_contents) : drawn;
+
+        if (_card is not null)
+        {
+            _onCard = MarkOn(_card);
+            _card.Unloaded += DrawnAfresh;
+        }
+    }
+
     private void DrawnAfresh(object sender, RoutedEventArgs e) => _dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
     {
-        if (_press.IsUnderWay && _window is not null && _place.CardUnder(_window) is { } drawn)
+        if (_press.IsUnderWay && _contents is not null && _place.CardUnder(_contents) is { } drawn)
         {
-            _onCard?.Remove();
-            _onCard = MarkOn(drawn);
+            MarkCard(drawn);
         }
     });
 }

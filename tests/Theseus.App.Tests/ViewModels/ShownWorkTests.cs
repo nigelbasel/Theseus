@@ -53,12 +53,12 @@ public class ShownWorkTests
     }
 
     [Test]
-    public void WorkDoneOnATimer_IsNamedEachTime()
+    public async Task WorkDoneOnATimer_IsNamedEachTime()
     {
         string? named = null;
         using ManualResetEventSlim ran = new();
 
-        using (_line.Work.Every("Looking…", TimeSpan.Zero, TimeSpan.FromHours(1), () =>
+        await using (_line.Work.Every("Looking…", TimeSpan.Zero, TimeSpan.FromHours(1), () =>
         {
             named = _line.Text;
             ran.Set();

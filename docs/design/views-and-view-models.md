@@ -783,9 +783,11 @@ sequenceDiagram
     Marks->>Button: the bar removed
 ```
 
-`CommandPress` follows its command through every await, so a job begun after one still belongs to the press, and a command
-that runs another is under way while the other is. A menu item shows the bar on what its menu was opened from. A card drawn
-afresh meanwhile, as when it moves to another cell, has the bar put back. A screen reader hears "Working…" as the
+A command given a task holds its press until the task is done, so the bar stays through a wait between two jobs. A
+command that starts its work and returns is under way until the last of its jobs ends, and a job begun after that is
+not the press's. A command that runs another is under way while the other is. A menu item shows the bar on the card its
+menu was opened on, or on what else it was opened from. A card drawn afresh meanwhile, as when it moves to another
+cell, has the bar put back; the button on it does not. A window's shortcut, such as F5, marks no card. A screen reader hears "Working…" as the
 button's status.
 
 ### V1. Theseus starts and draws the board

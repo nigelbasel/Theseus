@@ -204,16 +204,16 @@ public sealed class StartupState
     public McpHttpServer? Mcp { get; set; }
 
     /// <summary>The lock sweep's timer.</summary>
-    public Timer? LockSweep { get; set; }
+    public IAsyncDisposable? LockSweep { get; set; }
 
     /// <summary>The timer that stops starts of work nobody stopped.</summary>
-    public Timer? StaleStarts { get; set; }
+    public IAsyncDisposable? StaleStarts { get; set; }
 
     /// <summary>The look for steps whose work is over while their review and tests are still open.</summary>
-    public Timer? FinishedSteps { get; set; }
+    public IAsyncDisposable? FinishedSteps { get; set; }
 
     /// <summary>The look for merged work to clear up, and for criteria nobody works on.</summary>
-    public Timer? ProjectLooks { get; set; }
+    public IAsyncDisposable? ProjectLooks { get; set; }
 
     /// <summary>The lock strip.</summary>
     public LocksViewModel? Locks { get; set; }

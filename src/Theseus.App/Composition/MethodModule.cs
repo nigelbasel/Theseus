@@ -31,7 +31,7 @@ public sealed class MethodModule(StartupState startup)
     private static readonly TimeSpan PluginUpdatePatience = TimeSpan.FromMinutes(2);
 
     private MethodWindow? _window;
-    private Timer? _methodReads;
+    private IAsyncDisposable? _methodReads;
 
     /// <summary>
     /// Where the method is found, and the method files Theseus applies from it: the Method folder setting, else the

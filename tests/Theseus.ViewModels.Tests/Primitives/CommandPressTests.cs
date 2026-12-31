@@ -52,6 +52,25 @@ public class CommandPressTests
     }
 
     [Test]
+    public async Task ACommandThatAwaits_IsUnderWay_BetweenOneJobAndTheNext()
+    {
+        CommandPress? press = null;
+        TaskCompletionSource between = new();
+        new Command(async _ =>
+        {
+            press = CommandPress.Current;
+            press!.Hold()!.Dispose();
+            await between.Task;
+        }).Execute(null);
+        bool whileItWaited = press!.IsUnderWay;
+        between.SetResult();
+        await between.Task;
+
+        Assert.That(whileItWaited, Is.True);
+        Assert.That(() => press.IsUnderWay, Is.False.After(5000, 10));
+    }
+
+    [Test]
     public void WorkBegunOnceThePressIsOver_IsNotIts()
     {
         CommandPress? press = null;

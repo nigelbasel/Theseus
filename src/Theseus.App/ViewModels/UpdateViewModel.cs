@@ -166,6 +166,7 @@ public sealed class UpdateViewModel : ObservableObject
 
         try
         {
+            using BusyScope? checking = BusyLine?.Begin("Checking for a new version of Theseus…");
             latest = await _feed.LatestAsync(CancellationToken.None);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or IOException
