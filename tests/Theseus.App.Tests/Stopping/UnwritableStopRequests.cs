@@ -1,14 +1,11 @@
-using System.IO;
 using Theseus.Model.Stopping;
 
 namespace Theseus.Tests.Stopping;
 
-/// <summary>A stop store on a disk that takes no more.</summary>
+/// <summary>A stop store on a disk that takes no more: the real store says so by returning false.</summary>
 internal sealed class UnwritableStopRequests(IStopRequestStore inner) : IStopRequestStore
 {
-    public const string Why = "The disk is full.";
-
-    public bool Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null) => throw new IOException(Why);
+    public bool Write(PendingStopRequest request, DateTimeOffset? sessionStartedUtc = null) => false;
 
     public bool Cancel(string sessionId) => inner.Cancel(sessionId);
 

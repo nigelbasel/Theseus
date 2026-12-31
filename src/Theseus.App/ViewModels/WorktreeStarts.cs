@@ -42,7 +42,7 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
     /// Makes what <paramref name="workstreams"/> need and hands each card and its preparation, null for a card that needs
     /// none, to <paramref name="launch"/>: at once, or once git is done when it was put off the window's thread.
     /// <paramref name="say"/> hears that it was put off, and which cards are already being made ready and left out;
-    /// <paramref name="failed"/> hears why git failed, and nothing is launched.
+    /// <paramref name="failed"/> hears why nothing is launched: git failed, or every card is already being made ready.
     /// </summary>
     public void Start(IReadOnlyList<Workstream> workstreams, bool inPlace, Action<string> say, Action<string> failed,
         Action<IReadOnlyList<Workstream>, IReadOnlyList<WorktreePreparation?>> launch)
@@ -51,12 +51,15 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
 
         if (wanted.Count < workstreams.Count)
         {
-            say($"{Titles([.. workstreams.Except(wanted)])} is already starting: its worktrees are being made.");
-        }
+            string already = $"{Titles([.. workstreams.Except(wanted)])} is already starting: its worktrees are being made.";
+            say(already);
 
-        if (wanted.Count == 0)
-        {
-            return;
+            if (wanted.Count == 0)
+            {
+                failed(already);
+
+                return;
+            }
         }
 
         List<WorktreeRequest?> requests = [.. wanted.Select(requestFor)];

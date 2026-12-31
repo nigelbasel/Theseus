@@ -17,6 +17,13 @@ internal sealed class HeldReads
         return landing.Task;
     }
 
+    /// <summary>Runs what was asked for first.</summary>
+    public void LandOne()
+    {
+        (Func<Action> read, TaskCompletionSource<Action> landing) = _waiting.Dequeue();
+        landing.SetResult(read());
+    }
+
     /// <summary>Runs all that waits, and what that asks for in turn.</summary>
     public void LandAll()
     {

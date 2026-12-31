@@ -38,7 +38,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
             said($"{waiting.Workstream.Title} is already starting.");
         }
 
-        if (inPlace || OffThread is not { } off)
+        if (starts.Count == 0 || inPlace || OffThread is not { } off)
         {
             foreach (CardStart start in starts)
             {

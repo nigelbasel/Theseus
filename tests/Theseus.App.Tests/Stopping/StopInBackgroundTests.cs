@@ -88,7 +88,7 @@ public class StopInBackgroundTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(_fixture.Shell.Notice, Is.EqualTo($"{_card.Title} was not asked to stop: {UnwritableStopRequests.Why}"));
+            Assert.That(_fixture.Shell.Notice, Is.EqualTo($"{_card.Title} was not asked to stop: {StopAsking.NotWritten}"));
             Assert.That(_fixture.Shell.Board.Card("one")!.StopPending, Is.False);
         });
     }

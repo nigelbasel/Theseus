@@ -1769,6 +1769,7 @@ sequenceDiagram
     actor User
     participant Shell as ShellViewModel
     participant Starter as ProjectStarter
+    participant Leads as NewLeads
     participant Plans as PlanStore
     participant Row as ProjectFirstRow
     User->>Shell: New project
@@ -1781,14 +1782,17 @@ sequenceDiagram
         Shell->>Starter: Start(folder, details)
         Starter-->>Shell: the project's home, with project.md
         Shell->>Shell: GrantAtStart, branch rules
-        Shell->>Plans: AddNew(lead card, taken keys)
-        Shell->>Row: Add(home, project, lead, repos)
+        Shell->>Leads: Make(project, title, home), in the background
+        Leads->>Plans: AddNew(lead card, taken keys)
+        Leads->>Row: Add(home, project, lead, repos)
+        Leads-->>Shell: NewLead, on the window's thread
         Shell->>Shell: StartMany(lead)
     end
 ```
 
 Theseus starts what it makes: a new project gets a lead card, already in the file's workstreams table and started, so
-the project has a session to shape its plan from the first minute.
+the project has a session to shape its plan from the first minute. Starting a project that already has a workstream makes no
+second lead.
 
 ### Starting and stopping a project
 

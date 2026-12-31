@@ -14,15 +14,45 @@ namespace Theseus.App.ViewModels;
 public sealed class StopAsking(IStopRequestStore requests, Func<DateTimeOffset> now, TimeSpan life,
     Func<string, Func<Action>, Task> offThread, Action<StopStep> wake, Action<IReadOnlyList<StopStep>> asked)
 {
-    /// <summary>Asks one session to stop.</summary>
-    public void Write(StopStep step, DateTimeOffset? startedUtc)
+    /// <summary>Said of a session whose request could not be written.</summary>
+    public const string NotWritten = "its request could not be saved. Theseus's log says why.";
+
+    /// <summary>Asks one session to stop; false when its request could not be written.</summary>
+    public bool Write(StopStep step, DateTimeOffset? startedUtc)
     {
         ArgumentNullException.ThrowIfNull(step);
 
-        requests.Write(new PendingStopRequest(step.SessionId, step.WorkstreamKey, step.Title, step.Text, now(), now().Add(life))
+        return requests.Write(new PendingStopRequest(step.SessionId, step.WorkstreamKey, step.Title, step.Text, now(), now().Add(life))
         {
             HandoffPath = step.HandoffPath,
         }, startedUtc);
+    }
+
+    /// <summary>Asks one session to stop and says it was asked; false when its request could not be written.</summary>
+    public bool Ask(StopStep step, DateTimeOffset? startedUtc)
+    {
+        bool isWritten = Write(step, startedUtc);
+        asked(isWritten ? [step] : []);
+
+        return isWritten;
+    }
+
+    /// <summary>Asks one session to stop unless a request waits for it, and wakes it when idle; false when its request could not be written.</summary>
+    public bool AskAndWake(StopStep step, DateTimeOffset? startedUtc)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        if (requests.Waiting(step.SessionId) is null && !Ask(step, startedUtc))
+        {
+            return false;
+        }
+
+        if (step.Lifecycle == SessionLifecycle.Idle)
+        {
+            wake(step);
+        }
+
+        return true;
     }
 
     /// <summary>In the background, asks each session that has no request waiting or handed to the run it is in, and wakes an idle one.</summary>
@@ -42,7 +72,11 @@ public sealed class StopAsking(IStopRequestStore requests, Func<DateTimeOffset> 
             foreach ((StopStep step, DateTimeOffset? started) in asking.Where(each => requests.Waiting(each.Step.SessionId) is null
                          && !IsHandedToThisRun(each.Step.SessionId, each.StartedUtc)))
             {
-                Write(step, started);
+                if (!Write(step, started))
+                {
+                    continue;
+                }
+
                 sent.Add(step);
 
                 if (step.Lifecycle == SessionLifecycle.Idle)

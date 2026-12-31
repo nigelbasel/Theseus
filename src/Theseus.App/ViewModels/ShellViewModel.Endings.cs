@@ -198,7 +198,7 @@ public sealed partial class ShellViewModel
     {
         Stores = _stores, Links = () => Chains?.AllLinks ?? [], Git = () => Git, Now = () => _clock.UtcNow, IsLeftAlone = IsLeftAlone,
         Tell = (card, session, text) => Tells.Queue(card.Key, card.Title, session, text, _clock.UtcNow),
-        StepOf = card => StepsFor([card]).FirstOrDefault(), AskToStop = Ask, Wake = Wake,
+        StepOf = card => StepsFor([card]).FirstOrDefault(), AskToStop = step => Ask(step), Wake = Wake,
         WorkOf = card => MemberOf(card.Key) is { } member && PrimaryBranchOf(member.Project) is { } primary
             && RowBranchOf(card.Workstream with { Project = member.Project, Slug = member.Slug }) is { } branch
             ? new MergedWork([card.Workstream.WorkingDirectory, .. card.Workstream.AddDirectories], branch, primary) : null,

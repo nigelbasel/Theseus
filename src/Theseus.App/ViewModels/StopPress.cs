@@ -1,3 +1,4 @@
+using System.IO;
 using Theseus.App.Services;
 using Theseus.Model.Diagnostics;
 using Theseus.Model.Terminal;
@@ -95,7 +96,10 @@ public sealed class StopPress(ShellStores stores, StopAsking asking, ExitsTyped 
 
     private StoppedSession Requested(SessionToStop session, StopResult result)
     {
-        asking.Write(session.Step, session.StartedUtc);
+        if (!asking.Write(session.Step, session.StartedUtc))
+        {
+            throw new IOException(StopAsking.NotWritten);
+        }
 
         return new StoppedSession(session.Step, result) { IsRequested = true };
     }

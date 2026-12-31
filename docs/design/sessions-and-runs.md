@@ -1391,7 +1391,8 @@ the one ending it causes and can be sure of.
 
 `StopPress` and `SessionExit` read and write files and wait on terminals, so neither runs on the window's thread. A second
 Stop on a session whose stop is under way asks nothing more, and one session that cannot be asked does not hold up the
-others: the notice names it and says why.
+others: the notice names it and says why, and the pause or stop mark the press put on its card is taken off again. A
+stopped project stays stopped.
 
 ### Stopping an idle session or one with no hook
 

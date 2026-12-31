@@ -9,8 +9,11 @@ namespace Theseus.App.ViewModels;
 /// <param name="warn">Says why a card was not made.</param>
 public sealed class NewCards(BoardViewModel board, PressesOnce presses, Func<IReadOnlyCollection<string>> takenKeys, Action<string> warn)
 {
-    /// <summary>Writes <paramref name="plan"/> under a key of its own, after <paramref name="first"/>, and gives its card to <paramref name="made"/>.</summary>
-    public Task Make(string press, SessionPlan plan, Action<WorkstreamCardViewModel> made, Action? first = null)
+    /// <summary>
+    /// Writes <paramref name="plan"/> under a key of its own, after <paramref name="first"/>, gives the key to
+    /// <paramref name="written"/> while still in the background, and gives its card to <paramref name="made"/>.
+    /// </summary>
+    public Task Make(string press, SessionPlan plan, Action<WorkstreamCardViewModel> made, Action? first = null, Action<string>? written = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(made);
@@ -21,6 +24,7 @@ public sealed class NewCards(BoardViewModel board, PressesOnce presses, Func<IRe
         {
             first?.Invoke();
             string key = board.Plans.AddNew(plan with { Order = board.Plans.NextOrder() }, taken);
+            written?.Invoke(key);
 
             return () => Show(key, plan.Title, made);
         }, why => warn($"{plan.Title} was not made: {why}"));

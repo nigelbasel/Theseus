@@ -100,7 +100,7 @@ public sealed partial class ShellViewModel
         {
             if (Readable(project.Name) is { File: { } file, Folder: { } home })
             {
-                StartLead(project.Name, file.Title, home);
+                _ = NewLeads.Make(project.Name, file.Title, home);
             }
             else
             {
@@ -825,39 +825,26 @@ public sealed partial class ShellViewModel
     {
         if (AskNewProject?.Invoke(string.Empty, string.Empty, null) is { } details)
         {
-            StartProject(details, home => StartLead(details.Name, details.Title, home));
+            StartProject(details, home => _ = NewLeads.Make(details.Name, details.Title, home));
         }
     }
 
+    private NewLeads NewLeads => field ??= new NewLeads(NewCards, _stores.Projects, () => _clock.UtcNow, LeadMade);
+
     // Theseus starts what it makes: a project made empty has no card for its Start to start.
-    private void StartLead(string project, string title, string home)
+    private void LeadMade(NewLead lead)
     {
-        ProjectLeadCard lead = ProjectLeadCard.For(title.Length > 0 ? title : project, home);
-        _ = NewCards.Make($"lead:{project}", new SessionPlan(0, lead.Title, ProjectCardViewModel.NoColour, lead.WorkingDirectory, [],
-            null, _clock.UtcNow.ToLocalTime().ToString("s"), lead.Prompt), card => AddLead(card, project, home));
-    }
-
-    private async void AddLead(WorkstreamCardViewModel lead, string project, string home)
-    {
-        await ReadShown($"Adding {lead.Title} to {project}…", () =>
+        if (lead.NotAdded is { } why)
         {
-            try
-            {
-                new ProjectFirstRow(_stores.Projects).Add(home, project, lead.Key, ProposalRow.ReadOnlyRepos, null);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ProjectEditRefusedException)
-            {
-                return () => Fail($"Project {project} was started, but {lead.Title} could not be added to it: {exception.Message}");
-            }
+            Fail($"Project {lead.Project} was started, but {lead.Card.Title} could not be added to it: {why}");
 
-            return () =>
-            {
-                ProjectWritten(project);
-                TheseusLog.Information("Created {Lead} to lead project {Project}", lead.Key, project);
-                Notice = $"Started project {project} in {home}, with {lead.Title} as its lead, starting now.";
-                StartMany([lead.Workstream], ended: _ => SayGrant());
-            };
-        });
+            return;
+        }
+
+        ProjectWritten(lead.Project);
+        TheseusLog.Information("Created {Lead} to lead project {Project}", lead.Card.Key, lead.Project);
+        Notice = $"Started project {lead.Project} in {lead.Home}, with {lead.Card.Title} as its lead, starting now.";
+        StartMany([lead.Card.Workstream], ended: _ => SayGrant());
     }
 
     private void ProjectWritten(string project)
@@ -871,7 +858,7 @@ public sealed partial class ShellViewModel
     {
         string folder = ProjectsFolderPath.Normalize(_settings.Read().ProjectsFolder);
 
-        _ = Presses.Run("New project", $"Starting project {details.Name}…", () =>
+        _ = Presses.Run($"new project:{details.Name}", $"Starting project {details.Name}…", () =>
         {
             if (ProjectStarter.Refusal(folder, details.Name) is { } refusal)
             {

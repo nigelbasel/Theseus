@@ -128,11 +128,12 @@ public sealed partial class ShellViewModel
 
         IReadOnlyList<StopStep> steps = StepsFor([.. cards.Where(card => card.IsLive)]);
 
+        Dictionary<string, CardHold?> holds = cards.ToDictionary(card => card.Key, card => card.Workstream.Hold, StringComparer.OrdinalIgnoreCase);
         SetFlagsOn(cards, workstream => workstream.Pause());
 
         if (steps.Count > 0)
         {
-            BeginStop(steps);
+            BeginStop(steps, notAsked: key => HoldAgain(key, holds.GetValueOrDefault(key)));
         }
     }
 
@@ -145,13 +146,26 @@ public sealed partial class ShellViewModel
                 return;
             }
 
+            CardHold? before = card.Workstream.Hold;
             SetFlags(card, card.Workstream.Pause());
-            BeginStop(CardSteps(card));
+            BeginStop(CardSteps(card), notAsked: key => HoldAgain(key, before));
 
             return;
         }
 
         SetFlags(card, card.Workstream.IsPaused ? card.Workstream.Resume() : card.Workstream.Pause());
+    }
+
+    private void HoldAgain(string key, CardHold? before)
+    {
+        if (Board.Card(key) is not { } card)
+        {
+            return;
+        }
+
+        card.Workstream = card.Workstream.WithHold(before);
+        Board.Persist(card);
+        Drawer.Reload(card);
     }
 
     private void MarkSelected(Func<Workstream, Workstream> mark, string said)
