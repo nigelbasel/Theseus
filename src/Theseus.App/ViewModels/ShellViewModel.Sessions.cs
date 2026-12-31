@@ -493,7 +493,7 @@ public sealed partial class ShellViewModel
         Asked([step]);
     }
 
-    private StopAsking StopAsking => new(_stores.StopRequests, () => _clock.UtcNow, StopRequestLife, ReadShown,
+    private StopAsking StopAsking => new(_stores.StopRequests, () => _clock.UtcNow, StopRequestLife, Unwatched.Run,
         step => Wake(step, StopRouting.NudgeMarker), Asked);
 
     private void Asked(IReadOnlyList<StopStep> steps)
@@ -924,17 +924,17 @@ public sealed partial class ShellViewModel
     // The sessions are re-read first: in the last refresh's snapshot, a session that left idle since still looks idle.
     private Task CloseAfterReadingAsync() => AfterReadingSessions(CloseFinishedSessions);
 
-    private async Task AfterReadingSessions(Action<SessionFiles> then)
+    private Task AfterReadingSessions(Action<SessionFiles> then) => Unwatched.Run("Reading the sessions…", Sessions.Reading(), () =>
     {
-        await Unwatched.Run("Reading the sessions…", Sessions.Reading());
         (List<CardSession> cards, IReadOnlyList<LiveSession> live, SessionFiles files) = (CardSessions(), Sessions.Snapshot.Live, Files);
-        await Unwatched.Run("Reading the sessions…", () =>
+
+        return () =>
         {
             files.AndIdle(cards, live);
 
             return () => then(files);
-        });
-    }
+        };
+    });
 
     /// <summary>Tells each card whether a stop is under way for it, how far it has got, and whether Close now is offered.</summary>
     private void SyncStopStates(SessionFiles files)
