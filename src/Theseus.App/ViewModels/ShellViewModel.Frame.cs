@@ -192,7 +192,7 @@ public sealed partial class ShellViewModel
     private CardStarts? _cardStarts;
 
     /// <summary>Runs a reading away from the window's thread. Set by the app; unset, a reading runs in place.</summary>
-    public Func<Func<Action>, Task<Action>>? ReadOffThread { get; set; }
+    public Func<BusyScope, Func<Action>, Task<Action>>? ReadOffThread { get; set; }
 
     /// <summary>Draws again what is already read, reading no file: the projection steps of <see cref="Refresh"/> alone.</summary>
     public void Rebuild() => Reconcile.Rebuild();
@@ -236,7 +236,7 @@ public sealed partial class ShellViewModel
         new ReconcileStep("duties", "Duties", TickDuties),
         new ReconcileStep("time", "Time", () => Figures.Show(Board), isProjection: true),
         new ReconcileStep("waiting", "Board", () => Chains?.WaitingForYou.Show(Board.Cards, TabFilter.All), isProjection: true),
-    ], () => Steps, read => ReadOffThread is { } offThread ? offThread(read) : Task.FromResult(read()));
+    ], () => Steps, (shown, read) => ReadOffThread is { } offThread ? offThread(shown, read) : Task.FromResult(read()));
 
     private Reconciliation? _reconcile;
     private Theseus.App.Services.RefreshBatch? _refreshes;

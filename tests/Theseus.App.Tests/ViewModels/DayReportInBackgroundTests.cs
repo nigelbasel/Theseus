@@ -16,7 +16,7 @@ public class DayReportInBackgroundTests
     {
         _asked.Clear();
         _fixture = new ShellFixture(new DateTimeOffset(2026, 12, 30, 9, 0, 0, TimeSpan.Zero));
-        _fixture.Shell.ReadOffThread = read =>
+        _fixture.Shell.ReadOffThread = (_, read) =>
         {
             TaskCompletionSource<Action> landed = new();
             _asked.Add((read, landed));

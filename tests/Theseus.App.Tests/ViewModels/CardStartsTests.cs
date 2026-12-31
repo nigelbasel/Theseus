@@ -16,7 +16,7 @@ public class CardStartsTests
     {
         BusyLineViewModel line = new();
         List<TaskCompletionSource<LaunchOutcome>> opening = [];
-        CardStarts starts = new(line) { OffThread = _ => Add(opening) };
+        CardStarts starts = new(line) { OffThread = (_, _) => Add(opening) };
         List<string> applied = [];
         bool finished = false;
 
@@ -42,7 +42,7 @@ public class CardStartsTests
     public void TheNextCard_IsNotOpened_UntilTheOneBeforeItHas()
     {
         List<TaskCompletionSource<LaunchOutcome>> opening = [];
-        CardStarts starts = new(new BusyLineViewModel()) { OffThread = _ => Add(opening) };
+        CardStarts starts = new(new BusyLineViewModel()) { OffThread = (_, _) => Add(opening) };
 
         starts.Run([Start("first"), Start("second")], inPlace: false, _ => { }, (_, _) => { }, () => { });
 
@@ -52,7 +52,7 @@ public class CardStartsTests
     [Test]
     public void ALaunchThatThrows_IsAppliedAsRefused_AndTheRestStillOpen()
     {
-        CardStarts starts = new(new BusyLineViewModel()) { OffThread = open => Task.FromException<LaunchOutcome>(new IOException("the disk is gone")) };
+        CardStarts starts = new(new BusyLineViewModel()) { OffThread = (_, open) => Task.FromException<LaunchOutcome>(new IOException("the disk is gone")) };
         List<LaunchOutcome> outcomes = [];
 
         starts.Run([Start("first"), Start("second")], inPlace: false, _ => { }, (_, outcome) => outcomes.Add(outcome), () => { });
@@ -81,7 +81,7 @@ public class CardStartsTests
         int offThread = 0;
         CardStarts starts = new(new BusyLineViewModel())
         {
-            OffThread = open =>
+            OffThread = (_, open) =>
             {
                 offThread++;
 
@@ -105,7 +105,7 @@ public class CardStartsTests
     public void ACardStillWaitingToOpen_IsNotStartedAgain_ByASecondPress_AndTheSecondPressSaysSo()
     {
         List<TaskCompletionSource<LaunchOutcome>> opening = [];
-        CardStarts starts = new(new BusyLineViewModel()) { OffThread = _ => Add(opening) };
+        CardStarts starts = new(new BusyLineViewModel()) { OffThread = (_, _) => Add(opening) };
         List<string> applied = [];
         List<string> said = [];
 

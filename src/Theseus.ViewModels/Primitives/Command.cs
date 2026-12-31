@@ -23,5 +23,5 @@ public sealed class Command : CommandBase
     public override bool CanExecute(object? parameter) => _canExecute?.Invoke(parameter) ?? true;
 
     /// <inheritdoc />
-    public override void Execute(object? parameter) => _execute(parameter);
+    protected override void Run(object? parameter) => _execute(parameter);
 }

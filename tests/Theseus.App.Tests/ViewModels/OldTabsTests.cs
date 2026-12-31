@@ -37,7 +37,7 @@ public class OldTabsTests
     public void AStart_ReadsTheTabsOffTheWindowsThread()
     {
         List<Func<LaunchOutcome>> launches = [];
-        Shell.CardStarts.OffThread = open =>
+        Shell.CardStarts.OffThread = (_, open) =>
         {
             launches.Add(open);
 

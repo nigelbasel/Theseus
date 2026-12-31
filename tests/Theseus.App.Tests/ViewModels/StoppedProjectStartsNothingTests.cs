@@ -75,7 +75,7 @@ public sealed class StoppedProjectStartsNothingTests
         Build();
         WorkstreamProposal proposal = Proposed();
         TaskCompletionSource made = new();
-        Shell.WorktreeStarts.OffThread = prepare => made.Task.ContinueWith(_ => prepare(), TaskScheduler.Default);
+        Shell.WorktreeStarts.OffThread = (_, prepare) => made.Task.ContinueWith(_ => prepare(), TaskScheduler.Default);
         Approved(proposal);
         bool making = Shell.WorktreeStarts.IsMaking("follow-on");
 

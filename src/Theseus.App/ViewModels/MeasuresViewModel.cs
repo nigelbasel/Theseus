@@ -29,6 +29,9 @@ public sealed class MeasuresViewModel : ObservableObject
         ExportCommand = new Command(_ => Exporting = ExportAsync(), _ => _measures is { Steps.Count: > 0 }, this);
     }
 
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Work { get; init; } = ShownWork.Unshown;
+
     /// <summary>Asks where to save the file of this suggested name; null when cancelled. Set by the view.</summary>
     public Func<string, string?>? AskSavePath { get; set; }
 
@@ -94,7 +97,7 @@ public sealed class MeasuresViewModel : ObservableObject
 
         try
         {
-            (ProjectMeasures measures, IReadOnlyList<MeasuresWeekRow> weeks, IReadOnlyList<MeasuresStepRow> steps) = await Task.Run(() => Rows(pieces, sentBack));
+            (ProjectMeasures measures, IReadOnlyList<MeasuresWeekRow> weeks, IReadOnlyList<MeasuresStepRow> steps) = await Work.Run($"Working out {_project}'s measures…", () => Rows(pieces, sentBack));
 
             if (reading == _reading)
             {
@@ -157,7 +160,7 @@ public sealed class MeasuresViewModel : ObservableObject
 
         try
         {
-            await Task.Run(() => File.WriteAllText(path, new MeasuresCsv(measures).Text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)));
+            await Work.Run($"Saving {_project}'s measures…", () => File.WriteAllText(path, new MeasuresCsv(measures).Text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)));
             Notice = $"Saved {path}";
         }
         catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)

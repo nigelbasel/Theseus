@@ -52,7 +52,7 @@ public sealed class RunsModule(StartupState startup)
         };
 
         launcher.Headless = runner;
-        _ = Task.Run(runner.RecordRunsCutShort);
+        _ = shell.BusyLine.Work.Run("Recording runs that were cut short…", runner.RecordRunsCutShort);
         launcher.PieceFor = workstream => shell.CurrentPieceOf(workstream.Key);
         launcher.RunModes = new ObjectiveRunModes(settings, shell.MemberOf, shell.ProjectReadingOf);
         shell.RunLedger = runLedger;

@@ -95,6 +95,9 @@ public sealed class StartupState
         Running = true;
     }
 
+    /// <summary>Starts background work named on the main window's busy line, once there is one.</summary>
+    public ShownWork Work { get; set; } = ShownWork.Unshown;
+
     /// <summary>What start-up is doing, as the splash screen says it.</summary>
     public StartupProgress Progress { get; } = new(TimeProvider.System, [PreparingLauncher, ReadingSettings, BuildingBoard, OpeningBoard]);
 

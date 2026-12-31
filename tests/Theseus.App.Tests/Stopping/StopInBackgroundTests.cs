@@ -34,7 +34,7 @@ public class StopInBackgroundTests
         _fixture.Live(Session, "busy", Now.AddMinutes(-5));
         _fixture.Shell.Refresh();
         _card = _fixture.Shell.Board.Card("one")!;
-        _fixture.Shell.ReadOffThread = read =>
+        _fixture.Shell.ReadOffThread = (_, read) =>
         {
             TaskCompletionSource<Action> applies = new();
             _waiting.Add((read, applies));

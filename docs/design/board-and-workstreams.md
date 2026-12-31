@@ -952,7 +952,7 @@ sequenceDiagram
     opt none left
         Note over Starts: returns, nothing launched
     end
-    Starts->>Pool: OffThread(prepare)
+    Starts->>Pool: OffThread(prepare), busy line "Making the worktrees for …"
     Starts-->>Board: Making the worktrees for ...
     Pool->>Git: Prepare(request) per card
     Git-->>Pool: WorktreePreparation

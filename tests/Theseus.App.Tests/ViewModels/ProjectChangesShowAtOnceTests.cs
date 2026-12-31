@@ -237,7 +237,7 @@ public class ProjectChangesShowAtOnceTests
     private SpecAtGate Waiting() => Shell.ProjectView!.WaitingSpecs.Single();
 
     // The reading is made now, as it was before whatever the test does next, and lands when the test says.
-    private Task<Action> Hold(Func<Action> read)
+    private Task<Action> Hold(BusyScope shown, Func<Action> read)
     {
         Action apply = read();
         TaskCompletionSource<Action> landing = new();

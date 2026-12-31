@@ -283,7 +283,12 @@ public sealed class UpdateViewModel : ObservableObject
 
         try
         {
-            string path = await UpdateDownloader.FetchAsync(_feed, release, _downloadDirectory, _signature, download.Token, new Reporter(this));
+            string path;
+
+            using (BusyLine?.Begin($"Downloading Theseus {release.Version}…"))
+            {
+                path = await UpdateDownloader.FetchAsync(_feed, release, _downloadDirectory, _signature, download.Token, new Reporter(this));
+            }
 
             EndDownload();
             Status = "Preparing the update: keeping a copy of your data first…";
@@ -317,13 +322,12 @@ public sealed class UpdateViewModel : ObservableObject
     {
         const string finding = "Finding the latest build of Theseus…";
         Status = finding;
-        using BusyScope? shown = BusyLine?.Begin(finding);
         AvailableRelease? latest = null;
         string? failure = null;
 
         try
         {
-            latest = await Task.Run(() => _feed.LatestAsync(CancellationToken.None));
+            latest = await (BusyLine ?? new BusyLineViewModel()).Work.Run(finding, () => _feed.LatestAsync(CancellationToken.None));
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or IOException
                                               or InvalidDataException or System.Text.Json.JsonException)

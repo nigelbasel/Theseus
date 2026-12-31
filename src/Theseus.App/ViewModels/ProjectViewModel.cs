@@ -54,7 +54,7 @@ public sealed class ProjectViewModel : ObservableObject
         TheseusSettings stored = settings.Read();
         _pane = new ProjectViewPane(this, settings, isPaneDocked);
         _grouping = stored.ProjectGrouping.GetValueOrDefault(name, ProjectViewGrouping.Objectives);
-        Measures = new MeasuresViewModel(name);
+        Measures = new MeasuresViewModel(name) { Work = actions.Work };
 
         CollapseAllCommand = new Command(_ => _folds.SetAll(false));
         ExpandAllCommand = new Command(_ => _folds.SetAll(true));

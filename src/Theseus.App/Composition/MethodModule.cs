@@ -86,7 +86,7 @@ public sealed class MethodModule(StartupState startup)
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
         SettingsStore settings = services.GetRequiredService<SettingsStore>();
         MethodInUse method = services.GetRequiredService<MethodInUse>();
-        _methodReads = new Timer(_ => method.ReadAgain(), null, TimeSpan.Zero, MethodReadEvery);
+        _methodReads = shell.BusyLine.Work.Every("Reading the method…", TimeSpan.Zero, MethodReadEvery, method.ReadAgain);
         MethodFolderWatcher watcher = new MethodFolderWatcher(TimeSpan.FromMilliseconds(400));
 
         MethodViewModel model = new MethodViewModel(
@@ -95,7 +95,7 @@ public sealed class MethodModule(StartupState startup)
             watcher,
             new WpfUiDispatcher(startup.Dispatcher),
             new MethodDesktop(shell.OpenFile, () => (Window?)_window ?? startup.App?.MainWindow),
-            work => Task.Run(work),
+            work => shell.BusyLine.Work.Run("Reading the method…", work),
             chosen => settings.Write(settings.Read() with { MethodFolder = chosen }));
 
         model.PropertyChanged += (_, changed) =>

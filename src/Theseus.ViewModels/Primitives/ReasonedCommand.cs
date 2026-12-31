@@ -49,5 +49,5 @@ public sealed class ReasonedCommand : CommandBase, INotifyPropertyChanged
     }
 
     /// <inheritdoc />
-    public override void Execute(object? parameter) => _execute(parameter);
+    protected override void Run(object? parameter) => _execute(parameter);
 }

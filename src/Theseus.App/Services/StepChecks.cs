@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using Theseus.App.ViewModels;
 using Theseus.Model.Domain;
 using Theseus.Model.Projects;
 using Theseus.Model.Projects.UseCases;
@@ -15,6 +16,7 @@ namespace Theseus.App.Services;
 /// </summary>
 public sealed class StepChecks
 {
+    private const string LookingAtChecks = "Looking at the checks of finished steps…";
     private readonly Func<string, CheckStepFacts?> _stepOf;
     private readonly Func<string, string?> _holdOf;
     private readonly Func<string, string> _holdoutFolderOf;
@@ -68,6 +70,9 @@ public sealed class StepChecks
 
     /// <summary>Shows the work named as under way until disposed, on the window's thread. Unset, nothing is shown.</summary>
     public Func<string, IDisposable>? Busy { get; set; }
+
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Work { get; init; } = ShownWork.Unshown;
 
     /// <summary>What a step's change did to its tests. Called off the window's thread. Unset, no pass is given it.</summary>
     public Func<CheckStepFacts, TestComparison>? TestChangesOf { get; init; }
@@ -393,7 +398,7 @@ public sealed class StepChecks
     /// Removes, in the background, every scratch worktree whose step has no pass under way, and every one in
     /// <paramref name="retired"/>, a folder no session is given any more.
     /// </summary>
-    public Task RemoveEndedScratch(IScratchWorktrees retired) => Task.Run(async () =>
+    public Task RemoveEndedScratch(IScratchWorktrees retired) => Work.Run(LookingAtChecks, async () =>
     {
         try
         {
@@ -502,7 +507,7 @@ public sealed class StepChecks
 
     // A session's tool call returns at once and nobody awaits this task, so whatever fails here is logged, or it is lost. A
     // step's work takes turns, so a pass is never closed, and its scratch worktree never removed, while another one starts.
-    private Task Background(string builder, Func<Task> work, bool removeScratchOnFailure) => Task.Run(async () =>
+    private Task Background(string builder, Func<Task> work, bool removeScratchOnFailure) => Work.Run(LookingAtChecks, async () =>
     {
         SemaphoreSlim turn = _turns.GetOrAdd(builder, _ => new SemaphoreSlim(1, 1));
         await turn.WaitAsync();

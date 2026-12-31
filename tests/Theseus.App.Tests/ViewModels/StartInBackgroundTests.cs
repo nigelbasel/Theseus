@@ -32,7 +32,7 @@ public class StartInBackgroundTests
         Shell.Refresh();
         LinkBook links = new(new LinkStateStore(Path.Combine(_fixture.Folders.Data, "links.json")), _fixture.Clock);
         Shell.Chains = new ChainsViewModel(links, () => [.. Shell.Board.Cards], () => "briefs", Shell.Refresh, _ => { });
-        Shell.CardStarts.OffThread = open =>
+        Shell.CardStarts.OffThread = (_, open) =>
         {
             TaskCompletionSource<LaunchOutcome> opened = new();
             _waiting.Enqueue((open, opened));

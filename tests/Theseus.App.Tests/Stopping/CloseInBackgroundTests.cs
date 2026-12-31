@@ -39,7 +39,7 @@ public class CloseInBackgroundTests
         _fixture.Stores.StopRequests.Write(new PendingStopRequest(Session, "one", "one", "Stop.", asked, asked.AddYears(20)) { HandoffPath = handoff });
         _fixture.Stores.StopRequests.Claim(Session, asked);
         _fixture.Shell.Refresh();
-        _fixture.Shell.ReadOffThread = read =>
+        _fixture.Shell.ReadOffThread = (_, read) =>
         {
             TaskCompletionSource<Action> applies = new();
             _waiting.Enqueue((read, applies));

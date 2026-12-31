@@ -1,3 +1,5 @@
+using Theseus.App.ViewModels;
+
 namespace Theseus.Tests.ViewModels;
 
 /// <summary>Background work held until the test lets it run, as a slow disk would hold it.</summary>
@@ -9,7 +11,7 @@ internal sealed class HeldReads
     public int Waiting => _waiting.Count;
 
     /// <summary>What the shell is given to run its background work with.</summary>
-    public Task<Action> Run(Func<Action> read)
+    public Task<Action> Run(BusyScope shown, Func<Action> read)
     {
         TaskCompletionSource<Action> landing = new();
         _waiting.Enqueue((read, landing));

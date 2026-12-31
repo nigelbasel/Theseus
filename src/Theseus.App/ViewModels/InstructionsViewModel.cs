@@ -100,6 +100,9 @@ public sealed class InstructionsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Work { get; init; } = ShownWork.Unshown;
+
     private async Task OpenAsync(DetailDrawerViewModel? drawer)
     {
         if (drawer is null)
@@ -121,7 +124,7 @@ public sealed class InstructionsViewModel : ObservableObject
         {
             bool loadAdded = Environment.GetEnvironmentVariable(InstructionScan.AdditionalDirectoriesVariable) == "1";
 
-            (_files, _commands) = await Task.Run(() => (
+            (_files, _commands) = await Work.Run($"Reading what a {drawer.Title} session reads…", () => (
                 InstructionScan.For(workingDirectory, added, _userClaudeDirectory, _managedFile, loadAdded),
                 CommandScan.For(workingDirectory, added, _userClaudeDirectory, InstalledPlugins.Read(_userClaudeDirectory))));
 

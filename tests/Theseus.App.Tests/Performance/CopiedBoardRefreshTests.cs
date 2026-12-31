@@ -39,7 +39,7 @@ public class CopiedBoardRefreshTests
             window.Settle(Quiet);
         }
 
-        fixture.Shell.ReadOffThread = read => Task.Run(read);
+        fixture.Shell.ReadOffThread = (_, read) => Task.Run(read);
 
         for (int pass = 0; pass < Passes; pass++)
         {

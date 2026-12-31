@@ -288,7 +288,7 @@ public sealed partial class ShellViewModel
     }
 
     private ProjectRecovery Recovery => field ??= new ProjectRecovery(_stores.Projects,
-        work => ReadOffThread?.Invoke(work) ?? Task.FromResult(work()), ReadProjectAgain, Warn);
+        ReadShown, ReadProjectAgain, Warn);
 
     private void ReadProjectAgain(string name)
     {
@@ -1140,7 +1140,7 @@ public sealed partial class ShellViewModel
     private async Task ReadShown(string what, Func<Action> read)
     {
         using BusyScope busy = BusyLine.Begin(what);
-        (await (ReadOffThread ?? (reading => Task.FromResult(reading())))(read))();
+        (await (ReadOffThread ?? ((_, reading) => Task.FromResult(reading())))(busy, read))();
     }
 
     /// <summary>Asks for the projects folder to be read, and says whether there is one; returns the folder.</summary>
@@ -1562,7 +1562,7 @@ public sealed partial class ShellViewModel
                 ClearVerifiers = ClearUpVerifiers,
                 ResetBreaker = key => ResetBreakers([key]),
                 ResetBreakerAndStart = ResetBreakerAndStart,
-                StalledChecks = StalledChecks, StuckChecks = StuckChecks,
+                StalledChecks = StalledChecks, StuckChecks = StuckChecks, Work = BusyLine.Work,
                 OpenCard = new CardJump(this).To,
                 OpenOptions = () => Settings.OpenCommand.Execute(null),
                 UndoClearVerifiers = UndoClearUp,

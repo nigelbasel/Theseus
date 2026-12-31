@@ -173,7 +173,7 @@ internal sealed class PanelStates(StagedShell staged, WorkstreamCardViewModel qu
     {
         WireReports();
         Shell.Reports!.Overviews = new OverviewDesk(new OverviewReport(new OverviewRecordFiles()), new OverviewPdf(new NothingDrawn(), new NothingPrinted()),
-            _ => false, () => DateTimeOffset.Now) { Busy = Shell.BusyLine.Begin };
+            _ => false, () => DateTimeOffset.Now) { Work = Shell.BusyLine.Work };
         WorkstreamCardViewModel lead = Shell.Board.Cards.First(card => card.Workstream is { IsArchived: false, Project: not null });
         staged.Fixture.Settings.Settings = staged.Fixture.Settings.Settings with
         {
