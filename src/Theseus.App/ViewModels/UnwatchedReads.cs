@@ -6,11 +6,28 @@ namespace Theseus.App.ViewModels;
 public sealed class UnwatchedReads(Func<string, Func<Action>, Task> read, Action<string, Exception> fail)
 {
     /// <summary>Runs <paramref name="work"/> in the background, and what it returns on the window's thread.</summary>
-    public async Task Run(string what, Func<Action> work)
+    public Task Run(string what, Func<Action> work) => Told(what, () => read(what, work));
+
+    /// <summary>
+    /// Runs <paramref name="first"/>, then what <paramref name="next"/> makes on the window's thread once the first has landed.
+    /// When the first fails there is no next, so nothing is done with what an older read said.
+    /// </summary>
+    public Task Run(string what, Func<Action> first, Func<Func<Action>> next)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+
+        return Told(what, async () =>
+        {
+            await read(what, first);
+            await read(what, next());
+        });
+    }
+
+    private async Task Told(string what, Func<Task> work)
     {
         try
         {
-            await read(what, work);
+            await work();
         }
         catch (Exception failure) when (failure is not OutOfMemoryException)
         {
