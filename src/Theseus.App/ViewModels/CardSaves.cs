@@ -8,30 +8,30 @@ namespace Theseus.App.ViewModels;
 /// </summary>
 public sealed class CardSaves
 {
-    private readonly Dictionary<string, (Func<Workstream, Workstream> Typed, Task Ended)> _underWay = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<(SetupEdit Edit, Task Ended)>> _underWay = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>A workstream as read, with what is still being saved of it.</summary>
     public Workstream With(Workstream read)
     {
         ArgumentNullException.ThrowIfNull(read);
 
-        return _underWay.TryGetValue(read.Key, out (Func<Workstream, Workstream> Typed, Task Ended) save) ? save.Typed(read) : read;
+        return UnderWay(read.Key).Aggregate(read, (workstream, save) => save.Edit.On(workstream));
     }
 
     /// <summary>When every save of a card asked for so far has ended, whether or not it worked.</summary>
-    public Task Ended(string key) => _underWay.TryGetValue(key, out (Func<Workstream, Workstream> Typed, Task Ended) save) ? save.Ended : Task.CompletedTask;
+    public Task Ended(string key) => UnderWay(key) is [.., (SetupEdit _, Task ended)] ? ended : Task.CompletedTask;
 
-    /// <summary>Saves what was typed on a card, once its earlier saves have ended.</summary>
+    /// <summary>Saves what was changed on a card, once its earlier saves have ended.</summary>
     /// <param name="key">The card.</param>
-    /// <param name="typed">Puts what was typed on a workstream.</param>
+    /// <param name="edit">What was changed.</param>
     /// <param name="save">Does the saving.</param>
-    public async Task InTurn(string key, Func<Workstream, Workstream> typed, Func<Task> save)
+    public async Task InTurn(string key, SetupEdit edit, Func<Task> save)
     {
         ArgumentNullException.ThrowIfNull(save);
 
         Task earlier = Ended(key);
         TaskCompletionSource ended = new();
-        _underWay[key] = (typed, ended.Task);
+        _underWay[key] = [.. UnderWay(key), (edit, ended.Task)];
 
         try
         {
@@ -40,12 +40,10 @@ public sealed class CardSaves
         }
         finally
         {
-            if (_underWay[key].Ended == ended.Task)
-            {
-                _underWay.Remove(key);
-            }
-
+            _underWay[key].RemoveAll(each => each.Ended == ended.Task);
             ended.SetResult();
         }
     }
+
+    private IReadOnlyList<(SetupEdit Edit, Task Ended)> UnderWay(string key) => _underWay.GetValueOrDefault(key) ?? [];
 }

@@ -711,60 +711,56 @@ public sealed class DetailDrawerViewModel : ObservableObject
         }
 
         WorkstreamCardViewModel card = _card;
-        Func<Workstream, Workstream> typed = Typed(WorkingDirectory, [.. AddDirectories], Prompt, BoardOrder, Blank(StatusDocumentPath), Blank(WindowGroup), Blank(EveryStartPrompt));
-        Workstream saved = typed(card.Workstream);
+        SetupEdit edit = new(card.Workstream, card.Workstream with
+        {
+            WorkingDirectory = WorkingDirectory,
+            AddDirectories = [.. AddDirectories],
+            Prompt = Prompt,
+            BoardOrder = BoardOrder,
+            StatusDocumentPath = Blank(StatusDocumentPath),
+            WindowGroup = Blank(WindowGroup),
+            EveryStartPrompt = Blank(EveryStartPrompt),
+        });
         SessionPlan unwritten = new SessionPlan(BoardOrder, Title, ColorHex, WorkingDirectory, [], card.Workstream.LastSessionId,
             DateTimeOffset.Now.ToString("s"), Prompt);
 
-        card.Workstream = saved;
+        card.Workstream = edit.After;
         Raise(nameof(IsSetupDirty));
-        _ = Save(card, typed, () => WritePlan(card.Key, saved, unwritten));
+        _ = Save(card, edit, unwritten);
     }
 
-    private async Task Save(WorkstreamCardViewModel card, Func<Workstream, Workstream> typed, Action write)
+    private async Task Save(WorkstreamCardViewModel card, SetupEdit edit, SessionPlan unwritten)
     {
         string? whyNot = null;
-        await Board.Saves.InTurn(card.Key, typed, () => Presses.Run($"save:{card.Key}", $"Saving {card.Title}…", () =>
+        await Board.Saves.InTurn(card.Key, edit, () => Presses.Run($"save:{card.Key}", $"Saving {card.Title}�", () =>
         {
-            write();
+            WritePlan(card.Key, edit, unwritten);
 
-            return () => _saved(Board.Newest(card));
+            return () =>
+            {
+                Board.Change(card.Key, edit.On);
+                Board.ShowWritten(card.Key);
+            };
         }, why => whyNot = why));
 
         if (whyNot is not null)
         {
+            NotSaved?.Invoke($"{card.Title} was not saved: {whyNot}");
+            card.Workstream = Board.Saves.With(edit.Undone(card.Workstream));
+            Board.Change(card.Key, now => Board.Saves.With(edit.Undone(now)));
             Board.ShowSaved();
             Raise(nameof(IsSetupDirty));
-            NotSaved?.Invoke($"{card.Title} was not saved: {whyNot}");
         }
     }
 
-    private static Func<Workstream, Workstream> Typed(string folder, IReadOnlyList<string> directories, string prompt, int order, string? handover, string? window, string? everyStart) =>
-        workstream => workstream with
-        {
-            WorkingDirectory = folder,
-            AddDirectories = directories,
-            Prompt = prompt,
-            BoardOrder = order,
-            StatusDocumentPath = handover,
-            WindowGroup = window,
-            EveryStartPrompt = everyStart,
-        };
-
-    private void WritePlan(string key, Workstream saved, SessionPlan unwritten)
+    private void WritePlan(string key, SetupEdit edit, SessionPlan unwritten)
     {
         if (_plans.TryRead(key) is null)
         {
             _plans.Write(key, unwritten);
         }
 
-        _plans.Update(key, plan => plan with
-        {
-            Cwd = saved.WorkingDirectory,
-            AddDirs = [.. saved.AddDirectories],
-            Prompt = saved.Prompt,
-            WrittenAt = DateTimeOffset.Now.ToString("s"),
-        });
+        _plans.Update(key, plan => edit.On(plan) with { WrittenAt = DateTimeOffset.Now.ToString("s") });
     }
 
     private PressesOnce Presses => field ??= new PressesOnce((what, work) => OffThread(what, work), Log);
@@ -825,8 +821,12 @@ public sealed class DetailDrawerViewModel : ObservableObject
     // A save writes the plan of a card that has none, so one still to run would bring a deleted card back.
     private async Task DeleteOnceSaved(WorkstreamCardViewModel card)
     {
-        await Board.Saves.Ended(card.Key);
-        await Presses.Run($"delete:{card.Key}", $"Deleting {card.Title}…", () => () => _removed?.Invoke(Board.Newest(card)),
+        while (!Board.Saves.Ended(card.Key).IsCompleted)
+        {
+            await Board.Saves.Ended(card.Key);
+        }
+
+        await Presses.Run($"delete:{card.Key}", $"Deleting {card.Title}…", () => () => _removed?.Invoke(card),
             why => NotSaved?.Invoke($"{card.Title} was not deleted: {why}"));
     }
 

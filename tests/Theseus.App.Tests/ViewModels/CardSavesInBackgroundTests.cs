@@ -1,4 +1,5 @@
 using Theseus.App.ViewModels;
+using Theseus.Model.Stopping;
 
 namespace Theseus.Tests.ViewModels;
 
@@ -124,6 +125,93 @@ public class CardSavesInBackgroundTests
 
         Assert.That((Shell.Board.Stored("one")!.IsArchived, Shell.Board.Stored("one")!.Prompt, Shell.Board.Stored("one")!.WindowGroup),
             Is.EqualTo((true, "Do something else.", "left")));
+    }
+
+    [Test]
+    public void ACardRestoredFromTheArchivedCards_WhileItIsBeingSaved_StaysRestored()
+    {
+        Save("Do something else.", "left");
+        Shell.ArchiveCardCommand.Execute(Card);
+        Shell.Board.ShowArchived = true;
+        Shell.Board.Restore(["one"]);
+        _held.LandAll();
+        Shell.Board.ShowArchived = false;
+        _held.LandAll();
+
+        Assert.That((Card.Workstream.IsArchived, Card.Workstream.Prompt, Card.Workstream.WindowGroup), Is.EqualTo((false, "Do something else.", "left")));
+    }
+
+    [Test]
+    public void WhatElseChangesOnTheCard_WhileItIsBeingSaved_IsKept()
+    {
+        Save("Do something else.");
+        Shell.Board.Change("one", now => now with { StatusDocumentPath = "HANDOFF-renamed.md" });
+        _fixture.Plans.Update("one", plan => plan with { AddDirs = ["a-worktree"] });
+        Shell.Board.Refresh();
+        _held.LandAll();
+        Shell.Board.Refresh();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Card.Workstream.StatusDocumentPath, Is.EqualTo("HANDOFF-renamed.md"));
+            Assert.That(Card.Workstream.AddDirectories, Is.EqualTo(new[] { "a-worktree" }));
+            Assert.That(Card.Workstream.Prompt, Is.EqualTo("Do something else."));
+        });
+    }
+
+    [Test]
+    public void ASaveThatFails_AfterTheCardWasMarked_KeepsTheMark_AndNothingThatWasTyped()
+    {
+        Save("Do something else.", "left");
+        Card.ToggleBlockedCommand!.Execute(null);
+
+        using (new FileStream(_fixture.Plans.PathFor("one"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            _held.LandAll();
+        }
+
+        Shell.Board.Refresh();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((Card.Workstream.IsBlocked, Card.Workstream.Prompt, Card.Workstream.WindowGroup), Is.EqualTo((true, "Carry on.", (string?)null)));
+            Assert.That((Shell.Drawer.Prompt, Shell.Drawer.IsSetupDirty), Is.EqualTo(("Do something else.", true)));
+        });
+    }
+
+    [Test]
+    public void ACardArchivedAndRestored_WhileItsHandoverIsRenamed_StaysRestored_WithTheNewName()
+    {
+        string before = Path.Combine(_fixture.Folders.Data, "HANDOFF-an-old-name.md");
+        File.WriteAllText(before, "# Handover");
+        Shell.Board.Change("one", now => now with { StatusDocumentPath = before });
+        Card.RenameHandoffCommand!.Execute(null);
+        Shell.ArchiveCardCommand.Execute(Card);
+        Shell.Board.Restore(["one"]);
+        _held.LandAll();
+        Shell.Board.Refresh();
+
+        Assert.That((Card.Workstream.IsArchived, Card.Workstream.StatusDocumentPath), Is.EqualTo((false, HandoffRename.Target(before, Card.Title))));
+    }
+
+    [Test]
+    public void TwoCardsGivenOneSession_StraightAfterEachOther_BothFollowIt()
+    {
+        const string running = "a1b2c3d4-0000-4000-8000-000000000002";
+        Shell.ReadOffThread = null;
+        _fixture.Live(running, "idle", _fixture.Clock.UtcNow.AddMinutes(-10));
+        Shell.Refresh();
+        AdoptTarget[] targets = [.. Shell.Sessions.Find(running)!.AdoptTargets.Where(each => each.Title.StartsWith("Card ", StringComparison.Ordinal))];
+        Shell.ReadOffThread = _held.Run;
+
+        foreach (AdoptTarget target in targets)
+        {
+            target.Command.Execute(null);
+        }
+
+        _held.LandAll();
+
+        Assert.That((_fixture.Plans.TryRead("one")!.ResumeSessionId, _fixture.Plans.TryRead("two")!.ResumeSessionId), Is.EqualTo((running, running)));
     }
 
     private void Save(string prompt, string window = "")

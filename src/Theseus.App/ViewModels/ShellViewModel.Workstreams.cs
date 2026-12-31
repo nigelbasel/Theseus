@@ -333,8 +333,7 @@ public sealed partial class ShellViewModel
 
             return () =>
             {
-                card.Workstream = card.Workstream with { StatusDocumentPath = target };
-                Board.Persist(card);
+                Board.Change(card.Key, now => now with { StatusDocumentPath = target });
 
                 TheseusLog.Information("Renamed {Workstream}'s handover file from {Current} to {Target}", card.Key, current, target);
                 Notice = $"Renamed {card.Title}'s handover file to {Path.GetFileName(target)}.";

@@ -369,8 +369,7 @@ public sealed partial class ShellViewModel
 
             if (notStarted is not null)
             {
-                card.Workstream = card.Workstream.WithHold(paused.Hold);
-                Board.Persist(card);
+                Board.Change(card.Key, now => now.WithHold(paused.Hold));
                 Warn($"{card.Title} did not start: {notStarted} Your pause stands and the request still waits.");
 
                 return;
@@ -1457,7 +1456,7 @@ public sealed partial class ShellViewModel
         string? before = card.Workstream.LastSessionId;
         Board.RememberSession(card.Key, session.SessionId);
 
-        _ = Presses.Run($"adopt:{session.SessionId}", $"Having {card.Title} follow {session.Name}…", () =>
+        _ = Presses.Run($"adopt:{session.SessionId}:{card.Key}", $"Having {card.Title} follow {session.Name}…", () =>
         {
             string? unsaved = new ResumePoint(_plans).Remember(card.Key, session.SessionId);
 
@@ -1468,8 +1467,7 @@ public sealed partial class ShellViewModel
             };
         }, why =>
         {
-            card.Workstream = card.Workstream with { LastSessionId = before };
-            Board.Persist(card);
+            Board.Change(card.Key, now => now.LastSessionId == session.SessionId ? now with { LastSessionId = before } : now);
             Warn($"{card.Title} does not follow {session.Name}: {why}");
         });
     }

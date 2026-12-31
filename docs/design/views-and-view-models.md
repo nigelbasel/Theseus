@@ -734,8 +734,10 @@ read (`LastPlans`) with each plan written since. A reading knows which writes ca
 plan is written gives way to that write when it lands, and the board never shows what a plan said before it.
 
 What is typed in a card's setup dialog is saved in the background. `CardSaves`, which the board holds, puts it on the card
-from the press on, each time the board is laid out, and writes the saves of one card in the order they were asked for. If a
-save fails, the card goes back to what its files say and what was typed stays in the dialog.
+from the press on, each time the board is laid out, and writes the saves of one card in the order they were asked for. Only
+what the owner changed is saved (`SetupEdit`), so a handover file renamed or a worktree added meanwhile is kept. If a save
+fails, the card goes back to what its files say and what was typed stays in the dialog. Work that ends after its press
+changes the card through `BoardViewModel.Change`, which finds it as it is by then, not through the card that was pressed.
 
 ### Work in the background is shown
 
