@@ -1402,8 +1402,9 @@ sequenceDiagram
     opt there are clean worktrees
         Offers->>User: a checklist of the clean worktrees
         User-->>Offers: the ones ticked
-        loop each ticked worktree, in the background
-            Offers->>Clear: Remove(worktree)
+        loop each ticked worktree
+            Offers->>Offers: keep it if its card is restored or another card uses it by now
+            Offers->>Clear: Remove(worktree), in the background
             Clear->>Git: worktree remove
         end
     end
@@ -1413,7 +1414,8 @@ sequenceDiagram
 Archiving hides the card and keeps everything. When the card was in a project with worktrees, only clean worktrees, no
 uncommitted changes and no ignored files, that no other card uses are offered for removal, and the branches are always
 kept. Git runs in the background, named on the busy line, so the card is off the board before its worktrees are looked at;
-the press is under way until the last of them is removed. Cards archived close together are asked about one after another. Restoring a card is the same call with `false`.
+the press is under way until the last of them is removed. Cards archived close together are asked about one after another. The board can change meanwhile, so whether a worktree may
+go is asked again just before it is removed. Restoring a card is the same call with `false`.
 
 ### S12. The user deletes a card
 

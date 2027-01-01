@@ -74,13 +74,12 @@ public sealed partial class ShellViewModel
     }
 
     // The worktrees made for a card, kept in its plan. It writes a file, so a start does it in the background.
-    private void KeepFolders(string key, IReadOnlyList<string> added)
+    private void KeepFolders(string key, IReadOnlyList<string> made) => _plans.Update(key, plan =>
     {
-        if (added.Count > 0)
-        {
-            _plans.Update(key, plan => plan with { AddDirs = [.. plan.AddDirs, .. added.Where(folder => !plan.AddDirs.Any(existing => SameFolder(existing, folder)))] });
-        }
-    }
+        string[] missing = [.. made.Where(folder => !plan.AddDirs.Any(existing => SameFolder(existing, folder)))];
+
+        return missing.Length == 0 ? plan : plan with { AddDirs = [.. plan.AddDirs, .. missing] };
+    });
 
     private StartRefusals StartRefusals => _startRefusals ??= new StartRefusals((key, why) => Board.Card(key)?.Run.StartFailure = why, rows => Chains?.WaitingForYou.SetStartRefusals(rows),
         project => Readable(project)?.Folder is { } folder ? Path.Combine(folder, ProjectFile.FileName) : null, OpenFile,
@@ -108,8 +107,8 @@ public sealed partial class ShellViewModel
     }
 
     private WorktreeRemovalOffers WorktreeRemovals => field ??= new WorktreeRemovalOffers(() => Git, new PressesOnce(ReadShown, Log),
-        () => [.. Board.Cards.Where(card => !card.Workstream.IsArchived).SelectMany(card => card.Workstream.AddDirectories.Append(card.Workstream.WorkingDirectory))],
-        key => Board.ArchivedWorkstreams.Any(each => string.Equals(each.Key, key, StringComparison.OrdinalIgnoreCase)),
+        () => [.. Board.Everything.Concat(Board.Cards.Select(card => card.Workstream)).Where(each => !each.IsArchived).SelectMany(each => each.AddDirectories.Append(each.WorkingDirectory))],
+        key => Board.Stored(key) is { IsArchived: true },
         list => AskChecklist?.Invoke(new ChecklistViewModel(list)), Added);
 
     private void Added(string text) => Extend(string.IsNullOrWhiteSpace(Notice) ? text : $"{Notice} {text}");

@@ -40,11 +40,10 @@ public sealed class WorktreeRemovalOffers(Func<IGit> git, PressesOnce presses, F
             return () => found = looked;
         }, why => say($"The worktrees could not be looked at, so they are kept: {why}"));
 
-        // A card restored while git looked keeps its worktrees, and so does one that now works in them.
-        IReadOnlyList<string> usedNow = foldersInUse();
-        List<WorktreeClearUpList> still = [.. found.Where(each => isArchived(each.Key)).Select(each => each.Worktrees)];
-        List<RemovableWorktree> clean = [.. still.SelectMany(each => each.Clean).Where(worktree => !IsUsed(worktree.Folder, usedNow))];
-        List<RemovableWorktree> kept = [.. still.SelectMany(each => each.Kept)];
+        List<(string Key, RemovableWorktree Worktree)> offered = [.. found.SelectMany(each => each.Worktrees.Clean.Select(worktree => (each.Key, worktree)))
+            .Where(each => MayGo(each.Key, each.worktree))];
+        List<RemovableWorktree> clean = [.. offered.Select(each => each.Worktree)];
+        List<RemovableWorktree> kept = [.. found.Where(each => isArchived(each.Key)).SelectMany(each => each.Worktrees.Kept)];
 
         if (clean.Count == 0)
         {
@@ -63,16 +62,32 @@ public sealed class WorktreeRemovalOffers(Func<IGit> git, PressesOnce presses, F
             return;
         }
 
-        List<RemovableWorktree> chosen = [.. clean.Where(each => ticked.Contains(each.Folder, StringComparer.OrdinalIgnoreCase))];
+        List<(string Key, RemovableWorktree Worktree)> chosen = [.. offered.Where(each => ticked.Contains(each.Worktree.Folder, StringComparer.OrdinalIgnoreCase))];
+        List<string> refused = [];
 
-        await presses.Run(Press, $"Removing {Counted(chosen.Count)}…", () =>
+        foreach ((string key, RemovableWorktree worktree) in chosen)
         {
-            List<string> refused = [.. chosen.Select(clearUp.Remove).OfType<string>()];
+            if (!MayGo(key, worktree))
+            {
+                refused.Add($"{worktree.Folder} was kept: a card works in it again.");
 
-            return () => say(string.Join(" ", [$"Removed {Counted(chosen.Count - refused.Count)}; every branch is kept.", .. refused,
-                .. kept.Count > 0 ? [Kept(kept)] : Array.Empty<string>()]));
-        }, why => say($"The worktrees could not all be removed: {why}"));
+                continue;
+            }
+
+            await presses.Run(Press, $"Removing {Counted(chosen.Count)}…", () =>
+            {
+                string? whyNot = clearUp.Remove(worktree);
+
+                return () => refused.AddRange(whyNot is null ? [] : [whyNot]);
+            }, why => refused.Add($"{worktree.Folder} could not be removed: {why}"));
+        }
+
+        say(string.Join(" ", [$"Removed {Counted(chosen.Count - refused.Count)}; every branch is kept.", .. refused,
+            .. kept.Count > 0 ? [Kept(kept)] : Array.Empty<string>()]));
     }
+
+    // Asked again before each removal: the board can change while git looks, while the user answers, and between two removals.
+    private bool MayGo(string key, RemovableWorktree worktree) => isArchived(key) && !IsUsed(worktree.Folder, foldersInUse());
 
     private static bool IsUsed(string folder, IReadOnlyList<string> used) => used.Any(new ListedWorktree(folder, null).Overlaps);
 

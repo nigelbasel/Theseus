@@ -18,6 +18,9 @@ public sealed class CardStarts(BusyLineViewModel busy)
     /// <summary>Told of a card whose start has begun or ended here.</summary>
     public Action<string>? Changed { get; set; }
 
+    /// <summary>Told when applying what a start came to fails, and for which cards: the rest still open, and the press still ends.</summary>
+    public Action<Exception, string>? Failed { get; set; }
+
     /// <summary>Whether a card waits to open.</summary>
     public bool IsStarting(string key) => _starting.Contains(key);
 
@@ -81,10 +84,22 @@ public sealed class CardStarts(BusyLineViewModel busy)
 
             _starting.Remove(start.Workstream.Key);
             Changed?.Invoke(start.Workstream.Key);
-            started(start, outcome);
+            Applied(() => started(start, outcome), start.Workstream.Title);
         }
 
-        finished();
+        Applied(finished, string.Join(", ", starts.Select(start => start.Workstream.Title)));
+    }
+
+    private void Applied(Action apply, string cards)
+    {
+        try
+        {
+            apply();
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            Failed?.Invoke(failure, cards);
+        }
     }
 
     private static LaunchOutcome Opened(CardStart start)

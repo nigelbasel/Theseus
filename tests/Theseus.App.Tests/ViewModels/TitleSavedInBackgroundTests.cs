@@ -74,6 +74,21 @@ public class TitleSavedInBackgroundTests
     }
 
     [Test]
+    public void TwoTitlesThatCannotBeWritten_AreBothTakenBack()
+    {
+        string before = Written;
+        Shell.Drawer.Title = "Renamed";
+        Shell.Drawer.Title = "Renamed twice";
+
+        using (new FileStream(_fixture.Plans.PathFor("one"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            _held.LandAll();
+        }
+
+        Assert.That((Shell.Board.Card("one")!.Title, Shell.Drawer.Title, Written), Is.EqualTo((before, before, before)));
+    }
+
+    [Test]
     public void ATitleAndASetup_SavedTogether_BothStand()
     {
         Shell.Drawer.Title = "Renamed";

@@ -152,28 +152,37 @@ public sealed class BoardWorkstreamControl : IBoardWorkstreamControl
         card.Workstream = paused.Resume();
         _board.Persist(card);
 
-        if (card.IsLive)
+        bool isLive = card.IsLive;
+        string? notDone;
+
+        try
         {
-            if (await HandIn(card, instruction!, caller) is { } notHanded)
-            {
-                PauseAgain(paused);
-                _refresh();
-
-                return notHanded;
-            }
-
-            _refresh();
-
-            return null;
+            notDone = isLive
+                ? await HandIn(card, instruction!, caller)
+                : await _start([card.Workstream with { StartInstruction = Instruction(instruction) }], "ResumedBySession");
         }
-
-        if (await _start([card.Workstream with { StartInstruction = Instruction(instruction) }], "ResumedBySession") is { } notStarted)
+        catch
         {
-            // Nothing launched, so the pause stands (review of PR 3, finding 5).
             PauseAgain(paused);
             _refresh();
 
-            return notStarted;
+            throw;
+        }
+
+        if (notDone is not null)
+        {
+            // Nothing was launched or handed in, so the pause stands.
+            PauseAgain(paused);
+            _refresh();
+
+            return notDone;
+        }
+
+        if (isLive)
+        {
+            _refresh();
+
+            return null;
         }
 
         Launched?.Invoke(card.Workstream, caller);
@@ -221,6 +230,8 @@ public sealed class BoardWorkstreamControl : IBoardWorkstreamControl
             WorkstreamCall.Pause when !inProject && workstream.PausedBy is { } by && !Same(by, caller) => $"{card.Title} is paused by {TitleOf(by)}.",
             WorkstreamCall.Resume when inProject && workstream.PausedBy is null => $"{card.Title} is not paused.",
             WorkstreamCall.Resume when !inProject && !Same(workstream.PausedBy, caller) => $"{card.Title} is not paused by you.",
+            WorkstreamCall.Stop or WorkstreamCall.Pause when !card.IsLive && card.Run.IsLaunchInFlight
+                => $"{card.Title} is starting: ask again once its session is open.",
             WorkstreamCall.Stop when !card.IsLive => $"{card.Title} has no session to stop.",
             _ => null,
         };

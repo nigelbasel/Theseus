@@ -77,6 +77,21 @@ public class SessionCallsInBackgroundTests
     }
 
     [Test]
+    public void AStopOrPauseOfACardWhoseTabIsStillOpening_IsRefused_SinceItCannotReachIt()
+    {
+        Stopped();
+        TaskCompletionSource<LaunchOutcome> opening = new();
+        Shell.CardStarts.Changed = Shell.ShowStarting;
+        Shell.CardStarts.OffThread = (_, _) => opening.Task;
+        Task<string?> started = Shell.WorkstreamControl.Start("one", null, "lead");
+
+        Assert.That(started.IsCompleted, Is.False);
+        Assert.That(Answer(Shell.WorkstreamControl.Stop("one", "lead")), Is.EqualTo("Card one is starting: ask again once its session is open."));
+        Assert.That(Answer(Shell.WorkstreamControl.Pause("one", "lead", null)), Is.EqualTo("Card one is starting: ask again once its session is open."));
+        Assert.That(Card.Workstream.IsPaused, Is.False);
+    }
+
+    [Test]
     public void AStop_IsWrittenInTheBackground_AndAnsweredOnceItIs()
     {
         Open("busy");

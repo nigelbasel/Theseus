@@ -1206,14 +1206,12 @@ public sealed partial class ShellViewModel
                 continue;
             }
 
-            IReadOnlyList<string> added = [.. workstream.AddDirectories.Except(candidate.AddDirectories)];
-
             CarriedAnswers? carried = CardStarts.IsStarting(workstream.Key) || _launcher.HasRunUnderWay(workstream) ? null : CarriedAnswers;
             LaunchInputs inputs = _launcher.Gather(workstream);
             string planPath = _plans.PathFor(workstream.Key);
             starts.Add(new CardStart(workstream, carried, asked =>
             {
-                KeepFolders(asked.Key, added);
+                KeepFolders(asked.Key, preparation?.Folders ?? []);
 
                 if (inputs.RunMode != RunMode.Headless)
                 {
@@ -1231,7 +1229,7 @@ public sealed partial class ShellViewModel
                 if (opened.SessionId is { } running)
                 {
                     _stores.StopRequests.StartedAgain(asked.Key, running, _closed.IsFinished, _clock.UtcNow);
-                    untrusted.AddRange(Settings.FolderTrust?.NeedsFor([.. SessionFolders(asked)]).Select(need => need.Key) ?? []);
+                    untrusted.AddRange(StillToTrust(asked));
                 }
 
                 return opened with { Note = trusted is null ? unsaved : $"{trusted} {unsaved}".TrimEnd() };
@@ -1252,15 +1250,21 @@ public sealed partial class ShellViewModel
             }
         }, () =>
         {
-            SetNotice(refusals.Count > 0 ? NoticeSeverity.Warning : NoticeSeverity.Information, string.Join(" ", new[]
+            try
             {
-                StartNotice.For(started, refusals), worktreeNotes.Count == 0 ? null : string.Join(" ", worktreeNotes),
-                oldTabs.Line(startedKeys), StartNotice.TrustLine([.. untrusted.Distinct(StringComparer.OrdinalIgnoreCase)]),
-            }.OfType<string>()));
+                SetNotice(refusals.Count > 0 ? NoticeSeverity.Warning : NoticeSeverity.Information, string.Join(" ", new[]
+                {
+                    StartNotice.For(started, refusals), worktreeNotes.Count == 0 ? null : string.Join(" ", worktreeNotes),
+                    oldTabs.Line(startedKeys), StartNotice.TrustLine([.. untrusted.Distinct(StringComparer.OrdinalIgnoreCase)]),
+                }.OfType<string>()));
+            }
+            finally
+            {
+                // Before the refresh, which would end a request whose card is still marked as if it had started.
+                List<string> why = refusals.Count > 0 ? refusals : worktreeNotes.Count > 0 ? worktreeNotes : ["Theseus could not start it just now"];
+                ended?.Invoke(started.Count > 0 ? null : string.Join(" ", why));
+            }
 
-            // Before the refresh, which would end a request whose card is still marked as if it had started.
-            List<string> why = refusals.Count > 0 ? refusals : worktreeNotes.Count > 0 ? worktreeNotes : ["Theseus could not start it just now"];
-            ended?.Invoke(started.Count > 0 ? null : string.Join(" ", why));
             Refresh();
 
             if (explain)
@@ -1268,6 +1272,21 @@ public sealed partial class ShellViewModel
                 ExplainBlocked(blocks, startMode, evenIfWaiting, chosenOnTheCard, byOwner);
             }
         });
+    }
+
+    // Its session is open by now, so a file that cannot be read only leaves the line about trust out.
+    private IReadOnlyList<string> StillToTrust(Workstream opened)
+    {
+        try
+        {
+            return [.. Settings.FolderTrust?.NeedsFor([.. SessionFolders(opened)]).Select(need => need.Key) ?? []];
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            Log.Error(failure, "The folders {Workstream} works in could not be checked for trust", [opened.Key]);
+
+            return [];
+        }
     }
 
     // Applies one card's launch on the window's thread: whether it started.

@@ -55,17 +55,7 @@ public class ArchivedWorktreesTests
         }, TimeSpan.FromSeconds(10)), Is.True, "the cards were never placed in the project");
         MakeWorktree("one");
         MakeWorktree("two");
-        Shell.AskChecklist = list =>
-        {
-            _asked.Add([.. list.Rows.Select(row => row.Label)]);
-
-            foreach (ChecklistRowViewModel row in list.Rows)
-            {
-                row.IsTicked = true;
-            }
-
-            return list.Ticked;
-        };
+        TickEverythingAfter(() => { });
         Shell.ReadOffThread = _held.Run;
     }
 
@@ -120,6 +110,45 @@ public class ArchivedWorktreesTests
     }
 
     [Test]
+    public void ACardRestoredWhileTheUserAnswers_KeepsItsWorktrees_AndThatIsSaid()
+    {
+        TickEverythingAfter(() => Shell.Board.Restore(["one"]));
+
+        Shell.ArchiveCardCommand.Execute(Shell.Board.Card("one"));
+        _held.LandAll();
+
+        Assert.That((_asked.Count, Directory.Exists(Folder("one"))), Is.EqualTo((1, true)));
+        Assert.That(Shell.Notice, Does.Contain("Removed 0 worktrees").And.Contain("was kept: a card works in it again"));
+    }
+
+    [Test]
+    public void ACardRestoredWhileAnothersWorktreeIsRemoved_KeepsItsOwn()
+    {
+        HashSet<string> archived = ["one", "two"];
+        ArchivedWorktrees[] cards = [.. archived.Select(key => new ArchivedWorktrees(key, Shell.WorktreeRequestFor(Shell.Board.Card(key)!.Workstream)!))];
+        PressesOnce presses = new((_, work) => _held.Run(null!, work).ContinueWith(landed => landed.Result(), TaskContinuationOptions.ExecuteSynchronously), new BackgroundLog());
+        WorktreeRemovalOffers offers = new(() => _repos.Git, presses, () => [], archived.Contains, list => [.. list.Rows.Select(row => row.Key)], _ => { });
+
+        Task offered = offers.Offer(_repos.Worktrees, cards);
+        _held.LandOne();
+        archived.Remove("two");
+        _held.LandAll();
+
+        Assert.That(offered.IsCompletedSuccessfully, Is.True);
+        Assert.That((Directory.Exists(Folder("one")), Directory.Exists(Folder("two"))), Is.EqualTo((false, true)));
+    }
+
+    [Test]
+    public void TheArchiveShownWhileGitLooks_ChangesNothingOfWhatIsOffered()
+    {
+        Shell.ArchiveCardCommand.Execute(Shell.Board.Card("one"));
+        Shell.Board.ShowArchived = true;
+        _held.LandAll();
+
+        Assert.That((_asked.Count, Directory.Exists(Folder("one")), Directory.Exists(Folder("two"))), Is.EqualTo((1, false, true)));
+    }
+
+    [Test]
     public void ASecondArchive_IsAskedAbout_OnlyOnceTheFirstIsDone()
     {
         Shell.ArchiveCardCommand.Execute(Shell.Board.Card("one"));
@@ -161,6 +190,19 @@ public class ArchivedWorktreesTests
         Assert.That(said, Does.EndWith("The worktrees could not be looked at, so they are kept: git is not installed"));
         Assert.That((Directory.Exists(Folder("one")), Directory.Exists(Folder("two"))), Is.EqualTo((true, false)));
     }
+
+    private void TickEverythingAfter(Action meanwhile) => Shell.AskChecklist = list =>
+    {
+        meanwhile();
+        _asked.Add([.. list.Rows.Select(row => row.Label)]);
+
+        foreach (ChecklistRowViewModel row in list.Rows)
+        {
+            row.IsTicked = true;
+        }
+
+        return list.Ticked;
+    };
 
     private string Folder(string card) => Path.Combine(_repos.Worktrees, card, "a-repo");
 
