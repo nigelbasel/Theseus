@@ -32,11 +32,11 @@ public sealed class RunLog : IRunLog
     }
 
     /// <inheritdoc />
-    public void AppendEnd(RunEnd end)
+    public void AppendEnd(params IReadOnlyList<RunEnd> ends)
     {
-        ArgumentNullException.ThrowIfNull(end);
+        ArgumentNullException.ThrowIfNull(ends);
 
-        _log.AppendOther(end);
+        _log.AppendOther(ends);
     }
 
     /// <inheritdoc />

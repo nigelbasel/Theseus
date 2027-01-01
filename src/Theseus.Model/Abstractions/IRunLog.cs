@@ -8,8 +8,8 @@ public interface IRunLog
     /// <summary>Appends one run.</summary>
     void Append(SessionRun run);
 
-    /// <summary>Appends the ending of a run already recorded.</summary>
-    void AppendEnd(RunEnd end);
+    /// <summary>Appends the endings of runs already recorded, all in one write.</summary>
+    void AppendEnd(params IReadOnlyList<RunEnd> ends);
 
     /// <summary>
     /// Reads every run that can still be understood, oldest first, with each ending already folded

@@ -38,8 +38,13 @@ public sealed class FrameModule(StartupState startup)
         services.AddSingleton(provider => new DiagramCheck(provider.GetRequiredService<IDiagramDrawing>(),
             () => startup.Dispatcher.Invoke(() => new DiagramStyleReading().Of(startup.App?.MainWindow))));
         services.AddSingleton<SystemClock>();
-        services.AddSingleton(provider => new SettingsDocument(
-            startup.Files.Claim("settings.json"), provider.GetRequiredService<StoreHealth>()));
+        services.AddSingleton(provider =>
+        {
+            SettingsDocument settings = new(startup.Files.Claim("settings.json"), provider.GetRequiredService<StoreHealth>());
+            startup.Files.Defer(settings.Saves);
+
+            return settings;
+        });
         services.AddSingleton(provider => new SettingsStore(provider.GetRequiredService<SettingsDocument>()));
         services.AddSingleton(provider => new ShellStores(startup.Folders, startup.Files, new SystemClock(), provider.GetRequiredService<StoreHealth>(),
             provider.GetRequiredService<IProjectReadings>(), provider.GetRequiredService<IProjectFolderEvents>(),
@@ -136,6 +141,7 @@ public sealed class FrameModule(StartupState startup)
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
 
         startup.Work = shell.BusyLine.Work;
+        new SavesOffWindow(startup.Dispatcher.CheckAccess, shell.BusyLine.Work).Take(services.GetRequiredService<SettingsDocument>().Saves, "Saving your preferences…");
         shell.ReadOffThread = (shown, read) => shown.Run(read);
         shell.Board.Filtering.ReadOffThread = (shown, read) => shown.Run(read);
         shell.Board.Filtering.Busy = shell.BusyLine.Begin;

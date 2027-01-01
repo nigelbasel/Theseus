@@ -94,16 +94,10 @@ public sealed partial class ShellViewModel
                 Board.Persist(parent);
             }
 
-            if (StartForSession([parent.Workstream with { StartInstruction = confirmed }], "ReportConfirmed") is { } notStarted)
+            if (StartForSession([parent.Workstream with { StartInstruction = confirmed }], "ReportConfirmed", why => ParentStartEnded(before, why,
+                    $"Started by {(byTheseus ? "Theseus accepting" : "your confirming")} {Board.Card(link.From)?.Title ?? link.From}'s report")) is { } notStarted)
             {
-                parent.Workstream = parent.Workstream.WithHold(before.Hold);
-                Board.Persist(parent);
                 Warn(notStarted);
-            }
-            else
-            {
-                _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, parent.Key,
-                    $"Started by {(byTheseus ? "Theseus accepting" : "your confirming")} {Board.Card(link.From)?.Title ?? link.From}'s report") { Kind = CardEventKind.Started });
             }
         }
 
@@ -115,6 +109,19 @@ public sealed partial class ShellViewModel
 
         TheseusLog.Information("Stopping {Verifier}: its report was confirmed, so its job is done", card.Key);
         BeginStop(CardSteps(card));
+    }
+
+    private void ParentStartEnded(Workstream before, string? notStarted, string started)
+    {
+        if (notStarted is null)
+        {
+            _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, before.Key, started) { Kind = CardEventKind.Started });
+        }
+        else if (before.IsPaused && !IsUnderWay(before.Key))
+        {
+            // A pause the owner set while it was starting stands.
+            Board.Change(before.Key, now => now.IsPaused ? now : now.WithHold(before.Hold));
+        }
     }
 
     /// <summary>Tells a card's session by its key, logged for events() even when the card is not on the board just now.</summary>

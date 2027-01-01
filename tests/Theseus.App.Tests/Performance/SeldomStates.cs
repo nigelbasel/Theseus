@@ -184,7 +184,13 @@ internal sealed class SeldomStates(StagedShell staged, WorkstreamCardViewModel q
         });
     }
 
-    private object FolderTrusted() => After(() => Shell.Settings.FolderTrust!.ResetCommand.Execute(null));
+    private object FolderTrusted()
+    {
+        // Without Claude Code's file there is nothing to rewrite, and the press would be measured doing nothing.
+        File.WriteAllText(staged.Fixture.Folders.ClaudeConfigFile, "{}");
+
+        return After(() => Shell.Settings.FolderTrust!.ResetCommand.Execute(null));
+    }
 
     private object TimeRecorded()
     {

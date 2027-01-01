@@ -10,7 +10,7 @@ internal sealed class NoRunLog : IRunLog
     {
     }
 
-    public void AppendEnd(RunEnd end)
+    public void AppendEnd(params IReadOnlyList<RunEnd> ends)
     {
     }
 

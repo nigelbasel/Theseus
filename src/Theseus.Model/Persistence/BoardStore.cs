@@ -24,5 +24,5 @@ public sealed class BoardStore : IBoardRepository, IDeferredWrite
     }
 
     /// <inheritdoc />
-    public void Flush() => _store.Flush();
+    public bool Flush() => _store.Flush();
 }

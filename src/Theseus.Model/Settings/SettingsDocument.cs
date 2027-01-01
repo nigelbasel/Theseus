@@ -13,15 +13,21 @@ public sealed class SettingsDocument
 {
     private readonly JsonDocumentStore<TheseusSettings> _store;
     private readonly Lock _gate = new();
-    private readonly Lock _saving = new();
     private TheseusSettings? _current;
+    private TheseusSettings _toSave = TheseusSettings.Default;
     private int _parses;
 
     /// <summary>Creates the document over a <c>settings.json</c> file, read when first asked.</summary>
-    public SettingsDocument(string path, StoreHealth? health = null) =>
+    public SettingsDocument(string path, StoreHealth? health = null)
+    {
         _store = new JsonDocumentStore<TheseusSettings>(path, "your preferences", StoreFailureMode.Defaults, health, parse: Parse);
+        Saves = new SavesInTurn(() => _store.Queue(ToSave()), _store);
+    }
 
-    /// <summary>Raised after a change, on the thread that made it.</summary>
+    /// <summary>Writes the settings to their file after each change.</summary>
+    public SavesInTurn Saves { get; }
+
+    /// <summary>Raised after a change, on the thread that made it. Its save may still be under way.</summary>
     public event EventHandler? Changed;
 
     /// <summary>How many times the file's text has been parsed, which is once in a process.</summary>
@@ -48,25 +54,26 @@ public sealed class SettingsDocument
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        bool saved;
-
-        lock (_saving)
+        lock (_gate)
         {
-            TheseusSettings changed;
-
-            lock (_gate)
-            {
-                changed = change(Current);
-                ArgumentNullException.ThrowIfNull(changed);
-                _current = Complete(changed);
-            }
-
-            saved = _store.Save(changed);
+            TheseusSettings changed = change(Current);
+            ArgumentNullException.ThrowIfNull(changed);
+            _current = Complete(changed);
+            _toSave = changed;
         }
 
+        bool saved = Saves.Save();
         Changed?.Invoke(this, EventArgs.Empty);
 
         return saved;
+    }
+
+    private TheseusSettings ToSave()
+    {
+        lock (_gate)
+        {
+            return _toSave;
+        }
     }
 
     private TheseusSettings? Parse(string text)

@@ -12,10 +12,14 @@ public sealed class ProposalsModule(StartupState startup)
     /// <summary>Registers the proposals' objects.</summary>
     public void Register(IServiceCollection services)
     {
-        services.AddSingleton(provider => new Theseus.Model.Proposals.ProposalBook(
-            new Theseus.Model.Proposals.ProposalStateStore(
-                startup.Files.Claim("proposals.json"), provider.GetRequiredService<StoreHealth>()),
-            new SystemClock()));
+        services.AddSingleton(provider =>
+        {
+            Theseus.Model.Proposals.ProposalBook proposals = new(new Theseus.Model.Proposals.ProposalStateStore(
+                startup.Files.Claim("proposals.json"), provider.GetRequiredService<StoreHealth>()), new SystemClock());
+            startup.Files.Defer(proposals.Saves);
+
+            return proposals;
+        });
         services.AddSingleton(provider =>
         {
             ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
@@ -42,6 +46,7 @@ public sealed class ProposalsModule(StartupState startup)
         Theseus.Model.Proposals.ProposalBook proposals = services.GetRequiredService<Theseus.Model.Proposals.ProposalBook>();
         ProposalsViewModel proposed = services.GetRequiredService<ProposalsViewModel>();
 
+        new SavesOffWindow(startup.Dispatcher.CheckAccess, services.GetRequiredService<ShellViewModel>().BusyLine.Work).Take(proposals.Saves, "Saving the proposals…");
         services.GetRequiredService<ChainsViewModel>().Proposals = proposed;
         proposals.Changed += (_, _) => startup.Dispatcher.BeginInvoke(proposed.Update);
     }
