@@ -1,4 +1,5 @@
 using Theseus.App.Services;
+using Theseus.App.ViewModels;
 using Theseus.Model.Mcp;
 
 namespace Theseus.Tests.Mcp;
@@ -76,28 +77,28 @@ public class DispatchedWorkstreamControlTests
         Assert.That(_told, Is.Empty);
     }
 
-    private DispatchedWorkstreamControl Control(IWorkstreamControl inner) =>
+    private DispatchedWorkstreamControl Control(IBoardWorkstreamControl inner) =>
         new(inner, _board.Dispatcher, Patience, (caller, text) => _told.Add($"{caller}: {text}"));
 
-    private sealed class Answering(string? answer) : IWorkstreamControl
+    private sealed class Answering(string? answer) : IBoardWorkstreamControl
     {
-        public string? Start(string key, string? instruction, string caller) => answer;
+        public Task<string?> Start(string key, string? instruction, string caller) => Task.FromResult(answer);
 
-        public string? Stop(string key, string caller) => answer;
+        public Task<string?> Stop(string key, string caller) => Task.FromResult(answer);
 
-        public string? Pause(string key, string caller, string? reason) => answer;
+        public Task<string?> Pause(string key, string caller, string? reason) => Task.FromResult(answer);
 
-        public string? Resume(string key, string? instruction, string caller) => answer;
+        public Task<string?> Resume(string key, string? instruction, string caller) => Task.FromResult(answer);
     }
 
-    private sealed class Failing : IWorkstreamControl
+    private sealed class Failing : IBoardWorkstreamControl
     {
-        public string? Start(string key, string? instruction, string caller) => throw new IOException("the plan file is locked");
+        public Task<string?> Start(string key, string? instruction, string caller) => throw new IOException("the plan file is locked");
 
-        public string? Stop(string key, string caller) => throw new IOException("the plan file is locked");
+        public Task<string?> Stop(string key, string caller) => throw new IOException("the plan file is locked");
 
-        public string? Pause(string key, string caller, string? reason) => throw new IOException("the plan file is locked");
+        public Task<string?> Pause(string key, string caller, string? reason) => throw new IOException("the plan file is locked");
 
-        public string? Resume(string key, string? instruction, string caller) => throw new IOException("the plan file is locked");
+        public Task<string?> Resume(string key, string? instruction, string caller) => throw new IOException("the plan file is locked");
     }
 }

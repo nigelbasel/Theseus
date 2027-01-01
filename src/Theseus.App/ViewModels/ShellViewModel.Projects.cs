@@ -413,11 +413,7 @@ public sealed partial class ShellViewModel
             {
                 TheseusLog.Information("Asking {Updater} to stop: the project file of {Project} has changed and its turn has ended", updater.Key, name);
 
-                if (StopForSession(updater) is { } cannot)
-                {
-                    Warn(cannot);
-                }
-
+                _ = AskUpdaterToStop(updater);
                 runs[name] = string.Empty;
                 changed = true;
             }
@@ -435,6 +431,14 @@ public sealed partial class ShellViewModel
         }
 
         return changed;
+    }
+
+    private async Task AskUpdaterToStop(WorkstreamCardViewModel updater)
+    {
+        if (await StopForSession(updater) is { } cannot)
+        {
+            Warn(cannot);
+        }
     }
 
     private void HideProjectFolder(string name)

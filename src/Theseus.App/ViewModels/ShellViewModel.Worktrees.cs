@@ -60,8 +60,6 @@ public sealed partial class ShellViewModel
 
         if (added.Count > 0)
         {
-            _plans.Update(workstream.Key, plan => plan with { AddDirs = [.. plan.AddDirs, .. added.Where(folder => !plan.AddDirs.Any(existing => SameFolder(existing, folder)))] });
-
             if (Board.Card(workstream.Key) is { } card)
             {
                 card.Workstream = card.Workstream with { AddDirectories = ready.AddDirectories };
@@ -73,6 +71,15 @@ public sealed partial class ShellViewModel
         }
 
         return ready;
+    }
+
+    // The worktrees made for a card, kept in its plan. It writes a file, so a start does it in the background.
+    private void KeepFolders(string key, IReadOnlyList<string> added)
+    {
+        if (added.Count > 0)
+        {
+            _plans.Update(key, plan => plan with { AddDirs = [.. plan.AddDirs, .. added.Where(folder => !plan.AddDirs.Any(existing => SameFolder(existing, folder)))] });
+        }
     }
 
     private StartRefusals StartRefusals => _startRefusals ??= new StartRefusals((key, why) => Board.Card(key)?.Run.StartFailure = why, rows => Chains?.WaitingForYou.SetStartRefusals(rows),
@@ -100,70 +107,20 @@ public sealed partial class ShellViewModel
             file.PrimaryBranch, settings.ClonesFolder, settings.WorktreesFolder);
     }
 
-    /// <summary>
-    /// After a card is archived, offers its clean worktrees for removal as a checklist (AC 14 to 17). The archive stands
-    /// whatever is answered; a worktree with changes is named and kept; no branch is ever deleted. Returns the notice to
-    /// add, or null when nothing was offered.
-    /// </summary>
-    private string? OfferWorktreeRemoval(IReadOnlyList<WorkstreamCardViewModel> archived)
+    private WorktreeRemovalOffers WorktreeRemovals => field ??= new WorktreeRemovalOffers(() => Git, new PressesOnce(ReadShown, Log),
+        () => [.. Board.Cards.Where(card => !card.Workstream.IsArchived).SelectMany(card => card.Workstream.AddDirectories.Append(card.Workstream.WorkingDirectory))],
+        key => Board.ArchivedWorkstreams.Any(each => string.Equals(each.Key, key, StringComparison.OrdinalIgnoreCase)),
+        list => AskChecklist?.Invoke(new ChecklistViewModel(list)), Added);
+
+    private void Added(string text) => Extend(string.IsNullOrWhiteSpace(Notice) ? text : $"{Notice} {text}");
+
+    // Ends once the user has answered and what they chose is removed.
+    private Task OfferWorktreeRemoval(IReadOnlyList<WorkstreamCardViewModel> archived)
     {
-        TheseusSettings settings = _settings.Read();
+        List<ArchivedWorktrees> cards = [.. archived.Select(card => (card.Key, Request: WorktreeRequestFor(card.Workstream)))
+            .Where(each => each.Request is not null).Select(each => new ArchivedWorktrees(each.Key, each.Request!))];
 
-        if (string.IsNullOrWhiteSpace(settings.WorktreesFolder) || AskChecklist is not { } ask)
-        {
-            return null;
-        }
-
-        HashSet<string> archivedKeys = archived.Select(card => card.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        List<string> others = Board.Cards.Where(card => !card.Workstream.IsArchived && !archivedKeys.Contains(card.Key))
-            .SelectMany(card => card.Workstream.AddDirectories.Append(card.Workstream.WorkingDirectory))
-            .ToList();
-        WorktreeClearUp clearUp = new WorktreeClearUp(Git);
-        List<RemovableWorktree> clean = new List<RemovableWorktree>();
-        List<RemovableWorktree> kept = new List<RemovableWorktree>();
-
-        foreach (WorkstreamCardViewModel card in archived)
-        {
-            if (WorktreeRequestFor(card.Workstream) is not { } request)
-            {
-                continue;
-            }
-
-            WorktreeClearUpList found = clearUp.Find(settings.WorktreesFolder, request.Slug, request.Branch,
-                folder => others.Any(new ListedWorktree(folder, null).Overlaps));
-            clean.AddRange(found.Clean);
-            kept.AddRange(found.Kept);
-        }
-
-        if (clean.Count == 0)
-        {
-            return kept.Count == 0 ? null : $" Kept {Checklists.Folders(kept)}: uncommitted changes or ignored files.";
-        }
-
-        IReadOnlyList<string>? ticked = ask(new ChecklistViewModel(Checklists.RemoveWorktrees(clean, kept)));
-
-        if (ticked is not { Count: > 0 })
-        {
-            return " No worktrees were removed.";
-        }
-
-        List<string> removed = new List<string>();
-        List<string> refused = new List<string>();
-
-        foreach (RemovableWorktree? worktree in clean.Where(each => ticked.Contains(each.Folder, StringComparer.OrdinalIgnoreCase)))
-        {
-            if (clearUp.Remove(worktree) is { } why)
-            {
-                refused.Add(why);
-            }
-            else
-            {
-                removed.Add(worktree.Folder);
-            }
-        }
-
-        return $" Removed {removed.Count} {(removed.Count == 1 ? "worktree" : "worktrees")}; every branch is kept."
-               + (refused.Count > 0 ? $" {string.Join(" ", refused)}" : string.Empty)
-               + (kept.Count > 0 ? $" Kept {Checklists.Folders(kept)}: uncommitted changes or ignored files." : string.Empty);
+        return _settings.Read().WorktreesFolder is { Length: > 0 } folder && AskChecklist is not null && cards.Count > 0
+            ? WorktreeRemovals.Offer(folder, cards) : Task.CompletedTask;
     }
 }

@@ -23,10 +23,10 @@ public sealed class CardStarts(BusyLineViewModel busy)
 
     /// <summary>
     /// Opens <paramref name="asked"/> in order, telling <paramref name="started"/> how each went and then
-    /// <paramref name="finished"/>: at once when <paramref name="inPlace"/>, or as each opens when put off the window's thread.
+    /// <paramref name="finished"/>, as each opens.
     /// <paramref name="said"/> hears of a card left out because it is still waiting to open from an earlier start.
     /// </summary>
-    public void Run(IReadOnlyList<CardStart> asked, bool inPlace, Action<string> said, Action<CardStart, LaunchOutcome> started, Action finished)
+    public void Run(IReadOnlyList<CardStart> asked, Action<string> said, Action<CardStart, LaunchOutcome> started, Action finished)
     {
         ArgumentNullException.ThrowIfNull(asked);
         ArgumentNullException.ThrowIfNull(said);
@@ -38,7 +38,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
             said($"{waiting.Workstream.Title} is already starting.");
         }
 
-        if (starts.Count == 0 || inPlace || OffThread is not { } off)
+        if (starts.Count == 0 || OffThread is not { } off)
         {
             foreach (CardStart start in starts)
             {

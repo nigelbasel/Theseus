@@ -24,6 +24,8 @@ public sealed class LostStartTests
 
     private ShellViewModel Shell => _fixture.Shell;
 
+    private AnsweredAtOnce Control => new(Shell.WorkstreamControl);
+
     private WorkstreamCardViewModel OnBoard => Shell.Board.Card(Card)!;
 
     [SetUp]
@@ -50,7 +52,7 @@ public sealed class LostStartTests
     [Test]
     public void ClaudeCodeEndingWithAnErrorSecondsAfterASessionsStart_IsSaidOnTheCardAndToThatSession()
     {
-        Assert.That(Shell.WorkstreamControl.Start(Card, "More work.", Lead), Is.Null, "the start is reported done");
+        Assert.That(Control.Start(Card, "More work.", Lead), Is.Null, "the start is reported done");
 
         Exits(1, TimeSpan.FromSeconds(13));
 
@@ -68,8 +70,8 @@ public sealed class LostStartTests
     [Test]
     public void AResumeThatOpensNoSession_IsToldToTheSessionThatAskedForIt()
     {
-        Shell.WorkstreamControl.Pause(Card, Lead, null);
-        Assert.That(Shell.WorkstreamControl.Resume(Card, "Carry on.", Lead), Is.Null);
+        Control.Pause(Card, Lead, null);
+        Assert.That(Control.Resume(Card, "Carry on.", Lead), Is.Null);
 
         Exits(1, TimeSpan.FromSeconds(13));
 
@@ -90,7 +92,7 @@ public sealed class LostStartTests
     [Test]
     public void ATabThatNeverRanItsSession_IsToldToTheSessionThatAskedForIt()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
 
         _sink.TicketLapsed(Launched(), Card);
         Pump();
@@ -101,7 +103,7 @@ public sealed class LostStartTests
     [Test]
     public void ATabClosedBeforeClaudeCodeRan_IsALostStart()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
 
         string ticket = Launched();
         _sink.ShimConnected(ticket, 1);
@@ -115,7 +117,7 @@ public sealed class LostStartTests
     [Test]
     public void ATabClosedOnAQuestionAskedBeforeItsSessionOpened_IsALostStart()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
 
         string ticket = Launched();
         _sink.ShimConnected(ticket, 1);
@@ -129,7 +131,7 @@ public sealed class LostStartTests
     [Test]
     public void ARefreshReadBeforeTheStartFailed_LeavesTheReasonOnTheCard()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
         Exits(1, TimeSpan.FromSeconds(13));
 
         OnBoard.Run.Lifecycle = SessionLifecycle.Running;
@@ -141,11 +143,11 @@ public sealed class LostStartTests
     [Test]
     public void ASecondStartWhileTheFirstIsUnderWay_LeavesTheFirstOnesSessionToBeTold_AndIsNoFailureOfTheCard()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
         string ticket = Launched();
 
         Shell.Board.Card(Card)!.Run.IsLaunchInFlight = false;
-        Assert.That(Shell.WorkstreamControl.Start(Card, "Again.", Lead), Does.Contain("is already starting"));
+        Assert.That(Control.Start(Card, "Again.", Lead), Does.Contain("is already starting"));
         Assert.Multiple(() =>
         {
             Assert.That(Shell.Chains!.WaitingForYou.StartRefusals, Is.Empty);
@@ -161,11 +163,11 @@ public sealed class LostStartTests
     [Test]
     public void ALaterStartThatIsHeldBack_DoesNotSayTheOneUnderWayFailed()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
         string ticket = Launched();
 
         _fixture.HasClaudeCode = false;
-        Assert.That(Shell.WorkstreamControl.Start(Card, "Again.", Lead), Does.Contain("could not be found"));
+        Assert.That(Control.Start(Card, "Again.", Lead), Does.Contain("could not be found"));
         Assert.That(Told(Lead), Is.Empty);
 
         _sink.TicketLapsed(ticket, Card);
@@ -176,7 +178,7 @@ public sealed class LostStartTests
     [Test]
     public void ASessionSeenRunningAfterALostStart_EndsTheFailure()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
         Exits(1, TimeSpan.FromSeconds(13));
 
         _fixture.Clock.UtcNow += TimeSpan.FromMinutes(5);
@@ -193,7 +195,7 @@ public sealed class LostStartTests
     [Test]
     public void ClaudeCodeClosedCleanlyBeforeItsSessionOpened_IsALostStart()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
 
         Exits(0, TimeSpan.FromSeconds(20));
 
@@ -203,7 +205,7 @@ public sealed class LostStartTests
     [Test]
     public void AHeadlessRunThatCouldNotStart_IsSaidOnTheCardAndToTheSessionThatAskedForIt()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
         _fixture.Launcher.InFlight.Ended(Launched());
 
         new HeadlessStarts((key, why) => Shell.StartLost(key, why), Shell.CarriedAnswers.Ended, work => work()).Refused(Card, "its budget is spent.");
@@ -234,7 +236,7 @@ public sealed class LostStartTests
     [Test]
     public void ATabClosedWhileItsSessionRan_IsNoLostStart()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
         Opens();
 
         string ticket = Launched();
@@ -250,7 +252,7 @@ public sealed class LostStartTests
     [TestCase(1, 600, TestName = "ASessionThatFailsAfterItsWork_IsNoLostStart")]
     public void NotLost(int exitCode, int seconds)
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
         Opens();
 
         Exits(exitCode, TimeSpan.FromSeconds(seconds));
@@ -261,7 +263,7 @@ public sealed class LostStartTests
     [Test]
     public void TheOwnersOwnLaterStart_OpeningNoSession_IsNotToldToTheSessionThatStartedItBefore()
     {
-        Shell.WorkstreamControl.Start(Card, "More work.", Lead);
+        Control.Start(Card, "More work.", Lead);
         Opens();
         Exits(0, TimeSpan.FromMinutes(5));
         Shell.StartCardCommand.Execute(OnBoard);

@@ -156,7 +156,7 @@ classDiagram
         -_commands CommandSet
         +Reconcile Reconciliation
         +Refreshing RefreshRun
-        +WorkstreamControl IWorkstreamControl
+        +WorkstreamControl IBoardWorkstreamControl
         +Snapshots BoardSnapshotSource
         +ReadOffThread Func
         +Refresh()
@@ -733,7 +733,7 @@ Everything that writes a plan writes it through `BoardViewModel.Plans` (`Remembe
 read (`LastPlans`) with each plan written since. A reading knows which writes came before it, so one still under way when a
 plan is written gives way to that write when it lands, and the board never shows what a plan said before it.
 
-What is typed in a card's setup dialog is saved in the background. `CardSaves`, which the board holds, puts it on the card
+What is typed in a card's setup dialog, and a card's new title, are saved in the background. `CardSaves`, which the board holds, puts it on the card
 from the press on, each time the board is laid out, and writes the saves of one card in the order they were asked for. Only
 what the owner changed is saved (`SetupEdit`), so a handover file renamed or a worktree added meanwhile is kept. If a save
 fails, the card goes back to what its files say and what was typed stays in the dialog. Work that ends after its press

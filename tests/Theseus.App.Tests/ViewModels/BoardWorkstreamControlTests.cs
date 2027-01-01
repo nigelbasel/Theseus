@@ -44,25 +44,27 @@ public class BoardWorkstreamControlTests
     [TearDown]
     public void TearDown() => File.Delete(_events);
 
-    private BoardWorkstreamControl Control() => new(_board.Board,
+    private AnsweredAtOnce Control() => new(OnTheBoard());
+
+    private BoardWorkstreamControl OnTheBoard() => new(_board.Board,
         (workstreams, trigger) =>
         {
             _started.AddRange(workstreams.Select(each => (each.Key, each.StartInstruction, trigger)));
             _notices.Add("the board's own start line");
 
-            return _startRefusal;
+            return Task.FromResult(_startRefusal);
         },
         card =>
         {
             _stopped.Add(card.Key);
 
-            return _stopRefusal;
+            return Task.FromResult(_stopRefusal);
         },
         (card, instruction, caller) =>
         {
             _handedIn.Add((card.Key, instruction, caller));
 
-            return _handInRefusal;
+            return Task.FromResult(_handInRefusal);
         },
         new CardEventLog(_events),
         _notices.Add,
@@ -278,7 +280,7 @@ public class BoardWorkstreamControlTests
     [Test]
     public void AResume_ClearsThePause_AndStarts_OrPutsThePauseBackWhenNothingLaunched()
     {
-        BoardWorkstreamControl control = Control();
+        AnsweredAtOnce control = Control();
         control.Pause("child", "parent", "later");
         _startRefusal = "child did not start: Theseus could not start it just now";
 
@@ -315,8 +317,9 @@ public class BoardWorkstreamControlTests
         WorkstreamCardViewModel child = _board.Card("child")!;
         parent.Workstream = parent.Workstream with { Project = "theseus" };
         child.Workstream = child.Workstream with { Project = "theseus" };
-        BoardWorkstreamControl control = Control();
-        control.IsProjectClosed = project => project == "theseus";
+        BoardWorkstreamControl board = OnTheBoard();
+        board.IsProjectClosed = project => project == "theseus";
+        AnsweredAtOnce control = new(board);
 
         const string Refused = "child is in theseus, which the user closed: only they reopen it.";
 

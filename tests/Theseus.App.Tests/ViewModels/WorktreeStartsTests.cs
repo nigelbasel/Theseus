@@ -5,8 +5,7 @@ using Theseus.Model.Worktrees;
 namespace Theseus.Tests.ViewModels;
 
 /// <summary>
-/// A start's worktrees made off the window's thread: the caller returns at once and the cards launch once git is done; a
-/// start counted as soon as it returns makes them in place; a card still being made ready is not started twice; and a
+/// A start's worktrees made off the window's thread: the caller returns at once and the cards launch once git is done; a card still being made ready is not started twice; and a
 /// git failure launches nothing and says why.
 /// </summary>
 [TestFixture]
@@ -45,7 +44,7 @@ public class WorktreeStartsTests
     [Test]
     public void AStartWhoseGitIsSlow_ReturnsAtOnce_AndLaunchesOnceGitIsDone()
     {
-        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+        _starts.Start([Card("a")], _said.Add, _failures.Add, Launch);
 
         Assert.That(_launched, Is.Empty);
         Assert.That(_said, Has.One.StartsWith("Making the worktrees for a"));
@@ -64,7 +63,7 @@ public class WorktreeStartsTests
         List<string> changed = [];
         _starts.Changed = changed.Add;
 
-        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+        _starts.Start([Card("a")], _said.Add, _failures.Add, Launch);
 
         Assert.That(busy.Text, Is.EqualTo("Making the worktrees for a…"));
         Assert.That(_starts.IsMaking("a"), Is.True);
@@ -78,9 +77,10 @@ public class WorktreeStartsTests
     }
 
     [Test]
-    public void AStartCountedAsSoonAsItReturns_MakesItsWorktreesInPlace()
+    public void WithNothingToRunGitOffTheWindow_TheWorktreesAreMade_BeforeStartReturns()
     {
-        _starts.Start([Card("a")], inPlace: true, _said.Add, _failures.Add, Launch);
+        _starts.OffThread = null;
+        _starts.Start([Card("a")], _said.Add, _failures.Add, Launch);
 
         Assert.That(_launched, Has.Count.EqualTo(1));
         Assert.That(_said, Is.Empty);
@@ -89,8 +89,8 @@ public class WorktreeStartsTests
     [Test]
     public void ACardStillBeingMadeReady_IsNotStartedASecondTime()
     {
-        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
-        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+        _starts.Start([Card("a")], _said.Add, _failures.Add, Launch);
+        _starts.Start([Card("a")], _said.Add, _failures.Add, Launch);
 
         Assert.That(_said, Has.One.Contains("is already starting"));
 
@@ -105,12 +105,14 @@ public class WorktreeStartsTests
     {
         _gitDone.SetException(new IOException("the disk is full"));
 
-        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+        _starts.Start([Card("a")], _said.Add, _failures.Add, Launch);
 
         Assert.That(() => _failures, Has.One.Contains("the disk is full").After(5000, 20));
         Assert.That(_launched, Is.Empty);
 
-        _starts.Start([Card("a")], inPlace: true, _said.Add, _failures.Add, Launch);
+        _gitDone = new TaskCompletionSource();
+        _gitDone.SetResult();
+        _starts.Start([Card("a")], _said.Add, _failures.Add, Launch);
 
         Assert.That(_launched, Has.Count.EqualTo(1));
     }
@@ -120,7 +122,7 @@ public class WorktreeStartsTests
     {
         _starts.WhyNotNow = card => card.Key == "a" ? "it was paused or blocked meanwhile" : null;
 
-        _starts.Start([Card("a"), Card("b")], inPlace: false, _said.Add, _failures.Add, Launch);
+        _starts.Start([Card("a"), Card("b")], _said.Add, _failures.Add, Launch);
         _gitDone.SetResult();
 
         Assert.That(() => _launched, Has.Count.EqualTo(1).After(5000, 20));
@@ -133,13 +135,15 @@ public class WorktreeStartsTests
     [Test]
     public void OfTwoCards_OneAlreadyStarting_IsSaid_AndTheOtherStarts()
     {
-        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+        _starts.Start([Card("a")], _said.Add, _failures.Add, Launch);
         _said.Clear();
 
-        _starts.Start([Card("a"), Card("b")], inPlace: true, _said.Add, _failures.Add, Launch);
+        _starts.Start([Card("a"), Card("b")], _said.Add, _failures.Add, Launch);
 
         Assert.That(_said, Has.One.EqualTo("a is already starting: its worktrees are being made."));
-        Assert.That(_launched.Single().Select(card => card.Key), Is.EqualTo(new[] { "b" }));
+        _gitDone.SetResult();
+
+        Assert.That(() => _launched.Select(cards => cards.Single().Key), Is.EquivalentTo(new[] { "a", "b" }).After(5000, 20));
     }
 
     [Test]
@@ -147,7 +151,7 @@ public class WorktreeStartsTests
     {
         _gitDone.SetException(new ArgumentException("a path git would not take"));
 
-        _starts.Start([Card("a")], inPlace: false, _said.Add, _failures.Add, Launch);
+        _starts.Start([Card("a")], _said.Add, _failures.Add, Launch);
 
         Assert.That(() => _failures, Has.One.Contains("a path git would not take").After(5000, 20));
         Assert.That(_refused, Is.EqualTo(new[] { ("a", "a path git would not take") }));
@@ -156,7 +160,7 @@ public class WorktreeStartsTests
     [Test]
     public void ALaunchThatFailsPartWay_CallsRefusedOnlyTheCardsNotUnderWay()
     {
-        _starts.Start([Card("a"), Card("b")], inPlace: false, _said.Add, _failures.Add, (_, _) => throw new InvalidOperationException("the second one failed"));
+        _starts.Start([Card("a"), Card("b")], _said.Add, _failures.Add, (_, _) => throw new InvalidOperationException("the second one failed"));
         _gitDone.SetResult();
 
         Assert.That(() => _failures, Has.One.Contains("the second one failed").After(5000, 20));

@@ -19,6 +19,11 @@ internal static class CommandParameters
             return [shell.Standup.Tabs.LastOrDefault()];
         }
 
+        if (command == "ShellViewModel.ArchiveCardCommand")
+        {
+            return [CommandStates.ChosenIn(shell)];
+        }
+
         WorkstreamCardViewModel? shown = shell.Board.ShownCards.FirstOrDefault(card => card.IsSelected) ?? shell.Board.ShownCards.FirstOrDefault() ?? shell.Board.Cards.FirstOrDefault();
 
         return

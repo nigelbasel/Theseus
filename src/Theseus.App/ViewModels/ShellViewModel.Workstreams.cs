@@ -69,7 +69,7 @@ public sealed partial class ShellViewModel
     /// Archives each ticked card that has no session, or restores it when the archive is showing.
     /// A card with a session running is left alone, as Archive on the card itself does.
     /// </summary>
-    private void ArchiveSelected()
+    private Task ArchiveSelected()
     {
         IReadOnlyList<WorkstreamCardViewModel> chosen = Chosen();
         List<WorkstreamCardViewModel> quiet = chosen.Where(card => !card.IsLive).ToList();
@@ -82,8 +82,9 @@ public sealed partial class ShellViewModel
         int skipped = chosen.Count - quiet.Count;
         string done = restoring ? $"Restored {quiet.Count}." : $"Archived {quiet.Count}.";
 
-        Notice = (skipped == 0 ? done : $"{done} Left {skipped} alone because a session is running.") + ProjectsSkipped()
-                 + (restoring ? string.Empty : OfferWorktreeRemoval(quiet));
+        Notice = (skipped == 0 ? done : $"{done} Left {skipped} alone because a session is running.") + ProjectsSkipped();
+
+        return restoring ? Task.CompletedTask : OfferWorktreeRemoval(quiet);
     }
 
     /// <summary>
@@ -242,11 +243,11 @@ public sealed partial class ShellViewModel
     /// nothing was lost is that one of them noticed the file changing underneath it. Neither card
     /// could see past itself, and the board — which can see all of them — was not looking.
     /// </summary>
-    private void ArchiveCard(object? parameter)
+    private Task ArchiveCard(object? parameter)
     {
         if (parameter is not WorkstreamCardViewModel card)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         bool archived = !card.IsArchived;
@@ -257,8 +258,9 @@ public sealed partial class ShellViewModel
 
         Notice = archived
             ? $"Archived {title}. It is under Archived until you restore it."
-              + (card.IsLive ? string.Empty : OfferWorktreeRemoval([card]))
             : $"Restored {title}.";
+
+        return archived && !card.IsLive ? OfferWorktreeRemoval([card]) : Task.CompletedTask;
     }
 
     /// <summary>Makes the moves <see cref="SharedHandoffs.Plan"/> decides (handoff-names AC 1 to 4).</summary>

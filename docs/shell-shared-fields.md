@@ -65,7 +65,7 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/window-never-freezes | Shell, Frame, Board, Workstreams, Sessions, Runs, Projects, Time, Settings, Questions |
 | nigel/time-everywhere | Shell, Frame, Projects, Time |
 | nigel/headless-runner | Runs, Projects |
-| nigel/window-never-freezes-rest | Shell, Frame, Workstreams, Projects, Proposals, Sessions, Runs, Links, Duties |
+| nigel/window-never-freezes-rest | Shell, Frame, Workstreams, Projects, Proposals, Sessions, Runs, Links, Duties, Settings |
 | nigel/defects-found-in-use | Shell, Frame, Questions, Projects, Proposals, Sessions, Links, Duties, Time, Runs, Settings |
 | nigel/ux-review | Frame, Projects, Board, Workstreams |
 | nigel/method-plugin-works-end-to-end | Shell, Projects |

@@ -250,12 +250,15 @@ public sealed partial class ShellViewModel
         List<string> refusals = new List<string>();
         List<string> notes = new List<string>();
 
-        if (WithWorktrees(AimedWriter(Board.Pin(workstream)), refusals, notes) is not { } prepared)
+        Workstream aimed = AimedWriter(Board.Pin(workstream));
+
+        if (WithWorktrees(aimed, refusals, notes) is not { } prepared)
         {
             return new RunRefused(RefusalReason.CannotStart, refusals.FirstOrDefault() ?? $"{workstream.Title}'s worktrees could not be made ready.");
         }
 
         workstream = prepared;
+        KeepFolders(prepared.Key, [.. prepared.AddDirectories.Except(aimed.AddDirectories)]);
         TheseusLog.Information("{By} asked for a run of {Workstream} ({Reason})", request.RequestedBy, workstream.Key, request.Reason);
 
         if (_launcher.Launch(workstream, _plans.PathFor(workstream.Key), StartMode.Resume, request.Reason) is not { } sessionId)

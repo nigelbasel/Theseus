@@ -37,14 +37,19 @@ public sealed class StopAsking(IStopRequestStore requests, Func<DateTimeOffset> 
         return isWritten;
     }
 
-    /// <summary>Asks one session to stop unless a request waits for it, and wakes it when idle; false when its request could not be written.</summary>
-    public bool AskAndWake(StopStep step, DateTimeOffset? startedUtc)
+    /// <summary>
+    /// Asks one session to stop unless a request waits for it, and wakes it when idle: the session when it is newly asked, none
+    /// when a request waited, and null when its request could not be written. Not for the window's thread.
+    /// </summary>
+    public IReadOnlyList<StopStep>? AskAndWake(StopStep step, DateTimeOffset? startedUtc)
     {
         ArgumentNullException.ThrowIfNull(step);
 
-        if (requests.Waiting(step.SessionId) is null && !Ask(step, startedUtc))
+        bool isWaiting = requests.Waiting(step.SessionId) is not null;
+
+        if (!isWaiting && !Write(step, startedUtc))
         {
-            return false;
+            return null;
         }
 
         if (step.Lifecycle == SessionLifecycle.Idle)
@@ -52,11 +57,12 @@ public sealed class StopAsking(IStopRequestStore requests, Func<DateTimeOffset> 
             wake(step);
         }
 
-        return true;
+        return isWaiting ? [] : [step];
     }
 
     /// <summary>In the background, asks each session that has no request waiting or handed to the run it is in, and wakes an idle one.</summary>
-    public async Task InBackground(IReadOnlyList<(StopStep Step, DateTimeOffset? StartedUtc)> asking)
+    public async Task InBackground(IReadOnlyList<(StopStep Step, DateTimeOffset? StartedUtc)> asking,
+        string what = "Asking a stopped project's sessions to stop…")
     {
         ArgumentNullException.ThrowIfNull(asking);
 
@@ -65,7 +71,7 @@ public sealed class StopAsking(IStopRequestStore requests, Func<DateTimeOffset> 
             return;
         }
 
-        await offThread("Asking a stopped project's sessions to stop…", () =>
+        await offThread(what, () =>
         {
             List<StopStep> sent = [];
 

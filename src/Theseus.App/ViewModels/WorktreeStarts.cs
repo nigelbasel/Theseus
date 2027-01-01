@@ -5,7 +5,7 @@ namespace Theseus.App.ViewModels;
 
 /// <summary>
 /// The worktrees a start needs, made before its sessions open: off the window's thread when <see cref="OffThread"/> is
-/// set, so a slow git leaves the board answering, and in place when the caller counts the start as soon as it returns.
+/// set, so a slow git leaves the board answering.
 /// A card whose worktrees are still being made is not started a second time meanwhile, and a card that is no longer
 /// startable by the time they are made, because it was paused, closed, removed or started some other way, is not launched.
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
     /// <paramref name="say"/> hears that it was put off, and which cards are already being made ready and left out;
     /// <paramref name="failed"/> hears why nothing is launched: git failed, or every card is already being made ready.
     /// </summary>
-    public void Start(IReadOnlyList<Workstream> workstreams, bool inPlace, Action<string> say, Action<string> failed,
+    public void Start(IReadOnlyList<Workstream> workstreams, Action<string> say, Action<string> failed,
         Action<IReadOnlyList<Workstream>, IReadOnlyList<WorktreePreparation?>> launch)
     {
         List<Workstream> wanted = [.. workstreams.Where(workstream => !_making.Contains(workstream.Key))];
@@ -66,7 +66,7 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         IGit made = git();
         Func<IReadOnlyList<WorktreePreparation?>> prepare = () => [.. requests.Select(request => request is null ? null : new WorktreePreparer(made).Prepare(request))];
 
-        if (inPlace || requests.All(request => request is null) || OffThread is not { } off)
+        if (requests.All(request => request is null) || OffThread is not { } off)
         {
             launch(wanted, prepare());
 
@@ -77,7 +77,7 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         _ = LaunchWhenMade(wanted, busy => off(busy, prepare), failed, launch);
     }
 
-    /// <summary>Makes one card's worktrees in place.</summary>
+    /// <summary>Makes one card's worktrees on the thread that asks.</summary>
     public WorktreePreparation Prepare(WorktreeRequest request) => new WorktreePreparer(git()).Prepare(request);
 
     private async Task LaunchWhenMade(IReadOnlyList<Workstream> workstreams, Func<BusyScope, Task<IReadOnlyList<WorktreePreparation?>>> make,

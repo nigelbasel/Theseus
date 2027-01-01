@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using Theseus.App.ViewModels;
+using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Worktrees;
 using Theseus.Tests.ViewModels;
+using Theseus.Tests.Worktrees;
 
 namespace Theseus.Tests.Performance;
 
@@ -16,6 +19,7 @@ internal sealed class StagedShell : IDisposable
     private static readonly TimeSpan ChangeLimit = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan UntoldQuiet = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ToldQuiet = TimeSpan.FromMilliseconds(100);
+    private ScratchRepos? _repos;
 
     /// <param name="paths">The folder it is a copy of.</param>
     /// <param name="leftStopping">A session an earlier run had asked to stop, and left before it did.</param>
@@ -91,5 +95,24 @@ internal sealed class StagedShell : IDisposable
         }
     }
 
-    public void Dispose() => Fixture.Dispose();
+    /// <summary>Makes the worktrees a card's row names, with real git, which the shell then runs too, watched.</summary>
+    public void MakeWorktrees(Workstream card)
+    {
+        if (_repos is null)
+        {
+            _repos = new ScratchRepos();
+            _repos.Repo("a-repo");
+            Shell.Git = Fixture.Reads.Over(_repos.Git);
+            Fixture.Settings.Settings = Fixture.Settings.Settings with { ClonesFolder = _repos.Clones, WorktreesFolder = _repos.Worktrees };
+        }
+
+        WorktreePreparation made = new WorktreePreparer(_repos.Git).Prepare(Shell.WorktreeRequestFor(card)!);
+        Assert.That((made.Refusal, made.Repos.Count), Is.EqualTo(((string?)null, 1)));
+    }
+
+    public void Dispose()
+    {
+        Fixture.Dispose();
+        _repos?.Dispose();
+    }
 }

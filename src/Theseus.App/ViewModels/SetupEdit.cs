@@ -2,7 +2,7 @@ using Theseus.Model.Domain;
 
 namespace Theseus.App.ViewModels;
 
-/// <summary>What the owner changed in a card's setup: only that is saved, so what else has changed on the card meanwhile is kept.</summary>
+/// <summary>What the owner changed of what a card's plan and setup hold: only that is saved, so what else has changed on the card meanwhile is kept.</summary>
 /// <param name="Before">The card at the press.</param>
 /// <param name="After">The card with what was typed.</param>
 public sealed record SetupEdit(Workstream Before, Workstream After)
@@ -14,6 +14,7 @@ public sealed record SetupEdit(Workstream Before, Workstream After)
 
         return now with
         {
+            Title = Changed(Before.Title, After.Title, now.Title),
             WorkingDirectory = Changed(Before.WorkingDirectory, After.WorkingDirectory, now.WorkingDirectory),
             AddDirectories = Changed(Before.AddDirectories, After.AddDirectories, now.AddDirectories),
             Prompt = Changed(Before.Prompt, After.Prompt, now.Prompt),
@@ -31,6 +32,7 @@ public sealed record SetupEdit(Workstream Before, Workstream After)
 
         return now with
         {
+            Title = Changed(Before.Title, After.Title, now.Title),
             Cwd = Changed(Before.WorkingDirectory, After.WorkingDirectory, now.Cwd),
             AddDirs = Changed(Before.AddDirectories, After.AddDirectories, now.AddDirs),
             Prompt = Changed(Before.Prompt, After.Prompt, now.Prompt),
@@ -44,6 +46,7 @@ public sealed record SetupEdit(Workstream Before, Workstream After)
 
         return now with
         {
+            Title = PutBack(Before.Title, After.Title, now.Title),
             WorkingDirectory = PutBack(Before.WorkingDirectory, After.WorkingDirectory, now.WorkingDirectory),
             AddDirectories = PutBack(Before.AddDirectories, After.AddDirectories, now.AddDirectories),
             Prompt = PutBack(Before.Prompt, After.Prompt, now.Prompt),
