@@ -97,6 +97,18 @@ public class LessonsSeenTests
     public void AnOwingPieces_StateIsCountedOnItsOwnChip() =>
         Assert.That(StateCountViewModel.TextOf(StageNodeState.LessonsOwed, 2), Is.EqualTo("✎ 2 owing lessons"));
 
+    [Test]
+    public void ARound_WhoseOnlyWorkLeftIsLessons_IsNotShownAsDone()
+    {
+        ProjectFileReading reading = WriteOne(_folder, "feature", Files("plan.md"), objectiveDone: true);
+        IReadOnlyList<PieceCard> cards = [Card(ACard)];
+        IReadOnlyList<PieceOfWork> pieces = PiecesOfWork.Build(reading, _ => null, cards, [], asksForLessons: _ => true);
+
+        ProjectViewModel view = ProjectViewModel.Build(reading, pieces, LinksOn([], cards), [], _views.Settings, _views.Actions);
+
+        Assert.That(view.Rounds.Single().State, Is.EqualTo(StageNodeState.LessonsOwed));
+    }
+
     private KanbanCardViewModel CardOf(ProjectViewModel view) =>
         KanbanViewModel.Build([new KanbanProjectSource(OneProject, "One", view)], _views.Settings, _ => null, _ => { }, (_, _) => { }).Cards.Single();
 
