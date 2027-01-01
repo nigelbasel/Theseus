@@ -364,8 +364,9 @@
                                         Visibility="{Binding HasRecords, Converter={StaticResource Visible}}" />
                                 <Button x:Name="Lessons" Style="{StaticResource LinkButton}" FontSize="12" Margin="0,0,8,4" Content="✎ Lessons"
                                         Command="{Binding Box.Lessons.Command}" ToolTip="{Binding Box.Lessons.ToolTip}" AutomationProperties.Name="Lessons"
+                                        IsTabStop="{Binding Box.HasLessons}"
                                         Visibility="{Binding Box.HasLessons, Converter={StaticResource Visible}}" />
-                                <TextBlock x:Name="LessonsSkipped" Text="{Binding Box.LessonsSkipped}" FontSize="12" Margin="0,0,8,4" TextWrapping="Wrap"
+                                <TextBox x:Name="LessonsSkipped" Style="{StaticResource ReadText}" Text="{Binding Box.LessonsSkipped, Mode=OneWay}" FontSize="12" Margin="0,0,8,4" TextWrapping="Wrap"
                                            Visibility="{Binding Box.LessonsSkipped, Converter={StaticResource NotEmpty}}" />
                             </WrapPanel>
                             <StackPanel x:Name="CardDetails" Margin="0,4,0,0" Visibility="{Binding ShowsDetails, Converter={StaticResource Visible}}">
