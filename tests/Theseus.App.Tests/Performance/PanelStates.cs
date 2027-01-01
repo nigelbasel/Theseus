@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Threading;
 using Theseus.App.Composition;
 using Theseus.App.Services;
@@ -210,7 +212,8 @@ internal sealed class PanelStates(StagedShell staged, WorkstreamCardViewModel qu
 
     private object UpdateDownloading()
     {
-        UpdateOffered();
+        Offer(new OneRelease(isHeld: true));
+        staged.HeldOpen = $"Downloading Theseus {OneRelease.Version}…";
         After(() => Shell.Updates!.UpdateCommand.Execute(null));
 
         return Shell;
@@ -317,9 +320,12 @@ internal sealed class PanelStates(StagedShell staged, WorkstreamCardViewModel qu
         return asked!;
     }
 
-    private object UpdateOffered()
+    private object UpdateOffered() => Offer(new OneRelease(isHeld: false));
+
+    private object Offer(OneRelease feed)
     {
-        UpdateViewModel updates = new(new OneRelease(), "2026.1.1.1", Path.Combine(Data, "updates"), _ => { }) { Said = Shell.Say, BusyLine = Shell.BusyLine };
+        staged.HeldOpen = null;
+        UpdateViewModel updates = new(feed, "2026.1.1.1", Path.Combine(Data, "updates"), _ => { }) { Said = Shell.Say, BusyLine = Shell.BusyLine };
         After(() => Shell.Updates = updates);
         After(() => updates.CheckNowCommand.Execute(null));
 
@@ -415,13 +421,27 @@ internal sealed class PanelStates(StagedShell staged, WorkstreamCardViewModel qu
         public Task PrintAsync(string html, string pdfPath, CancellationToken cancellation) => Task.CompletedTask;
     }
 
-    private sealed class OneRelease : IReleaseFeed
+    /// <summary>A release whose download lands at once, or, held, only ends when cancelled.</summary>
+    private sealed class OneRelease(bool isHeld) : IReleaseFeed
     {
+        public const string Version = "2099.1.1.1";
         private static readonly Uri Page = new("https://example.com/release");
+        private static readonly Uri Checksums = new("https://example.com/release/sums");
+        private static readonly byte[] Installer = [1, 2, 3];
 
         public Task<AvailableRelease?> LatestAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<AvailableRelease?>(new AvailableRelease("2099.1.1.1", Page, Page, Page));
+            Task.FromResult<AvailableRelease?>(new AvailableRelease(Version, Page, Checksums, Page));
 
-        public Task<byte[]> DownloadAsync(Uri uri, CancellationToken cancellationToken) => new TaskCompletionSource<byte[]>().Task;
+        public async Task<byte[]> DownloadAsync(Uri uri, CancellationToken cancellationToken)
+        {
+            if (isHeld)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            return uri == Checksums
+                ? Encoding.ASCII.GetBytes($"{Convert.ToHexStringLower(SHA256.HashData(Installer))}  {GitHubReleaseFeed.InstallerAsset}\n")
+                : Installer;
+        }
     }
 }

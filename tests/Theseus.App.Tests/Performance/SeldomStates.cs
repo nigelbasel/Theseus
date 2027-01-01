@@ -44,7 +44,7 @@ internal sealed class SeldomStates(StagedShell staged, WorkstreamCardViewModel q
     private object RunningHeadless()
     {
         HeadlessRunner runner = new(new RunLedger(Path.Combine(Data, "headless-ledger.jsonl")), staged.Fixture.Settings.Read, staged.Fixture.Clock,
-            (_, _, _) => new SoakChild(2147483643, neverReads: false, new ManualResetEventSlim()), Path.Combine(Data, "headless-runs"))
+            (_, _, exited) => new ObedientChild(exited), Path.Combine(Data, "headless-runs"))
         {
             InBackground = work => work(),
         };

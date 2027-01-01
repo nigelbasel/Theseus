@@ -74,20 +74,21 @@ public class NamedWorkTests
     [Test]
     public async Task SavingAReportAsPdf()
     {
+        BusyLineViewModel line = new();
         TaskCompletionSource<string> saved = new();
         ReportWindowViewModel window = new(new ReportToRead(string.Empty, "Widget: overview report", "OVERVIEW.md", OverviewDesk.FootLine, []), _ => null,
             (_, _) => new SendBackOutcome(null, string.Empty), _ => { })
         {
-            Work = Shell.BusyLine.Work,
+            Work = line.Work,
             SaveAsPdf = () => saved.Task,
         };
         await window.LoadAsync(_ => "# Widget: project overview\n");
         Task press = window.SaveAsPdfCommand.ExecuteAsync(null);
-        string whileSaving = Shell.BusyLine.Text;
+        string whileSaving = line.Text;
         saved.SetResult("OVERVIEW.pdf");
         await press;
 
-        Assert.That((whileSaving, Shell.BusyLine.IsBusy), Is.EqualTo(("Saving Widget: overview report as PDF…", false)));
+        Assert.That((whileSaving, line.IsBusy), Is.EqualTo(("Saving Widget: overview report as PDF…", false)));
     }
 
     [Test]

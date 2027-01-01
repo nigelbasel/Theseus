@@ -48,6 +48,9 @@ internal sealed class StagedShell : IDisposable
     /// <summary>Its background work, once that is told of; until then only a quiet spell says it is over.</summary>
     public BackgroundWork? Background { get; set; }
 
+    /// <summary>What the busy line names while a state holds work open for a command to end, such as a download to cancel; settling does not wait for it.</summary>
+    public string? HeldOpen { get; set; }
+
     public void Settle() => Settle(Background is null ? UntoldQuiet : ToldQuiet);
 
     /// <summary>Settles after a press, long enough for work it set going that nothing tells of, such as a watched folder's change.</summary>
@@ -59,7 +62,7 @@ internal sealed class StagedShell : IDisposable
         Window.Settle(quiet);
 
         // Reading the project files can outlast any quiet spell, so the busy line decides when it is done.
-        while (Shell.BusyLine.IsBusy || Background is { IsUnderWay: true })
+        while ((Shell.BusyLine.IsBusy && Shell.BusyLine.Text != HeldOpen) || Background is { IsUnderWay: true })
         {
             if (waited.Elapsed > ReadLimit)
             {
