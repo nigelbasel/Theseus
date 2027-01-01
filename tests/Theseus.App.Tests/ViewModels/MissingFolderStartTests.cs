@@ -35,7 +35,7 @@ public class MissingFolderStartTests
         {
             Assert.That(spec.AddDirectories, Is.EqualTo(new[] { kept }));
             Assert.That(_fixture.Stores.CardEvents.For("merged").Select(each => (each.Kind, each.Text)),
-                Has.Some.EqualTo((CardEventKind.FoldersLeftOut, $"Started without {gone}: the folder no longer exists.")));
+                Has.Some.EqualTo((CardEventKind.FoldersLeftOut, $"Started without a folder that no longer exists: {gone}")));
         });
     }
 

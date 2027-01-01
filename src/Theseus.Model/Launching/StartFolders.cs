@@ -99,7 +99,7 @@ public static class StartFolders
             ? $"This session starts in {holder}, the folder that holds your repositories:"
             : $"This session starts in {startsIn}; your repositories are in {holder}:");
 
-        foreach (string worktree in worktrees)
+        foreach (string worktree in worktrees.Where(Directory.Exists))
         {
             text.AppendLine($"- {worktree}");
         }

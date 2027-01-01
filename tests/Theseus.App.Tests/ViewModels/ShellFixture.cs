@@ -345,12 +345,20 @@ internal sealed class ShellFixture : IDisposable
         /// <summary>How long each start takes, as a terminal's would; unset, none.</summary>
         public Func<TimeSpan>? Takes { get; set; }
 
+        /// <summary>What a start throws, as a terminal Windows will not start does; unset, nothing.</summary>
+        public Exception? Refuses { get; set; }
+
         /// <inheritdoc />
         public IProcessHandle Start(ProcessStartRequest request)
         {
             if (Takes is { } takes)
             {
                 Thread.Sleep(takes());
+            }
+
+            if (Refuses is { } refusal)
+            {
+                throw refusal;
             }
 
             lock (Started)

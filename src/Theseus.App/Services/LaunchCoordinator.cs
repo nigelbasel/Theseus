@@ -260,15 +260,13 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         Workstream launching = arranged.Workstream;
 
         // Claude Code ends at once when a folder it is given to add is not there, as a worktree removed after its merge is not.
-        if (launching.AddDirectories.Where(folder => !Directory.Exists(folder)).ToList() is { Count: > 0 } gone)
+        // The card's own list is read too, since a worktree inside the start folder is not added and is still gone.
+        List<string> gone = workstream.AddDirectories.Concat(launching.AddDirectories).Where(folder => !Directory.Exists(folder))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (gone.Count > 0)
         {
             launching = launching with { AddDirectories = [.. launching.AddDirectories.Except(gone, StringComparer.OrdinalIgnoreCase)] };
             TheseusLog.Information("{Workstream} starts without {Folders}: they no longer exist", workstream.Key, string.Join(", ", gone));
-            _cardEvents.Append(new CardEvent(_clock.UtcNow, workstream.Key,
-                $"Started without {string.Join(", ", gone)}: {(gone.Count == 1 ? "the folder no longer exists" : "those folders no longer exist")}.")
-            {
-                Kind = CardEventKind.FoldersLeftOut,
-            });
         }
 
         workstream = workstream with { StartInstruction = launching.StartInstruction };
@@ -305,8 +303,11 @@ public sealed class LaunchCoordinator : IAsyncDisposable
 
         if (headless)
         {
-            return new LaunchOutcome(LaunchHeadless(workstream, launching, sessionId, mode, claudePath, opening, resume ? fullOpening : null, handoff,
-                settings, reason, memory, inputs), null, null);
+            string headlessSession = LaunchHeadless(workstream, launching, sessionId, mode, claudePath, opening, resume ? fullOpening : null, handoff,
+                settings, reason, memory, inputs);
+            SayLeftOut(workstream.Key, gone);
+
+            return new LaunchOutcome(headlessSession, null, null);
         }
 
         // Which window this tab joins is the whole of grouping: same name, same window; a name
@@ -358,6 +359,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
 
         Launched?.Invoke(sessionId);
         LaunchedCard?.Invoke(workstream.Key);
+        SayLeftOut(workstream.Key, gone);
 
         _runs.Append(new SessionRun(runId, sessionId, workstream.Key, launching.WorkingDirectory,
             null, resume ? SessionLaunchMode.Resume : SessionLaunchMode.FirstRun, workstream.Prompt,
@@ -371,6 +373,14 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     }
 
     private static readonly LaunchOutcome Failed = new(null, null, null);
+
+    private void SayLeftOut(string cardKey, IReadOnlyList<string> gone)
+    {
+        if (gone.Count > 0)
+        {
+            _cardEvents.Append(new FoldersLeftOut(gone).EventFor(cardKey, _clock.UtcNow));
+        }
+    }
 
     /// <summary>
     /// Runs headless the cards whose mode says so; null runs every card in a tab, as before.
