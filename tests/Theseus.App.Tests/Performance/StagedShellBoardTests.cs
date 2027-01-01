@@ -18,7 +18,7 @@ public class StagedShellBoardTests
     {
         _fixture = SyntheticDataFolder.CreateWithVerifiers();
         _shell = new StagedShell(_fixture.Paths);
-        _shell.Shell.ReadOffThread = read => Task.Run(read);
+        _shell.Shell.ReadOffThread = (_, read) => Task.Run(read);
     }
 
     [OneTimeTearDown]
