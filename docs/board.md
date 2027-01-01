@@ -26,8 +26,12 @@ mouse's back and forward buttons, move through the places you have been: the boa
 with what was selected in it. Right-click a
 project's tab to start, stop, close or archive that project. See [The project view](project-view.md).
 
-The toolbar and the menus act on what is shown. On the board they act on the selected cards. On a project's tab
-they act on that project. On All projects the project commands are off and say to open a project's tab.
+The toolbar is the same in every view, and acts on what is shown. On the board its card commands act on the selected
+cards, and in a project on the selected piece of work's card. On All projects they are greyed, as the project commands
+are, and say to open a project's tab.
+
+Under the toolbar, every view has the same two lines over its cards: [Find cards](#finding-cards) with the filters that
+apply everywhere, then that view's own choices.
 
 ## Columns and rows
 
@@ -76,7 +80,7 @@ bar says so.
 
 ## Showing fewer cards
 
-**Show** beside the toolbar chooses which cards the board shows:
+**Show**, over the columns, chooses which cards the board shows:
 
 - **All**: every card.
 - **Projects**: only the project cards.
@@ -84,7 +88,7 @@ bar says so.
 
 The same choices are in the **View** menu. While Show hides some cards, a note beside it says so.
 
-**Active only** (**Ctrl+K**), beside the search box, hides every card that has no session and nothing waiting on you. A
+**Active only** (**Ctrl+K**), on the line with the search box, hides every card that has no session and nothing waiting on you. A
 project stays while any of its cards is active. It combines with everything else on this page, and is remembered.
 
 ### Finding cards
@@ -141,7 +145,7 @@ Anything can be folded, and Theseus remembers what you folded when it restarts.
 
 **View > Fold cards with no session** folds every card that is not running, leaving live work full size. **View >
 Fold all** folds every card. **View > Unfold all** and **View > Unfold all rows and columns** open
-everything again. The first and third are also on the toolbar.
+everything again. The first three are also on the toolbar.
 
 ## The archive
 
@@ -218,7 +222,7 @@ listed in [Keyboard shortcuts](shortcuts.md).
 |---|---|
 | File | New project, New workstream, Time, Day report, Morning standup, Exit |
 | Edit | Select all, Select live, Invert selection, Unselect all, Find cards, Find next, Find previous, Properties |
-| View | The panels (Sessions, Locks, Chains, Waiting for you) and Side panels (fold and unfold all chains or locks, Add link); Group by (columns, rows, and how a project's tab is laid out); Show archived cards; Show all cards, only projects, only workstreams, or just active cards; All projects layout (show closed projects, fold and unfold all rows, reset columns, collapse, expand or show the details of every card); Fold all and Unfold all (the board's cards, or a project's pieces of work); Make lanes even; Toolbar and Status bar; Refresh |
+| View | The panels (Sessions, Locks, Chains, Waiting for you) and Side panels (fold and unfold all chains or locks, Add link); Group by (columns, rows, and how a project's tab is laid out); Show archived cards; Show all cards, only projects, only workstreams, or just active cards; All projects layout (show closed projects, fold and unfold all rows, reset columns, collapse, expand or show the details of every card); Fold all and Unfold all (the board's cards, a project's pieces of work, or All projects' rows); Make lanes even; Toolbar and Status bar; Refresh |
 | Go | Back and Forward, then Board, All projects and Open project: the places Theseus shows |
 | Workstream | Start and Stop the selected cards, mark them paused or blocked or clear the marks, Archive and Restore them; for the one selected card, or the selected piece's card in a project, every command on its right-click menu, and Delete |
 | Project | Start the project, Stop the project, Focus lead session, View spec and Accept spec (for a spec waiting on you in the open project), New workstream in this project, Close project, Archive project, Properties, What needs attention, Rename objective (for the selected objective), Make the overview report and Ask the lead to write its prose: the open project's commands. Open project.md, Add objective, Tags, Reopen project and Not a project act on the open project or, with none open, the one project ticked |
@@ -226,18 +230,24 @@ listed in [Keyboard shortcuts](shortcuts.md).
 | Tools | Options, Set up Theseus, Duties, Paused after failing runs, Open logs folder, Open data folder |
 | Help | These pages, How your work is laid out, Check for updates, What's new in this version, About Theseus |
 
-The toolbar has, from the left: **Back**, **Forward**, **Board** and **All projects**, then **New** (a workstream; on
-a project's tab, a workstream in that project) and **New project**. Then, on the board, **Start**, **Stop**, **Pause**
-and **Archive** for the selected cards, and **Fold cards with no session** and **Unfold all**. On a project's tab the
-same places hold **Start project**, **Stop project…**, **Focus lead session**, then **Start card**, **Stop card** and the
-selected piece of work's other actions, a **More** menu with the overview report, Close, Archive and Properties, and **Fold all** and **Unfold all**.
-Then the panel buttons (Sessions, Locks, Chains, Waiting for you), **Time**, **Morning standup**, **Arrange windows**
-and **Refresh**. **Refresh**
+The toolbar holds the same buttons in every view, from the left:
+
+- **Back**, **Forward**, **Board** and **All projects**.
+- **New** (a workstream; on a project's tab, a workstream in that project) and **New project**.
+- **Start card**, **Stop card**, **Pause card**, **Archive card** and **Focus session**: the selected cards, or the
+  selected piece of work's card in a project. **Card actions ▾** lists what else that piece of work offers.
+- **Start project**, **Stop project…**, **Focus lead session**, **What needs attention** and ⋯ **More**, with the
+  overview report, Close, Archive and Properties: the open project.
+- The panel buttons: Sessions, Locks, Chains, Waiting for you.
+- **Fold cards with no session** on the board, **Fold all** and **Unfold all** for what is shown, and **Reset columns**
+  on All projects.
+- **Time**, **Morning standup**, **Arrange windows** and **Refresh**.
+
+In a window too narrow for them all, the buttons at the right go under the arrow at the toolbar's end. **Refresh**
 (**F5**) reads the board again and checks for a new version. While it runs, the pointer shows it is busy, the status
 bar says **Refreshing…** and then what it found, and Refresh is off until it ends.
 
-**Start selected**, **Stop selected** and **Pause selected** act on the selected cards. A selected project starts and stops as a
-whole; see [Cards](cards.md#projects).
+A selected project starts and stops as a whole; see [Cards](cards.md#projects).
 
 The **status bar** shows the latest notice at the left; click it to see the recent ones, with a button to copy them
 all. Then, from left to right as they apply: how many cards the search matches, with **Include archived**, the
@@ -254,4 +264,4 @@ ten seconds, so its own reading does not add to the load; nothing is stopped and
 end are in the log, and every five seconds Theseus writes the machine's load, and how long its tool and lock calls took,
 to a daily load log beside it (`load-YYYYMMDD.log`, the last 14 days kept).
 
-**View > Toolbar** and **View > Status bar** hide or show each. With the toolbar hidden, **Show** and the search stay.
+**View > Toolbar** and **View > Status bar** hide or show each. With the toolbar hidden, the search and every view's choices stay.

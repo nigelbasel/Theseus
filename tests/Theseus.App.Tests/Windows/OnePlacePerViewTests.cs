@@ -69,7 +69,7 @@ public class OnePlacePerViewTests
     {
         XElement toolbar = Window.Value.Descendants(Presentation + "ToolBar").First();
 
-        Assert.That(Commands(toolbar), Is.SupersetOf(new[] { "{Binding StopSelectedCommand}", "{Binding ChosenCard.Pause}", "{Binding ArchiveSelectedCommand}" }));
+        Assert.That(Commands(toolbar), Is.SupersetOf(new[] { "{Binding PieceCards.Stop}", "{Binding PieceCards.Pause}", "{Binding PieceCards.Archive}" }));
     }
 
     [Test]
@@ -94,8 +94,8 @@ public class OnePlacePerViewTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Named(Window.Value, "SelectedPieceActions").Attribute("ItemsSource")?.Value, Is.EqualTo("{Binding ProjectView.Properties.ToolbarActions}"));
-            Assert.That(toolbar.Descendants().Contains(Named(Window.Value, "SelectedPieceActions")), Is.True);
+            Assert.That(Named(Window.Value, "CardActionsTool").Descendants(Presentation + "ContextMenu").Single().Attribute("ItemsSource")?.Value, Is.EqualTo("{Binding ProjectView.Properties.ToolbarActions}"));
+            Assert.That(toolbar.Descendants().Contains(Named(Window.Value, "CardActionsTool")), Is.True);
             Assert.That(ProjectView.Value.Descendants(Presentation + "ItemsControl").Where(list => (string?)list.Attribute("ItemsSource") == "{Binding Actions}")
                 .Select(list => (string?)list.Attribute(Xaml + "Name")), Is.EqualTo(new[] { "ActionNotes" }));
         });

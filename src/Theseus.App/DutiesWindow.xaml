@@ -60,7 +60,7 @@
             </Button>
             <Button x:Name="ClearButton" Style="{StaticResource BarButton}" Command="{Binding ClearCommand}" ToolTip="Untick every duty"
                     AutomationProperties.Name="Clear">
-                <AccessText Text="Cl_ear" />
+                <AccessText Text="C_lear" />
             </Button>
         </WrapPanel>
 

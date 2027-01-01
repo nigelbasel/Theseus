@@ -30,7 +30,7 @@ public class ToolbarDisabledLookTests
             List<ButtonBase> off = [.. Buttons(window).Where(button => !button.IsEnabled)];
             List<string> live = [];
 
-            Assert.That(off.Select(Name), Is.SupersetOf(new[] { "Start selected", "Stop selected", "Archive selected" }));
+            Assert.That(off.Select(Name), Is.SupersetOf(new[] { "Start card", "Stop card", "Archive card" }));
 
             foreach (ButtonBase button in off)
             {

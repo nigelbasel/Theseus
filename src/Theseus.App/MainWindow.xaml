@@ -837,7 +837,7 @@
                                         Visibility="{Binding IsDimmed, Converter={StaticResource BoolToVisibility}}"
                                         Command="{Binding OpenCommand}" />
                                 <!-- The lead's terminal, beside Open. -->
-                                <Button x:Name="ProjectFocusLead" Style="{StaticResource CardIcon}" Content="&#xE8A7;" Margin="0,0,4,0"
+                                <Button x:Name="ProjectFocusLead" Style="{StaticResource CardIcon}" Content="&#xE8BD;" Margin="0,0,4,0"
                                         ToolTip="{Binding FocusLeadToolTip}" ToolTipService.ShowOnDisabled="True"
                                         AutomationProperties.Name="Focus lead" Command="{Binding FocusLeadCommand}"
                                         Visibility="{Binding IsDimmed, Converter={StaticResource NotBoolToVisibility}}" />
@@ -1903,10 +1903,10 @@
                 </MenuItem>
                 <!-- What is shown: the board's cards, or the open project's pieces of work and headings. -->
                 <MenuItem Header="Fol_d all" Command="{Binding ViewMenu.FoldAll}" Style="{StaticResource ExplainsWhenOff}"
-                          Tag="Fold every card, or every piece of work and heading in a project, down to its title."
+                          Tag="Fold every card, every piece of work and heading in a project, or every row of All projects."
                           controls:OffReason.Text="{Binding ViewMenu.FoldAll.WhyNot}" />
                 <MenuItem Header="_Unfold all" Command="{Binding ViewMenu.UnfoldAll}" Style="{StaticResource ExplainsWhenOff}"
-                          Tag="Open every folded card, or every piece of work and heading in a project, again."
+                          Tag="Open every folded card, every piece of work and heading in a project, or every row of All projects, again."
                           controls:OffReason.Text="{Binding ViewMenu.UnfoldAll.WhyNot}">
                     <MenuItem.Icon><controls:GlyphText Text="&#xF164;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
@@ -2076,7 +2076,7 @@
                 </MenuItem>
                 <MenuItem Header="_Focus lead session" InputGestureText="Ctrl+L" Command="{Binding ProjectFocusLeadCommand}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Bring the lead's terminal forward." controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}">
-                    <MenuItem.Icon><controls:GlyphText Text="&#xE8A7;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
+                    <MenuItem.Icon><controls:GlyphText Text="&#xE8BD;" Style="{StaticResource MenuGlyph}" /></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="_What needs attention" Command="{Binding ProjectMenu.WhatNeedsAttention}" Style="{StaticResource ExplainsWhenOff}"
                           Tag="Open what is busy, waiting on you, stuck or waiting for its holdout check, and the headings on the way to it, and fold the rest."
@@ -2176,443 +2176,272 @@
         </Menu>
 
         <!--
-            The toolbar row: the toolbar, then Show, then the search, declared in that order so that Tab reads them left to
-            right (B2, G65). The search stays when the toolbar is hidden, since Ctrl+F reaches it from anywhere
-            (card-search-and-tags item 1). Every control in the row is one height, 32, from the shared styles (W56, D19).
-
-            The toolbar holds the frequent commands, in groups split by separators. New, Start, Stop and Archive carry
-            their names (W34, C7); the rest are icons, a recorded deviation, each named for screen readers. A command that
-            does not apply is greyed with its reason, never hidden (W31, C8, C-m1).
+            The toolbar: one, the same in every view, its commands in groups split by separators and the least used at the
+            right, where they leave a narrow window first. A command that does not apply is greyed with its reason, never
+            hidden (W31, C8, C-m1). Board, New and the card and project commands carry their names (W34, C7); the rest are
+            icons, a recorded deviation, each named for screen readers. Every control is one height, 32 (W56, D19).
         -->
-        <Grid DockPanel.Dock="Top" Margin="8,0,8,4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <ToolBarTray Grid.Column="0" IsLocked="True" Background="Transparent"
-                         Visibility="{Binding IsToolbarVisible, Converter={StaticResource BoolToVisibility}}">
-                <ToolBar x:Name="MainToolBar" Background="Transparent" Loaded="OnToolBarLoaded">
-                    <Button x:Name="GoBackButton" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE72B;" Command="{Binding GoBackCommand}"
-                            Tag="Back to where you were (Alt+Left)" AutomationProperties.Name="Back" AutomationProperties.AcceleratorKey="Alt+Left"
-                            controls:OffReason.Text="Nowhere to go back to" />
-                    <Button x:Name="GoForwardButton" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE72A;" Command="{Binding GoForwardCommand}"
-                            Tag="Forward again (Alt+Right)" AutomationProperties.Name="Forward" AutomationProperties.AcceleratorKey="Alt+Right"
-                            controls:OffReason.Text="Nowhere to go forward to" />
-                    <!-- Both views are always here, the one shown pressed, so nothing after them moves. -->
-                    <Button x:Name="BoardButton" Style="{StaticResource BoardViewTool}" Command="{Binding CloseProjectCommand}"
-                            Tag="Show the main board (Ctrl+B)" AutomationProperties.Name="Board" AutomationProperties.AcceleratorKey="Ctrl+B"
-                            controls:OffReason.Text="The board is shown">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE80F;" VerticalAlignment="Center" />
-                            <TextBlock Text="Board" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="AllProjectsButton" Style="{StaticResource AllProjectsViewTool}" Command="{Binding OpenAllProjectsCommand}"
-                            Tag="Show every project's pieces of work by stage (Ctrl+0)" AutomationProperties.Name="All projects"
-                            AutomationProperties.AcceleratorKey="Ctrl+0" controls:OffReason.Text="{Binding OpenAllProjectsCommand.WhyNot}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xF0E2;" VerticalAlignment="Center" />
-                            <TextBlock Text="All projects" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
+        <ToolBarTray DockPanel.Dock="Top" Margin="8,0,8,4" IsLocked="True" Background="Transparent"
+                     Visibility="{Binding IsToolbarVisible, Converter={StaticResource BoolToVisibility}}">
+            <ToolBar x:Name="MainToolBar" Background="Transparent" Loaded="OnToolBarLoaded">
+                <Button x:Name="GoBackButton" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE72B;" Command="{Binding GoBackCommand}"
+                        Tag="Back to where you were (Alt+Left)" AutomationProperties.Name="Back" AutomationProperties.AcceleratorKey="Alt+Left"
+                        controls:OffReason.Text="Nowhere to go back to" />
+                <Button x:Name="GoForwardButton" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE72A;" Command="{Binding GoForwardCommand}"
+                        Tag="Forward again (Alt+Right)" AutomationProperties.Name="Forward" AutomationProperties.AcceleratorKey="Alt+Right"
+                        controls:OffReason.Text="Nowhere to go forward to" />
+                <!-- Both views are always here, the one shown pressed, so nothing after them moves. -->
+                <Button x:Name="BoardButton" Style="{StaticResource BoardViewTool}" Command="{Binding CloseProjectCommand}"
+                        Tag="Show the main board (Ctrl+B)" AutomationProperties.Name="Board" AutomationProperties.AcceleratorKey="Ctrl+B"
+                        controls:OffReason.Text="The board is shown">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:GlyphText Text="&#xE80F;" VerticalAlignment="Center" />
+                        <TextBlock Text="Board" Style="{StaticResource ToolLabel}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="AllProjectsButton" Style="{StaticResource AllProjectsViewTool}" Command="{Binding OpenAllProjectsCommand}"
+                        Tag="Show every project's pieces of work by stage (Ctrl+0)" AutomationProperties.Name="All projects"
+                        AutomationProperties.AcceleratorKey="Ctrl+0" controls:OffReason.Text="{Binding OpenAllProjectsCommand.WhyNot}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:GlyphText Text="&#xF0E2;" VerticalAlignment="Center" />
+                        <TextBlock Text="All projects" Style="{StaticResource ToolLabel}" />
+                    </StackPanel>
+                </Button>
 
-                    <Separator />
+                <Separator />
 
-                    <!-- New makes its card in the open project when a project's tab is shown (project-view-as-tabs AC 8). -->
-                    <Button Style="{StaticResource LabelledTool}" Command="{Binding NewInContextCommand}"
-                            Tag="{Binding NewInContextToolTip}" AutomationProperties.Name="New workstream" AutomationProperties.AcceleratorKey="Ctrl+N"
-                            controls:OffReason.Text="{Binding NewInContextCommand.WhyNot}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE710;" VerticalAlignment="Center" />
-                            <TextBlock Text="New" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE8F4;" AutomationProperties.Name="New project"
-                            Command="{Binding NewProjectCommand}" Tag="New project" />
+                <!-- New makes its card in the open project when a project's tab is shown (project-view-as-tabs AC 8). -->
+                <Button Style="{StaticResource LabelledTool}" Command="{Binding NewInContextCommand}"
+                        Tag="{Binding NewInContextToolTip}" AutomationProperties.Name="New workstream" AutomationProperties.AcceleratorKey="Ctrl+N"
+                        controls:OffReason.Text="{Binding NewInContextCommand.WhyNot}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:GlyphText Text="&#xE710;" VerticalAlignment="Center" />
+                        <TextBlock Text="New" Style="{StaticResource ToolLabel}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE8F4;" AutomationProperties.Name="New project"
+                        Command="{Binding NewProjectCommand}" Tag="New project" />
 
-                    <Button Style="{StaticResource LabelledTool}" Command="{Binding StartSelectedCommand}"
-                            Tag="Start selected" AutomationProperties.Name="Start selected" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"
-                            controls:OffReason.Text="{Binding StartSelectedCommand.WhyNot}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE768;" VerticalAlignment="Center" />
-                            <TextBlock Text="Start" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource LabelledTool}" Command="{Binding StopSelectedCommand}"
-                            Tag="Stop selected" AutomationProperties.Name="Stop selected" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"
-                            controls:OffReason.Text="{Binding StopSelectedCommand.WhyNot}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE71A;" VerticalAlignment="Center" />
-                            <TextBlock Text="Stop" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource LabelledTool}" Command="{Binding ChosenCard.Pause}"
-                            Tag="Pause selected: stop their sessions with a handoff and mark them paused; on a paused card, unpause"
-                            AutomationProperties.Name="Pause selected" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"
-                            controls:OffReason.Text="{Binding ChosenCard.Pause.WhyNot}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE769;" VerticalAlignment="Center" />
-                            <TextBlock Text="Pause" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource LabelledTool}" Command="{Binding ArchiveSelectedCommand}"
-                            Tag="Archive selected (Del)" AutomationProperties.Name="Archive selected" AutomationProperties.AcceleratorKey="Del" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"
-                            controls:OffReason.Text="{Binding ArchiveSelectedCommand.WhyNot}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE7B8;" VerticalAlignment="Center" />
-                            <TextBlock Text="Archive" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
+                <Separator />
 
-                    <!--
-                        In the project view the toolbar acts on the project shown (project-view-as-tabs AC 7): Start project,
-                        Stop project, and its less used commands behind More, the Windows overflow. On All projects each is
-                        greyed with "Open a project's tab to act on it" (agreed with 1.5b).
-                    -->
-                    <Button x:Name="ProjectStartTool" Style="{StaticResource LabelledTool}" Command="{Binding ProjectStartCommand}"
-                            Tag="Start project: the cards that were running when it was stopped, its duties and its queue"
-                            AutomationProperties.Name="Start project" controls:OffReason.Text="{Binding ProjectStartCommand.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE768;" VerticalAlignment="Center" />
-                            <TextBlock Text="Start project" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="ProjectStopTool" Style="{StaticResource LabelledTool}" Command="{Binding ProjectStopCommand}"
-                            Tag="Stop project: its cards hand over and stop, its duties and queue pause, and their locks are released once they have stopped"
-                            AutomationProperties.Name="Stop project" controls:OffReason.Text="{Binding ProjectStopCommand.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE71A;" VerticalAlignment="Center" />
-                            <TextBlock Text="Stop project…" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="ProjectFocusLeadTool" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE8A7;" Command="{Binding ProjectFocusLeadCommand}"
-                            Tag="Focus lead session (Ctrl+L): bring the lead's terminal forward" AutomationProperties.Name="Focus lead session"
-                            controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}" />
-                    <!-- What each acts on is in its name: the project shown, or the card of the piece selected in it. -->
-                    <Button x:Name="StartCardTool" Style="{StaticResource LabelledTool}" Command="{Binding PieceCards.Start}"
-                            Tag="Start card: the selected piece of work's card"
-                            AutomationProperties.Name="Start card" controls:OffReason.Text="{Binding PieceCards.Start.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE768;" VerticalAlignment="Center" />
-                            <TextBlock Text="Start card" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="StopCardTool" Style="{StaticResource LabelledTool}" Command="{Binding PieceCards.Stop}"
-                            Tag="Stop card: ask the selected piece of work's card to write its handover and stop"
-                            AutomationProperties.Name="Stop card" controls:OffReason.Text="{Binding PieceCards.Stop.WhyNot}" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:GlyphText Text="&#xE71A;" VerticalAlignment="Center" />
-                            <TextBlock Text="Stop card" Style="{StaticResource ToolLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <!-- The selected piece of work's actions, from its open box and Properties: one place in the project view. -->
-                    <ItemsControl x:Name="SelectedPieceActions" ItemsSource="{Binding ProjectView.Properties.ToolbarActions}" Focusable="False"
-                                  AutomationProperties.Name="Selected piece's actions" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
-                        <ItemsControl.ItemContainerStyle>
-                            <Style TargetType="ContentPresenter">
-                                <Setter Property="AutomationProperties.Name" Value="{Binding SpokenLabel}" />
-                            </Style>
-                        </ItemsControl.ItemContainerStyle>
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:PieceActionViewModel}">
-                                <Button Style="{StaticResource LabelledTool}" Command="{Binding Command}" Tag="{Binding ToolTip}"
-                                        AutomationProperties.Name="{Binding SpokenLabel}" controls:OffReason.Text="{Binding Note}">
-                                    <TextBlock Text="{Binding SpokenLabel}" Style="{StaticResource ToolLabel}" />
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Button x:Name="ProjectMoreTool" Style="{StaticResource ToolIcon}" Content="&#xE712;" ToolTip="More: the overview report, close, archive or show the properties of this project"
-                            AutomationProperties.Name="More project commands" Click="OnProjectMore" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
-                        <Button.ContextMenu>
-                            <!-- The message font: a menu takes its button's, which here is the icon font. -->
-                            <ContextMenu FontFamily="{x:Static SystemFonts.MessageFontFamily}">
-                                <MenuItem Header="Ma_ke the overview report" Command="{Binding ProjectMenu.MakeOverview}" Style="{StaticResource ExplainsWhenOff}"
-                                          Tag="Make the project's overview report, for a reader new to it, and open it."
-                                          controls:OffReason.Text="{Binding ProjectMenu.MakeOverview.WhyNot}" />
-                                <MenuItem Header="Ask the _lead to write its prose" Command="{Binding ProjectMenu.AskOverviewProse}" Style="{StaticResource ExplainsWhenOff}"
-                                          Tag="Ask the lead session to write the overview report's prose: how the project fits in, and its decisions in short."
-                                          controls:OffReason.Text="{Binding ProjectMenu.AskOverviewProse.WhyNot}" />
-                                <Separator />
-                                <MenuItem Header="_Close project…" Command="{Binding ProjectCloseCommand}" Style="{StaticResource ExplainsWhenOff}"
-                                          Tag="Stop its cards after their handover, pause its duties and queue, and put it under Archived until you reopen it."
-                                          controls:OffReason.Text="{Binding ProjectCloseCommand.WhyNot}" />
-                                <MenuItem Header="_Archive project…" Command="{Binding ProjectArchiveCommand}" Style="{StaticResource ExplainsWhenOff}"
-                                          Tag="As Close, and archive its cards too. project.md and its records stay where they are."
-                                          controls:OffReason.Text="{Binding ProjectArchiveCommand.WhyNot}" />
-                                <Separator />
-                                <MenuItem Header="P_roperties" Command="{Binding ProjectPropertiesCommand}" Style="{StaticResource ExplainsWhenOff}"
-                                          Tag="Its title, colour, lead and project.md." controls:OffReason.Text="{Binding ProjectPropertiesCommand.WhyNot}" />
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
+                <!-- What each acts on is in its name: a card or the project. -->
+                <Button x:Name="StartCardTool" Style="{StaticResource LabelledTool}" Command="{Binding PieceCards.Start}"
+                        Tag="Start card: the selected cards, or in a project the selected piece of work's card"
+                        AutomationProperties.Name="Start card" controls:OffReason.Text="{Binding PieceCards.Start.WhyNot}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:GlyphText Text="&#xE768;" VerticalAlignment="Center" />
+                        <TextBlock Text="Start card" Style="{StaticResource ToolLabel}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="StopCardTool" Style="{StaticResource LabelledTool}" Command="{Binding PieceCards.Stop}"
+                        Tag="Stop card: ask the session to write its handover and stop"
+                        AutomationProperties.Name="Stop card" controls:OffReason.Text="{Binding PieceCards.Stop.WhyNot}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:GlyphText Text="&#xE71A;" VerticalAlignment="Center" />
+                        <TextBlock Text="Stop card" Style="{StaticResource ToolLabel}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource LabelledTool}" Command="{Binding PieceCards.Pause}"
+                        Tag="Pause card: stop its session with a handoff and mark it paused; on a paused card, unpause"
+                        AutomationProperties.Name="Pause card" controls:OffReason.Text="{Binding PieceCards.Pause.WhyNot}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:GlyphText Text="&#xE769;" VerticalAlignment="Center" />
+                        <TextBlock Text="Pause card" Style="{StaticResource ToolLabel}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource LabelledTool}" Command="{Binding PieceCards.Archive}"
+                        Tag="Archive card (Del, on the board)"
+                        AutomationProperties.Name="Archive card" AutomationProperties.AcceleratorKey="Del, on the board" controls:OffReason.Text="{Binding PieceCards.Archive.WhyNot}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:GlyphText Text="&#xE7B8;" VerticalAlignment="Center" />
+                        <TextBlock Text="Archive card" Style="{StaticResource ToolLabel}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE8A7;" Command="{Binding PieceCards.Focus}"
+                        Tag="Focus session: bring its terminal forward"
+                        AutomationProperties.Name="Focus session" controls:OffReason.Text="{Binding PieceCards.Focus.WhyNot}" />
+                <Button x:Name="CardActionsTool" Style="{StaticResource LabelledTool}" Click="OnToolMenu" Tag="Card actions: what else the selected piece of work offers"
+                        AutomationProperties.Name="Card actions" IsEnabled="{Binding ProjectView.Properties.HasToolbarActions, FallbackValue=False, TargetNullValue=False}"
+                        controls:OffReason.Text="Select a piece of work in a project first">
+                    <Button.ContextMenu>
+                        <ContextMenu FontFamily="{x:Static SystemFonts.MessageFontFamily}" ItemsSource="{Binding ProjectView.Properties.ToolbarActions}">
+                            <ContextMenu.ItemContainerStyle>
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource ExplainsWhenOff}">
+                                    <Setter Property="Header" Value="{Binding SpokenLabel, Converter={StaticResource AccessKeyEscape}}" />
+                                    <Setter Property="Command" Value="{Binding Command}" />
+                                    <Setter Property="Tag" Value="{Binding ToolTip}" />
+                                    <Setter Property="controls:OffReason.Text" Value="{Binding ToolTip}" />
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding SpokenLabel}" />
+                                </Style>
+                            </ContextMenu.ItemContainerStyle>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Card actions ▾" Style="{StaticResource ToolLabel}" />
+                    </StackPanel>
+                </Button>
 
-                    <Separator />
+                <Separator />
 
-                    <!-- Quiet hours' moon, not the fold glyph: it folds only the cards with nothing running. -->
-                    <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE708;" Tag="Fold cards with no session"
-                            AutomationProperties.Name="Fold cards with no session" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"
-                            Command="{Binding CollapseInactiveCommand}" controls:OffReason.Text="{Binding CollapseInactiveCommand.WhyNot}" />
-                    <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF164;" Tag="Unfold all cards"
-                            AutomationProperties.Name="Unfold all cards" Visibility="{Binding IsBoardShown, Converter={StaticResource BoolToVisibility}}"
-                            Command="{Binding ExpandAllCommand}" controls:OffReason.Text="{Binding ExpandAllCommand.WhyNot}" />
-                    <!-- The project's Fold all and Unfold all, moved up from the page's own toolbar (AC 7). -->
-                    <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF165;" Tag="Fold all: every piece of work and every heading"
-                            AutomationProperties.Name="Fold all" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}"
-                            Command="{Binding ViewMenu.FoldAll}" controls:OffReason.Text="{Binding ViewMenu.FoldAll.WhyNot}" />
-                    <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF164;" Tag="Unfold all: every piece of work into its stages, and every heading"
-                            AutomationProperties.Name="Unfold all" Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}"
-                            Command="{Binding ViewMenu.UnfoldAll}" controls:OffReason.Text="{Binding ViewMenu.UnfoldAll.WhyNot}" />
+                <Button x:Name="ProjectStartTool" Style="{StaticResource LabelledTool}" Command="{Binding ProjectStartCommand}"
+                        Tag="Start project: the cards that were running when it was stopped, its duties and its queue"
+                        AutomationProperties.Name="Start project" controls:OffReason.Text="{Binding ProjectStartCommand.WhyNot}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:GlyphText Text="&#xE768;" VerticalAlignment="Center" />
+                        <TextBlock Text="Start project" Style="{StaticResource ToolLabel}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="ProjectStopTool" Style="{StaticResource LabelledTool}" Command="{Binding ProjectStopCommand}"
+                        Tag="Stop project: its cards hand over and stop, its duties and queue pause, and their locks are released once they have stopped"
+                        AutomationProperties.Name="Stop project" controls:OffReason.Text="{Binding ProjectStopCommand.WhyNot}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:GlyphText Text="&#xE71A;" VerticalAlignment="Center" />
+                        <TextBlock Text="Stop project…" Style="{StaticResource ToolLabel}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="ProjectFocusLeadTool" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE8BD;" Command="{Binding ProjectFocusLeadCommand}"
+                        Tag="Focus lead session (Ctrl+L): bring the lead's terminal forward"
+                        AutomationProperties.Name="Focus lead session" controls:OffReason.Text="{Binding ProjectFocusLeadCommand.WhyNot}" />
+                <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE7C1;" Command="{Binding ProjectMenu.WhatNeedsAttention}"
+                        Tag="What needs attention: open what is busy, waiting on you or stuck, and fold the rest"
+                        AutomationProperties.Name="What needs attention" controls:OffReason.Text="{Binding ProjectMenu.WhatNeedsAttention.WhyNot}" />
+                <Button x:Name="ProjectMoreTool" Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE712;" IsEnabled="{Binding IsProjectOpen}" controls:OffReason.Text="Open a project's tab to act on it"
+                        Tag="More: the overview report, close, archive or show the properties of this project"
+                        AutomationProperties.Name="More project commands" Click="OnToolMenu">
+                    <Button.ContextMenu>
+                        <!-- The message font: a menu takes its button's, which here is the icon font. -->
+                        <ContextMenu FontFamily="{x:Static SystemFonts.MessageFontFamily}">
+                            <MenuItem Header="Ma_ke the overview report" Command="{Binding ProjectMenu.MakeOverview}" Style="{StaticResource ExplainsWhenOff}"
+                                      Tag="Make the project's overview report, for a reader new to it, and open it."
+                                      controls:OffReason.Text="{Binding ProjectMenu.MakeOverview.WhyNot}" />
+                            <MenuItem Header="Ask the _lead to write its prose" Command="{Binding ProjectMenu.AskOverviewProse}" Style="{StaticResource ExplainsWhenOff}"
+                                      Tag="Ask the lead session to write the overview report's prose: how the project fits in, and its decisions in short."
+                                      controls:OffReason.Text="{Binding ProjectMenu.AskOverviewProse.WhyNot}" />
+                            <Separator />
+                            <MenuItem Header="_Close project…" Command="{Binding ProjectCloseCommand}" Style="{StaticResource ExplainsWhenOff}"
+                                      Tag="Stop its cards after their handover, pause its duties and queue, and put it under Archived until you reopen it."
+                                      controls:OffReason.Text="{Binding ProjectCloseCommand.WhyNot}" />
+                            <MenuItem Header="_Archive project…" Command="{Binding ProjectArchiveCommand}" Style="{StaticResource ExplainsWhenOff}"
+                                      Tag="As Close, and archive its cards too. project.md and its records stay where they are."
+                                      controls:OffReason.Text="{Binding ProjectArchiveCommand.WhyNot}" />
+                            <Separator />
+                            <MenuItem Header="P_roperties" Command="{Binding ProjectPropertiesCommand}" Style="{StaticResource ExplainsWhenOff}"
+                                      Tag="Its title, colour, lead and project.md." controls:OffReason.Text="{Binding ProjectPropertiesCommand.WhyNot}" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
 
-                    <Separator />
+                <Separator />
 
-                    <!--
-                        A panel's button names only the panel and its key; its status and count go to screen readers as help
-                        text, and the count's own text is left out of the tree (W35, C20, E13). An urgent count shows ⚠.
-                    -->
-                    <ToggleButton Style="{StaticResource ToolIconToggle}" IsChecked="{Binding IsSessionsPanelOpen, Mode=TwoWay}"
-                                  ToolTip="Live sessions panel (F7)" AutomationProperties.Name="Live sessions panel"
-                                  AutomationProperties.AcceleratorKey="F7" AutomationProperties.HelpText="{Binding Sessions.Status}">
-                        <Grid>
-                            <controls:GlyphText Text="&#xE90C;" Style="{StaticResource ToolGlyph}" />
-                            <Border Style="{StaticResource OverlayToolBadge}"
-                                    Visibility="{Binding Sessions.Sessions.Count, Converter={StaticResource CountToVisibility}}">
-                                <controls:GlyphText Text="{Binding Sessions.Sessions.Count}" />
-                            </Border>
-                        </Grid>
-                    </ToggleButton>
-                    <ToggleButton Style="{StaticResource ToolIconToggle}" IsChecked="{Binding Locks.IsOpen, Mode=TwoWay}"
-                                  ToolTip="Locks panel (F8)" AutomationProperties.Name="Locks panel"
-                                  AutomationProperties.AcceleratorKey="F8" AutomationProperties.HelpText="{Binding Locks.ButtonText}">
-                        <Grid>
-                            <controls:GlyphText Text="&#xE72E;" Style="{StaticResource ToolGlyph}" />
-                            <Border Visibility="{Binding Locks.Busy, Converter={StaticResource CountToVisibility}}">
-                                <Border.Style>
-                                    <Style TargetType="Border" BasedOn="{StaticResource OverlayToolBadge}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Locks.IsUrgent}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource CautionTextBrush}" />
-                                                <Setter Property="BorderThickness" Value="1" />
-                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource CautionTextBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <StackPanel Orientation="Horizontal">
-                                    <controls:GlyphText Text="⚠ " Visibility="{Binding Locks.IsUrgent, Converter={StaticResource BoolToVisibility}}" />
-                                    <controls:GlyphText Text="{Binding Locks.Busy}" />
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </ToggleButton>
-                    <ToggleButton Style="{StaticResource ToolIconToggle}" IsChecked="{Binding Chains.IsOpen, Mode=TwoWay}"
-                                  ToolTip="Chains panel (F9)" AutomationProperties.Name="Chains panel"
-                                  AutomationProperties.AcceleratorKey="F9" AutomationProperties.HelpText="{Binding Chains.ButtonText}">
-                        <Grid>
-                            <controls:GlyphText Text="&#xE71B;" Style="{StaticResource ToolGlyph}" />
-                            <Border Style="{StaticResource OverlayToolBadge}"
-                                    Visibility="{Binding Chains.ChainCount, Converter={StaticResource CountToVisibility}}">
-                                <controls:GlyphText Text="{Binding Chains.ChainCount}" />
-                            </Border>
-                        </Grid>
-                    </ToggleButton>
-                    <ToggleButton x:Name="WaitingForYouButton" Style="{StaticResource ToolIconToggle}" IsChecked="{Binding Chains.IsWaitingTabShown, Mode=TwoWay}"
-                                  ToolTip="Waiting for you: everything a session is waiting on you for" AutomationProperties.Name="Waiting for you"
-                                  AutomationProperties.HelpText="{Binding Chains.WaitingForYou.TabText}">
-                        <Grid>
-                            <controls:GlyphText Text="&#xEA8F;" Style="{StaticResource ToolGlyph}" />
-                            <Border Visibility="{Binding Chains.WaitingCount, Converter={StaticResource CountToVisibility}}">
-                                <Border.Style>
-                                    <Style TargetType="Border" BasedOn="{StaticResource OverlayToolBadge}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Chains.IsUrgent}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource CautionTextBrush}" />
-                                                <Setter Property="BorderThickness" Value="1" />
-                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource CautionTextBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <StackPanel Orientation="Horizontal">
-                                    <controls:GlyphText Text="⚠ " Visibility="{Binding Chains.IsUrgent, Converter={StaticResource BoolToVisibility}}" />
-                                    <controls:GlyphText Text="{Binding Chains.WaitingCount}" />
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </ToggleButton>
+                <!--
+                    A panel's button names only the panel and its key; its status and count go to screen readers as help
+                    text, and the count's own text is left out of the tree (W35, C20, E13). An urgent count shows ⚠.
+                -->
+                <ToggleButton Style="{StaticResource ToolIconToggle}" IsChecked="{Binding IsSessionsPanelOpen, Mode=TwoWay}"
+                              ToolTip="Live sessions panel (F7)" AutomationProperties.Name="Live sessions panel"
+                              AutomationProperties.AcceleratorKey="F7" AutomationProperties.HelpText="{Binding Sessions.Status}">
+                    <Grid>
+                        <controls:GlyphText Text="&#xE90C;" Style="{StaticResource ToolGlyph}" />
+                        <Border Style="{StaticResource OverlayToolBadge}"
+                                Visibility="{Binding Sessions.Sessions.Count, Converter={StaticResource CountToVisibility}}">
+                            <controls:GlyphText Text="{Binding Sessions.Sessions.Count}" />
+                        </Border>
+                    </Grid>
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ToolIconToggle}" IsChecked="{Binding Locks.IsOpen, Mode=TwoWay}"
+                              ToolTip="Locks panel (F8)" AutomationProperties.Name="Locks panel"
+                              AutomationProperties.AcceleratorKey="F8" AutomationProperties.HelpText="{Binding Locks.ButtonText}">
+                    <Grid>
+                        <controls:GlyphText Text="&#xE72E;" Style="{StaticResource ToolGlyph}" />
+                        <Border Visibility="{Binding Locks.Busy, Converter={StaticResource CountToVisibility}}">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource OverlayToolBadge}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Locks.IsUrgent}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource CautionTextBrush}" />
+                                            <Setter Property="BorderThickness" Value="1" />
+                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource CautionTextBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <controls:GlyphText Text="⚠ " Visibility="{Binding Locks.IsUrgent, Converter={StaticResource BoolToVisibility}}" />
+                                <controls:GlyphText Text="{Binding Locks.Busy}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ToolIconToggle}" IsChecked="{Binding Chains.IsOpen, Mode=TwoWay}"
+                              ToolTip="Chains panel (F9)" AutomationProperties.Name="Chains panel"
+                              AutomationProperties.AcceleratorKey="F9" AutomationProperties.HelpText="{Binding Chains.ButtonText}">
+                    <Grid>
+                        <controls:GlyphText Text="&#xE71B;" Style="{StaticResource ToolGlyph}" />
+                        <Border Style="{StaticResource OverlayToolBadge}"
+                                Visibility="{Binding Chains.ChainCount, Converter={StaticResource CountToVisibility}}">
+                            <controls:GlyphText Text="{Binding Chains.ChainCount}" />
+                        </Border>
+                    </Grid>
+                </ToggleButton>
+                <ToggleButton x:Name="WaitingForYouButton" Style="{StaticResource ToolIconToggle}" IsChecked="{Binding Chains.IsWaitingTabShown, Mode=TwoWay}"
+                              ToolTip="Waiting for you: everything a session is waiting on you for" AutomationProperties.Name="Waiting for you"
+                              AutomationProperties.HelpText="{Binding Chains.WaitingForYou.TabText}">
+                    <Grid>
+                        <controls:GlyphText Text="&#xEA8F;" Style="{StaticResource ToolGlyph}" />
+                        <Border Visibility="{Binding Chains.WaitingCount, Converter={StaticResource CountToVisibility}}">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource OverlayToolBadge}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Chains.IsUrgent}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource CautionTextBrush}" />
+                                            <Setter Property="BorderThickness" Value="1" />
+                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource CautionTextBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <controls:GlyphText Text="⚠ " Visibility="{Binding Chains.IsUrgent, Converter={StaticResource BoolToVisibility}}" />
+                                <controls:GlyphText Text="{Binding Chains.WaitingCount}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ToggleButton>
 
-                    <Separator />
+                <Separator />
 
-                    <Button Style="{StaticResource ToolIcon}" Content="&#xE823;" ToolTip="Time (Ctrl+J)" AutomationProperties.Name="Time"
-                            AutomationProperties.AcceleratorKey="Ctrl+J" Command="{Binding Time.OpenCommand}" />
-                    <Button Style="{StaticResource ToolIcon}" Content="&#xE716;" ToolTip="Morning standup (Ctrl+Shift+J)" AutomationProperties.Name="Morning standup"
-                            AutomationProperties.AcceleratorKey="Ctrl+Shift+J" Command="{Binding Standup.OpenCommand}" />
-                    <Button Style="{StaticResource ToolIcon}" Content="&#xE8A9;" ToolTip="Arrange windows" AutomationProperties.Name="Arrange windows"
-                            Command="{Binding Arrange.OpenCommand}" />
+                <!-- Quiet hours' moon, not the fold glyph: it folds only the cards with nothing running. -->
+                <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE708;" Command="{Binding ViewMenu.FoldIdle}"
+                        Tag="Fold cards with no session"
+                        AutomationProperties.Name="Fold cards with no session" controls:OffReason.Text="{Binding ViewMenu.FoldIdle.WhyNot}" />
+                <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF165;" Command="{Binding ViewMenu.FoldAll}"
+                        Tag="Fold all: the board's cards, the project's pieces of work, or All projects' rows"
+                        AutomationProperties.Name="Fold all" controls:OffReason.Text="{Binding ViewMenu.FoldAll.WhyNot}" />
+                <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xF164;" Command="{Binding ViewMenu.UnfoldAll}"
+                        Tag="Unfold all: the board's cards, the project's pieces of work, or All projects' rows"
+                        AutomationProperties.Name="Unfold all" controls:OffReason.Text="{Binding ViewMenu.UnfoldAll.WhyNot}" />
+                <Button Style="{StaticResource ExplainsWhenOffTool}" Content="&#xE9A6;" Command="{Binding ViewMenu.ResetColumns}"
+                        Tag="Reset columns: open every column of All projects at its default width, with Done collapsed again"
+                        AutomationProperties.Name="Reset columns" controls:OffReason.Text="{Binding ViewMenu.ResetColumns.WhyNot}" />
 
-                    <Separator />
+                <Separator />
 
-                    <Button Style="{StaticResource ToolIcon}" Content="&#xE72C;" ToolTip="Refresh, and check for a new version (F5)" AutomationProperties.Name="Refresh"
-                            AutomationProperties.AcceleratorKey="F5" Command="{Binding RefreshCommand}" />
-                </ToolBar>
-            </ToolBarTray>
+                <Button Style="{StaticResource ToolIcon}" Content="&#xE823;" ToolTip="Time (Ctrl+J)" AutomationProperties.Name="Time"
+                        AutomationProperties.AcceleratorKey="Ctrl+J" Command="{Binding Time.OpenCommand}" />
+                <Button Style="{StaticResource ToolIcon}" Content="&#xE716;" ToolTip="Morning standup (Ctrl+Shift+J)" AutomationProperties.Name="Morning standup"
+                        AutomationProperties.AcceleratorKey="Ctrl+Shift+J" Command="{Binding Standup.OpenCommand}" />
+                <Button Style="{StaticResource ToolIcon}" Content="&#xE8A9;" ToolTip="Arrange windows" AutomationProperties.Name="Arrange windows"
+                        Command="{Binding Arrange.OpenCommand}" />
 
-            <!--
-                What the board shows: all, only project cards, or only workstreams. Remembered. Three views
-                of the same cards, so a selector bar: one Tab stop, the arrows choose and do not wrap (W15, W42; D7, B16, D8).
-                While it hides any cards it says so with a mark and words beside it, not colour alone (1.5 walkthrough row 3).
-            -->
-            <StackPanel x:Name="BoardShowBar" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
-                        Margin="12,0,12,0" DataContext="{Binding Board}"
-                        Visibility="{Binding DataContext.IsBoardShown, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}">
-                <StackPanel.Resources>
-                    <Style x:Key="ShowItem" TargetType="RadioButton" BasedOn="{StaticResource SelectorBarItem}">
-                        <Setter Property="GroupName" Value="BoardShows" />
-                        <Setter Property="Padding" Value="8,4" />
-                        <Setter Property="VerticalContentAlignment" Value="Center" />
-                        <Setter Property="controls:SelectorBar.SelectsOnFocus" Value="True" />
-                    </Style>
-                </StackPanel.Resources>
-                <TextBlock Text="Show:" VerticalAlignment="Center" FontSize="12" Margin="0,0,4,0"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <!-- The group's arrows stay among its three choices; Active only and the note sit beside it (W42, G67). -->
-                <controls:SelectorGroup x:Name="BoardShowsChoice" AutomationProperties.Name="Show" Orientation="Horizontal"
-                                        KeyboardNavigation.DirectionalNavigation="Contained">
-                <RadioButton x:Name="ShowAllCards" Content="All" Style="{StaticResource ShowItem}"
-                             IsChecked="{Binding ShowsAll, Mode=TwoWay}" AutomationProperties.Name="Show all cards" />
-                <RadioButton x:Name="ShowProjectCards" Content="Projects" Style="{StaticResource ShowItem}"
-                             IsChecked="{Binding ShowsProjects, Mode=TwoWay}"
-                             AutomationProperties.Name="Show only projects" />
-                <RadioButton x:Name="ShowWorkstreamCards" Content="Workstreams" Style="{StaticResource ShowItem}"
-                             IsChecked="{Binding ShowsWorkstreams, Mode=TwoWay}" ToolTip="Show only the workstreams that are in no project."
-                             AutomationProperties.Name="Show only workstreams" />
-                </controls:SelectorGroup>
-                <StackPanel x:Name="ShowHides" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"
-                            ToolTip="Show hides some cards. Choose All to see every card."
-                            Visibility="{Binding ShowsAll, Converter={StaticResource NotBoolToVisibility}}">
-                    <controls:GlyphText Text="&#xE946;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16"
-                                        VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBlock x:Name="ShowHidesText" Margin="4,0,0,0" VerticalAlignment="Center" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value="Some cards hidden" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ShowsProjects}" Value="True">
-                                        <Setter Property="Text" Value="Workstreams hidden" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding ShowsWorkstreams}" Value="True">
-                                        <Setter Property="Text" Value="Projects hidden" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </StackPanel>
-            </StackPanel>
+                <Separator />
 
-            <StackPanel x:Name="SearchBar" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
-                        DataContext="{Binding Board.Search}">
-                <Grid Width="260" VerticalAlignment="Center">
-                    <ComboBox x:Name="SearchBox" IsEditable="True" IsTextSearchEnabled="False" StaysOpenOnEdit="True"
-                              ItemsSource="{Binding History}" MinHeight="32"
-                              Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Delay=150}"
-                              ToolTip="Find cards by any part of a title, key, project, area, Jira key, tag, branch or repo. #tag filters by a tag. Enter goes to the next match, Ctrl+Enter opens it, Esc clears."
-                              AutomationProperties.Name="Find cards" AutomationProperties.AcceleratorKey="Ctrl+F"
-                              PreviewKeyDown="OnSearchKeyDown" LostKeyboardFocus="OnSearchLostFocus" />
-                    <TextBlock Text="Find cards (Ctrl+F)" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center"
-                               FontSize="14" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Visibility="{Binding ShowsPlaceholder, Converter={StaticResource BoolToVisibility}}" />
-                </Grid>
-                <!-- Tags ▾ (card-search-and-tags item 12): every tag with its count; ticking filters, Any | All at the top. -->
-                <ToggleButton x:Name="TagsToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
-                              Content="{Binding TagsButtonText, Converter={StaticResource AccessKeyEscape}}" Checked="OnTagsOpened"
-                              ToolTip="Filter the board by tags." AutomationProperties.Name="Tags" />
-                <!-- A flyout: the overlay radius and padding, and a thicker edge under a contrast theme (D12, D-m1, E7). -->
-                <Popup x:Name="TagsPopup" PlacementTarget="{Binding ElementName=TagsToggle}" Placement="Bottom" StaysOpen="False" Opened="OnTagsPopupOpened"
-                       AllowsTransparency="True" IsOpen="{Binding IsChecked, ElementName=TagsToggle, Mode=TwoWay}">
-                    <Border x:Name="TagsFlyout" Padding="16" CornerRadius="8" MinWidth="220" MaxHeight="420"
-                            Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                            BorderBrush="{DynamicResource FlyoutBorderBrush}" BorderThickness="{DynamicResource FlyoutBorderThickness}"
-                            PreviewKeyDown="OnTagsFlyoutKeyDown">
-                        <DockPanel>
-                            <controls:SelectorGroup x:Name="TagMatch" AutomationProperties.Name="Show cards with" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8"
-                                        KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
-                                <TextBlock Text="Show cards with:" VerticalAlignment="Center" FontSize="12" Margin="0,0,8,0"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <RadioButton x:Name="TagsAny" Content="Any" GroupName="TagMatch" IsChecked="{Binding IsAny, Mode=TwoWay}"
-                                             IsTabStop="{Binding IsChecked, RelativeSource={RelativeSource Self}}"
-                                             controls:SelectorBar.SelectsOnFocus="True"
-                                             ToolTip="Show cards with any of the ticked tags." Margin="0,0,8,0" />
-                                <RadioButton x:Name="TagsAll" Content="All" GroupName="TagMatch" IsChecked="{Binding IsAll, Mode=TwoWay}"
-                                             IsTabStop="{Binding IsChecked, RelativeSource={RelativeSource Self}}"
-                                             controls:SelectorBar.SelectsOnFocus="True"
-                                             ToolTip="Show only cards with every ticked tag." />
-                            </controls:SelectorGroup>
-                            <TextBlock DockPanel.Dock="Top" FontSize="12" TextWrapping="Wrap" MaxWidth="260"
-                                       Text="No card has a tag yet. Add one from a card's menu, Tags, or its Properties."
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       Visibility="{Binding HasNoTags, Converter={StaticResource BoolToVisibility}}" />
-                            <Button x:Name="ClearAllTags" DockPanel.Dock="Bottom" Style="{StaticResource CommandButton}" Content="Clear all"
-                                    Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding ClearTagsCommand}"
-                                    ToolTip="Untick every tag." ToolTipService.ShowOnDisabled="True" />
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <ItemsControl AutomationProperties.Name="Tags" ItemContainerStyle="{StaticResource ItemNamedByLabel}" x:Name="TagRows" ItemsSource="{Binding TagRows}" Focusable="False">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <CheckBox IsChecked="{Binding IsTicked, Mode=TwoWay}" Margin="0,4"
-                                                      ToolTip="{Binding Label, Converter={StaticResource TagToolTip}, ConverterParameter=Show cards tagged {0}}"
-                                                      AutomationProperties.Name="{Binding Label}">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
-                                                             Fill="{Binding ColourHex, Converter={StaticResource HexToBrush}}" />
-                                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding Count}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                </StackPanel>
-                                            </CheckBox>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </DockPanel>
-                    </Border>
-                </Popup>
-                <TextBlock Text="Worked on:" VerticalAlignment="Center" FontSize="12" Margin="8,0,4,0"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <ComboBox x:Name="WorkedOnChoice" MinHeight="32" Width="112" VerticalAlignment="Center"
-                          ItemsSource="{Binding WorkedOnChoices}" DisplayMemberPath="Label" SelectedItem="{Binding WorkedOn, Mode=TwoWay}"
-                          ToolTip="Show what had a session open in the last day, 3 days, week or month." AutomationProperties.Name="Worked on">
-                          <ComboBox.ItemContainerStyle>
-                              <Style TargetType="ComboBoxItem">
-                                  <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
-                              </Style>
-                          </ComboBox.ItemContainerStyle>
-                </ComboBox>
-                <ToggleButton x:Name="ActiveOnlyToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
-                              Content="Active only" IsChecked="{Binding DataContext.Board.ShowsActiveOnly, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=Window}}"
-                              ToolTip="Show active only (Ctrl+K)" AutomationProperties.Name="Show active only"
-                              AutomationProperties.AcceleratorKey="Ctrl+K"
-                              AutomationProperties.HelpText="Hides every card and project tab that has no session and nothing waiting on you." />
-                <TextBox x:Name="HiddenProjects" Style="{StaticResource ReadText}" FontSize="12" Margin="4,0,0,0" VerticalAlignment="Center"
-                         Text="{Binding DataContext.TabFilter.HiddenText, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=''}"
-                         ToolTip="The filter hides their tabs." Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <ToggleButton x:Name="HideRestToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
-                              IsChecked="{Binding HideRest, Mode=TwoWay}" Content="Hide the _rest"
-                              ToolTip="Hide what the filter does not match, and any row or column left empty, instead of dimming it."
-                              AutomationProperties.Name="Hide the rest" />
-                <Button x:Name="ClearSearch" Style="{StaticResource CommandButton}" Content="_Clear" Margin="8,0,0,0"
-                        Command="{Binding ClearCommand}" ToolTip="{Binding ClearToolTip}" ToolTipService.ShowOnDisabled="True" />
-            </StackPanel>
-        </Grid>
+                <Button Style="{StaticResource ToolIcon}" Content="&#xE72C;" ToolTip="Refresh, and check for a new version (F5)" AutomationProperties.Name="Refresh"
+                        AutomationProperties.AcceleratorKey="F5" Command="{Binding RefreshCommand}" />
+            </ToolBar>
+        </ToolBarTray>
+
 
         <!-- What the window is busy with, while something takes long enough to notice. -->
         <!-- Shown once a job has lasted a moment, so the quick passes of an idle board do not flicker it. -->
@@ -2642,6 +2471,110 @@
             <ProgressBar IsIndeterminate="True" Height="2" AutomationProperties.Name="{Binding BusyLine.Text}" />
             <TextBlock Text="{Binding BusyLine.Text}" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
+
+        <!-- The tab strip moves between projects, so it shows on a project's view only. -->
+        <views:ProjectTabStrip x:Name="ProjectTabStrip" DockPanel.Dock="Top" Margin="12,0,12,4"
+                               Visibility="{Binding IsProjectOpen, Converter={StaticResource BoolToVisibility}}" />
+
+        <!--
+            Every view's first header line: finding and filtering the cards it shows. It stays when the toolbar is hidden,
+            since Ctrl+F reaches it from anywhere (card-search-and-tags item 1). The view's own choices are its second.
+        -->
+        <WrapPanel x:Name="SearchBar" DockPanel.Dock="Top" Margin="12,0,12,4"
+                   DataContext="{Binding Board.Search}">
+            <Grid Width="260" VerticalAlignment="Center">
+                <ComboBox x:Name="SearchBox" IsEditable="True" IsTextSearchEnabled="False" StaysOpenOnEdit="True"
+                          ItemsSource="{Binding History}" MinHeight="32"
+                          Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Delay=150}"
+                          ToolTip="Find cards by any part of a title, key, project, area, Jira key, tag, branch or repo. #tag filters by a tag. Enter goes to the next match, Ctrl+Enter opens it, Esc clears."
+                          AutomationProperties.Name="Find cards" AutomationProperties.AcceleratorKey="Ctrl+F"
+                          PreviewKeyDown="OnSearchKeyDown" LostKeyboardFocus="OnSearchLostFocus" />
+                <TextBlock Text="Find cards (Ctrl+F)" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center"
+                           FontSize="14" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Visibility="{Binding ShowsPlaceholder, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+            <!-- Tags ▾ (card-search-and-tags item 12): every tag with its count; ticking filters, Any | All at the top. -->
+            <ToggleButton x:Name="TagsToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
+                          Content="{Binding TagsButtonText, Converter={StaticResource AccessKeyEscape}}" Checked="OnTagsOpened"
+                          ToolTip="Filter the board by tags." AutomationProperties.Name="Tags" />
+            <!-- A flyout: the overlay radius and padding, and a thicker edge under a contrast theme (D12, D-m1, E7). -->
+            <Popup x:Name="TagsPopup" PlacementTarget="{Binding ElementName=TagsToggle}" Placement="Bottom" StaysOpen="False" Opened="OnTagsPopupOpened"
+                   AllowsTransparency="True" IsOpen="{Binding IsChecked, ElementName=TagsToggle, Mode=TwoWay}">
+                <Border x:Name="TagsFlyout" Padding="16" CornerRadius="8" MinWidth="220" MaxHeight="420"
+                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                        BorderBrush="{DynamicResource FlyoutBorderBrush}" BorderThickness="{DynamicResource FlyoutBorderThickness}"
+                        PreviewKeyDown="OnTagsFlyoutKeyDown">
+                    <DockPanel>
+                        <controls:SelectorGroup x:Name="TagMatch" AutomationProperties.Name="Show cards with" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8"
+                                    KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
+                            <TextBlock Text="Show cards with:" VerticalAlignment="Center" FontSize="12" Margin="0,0,8,0"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <RadioButton x:Name="TagsAny" Content="Any" GroupName="TagMatch" IsChecked="{Binding IsAny, Mode=TwoWay}"
+                                         IsTabStop="{Binding IsChecked, RelativeSource={RelativeSource Self}}"
+                                         controls:SelectorBar.SelectsOnFocus="True"
+                                         ToolTip="Show cards with any of the ticked tags." Margin="0,0,8,0" />
+                            <RadioButton x:Name="TagsAll" Content="All" GroupName="TagMatch" IsChecked="{Binding IsAll, Mode=TwoWay}"
+                                         IsTabStop="{Binding IsChecked, RelativeSource={RelativeSource Self}}"
+                                         controls:SelectorBar.SelectsOnFocus="True"
+                                         ToolTip="Show only cards with every ticked tag." />
+                        </controls:SelectorGroup>
+                        <TextBlock DockPanel.Dock="Top" FontSize="12" TextWrapping="Wrap" MaxWidth="260"
+                                   Text="No card has a tag yet. Add one from a card's menu, Tags, or its Properties."
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Visibility="{Binding HasNoTags, Converter={StaticResource BoolToVisibility}}" />
+                        <Button x:Name="ClearAllTags" DockPanel.Dock="Bottom" Style="{StaticResource CommandButton}" Content="Clear all"
+                                Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding ClearTagsCommand}"
+                                ToolTip="Untick every tag." ToolTipService.ShowOnDisabled="True" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl AutomationProperties.Name="Tags" ItemContainerStyle="{StaticResource ItemNamedByLabel}" x:Name="TagRows" ItemsSource="{Binding TagRows}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsTicked, Mode=TwoWay}" Margin="0,4"
+                                                  ToolTip="{Binding Label, Converter={StaticResource TagToolTip}, ConverterParameter=Show cards tagged {0}}"
+                                                  AutomationProperties.Name="{Binding Label}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                         Fill="{Binding ColourHex, Converter={StaticResource HexToBrush}}" />
+                                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Count}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Popup>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Worked on:" VerticalAlignment="Center" FontSize="12" Margin="8,0,4,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <ComboBox x:Name="WorkedOnChoice" MinHeight="32" Width="112" VerticalAlignment="Center"
+                          ItemsSource="{Binding WorkedOnChoices}" DisplayMemberPath="Label" SelectedItem="{Binding WorkedOn, Mode=TwoWay}"
+                          ToolTip="Show what had a session open in the last day, 3 days, week or month." AutomationProperties.Name="Worked on">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                </ComboBox>
+            </StackPanel>
+            <ToggleButton x:Name="ActiveOnlyToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
+                          Content="Active only" IsChecked="{Binding DataContext.Board.ShowsActiveOnly, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=Window}}"
+                          ToolTip="Show active only (Ctrl+K)" AutomationProperties.Name="Show active only"
+                          AutomationProperties.AcceleratorKey="Ctrl+K"
+                          AutomationProperties.HelpText="Hides every card and project tab that has no session and nothing waiting on you." />
+            <TextBox x:Name="HiddenProjects" Style="{StaticResource ReadText}" FontSize="12" Margin="4,0,0,0" VerticalAlignment="Center"
+                     Text="{Binding DataContext.TabFilter.HiddenText, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue=''}"
+                     ToolTip="The filter hides their tabs." Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <ToggleButton x:Name="HideRestToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
+                          IsChecked="{Binding HideRest, Mode=TwoWay}" Content="Hide the _rest"
+                          ToolTip="Hide what the filter does not match, and any row or column left empty, instead of dimming it."
+                          AutomationProperties.Name="Hide the rest" />
+            <Button x:Name="ClearSearch" Style="{StaticResource CommandButton}" Content="_Clear" Margin="8,0,0,0"
+                    Command="{Binding ClearCommand}" ToolTip="{Binding ClearToolTip}" ToolTipService.ShowOnDisabled="True" />
+        </WrapPanel>
 
         <!--
             The information bar, as in Visual Studio and Office: shown only while a newer build is
@@ -4079,6 +4012,60 @@
                 </Border>
 
                 <!--
+                    What the board shows: all, only project cards, or only workstreams. Remembered. Three views
+                    of the same cards, so a selector bar: one Tab stop, the arrows choose and do not wrap (W15, W42; D7, B16, D8).
+                    While it hides any cards it says so with a mark and words beside it, not colour alone (1.5 walkthrough row 3).
+                -->
+                <StackPanel x:Name="BoardShowBar" DockPanel.Dock="Top" Orientation="Horizontal"
+                            Margin="4,0,4,8" DataContext="{Binding Board}"
+                            Visibility="{Binding DataContext.IsBoardShown, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel.Resources>
+                        <Style x:Key="ShowItem" TargetType="RadioButton" BasedOn="{StaticResource SelectorBarItem}">
+                            <Setter Property="GroupName" Value="BoardShows" />
+                            <Setter Property="Padding" Value="8,4" />
+                            <Setter Property="VerticalContentAlignment" Value="Center" />
+                            <Setter Property="controls:SelectorBar.SelectsOnFocus" Value="True" />
+                        </Style>
+                    </StackPanel.Resources>
+                    <TextBlock Text="Show:" VerticalAlignment="Center" FontSize="12" Margin="0,0,4,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <!-- The group's arrows stay among its three choices; the note sits beside it (W42, G67). -->
+                    <controls:SelectorGroup x:Name="BoardShowsChoice" AutomationProperties.Name="Show" Orientation="Horizontal"
+                                            KeyboardNavigation.DirectionalNavigation="Contained">
+                    <RadioButton x:Name="ShowAllCards" Content="All" Style="{StaticResource ShowItem}"
+                                 IsChecked="{Binding ShowsAll, Mode=TwoWay}" AutomationProperties.Name="Show all cards" />
+                    <RadioButton x:Name="ShowProjectCards" Content="Projects" Style="{StaticResource ShowItem}"
+                                 IsChecked="{Binding ShowsProjects, Mode=TwoWay}"
+                                 AutomationProperties.Name="Show only projects" />
+                    <RadioButton x:Name="ShowWorkstreamCards" Content="Workstreams" Style="{StaticResource ShowItem}"
+                                 IsChecked="{Binding ShowsWorkstreams, Mode=TwoWay}" ToolTip="Show only the workstreams that are in no project."
+                                 AutomationProperties.Name="Show only workstreams" />
+                    </controls:SelectorGroup>
+                    <StackPanel x:Name="ShowHides" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"
+                                ToolTip="Show hides some cards. Choose All to see every card."
+                                Visibility="{Binding ShowsAll, Converter={StaticResource NotBoolToVisibility}}">
+                        <controls:GlyphText Text="&#xE946;" FontFamily="{DynamicResource SymbolThemeFontFamily}" FontSize="16"
+                                            VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="ShowHidesText" Margin="4,0,0,0" VerticalAlignment="Center" FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="Some cards hidden" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ShowsProjects}" Value="True">
+                                            <Setter Property="Text" Value="Workstreams hidden" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding ShowsWorkstreams}" Value="True">
+                                            <Setter Property="Text" Value="Projects hidden" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </StackPanel>
+
+                <!--
                     The stage headings, written once. The left margin matches the width of a row's
                     header so the headings line up with the cells beneath them; both are fixed, and
                     they have to stay in step.
@@ -4220,9 +4207,6 @@
                     </Canvas>
                 </Grid>
                 <DockPanel Visibility="{Binding IsProjectViewShown, Converter={StaticResource BoolToVisibility}}">
-                    <!-- The tab strip moves between projects, so it shows on a project's view only. -->
-                    <views:ProjectTabStrip x:Name="ProjectTabStrip" DockPanel.Dock="Top" Margin="4,0,4,0"
-                                           Visibility="{Binding IsProjectOpen, Converter={StaticResource BoolToVisibility}}" />
                     <Grid>
                         <views:ProjectView x:Name="ProjectPane" Margin="4,0,4,0" DataContext="{Binding ProjectView}"
                                            Visibility="{Binding DataContext.IsProjectOpen, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />

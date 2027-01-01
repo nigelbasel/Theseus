@@ -25,13 +25,14 @@ says how many ("3 waiting for you"). Closed and archived projects have no tab.
 
 When the tabs do not fit, **‹** and **›** at either end scroll them.
 
-On a project's tab, the **Project** menu and the toolbar act on that project: **Start project** and **Stop project…** on the toolbar,
-**Focus lead session**, and under **More**, **Make the overview report**, **Ask the lead to write its
+On a project's tab, the **Project** menu and the toolbar's project buttons act on that project: **Start project**, **Stop project…**,
+**Focus lead session**, **What needs attention**, and under **More**, **Make the overview report**, **Ask the lead to write its
 prose**, **Close project…**, **Archive project…** and **Properties**. **Fold all** and **Unfold
-all** fold and open every piece of work and every heading. **Start card** and **Stop card**, beside them, act on the
-selected piece of work's card instead, never on the project: in a stopped project, **Start card** starts that card and
-leaves the rest stopped. **Start project** then starts the rest. On All projects these commands are greyed, and say to
-open a project's tab. See [Cards](cards.md#projects) for what starting, stopping, closing and archiving a project do.
+all** fold and open every piece of work and every heading. **Start card**, **Stop card**, **Pause card** and
+**Archive card** act on the selected piece of work's card instead, never on the project: in a stopped project, **Start card** starts that card and
+leaves the rest stopped. **Start project** then starts the rest. On All projects the project and card commands are greyed,
+and say to open a project's tab; **Fold all** and **Unfold all** act on its rows there. See
+[Cards](cards.md#projects) for what starting, stopping, closing and archiving a project do.
 
 ## All projects
 
@@ -69,7 +70,8 @@ in the column of the stage it has reached.
 **View > All projects layout** has **Show closed projects**, which gives closed and archived projects rows of their
 own after the open ones, **Fold all rows** and **Unfold all rows**, and **Reset columns**, which opens every column at
 its default width and collapses Done again, then **Collapse all cards**, **Expand all cards** and **Show all
-details**, as the Cards buttons do. Reset columns leaves card sizes alone. The arrow keys move between cards.
+details**, as the Cards buttons do. Reset columns leaves card sizes alone. **Fold all**, **Unfold all** and **Reset
+columns** on the toolbar do the same. The arrow keys move between cards.
 
 ## Where the project is
 
@@ -179,7 +181,7 @@ only** hides every box whose card has no session and nothing waiting on you. A h
 
 ## Filtering by state
 
-Under the two view tabs is a row of chips, one per state, each with its count: done, busy, waiting on you, being
+Beside the view's choices, at the top of the page, is a row of chips, one per state, each with its count: done, busy, waiting on you, being
 checked, stuck and to do, zeros included, and handed on, records elsewhere and not in project.md when there are any.
 "Waiting on you" counts the lines of **Waits for you**, the same number its heading and the sentence give.
 
@@ -199,11 +201,11 @@ row in project.md begins **Added &lt;date&gt;** shows an **Added** tag with the 
   letters of its name and the gate mark after its spec; hover over one for its state. While its session runs, **Focus**
   brings the terminal forward.
 - **Open** (▾), a box shows its stages by name, joined by ▶, then its one main action, as folded.
-- **Selected**, a piece of work's actions are on the main toolbar: **View spec** and **Accept spec…** while a spec
-  waits on you, **Independent check…**, **Focus** and **Open records**, with **Start card** and **Stop card** before them. An action that cannot
-  run now is greyed, saying why on hover, and Properties says why too. Right-click a stage for its own actions.
-  Focus and Independent check act on the workstream's current piece of work only. Start card and Stop card act on the card
-  itself, whichever of its pieces is selected.
+- **Selected**, a piece of work's actions are on the main toolbar: **Start card**, **Stop card**, **Pause card**,
+  **Archive card** and **Focus session**, then, under **Card actions ▾**, **View spec** and **Accept spec…** while a spec
+  waits on you, **Independent check…** and **Open records**. An action that cannot run now is greyed, saying why on
+  hover, and Properties says why too. Right-click a stage for its own actions. Independent check acts on the
+  workstream's current piece of work only. The others act on the card itself, whichever of its pieces is selected.
 
 When another card of the project gives a card work, by starting or resuming it with an instruction, its box says so:
 **← <that card>: <the instruction's first line>, <time>**. While the session that start opened is open, the box reopens
@@ -225,9 +227,9 @@ Double-click a piece of work, or select it and press **Alt+Enter**, to open its 
 
 Right-click a stage, or press **Shift+F10** or the Menu key on it, for **Properties** and that stage's own actions.
 
-Over the boxes, beside the chips, is **Open what needs attention**, which opens
+**What needs attention**, on the main toolbar and the **Project** menu, opens
 what is busy, waiting on you, stuck or being checked, and the headings on the way to it, and folds the rest. **Fold
-all** and **Unfold all** are on the main toolbar and the View menu; **What needs attention** is on the Project menu too. Each project keeps its boxes and headings as you leave them, across
+all** and **Unfold all** are on the main toolbar and the View menu. Each project keeps its boxes and headings as you leave them, across
 restarts. Nothing opens or folds by itself: a folded box that starts waiting on you stays folded and says so in its
 status line and strip.
 

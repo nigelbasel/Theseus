@@ -12,7 +12,7 @@ the board to draw a box round several cards; hold **Ctrl** to add them to what i
 Click an empty part of the board, or press **Esc**, to clear the selection. From the keyboard, **Space** on a card
 selects it alone, and **Ctrl+Space** adds it to the selection or takes it out.
 
-The **Workstream** menu and the toolbar's start, stop and archive buttons act on the selected cards.
+The **Workstream** menu and the toolbar's **Start card**, **Stop card**, **Pause card** and **Archive card** act on the selected cards.
 
 ## Properties
 
@@ -160,7 +160,7 @@ it does not apply.
 | **Duties…** | The instructions Theseus gives this card on a cadence: run, pause, change or add them. See [Duties](duties.md). |
 | **Resume the last conversation**, **Start fresh from the handoff** | The two ways to start a card with no session: carry on its last conversation, or begin a new one from its handover notes. |
 | **Stop** | Asks the session to write its handover notes when its turn ends. When the notes appear and the session has been quiet for 20 seconds, Theseus types `/exit` into the tab so it closes. Nothing is ever killed: a killed session writes nothing. |
-| **Pause** or **Unpause** | On a running card: stops the session the same way and marks the card paused. On a stopped card: turns the paused mark on or off. The toolbar's **Pause** does the same for the selected cards. |
+| **Pause** or **Unpause** | On a running card: stops the session the same way and marks the card paused. On a stopped card: turns the paused mark on or off. The toolbar's **Pause card** does the same for the selected cards. |
 | **Exit session** | Shows only when Theseus could not type `/exit` and nothing was typed, for example because the terminal was not in front. It tries once more, bringing the terminal to the front, and types only if the session is idle and quiet at that moment. If Windows refused the keystrokes, or the terminal runs as administrator, the amber icon says to close the session yourself instead. |
 | **Archive** or **Bring back** | Takes the workstream off the board without losing anything; in the archive view, puts it back. Not while a session is running. |
 | **Block** or **Unblock** | Sets or clears the Blocked mark. |
