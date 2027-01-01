@@ -86,13 +86,14 @@ internal sealed class FakeShell : System.ComponentModel.INotifyPropertyChanged
     /// <summary>The toolbar's Board, View › Board and Ctrl+B.</summary>
     public ChosenCardCommands ChosenCard { get; }
 
-    /// <summary>Start, Stop, Pause and Archive card, which the window only names and greys.</summary>
+    /// <summary>Start, Stop, Pause and Archive card and Focus session, which the window only names and greys.</summary>
     public object PieceCards { get; } = new
     {
         Start = new ReasonedCommand(_ => { }, _ => "Select a piece of work that has a workstream"),
         Stop = new ReasonedCommand(_ => { }, _ => "Select a piece of work that has a workstream"),
         Pause = new ReasonedCommand(_ => { }, _ => "Select a piece of work that has a workstream"),
         Archive = new ReasonedCommand(_ => { }, _ => "Select a piece of work that has a workstream"),
+        Focus = new ReasonedCommand(_ => { }, _ => "Select a piece of work that has a workstream"),
     };
 
     public ProjectMenuCommands ProjectMenu { get; }

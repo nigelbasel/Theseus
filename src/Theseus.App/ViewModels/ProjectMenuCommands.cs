@@ -54,7 +54,7 @@ public sealed class ProjectMenuCommands : INotifyPropertyChanged
         OpenFile = For(card => card.OpenFileCommand, card => $"{card.Title} has no project.md to open");
         AddObjective = For(card => card.AddObjectiveCommand, card => $"{card.Title} cannot take an objective just now");
         OneChosen = Run(_ => null, _ => { });
-        WhatNeedsAttention = ForView(view => view.OpenWhatNeedsAttentionCommand, view => $"Nothing of {view.Title} needs attention just now");
+        WhatNeedsAttention = ForView(view => view.IsShowingWork ? view.OpenWhatNeedsAttentionCommand : null, _ => "Measures shows no pieces of work: open Rounds and work or Objectives only");
         RenameObjective = ForView(view => view.SelectedObjective?.EditObjectiveCommand, _ => "Select an objective's heading in the project view");
         MakeOverview = ForView(view => view.MakeOverviewCommand, view => $"The overview of {view.Title} is being made");
         AskOverviewProse = ForView(view => view.AskOverviewProseCommand, view => $"{view.Title}'s lead cannot be asked just now");

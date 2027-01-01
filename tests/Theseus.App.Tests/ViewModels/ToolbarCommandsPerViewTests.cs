@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Windows.Input;
 using Theseus.App.ViewModels;
 using Theseus.Model.Projects;
 using Theseus.Tests.Projects;
@@ -53,7 +51,7 @@ public class ToolbarCommandsPerViewTests
 
     private ShellViewModel Shell => _fixture.Shell;
 
-    private ReasonedCommand[] OnCards => [Shell.PieceCards.Start, Shell.PieceCards.Stop, Shell.PieceCards.Pause, Shell.PieceCards.Archive];
+    private ReasonedCommand[] OnCards => [Shell.PieceCards.Start, Shell.PieceCards.Stop, Shell.PieceCards.Pause, Shell.PieceCards.Archive, Shell.PieceCards.Focus];
 
     private static string? Why(ReasonedCommand command)
     {
@@ -115,7 +113,6 @@ public class ToolbarCommandsPerViewTests
         Shell.OpenAllProjects();
 
         Assert.That(OnCards.Select(Why), Is.All.EqualTo("Open a project's tab to act on a card in it"));
-        Assert.That(Why(Shell.ChosenCard.Focus), Is.Not.Null);
         Assert.That(Why(Shell.ArchiveSelectedCommand), Is.Not.Null, "the menu acts on no card that is out of sight either");
     }
 
@@ -126,8 +123,79 @@ public class ToolbarCommandsPerViewTests
         Shell.ProjectView!.Select(Shell.ProjectView.AllNodes.Single(node => node.Piece.CardKey == "step"));
 
         Assert.That(Shell.ProjectView.Properties!.ToolbarActions.Select(action => action.SpokenLabel),
-            Has.None.EqualTo("Focus").And.None.EqualTo("Start").And.None.EqualTo("Stop"));
+            Has.None.AnyOf("Focus", "Start", "Stop", "Archive"));
         Assert.That(Shell.ProjectView.Properties.HasToolbarActions, Is.EqualTo(Shell.ProjectView.Properties.ToolbarActions.Count > 0));
+    }
+
+    [Test]
+    public void InAProject_FoldAllFoldsItsPieces_AndUnfoldAllOpensThem()
+    {
+        Shell.OpenProject(Project);
+        PieceNodeViewModel piece = Shell.ProjectView!.AllNodes.Single(node => node.Piece.CardKey == "step");
+
+        Shell.ViewMenu.UnfoldAll.Execute(null);
+        bool opened = piece.IsOpen;
+        Shell.ViewMenu.FoldAll.Execute(null);
+
+        Assert.That((opened, piece.IsOpen), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void InAProject_ArchiveCard_ArchivesTheSelectedPiecesCardOnly()
+    {
+        Shell.OpenProject(Project);
+        Shell.ProjectView!.Select(Shell.ProjectView.AllNodes.Single(node => node.Piece.CardKey == "step"));
+
+        Shell.PieceCards.Archive.Execute(null);
+        SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return Shell.Board.Stored("step")!.IsArchived;
+        }, TimeSpan.FromSeconds(10));
+
+        Assert.That((Shell.Board.Stored("step")!.IsArchived, Shell.Board.Stored("alone")!.IsArchived), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void CardActions_IsGreyedWithNoPieceSelected()
+    {
+        Shell.OpenProject(Project);
+        Shell.ProjectView!.Select(null);
+
+        Assert.That(Shell.ProjectView.Properties!.HasToolbarActions, Is.False);
+    }
+
+    [Test]
+    public void SelectingAPiece_HasTheToolbarAskAgain()
+    {
+        Shell.OpenProject(Project);
+        Shell.ProjectView!.Select(null);
+        List<string> asked = [];
+        Shell.PieceCards.Archive.CanExecuteChanged += (_, _) => asked.Add(Why(Shell.PieceCards.Archive) ?? "can run");
+        Shell.ProjectView.PropertyChanged += (_, change) => asked.Add(change.PropertyName!);
+
+        Shell.ProjectView.Select(Shell.ProjectView.AllNodes.Single(node => node.Piece.CardKey == "step"));
+
+        Assert.That(asked, Is.SupersetOf(new[] { "can run", nameof(ProjectViewModel.Properties) }), "Card actions follows Properties");
+    }
+
+    [Test]
+    public void OnMeasures_WhatFoldsThePiecesIsGreyed_AndComesBackWithThem()
+    {
+        Shell.OpenProject(Project);
+        ReasonedCommand[] folding = [Shell.ViewMenu.FoldAll, Shell.ViewMenu.UnfoldAll, Shell.ProjectMenu.WhatNeedsAttention];
+        int asked = 0;
+        Shell.ViewMenu.FoldAll.CanExecuteChanged += (_, _) => asked++;
+
+        Shell.ProjectView!.IsMeasures = true;
+
+        Assert.That(asked, Is.GreaterThan(0));
+        Assert.That(folding.Select(Why), Has.None.Null);
+
+        Shell.ProjectView.IsGroupedByObjectives = true;
+
+        Assert.That(Why(Shell.ProjectMenu.WhatNeedsAttention), Is.Null);
     }
 
     [Test]

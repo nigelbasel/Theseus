@@ -76,7 +76,7 @@ public sealed class ViewMenuCommands
     public ReasonedCommand AddLink { get; }
 
     private ReasonedCommand Shown(ICommand board, Func<ProjectViewModel, ICommand> project, Func<KanbanViewModel, ICommand> allProjects, string boardReason) =>
-        For(() => _onBoard() ? board : _view() is { } view ? project(view) : _allProjects() is { } rows ? allProjects(rows) : null,
+        For(() => _onBoard() ? board : _view() is { } view ? (view.IsShowingWork ? project(view) : null) : _allProjects() is { } rows ? allProjects(rows) : null,
             () => _onBoard() ? (board as ReasonedCommand)?.WhyNot ?? boardReason : "Nothing is there to fold or unfold");
 
     private ReasonedCommand For(Func<ICommand?> command, string why, Action? first = null) => For(command, () => why, first);

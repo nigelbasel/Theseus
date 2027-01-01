@@ -28,6 +28,11 @@ public class ShortcutsPageTests
         return end < 0 ? Page.Value[start..] : Page.Value[start..end];
     }
 
+    // A row may list several items, such as "Headless: Tab, Headless, Project default; Output…", or say more of one after a colon.
+    private static HashSet<string> Items(string section) =>
+        [.. section.Split('\n').Where(line => line.StartsWith('|')).Select(line => line.Split('|')[1])
+            .SelectMany(cell => cell.Split([",", ";", ":", ">", " or "], StringSplitOptions.None).Append(cell)).Select(item => item.Trim())];
+
     [Test]
     public void EveryMenuBarCommand_IsOnThePage_UnderItsMenu()
     {
@@ -37,7 +42,7 @@ public class ShortcutsPageTests
         {
             string section = Section(Label(menu));
             missing.AddRange(menu.Descendants(Presentation + "MenuItem").Select(Label)
-                .Where(label => label.Length > 0 && !label.StartsWith('{') && !section.Contains(label, StringComparison.Ordinal))
+                .Where(label => label.Length > 0 && !label.StartsWith('{') && !Items(section).Contains(label))
                 .Select(label => $"{Label(menu)} > {label}"));
         }
 

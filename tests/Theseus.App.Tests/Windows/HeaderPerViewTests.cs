@@ -73,5 +73,7 @@ public class HeaderPerViewTests
         Assert.That(onTheirButtons, Is.EqualTo(new[] { "ChipButton" }), "a state chip filters");
         Assert.That(Project.Value.Descendants().Attributes("Command").Select(command => command.Value), Has.None.EqualTo("{Binding OpenWhatNeedsAttentionCommand}"));
         Assert.That(Named(Window.Value, "BoardShowBar").Descendants(Presentation + "Button"), Is.Empty);
+        Assert.That(Named(AllProjects.Value, "FilterBar").Descendants(Presentation + "Button").Select(button => (string?)button.Attribute("Command")), Is.Empty,
+            "the card sizes are choices, drawn as a selector");
     }
 }

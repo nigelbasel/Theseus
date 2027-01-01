@@ -460,9 +460,14 @@ public sealed class ProjectViewModel : ObservableObject
     }
 
     // Unticking the chosen view is not a choice of another, so every one is raised and it stays ticked.
-    private void RaiseViews() =>
+    private void RaiseViews()
+    {
         RaiseEach(nameof(Grouping), nameof(IsGroupedByFlow), nameof(IsGroupedByObjectives), nameof(IsMeasures), nameof(IsShowingWork), nameof(FlowRoots), nameof(ShownRounds),
             nameof(ShownPhases), nameof(ShownUnlisted));
+
+        // The toolbar's folding and What needs attention are greyed while Measures is shown.
+        Actions.SelectionMoved();
+    }
 
     internal void Selected(object? selection)
     {

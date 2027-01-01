@@ -6,7 +6,7 @@ namespace Theseus.App.ViewModels;
 
 /// <summary>
 /// What a project view offers for a piece of work's card, its box's right-click menu, and the toolbar's Start, Stop, Pause and
-/// Archive card, which act on the ticked cards on the board and on the selected piece's card in a project.
+/// Archive card and Focus session, which act on the ticked cards on the board and on the selected piece's card in a project.
 /// </summary>
 public sealed class PieceCardActions
 {
@@ -37,7 +37,8 @@ public sealed class PieceCardActions
         Start = commands.Track(OnTheSelected(shell.StartSelectedCommand, StartAlone, WhyNoStart));
         Stop = commands.Track(OnTheSelected(shell.StopSelectedCommand, shell.StopCardCommand, WhyNoStop));
         Pause = commands.Track(OnWhatIsShown(shell.ChosenCard.Pause));
-        Archive = commands.Track(OnWhatIsShown(shell.ArchiveSelectedCommand));
+        Archive = commands.Track(OnWhatIsShown(shell.ArchiveSelectedCommand, card => $"{card.Title} has a session running: stop it first"));
+        Focus = commands.Track(OnWhatIsShown(shell.ChosenCard.Focus));
     }
 
     /// <summary>
@@ -56,6 +57,9 @@ public sealed class PieceCardActions
 
     /// <summary>Archive card: the ticked cards, or the selected piece's card.</summary>
     public ReasonedCommand Archive { get; }
+
+    /// <summary>Focus session: the ticked card's terminal, or the selected piece's card's.</summary>
+    public ReasonedCommand Focus { get; }
 
     /// <summary>
     /// The right-click menu of a piece's box: the main board's card menu, each item greyed with its reason when it does not
@@ -119,9 +123,11 @@ public sealed class PieceCardActions
             : command.CanExecute(card) ? null : why(card), _shell);
 
     // For a command that already acts on the piece selected in a project: only its reason differs there.
-    private ReasonedCommand OnWhatIsShown(ReasonedCommand command) => new(
+    private ReasonedCommand OnWhatIsShown(ReasonedCommand command, Func<WorkstreamCardViewModel, string>? why = null) => new(
         _ => command.Execute(null),
-        _ => !_shell.IsBoardShown && _chosen() is [] ? WhyNoneIsChosen() : WhyNot(command), _shell);
+        _ => _shell.IsBoardShown ? WhyNot(command)
+            : _chosen() is not [var card] ? WhyNoneIsChosen()
+            : command.CanExecute(null) ? null : why?.Invoke(card) ?? command.WhyNot, _shell);
 
     private static string? WhyNot(ReasonedCommand command) => command.CanExecute(null) ? null : command.WhyNot;
 

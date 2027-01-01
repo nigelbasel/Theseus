@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using Theseus.App;
 using Theseus.App.Controls;
 using Theseus.App.ViewModels;
@@ -76,7 +77,7 @@ public class OneToolbarTests
             ShowAllProjects(window, shell);
             List<Button> off = [.. Bar(window).Items.OfType<Button>().Where(button => !button.IsEnabled)];
 
-            Assert.That(off.Select(AutomationProperties.GetName), Is.SupersetOf(new[] { "Start card", "Card actions", "Fold cards with no session" }));
+            Assert.That(off.Select(AutomationProperties.GetName), Is.SupersetOf(new[] { "Start card", "Card actions", "More project commands", "Fold cards with no session" }));
             Assert.Multiple(() =>
             {
                 foreach (Button button in off)
@@ -112,7 +113,7 @@ public class OneToolbarTests
             Assert.That(button.ActualHeight, Is.EqualTo(32).Within(0.5));
             Assert.That(button.ActualWidth, Is.LessThanOrEqualTo(button.ActualHeight + 20), "a small icon, not a word");
             Assert.That((string)button.Tag, Does.StartWith("What needs attention"), "its hover says what it does");
-            Assert.That(button.Focusable, Is.True, "reached with the keyboard");
+            Assert.That(button.Focusable && KeyboardNavigation.GetIsTabStop(button), Is.True, "reached with the keyboard");
         }, size: new Size(2400, 760));
 
     private static void ShowAllProjects(Window window, FakeShell shell)
