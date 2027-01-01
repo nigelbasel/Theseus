@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Theseus.App.ViewModels;
 using Theseus.Model.Markdown;
 
 namespace Theseus.App.Markdown;
@@ -25,6 +26,9 @@ public sealed class DiagramPictures
         _drawing = drawing ?? throw new ArgumentNullException(nameof(drawing));
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
+
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Work { get; set; } = ShownWork.Unshown;
 
     /// <summary>A diagram's picture in a style, once drawn. Asked on the window's thread.</summary>
     public Task<DiagramPicture> DrawAsync(string text, DiagramStyle style)
@@ -58,7 +62,7 @@ public sealed class DiagramPictures
 
         foreach ((DiagramStyle style, List<Asked> asked) in batches)
         {
-            _ = Task.Run(() => DrawBatchAsync(style, asked));
+            _ = Work.Run("Drawing diagrams…", () => DrawBatchAsync(style, asked));
         }
     }
 

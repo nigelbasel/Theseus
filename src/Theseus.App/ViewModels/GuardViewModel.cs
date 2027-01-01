@@ -21,10 +21,13 @@ public sealed class GuardViewModel : ObservableObject
     {
         _installation = installation;
         _state = installation.State();
-        InstallCommand = new AsyncCommand(_ => Act(_installation.Install, "Installing and checking it…"), Failed, _ => !IsBusy, this);
-        UndoCommand = new AsyncCommand(_ => Act(_installation.Undo, "Putting back the copies…"), Failed, _ => !IsBusy && _state.CanUndo, this);
+        InstallCommand = new AsyncCommand(_ => Act(_installation.Install, "Installing and checking it…", $"Installing and checking the {Name}…"), Failed, _ => !IsBusy, this);
+        UndoCommand = new AsyncCommand(_ => Act(_installation.Undo, "Putting back the copies…", $"Putting back the {Name}'s copies…"), Failed, _ => !IsBusy && _state.CanUndo, this);
         AddHookCommand = new Command(_ => AddHook(), _ => !IsBusy && !_state.HookIsRegistered, this);
     }
+
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Work { get; init; } = ShownWork.Unshown;
 
     /// <summary>Asks the owner to agree to a change, shown in full; true to make it. Set by the app.</summary>
     public Func<string, bool>? ConfirmChange { get; set; }
@@ -85,13 +88,13 @@ public sealed class GuardViewModel : ObservableObject
     }
 
     // Installing runs the guard to check it, which a loaded machine can take a minute over, so it is never on the window's thread.
-    private async Task Act(Func<GuardOutcome> act, string doing)
+    private async Task Act(Func<GuardOutcome> act, string doing, string what)
     {
         IsBusy = true;
         Result = doing;
         try
         {
-            Show(await Task.Run(act));
+            Show(await Work.Run(what, act));
         }
         finally
         {

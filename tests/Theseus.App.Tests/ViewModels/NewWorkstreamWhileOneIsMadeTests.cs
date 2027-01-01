@@ -97,7 +97,7 @@ public class NewWorkstreamWhileOneIsMadeTests
 
     private Task CreateSlowly(string title)
     {
-        Shell.ReadOffThread = async read =>
+        Shell.ReadOffThread = async (_, read) =>
         {
             Action apply = read();
             await _written.Task;

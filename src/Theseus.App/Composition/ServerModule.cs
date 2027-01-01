@@ -127,6 +127,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
             () => provider.GetRequiredService<Theseus.Model.Method.MethodInUse>().CodingRules)
         {
             Busy = shell.BusyLine.Begin,
+            Work = shell.BusyLine.Work,
             TestChangesOf = new StepTestChanges(git, [new Theseus.Infrastructure.Formats.Tests.CSharpTests(), new Theseus.Model.Projects.ScriptTests()]).Of,
             SpecOf = step => SpecFor(step, shell, provider.GetRequiredService<ShellStores>().Acceptances),
             FinishedOf = new FinishedSteps(git, key => snapshots.Current.Card(key), () => provider.GetRequiredService<LinkBook>().All,
@@ -138,8 +139,8 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         };
         shell.IsWorkOver = checks.IsFinished;
         shell.CommitsSinceChecked = checks.CommitsSinceLastPass;
-        startup.FinishedSteps = new Timer(_ => _ = checks.CloseFinished([.. snapshots.Current.Cards.Select(card => card.Key)]), null,
-            TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        startup.FinishedSteps = shell.BusyLine.Work.Every("Looking for steps that are finished…", TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1),
+            () => _ = checks.CloseFinished([.. snapshots.Current.Cards.Select(card => card.Key)]));
         shell.StalledChecks = new StalledChecks(key => _ = checks.Asked(key, onlyIfNeverChecked: false), shell.ChecksHoldOf,
             key => snapshots.Current.Card(key)?.Workstream is { } builder ? shell.CheckStepOf(builder) : null, shell.CheckRecords,
             shell.Board.Card, shell, shell.Refresh);
@@ -197,7 +198,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
                 // read (review of PR 6, finding 2).
                 events: shell.EventsFor,
                 projectTools: new Theseus.Model.Mcp.ProjectTools(shell.MemberOf, shell.ProjectReadingOf, stageReports,
-                    () => DateTimeOffset.UtcNow, zone: null, write: (project, change) => Task.Run(() => shell.ChangeProjectFromTool(project, change)),
+                    () => DateTimeOffset.UtcNow, zone: null, write: (project, change) => shell.BusyLine.Work.Run($"Changing {shell.ProjectTitle(project)}'s plan…", () => shell.ChangeProjectFromTool(project, change)),
                     pieceEvents: provider.GetRequiredService<Theseus.Model.Projects.PieceEvents>())
                 {
                     ChecksAsked = key => checks.Asked(key, onlyIfNeverChecked: false),

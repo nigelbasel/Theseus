@@ -43,7 +43,7 @@ public sealed class IdleSessionsTests
         _fixture.Shell.Chains = new ChainsViewModel(_links, () => [.. _fixture.Shell.Board.Cards], () => "briefs", _fixture.Shell.Refresh, _ => { });
         _fixture.InstallHook();
         _fixture.Shell.RunsChecksItself = true;
-        _fixture.Shell.ReadOffThread = read => Task.FromResult(read());
+        _fixture.Shell.ReadOffThread = (_, read) => Task.FromResult(read());
     }
 
     [TearDown]
@@ -211,9 +211,9 @@ public sealed class IdleSessionsTests
         {
             reading = step;
 
-            return new Nothing();
+            return BusyScope.Unshown;
         };
-        _fixture.Shell.ReadOffThread = read =>
+        _fixture.Shell.ReadOffThread = (_, read) =>
         {
             Action apply = read();
 
@@ -304,13 +304,6 @@ public sealed class IdleSessionsTests
     private string? Told() => _fixture.Stores.Tells.Waiting(Session)?.Text;
 
     private IEnumerable<CardEventKind> Kinds(string card) => _fixture.Stores.CardEvents.For(card).Select(each => each.Kind);
-
-    private sealed class Nothing : IDisposable
-    {
-        public void Dispose()
-        {
-        }
-    }
 
     private sealed class AlwaysAlive : ILockLiveness
     {

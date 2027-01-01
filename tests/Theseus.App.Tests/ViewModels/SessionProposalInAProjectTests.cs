@@ -82,7 +82,7 @@ public class SessionProposalInAProjectTests
     {
         // The card is written first; every read of the board after it stays under way.
         int asked = 0;
-        _fixture.Shell.ReadOffThread = work => asked++ == 0 ? Task.FromResult(work()) : new TaskCompletionSource<Action>().Task;
+        _fixture.Shell.ReadOffThread = (_, work) => asked++ == 0 ? Task.FromResult(work()) : new TaskCompletionSource<Action>().Task;
 
         ProposalApproval made = _fixture.Shell.CreateForSession(Propose(), startNow: false).GetAwaiter().GetResult();
 

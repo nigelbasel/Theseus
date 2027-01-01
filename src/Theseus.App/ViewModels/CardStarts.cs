@@ -13,7 +13,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
     private readonly HashSet<string> _starting = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Runs a launch away from the window's thread. Unset, every launch runs in place.</summary>
-    public Func<Func<LaunchOutcome>, Task<LaunchOutcome>>? OffThread { get; set; }
+    public Func<BusyScope, Func<LaunchOutcome>, Task<LaunchOutcome>>? OffThread { get; set; }
 
     /// <summary>Told of a card whose start has begun or ended here.</summary>
     public Action<string>? Changed { get; set; }
@@ -53,7 +53,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
         _ = OneAfterAnother(starts, off, started, finished);
     }
 
-    private async Task OneAfterAnother(IReadOnlyList<CardStart> starts, Func<Func<LaunchOutcome>, Task<LaunchOutcome>> off,
+    private async Task OneAfterAnother(IReadOnlyList<CardStart> starts, Func<BusyScope, Func<LaunchOutcome>, Task<LaunchOutcome>> off,
         Action<CardStart, LaunchOutcome> started, Action finished)
     {
         using BusyScope scope = busy.Begin(Saying(starts, 0));
@@ -72,7 +72,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
 
             try
             {
-                outcome = await off(start.Open);
+                outcome = await off(scope, start.Open);
             }
             catch (Exception failure) when (failure is not OutOfMemoryException)
             {

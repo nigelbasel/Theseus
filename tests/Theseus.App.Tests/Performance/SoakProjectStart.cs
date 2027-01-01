@@ -41,8 +41,8 @@ internal sealed class SoakProjectStart : IDisposable
             _fixture.Card(_keys[card], card % 2 == 0 ? Guid.NewGuid().ToString() : null);
         }
 
-        _fixture.Shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
-        _fixture.Shell.CardStarts.OffThread = open => Task.Run(open);
+        _fixture.Shell.WorktreeStarts.OffThread = (_, prepare) => Task.Run(prepare);
+        _fixture.Shell.CardStarts.OffThread = (_, open) => Task.Run(open);
         _fixture.Settings.Settings = _fixture.Settings.Settings with
         {
             ProjectRunStates = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase) { [Project] = _keys },

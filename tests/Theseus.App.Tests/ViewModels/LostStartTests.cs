@@ -438,7 +438,7 @@ public sealed class LostStartTests
     public void ASessionReplacedBeforeItsStartIsHeardOf_StaysReplaced()
     {
         TaskCompletionSource<Func<LaunchOutcome>> opening = new();
-        Shell.CardStarts.OffThread = async open => (await opening.Task)();
+        Shell.CardStarts.OffThread = async (_, open) => (await opening.Task)();
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         StartsWithAnAnswer();
         Shell.Board.RememberSession(Card, Minted);
@@ -472,7 +472,7 @@ public sealed class LostStartTests
     public void AnAnswerGivenWhileItsCardIsOpening_WaitsForTheSessionThatOpens()
     {
         TaskCompletionSource<Func<LaunchOutcome>> opening = new();
-        Shell.CardStarts.OffThread = async open => (await opening.Task)();
+        Shell.CardStarts.OffThread = async (_, open) => (await opening.Task)();
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         Shell.Board.RememberSession(Card, Session);
         Shell.StartCardCommand.Execute(OnBoard);

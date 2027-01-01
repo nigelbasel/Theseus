@@ -15,6 +15,9 @@ public interface IProjectCommands
 
     Theseus.Model.Reporting.Time.TimeTotals Times { get; }
 
+    /// <summary>Runs what the view does in the background, named on the busy line.</summary>
+    ShownWork Work => ShownWork.Unshown;
+
     /// <summary>Why a command cannot run here, or null when it can.</summary>
     string? WhyNot(ProjectCommand command);
 

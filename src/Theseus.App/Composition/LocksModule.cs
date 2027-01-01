@@ -81,15 +81,15 @@ public sealed class LocksModule(StartupState startup)
             key => snapshots.Current.Card(key)?.Title ?? key,
             () => new StopHookRegistration(startup.Folders.ClaudeConfig, Path.Combine(startup.Folders.Install, "Theseus.Hook.exe")).IsRegistered,
             ConsoleTyping.TypeLine);
-        locks.ToldGranted += (_, notice) => Task.Run(() => locks.Told(notice, tells.Tell(notice)));
+        locks.ToldGranted += (_, notice) => shell.BusyLine.Work.Run("Telling a session its lock is granted…", () => locks.Told(notice, tells.Tell(notice)));
 
         TestRunBook runs = services.GetRequiredService<TestRunBook>();
-        _ = Task.Run(runs.Load);
+        _ = shell.BusyLine.Work.Run("Reading the test runs…", runs.Load);
 
-        startup.LockSweep = new Timer(_ => locks.Sweep(), null, TimeSpan.Zero, TimeSpan.FromSeconds(15));
+        startup.LockSweep = shell.BusyLine.Work.Every("Looking for locks nobody holds…", TimeSpan.Zero, TimeSpan.FromSeconds(15), locks.Sweep);
         LocksViewModel strip = services.GetRequiredService<LocksViewModel>();
         startup.Locks = strip;
-        strip.ShowBusy = shell.BusyLine.Begin;
+        strip.Work = shell.BusyLine.Work;
         shell.Locks = strip;
         shell.LockBook = locks;
 

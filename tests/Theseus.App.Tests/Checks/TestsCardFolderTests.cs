@@ -84,7 +84,7 @@ public class TestsCardFolderTests
     }
 
     // A refresh still going on in the background must not read the folders once they are being removed.
-    private Task<Action> ReadUnlessOver(Func<Action> read)
+    private Task<Action> ReadUnlessOver(BusyScope shown, Func<Action> read)
     {
         lock (_reading)
         {
@@ -137,7 +137,7 @@ public class TestsCardFolderTests
         }
 
         TaskCompletionSource opening = new TaskCompletionSource();
-        _fixture.Shell.CardStarts.OffThread = async open =>
+        _fixture.Shell.CardStarts.OffThread = async (_, open) =>
         {
             await opening.Task;
 
@@ -243,7 +243,7 @@ public class TestsCardFolderTests
         TaskCompletionSource git = new TaskCompletionSource();
         StartRecheck recheck = new StartRecheck(() => _fixture.Settings.Settings);
         _fixture.Shell.WorktreeStarts.WhyNotNow = asked => recheck.WhyNotNow(_fixture.Shell.Board.Card(asked.Key)!.Workstream, live: false);
-        _fixture.Shell.WorktreeStarts.OffThread = async prepare =>
+        _fixture.Shell.WorktreeStarts.OffThread = async (_, prepare) =>
         {
             await git.Task;
 
@@ -277,7 +277,7 @@ public class TestsCardFolderTests
         _fixture.Shell.RunInTabCommand.Execute(_fixture.Shell.Board.Card(key));
         _fixture.Processes.Takes = () => throw new InvalidOperationException("Access is denied");
         TaskCompletionSource opening = new TaskCompletionSource();
-        _fixture.Shell.CardStarts.OffThread = async open =>
+        _fixture.Shell.CardStarts.OffThread = async (_, open) =>
         {
             await opening.Task;
 

@@ -24,7 +24,7 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
     public Func<Workstream, string?>? WhyNotNow { get; set; }
 
     /// <summary>Runs the git work away from the window's thread. Unset, it runs in place.</summary>
-    public Func<Func<IReadOnlyList<WorktreePreparation?>>, Task<IReadOnlyList<WorktreePreparation?>>>? OffThread { get; set; }
+    public Func<BusyScope, Func<IReadOnlyList<WorktreePreparation?>>, Task<IReadOnlyList<WorktreePreparation?>>>? OffThread { get; set; }
 
     /// <summary>Told of a card whose start has begun or ended here.</summary>
     public Action<string>? Changed { get; set; }
@@ -36,7 +36,7 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
     public bool IsMaking(string key) => _making.Contains(key);
 
     /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
-    public Func<string, IDisposable>? Busy { get; set; }
+    public Func<string, BusyScope> Busy { get; set; } = _ => BusyScope.Unshown;
 
     /// <summary>
     /// Makes what <paramref name="workstreams"/> need and hands each card and its preparation, null for a card that needs
@@ -74,13 +74,13 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
         }
 
         say($"Making the worktrees for {Titles(wanted)}…");
-        _ = LaunchWhenMade(wanted, off(prepare), failed, launch);
+        _ = LaunchWhenMade(wanted, busy => off(busy, prepare), failed, launch);
     }
 
     /// <summary>Makes one card's worktrees in place.</summary>
     public WorktreePreparation Prepare(WorktreeRequest request) => new WorktreePreparer(git()).Prepare(request);
 
-    private async Task LaunchWhenMade(IReadOnlyList<Workstream> workstreams, Task<IReadOnlyList<WorktreePreparation?>> making,
+    private async Task LaunchWhenMade(IReadOnlyList<Workstream> workstreams, Func<BusyScope, Task<IReadOnlyList<WorktreePreparation?>>> make,
         Action<string> failed, Action<IReadOnlyList<Workstream>, IReadOnlyList<WorktreePreparation?>> launch)
     {
         foreach (Workstream workstream in workstreams)
@@ -89,13 +89,13 @@ public sealed class WorktreeStarts(Func<IGit> git, Func<Workstream, WorktreeRequ
             Changed?.Invoke(workstream.Key);
         }
 
-        using IDisposable? busy = Busy?.Invoke($"Making the worktrees for {Titles(workstreams)}…");
+        using BusyScope busy = Busy($"Making the worktrees for {Titles(workstreams)}…");
 
         bool isLaunching = false;
 
         try
         {
-            IReadOnlyList<WorktreePreparation?> prepared = await making;
+            IReadOnlyList<WorktreePreparation?> prepared = await make(busy);
             isLaunching = true;
             Made(workstreams);
             List<(Workstream Card, WorktreePreparation? Prepared)> still = [];

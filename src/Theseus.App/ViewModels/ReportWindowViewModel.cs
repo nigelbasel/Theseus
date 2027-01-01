@@ -51,6 +51,9 @@ public sealed class ReportWindowViewModel : ObservableObject
             _ => SaveAsPdf is not null && _isLoaded, this);
     }
 
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Work { get; init; } = ShownWork.Unshown;
+
     /// <summary>Saves the document as PDF beside it and returns the PDF's path; null where the window offers no PDF.</summary>
     public Func<Task<string>>? SaveAsPdf { get; init; }
 
@@ -190,7 +193,7 @@ public sealed class ReportWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(read);
 
         string path = Report.Document;
-        (string? shown, IReadOnlyList<MarkdownBlock> blocks, IReadOnlyList<MarkdownBlock> summary, bool namesNone, string? warning) = await Task.Run(() =>
+        (string? shown, IReadOnlyList<MarkdownBlock> blocks, IReadOnlyList<MarkdownBlock> summary, bool namesNone, string? warning) = await Work.Run($"Reading {Title}…", () =>
         {
             string? text = read(path);
 
@@ -216,6 +219,7 @@ public sealed class ReportWindowViewModel : ObservableObject
 
         try
         {
+            using BusyScope shown = Work.Begin($"Saving {Title} as PDF…");
             string path = await SaveAsPdf!().ConfigureAwait(true);
             Notice = $"Saved as PDF: {path}";
         }

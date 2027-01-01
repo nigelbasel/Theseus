@@ -1736,12 +1736,14 @@ sequenceDiagram
         VM->>Shell: Said, could not check, installing the build on offer
     end
     VM->>Busy: scope disposed
+    VM->>Busy: Begin(Downloading Theseus version…)
     VM->>DL: FetchAsync(feed, release, updates folder, signature, token, progress)
     DL->>Feed: DownloadAsync(SHA256SUMS.txt)
     DL->>Feed: DownloadAsync(installer, progress)
     DL->>DL: Sha256Sums.Matches, then write Theseus-version.msi
     DL->>Sig: Refusal(path)
     DL-->>VM: path of the verified installer
+    VM->>Busy: scope disposed
     VM->>Snap: TakeInTime(update), off the window's thread
     VM->>Module: install(path)
     Module->>Inst: Start(msi, Theseus path, process id, logs)

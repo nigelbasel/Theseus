@@ -43,7 +43,7 @@ public sealed partial class ShellViewModel
     {
         if (Drawer.IsOpen && Chosen() is { Count: 1 } chosen)
         {
-            ShowCard(chosen[0]);
+            SelectCardCommand.Execute(chosen[0]);
         }
     }
 

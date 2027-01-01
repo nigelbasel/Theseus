@@ -95,6 +95,9 @@ public sealed class StartupState
         Running = true;
     }
 
+    /// <summary>Starts background work named on the main window's busy line, once there is one.</summary>
+    public ShownWork Work { get; set; } = ShownWork.Unshown;
+
     /// <summary>What start-up is doing, as the splash screen says it.</summary>
     public StartupProgress Progress { get; } = new(TimeProvider.System, [PreparingLauncher, ReadingSettings, BuildingBoard, OpeningBoard]);
 
@@ -201,16 +204,16 @@ public sealed class StartupState
     public McpHttpServer? Mcp { get; set; }
 
     /// <summary>The lock sweep's timer.</summary>
-    public Timer? LockSweep { get; set; }
+    public IAsyncDisposable? LockSweep { get; set; }
 
     /// <summary>The timer that stops starts of work nobody stopped.</summary>
-    public Timer? StaleStarts { get; set; }
+    public IAsyncDisposable? StaleStarts { get; set; }
 
     /// <summary>The look for steps whose work is over while their review and tests are still open.</summary>
-    public Timer? FinishedSteps { get; set; }
+    public IAsyncDisposable? FinishedSteps { get; set; }
 
     /// <summary>The look for merged work to clear up, and for criteria nobody works on.</summary>
-    public Timer? ProjectLooks { get; set; }
+    public IAsyncDisposable? ProjectLooks { get; set; }
 
     /// <summary>The lock strip.</summary>
     public LocksViewModel? Locks { get; set; }

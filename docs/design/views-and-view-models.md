@@ -752,7 +752,7 @@ sequenceDiagram
     Rec->>Line: ShowReading(step) = Begin("Bringing the board up to date: step…")
     Line-->>View: IsBusy, Text: the latest job, and how many more
     Note over View: shown once a job has lasted 0.4 s
-    Rec->>Rec: the step's reading, off the window's thread
+    Rec->>Rec: the step's reading, off the window's thread, run by the job's scope
     Rec->>Line: the job's scope disposed
     Line-->>View: the next job still under way, or nothing
 ```
@@ -761,7 +761,43 @@ sequenceDiagram
 the background is begun with `Begin`, which shows no wait cursor, since nothing waits for it; `Show` is for the rare
 work the window does wait for. A job renames itself as it moves on (`BusyScope.Say`), such as the next of several
 starts. The line under the toolbar appears only once a job has lasted a moment, so an idle board's quick passes never
-flicker it.
+flicker it. Jobs may begin and end on any thread.
+
+Background work cannot start without a name. `ShownWork`, reached as `BusyLine.Work`, begins a named job and runs the
+work in it, once or on a timer; a job already begun runs more work through its own `BusyScope`. An Architecture test refuses
+any other start of a thread, a pool task or a timer in the app, except the files `UnnamedWork.txt` lists with their
+reasons: the timed readings, the sessions' own server, and start-up and shut-down, which have no busy line.
+
+The press that started the work shows it too:
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Button
+    participant Feedback as PressFeedback
+    participant Press as CommandPress
+    participant Line as BusyLineViewModel
+    participant Marks as PressMarks
+    User->>Button: click, key or menu item
+    Button->>Feedback: Click
+    Button->>Press: the command runs as a press
+    Press->>Feedback: Pressed
+    Feedback->>Marks: the press, the button and the card it is on
+    Press->>Line: Begin(what)
+    Line->>Press: Hold()
+    Press->>Marks: Changed, under way
+    Note over Marks: after 0.4 s, a running bar on the button and on the card
+    Line->>Press: the hold released, as the job ends
+    Press->>Marks: Changed, landed
+    Marks->>Button: the bar removed
+```
+
+A command given a task holds its press until the task is done, so the bar stays through a wait between two jobs. A
+command that starts its work and returns is under way until the last of its jobs ends, and a job begun after that is
+not the press's. A command that runs another is under way while the other is. A menu item shows the bar on the card its
+menu was opened on, or on what else it was opened from. A card drawn afresh meanwhile, as when it moves to another
+cell, has the bar put back; the button on it does not. A window's shortcut, such as F5, marks no card. A screen reader hears "Working…" as the
+button's status.
 
 ### V1. Theseus starts and draws the board
 
@@ -783,7 +819,8 @@ sequenceDiagram
     Frame->>DI: ShellViewModel singleton, with BoardViewModel and SessionsViewModel
     Comp->>Modules: Links, Workstreams, Proposals, Sessions, Guards, Settings Wire
     Comp->>Frame: ShowWindow(services)
-    Frame->>Shell: ReadOffThread = Task.Run
+    Frame->>Shell: ReadOffThread, run by the busy line's job
+    Frame->>Frame: PressFeedback.Watch()
     Frame->>Shell: ApplyTheme()
     Frame->>Main: new MainWindow with DataContext Shell, not enabled
     Frame->>Shell: dialog delegates such as ConfirmFlaggedStart, AskAnswer

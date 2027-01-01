@@ -66,8 +66,8 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
         CheckContainers();
     }
 
-    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
-    public Func<string, IDisposable>? ShowBusy { get; set; }
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Work { get; set; } = ShownWork.Unshown;
 
     /// <summary>One row per lock, always in the same order.</summary>
     public ObservableCollection<LockRowViewModel> Rows { get; }
@@ -376,9 +376,7 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
             return;
         }
 
-        IDisposable? busy = ShowBusy?.Invoke($"Removing the container {container.Name}…");
-
-        Task.Run(() =>
+        Work.Run($"Removing the container {container.Name}…", () =>
         {
             try
             {
@@ -391,7 +389,6 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
             }
         }).ContinueWith(_ => _dispatcher.BeginInvoke(() =>
         {
-            busy?.Dispose();
             End(container.Id);
             CheckContainers();
         }));
@@ -415,9 +412,7 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
             return;
         }
 
-        IDisposable? busy = ShowBusy?.Invoke(doing);
-
-        Task.Run(() =>
+        Work.Run(doing, () =>
         {
             if (!change())
             {
@@ -425,7 +420,6 @@ public sealed class LocksViewModel : ObservableObject, IDisposable
             }
         }).ContinueWith(_ => _dispatcher.BeginInvoke(() =>
         {
-            busy?.Dispose();
             End(pressed);
         }));
     }
