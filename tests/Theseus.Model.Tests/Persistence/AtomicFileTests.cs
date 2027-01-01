@@ -6,6 +6,10 @@ namespace Theseus.Tests.Persistence;
 [TestFixture]
 public class AtomicFileTests
 {
+    // How long a save may take to reach the step a test waits for: its disk flushes, not the step itself, set that.
+    private static readonly TimeSpan ReachesTheStep = TimeSpan.FromSeconds(30);
+    // A save that gave up before the test wrote its version elsewhere would leave nothing for the test to see.
+    private static readonly TimeSpan OutlastsTheTest = TimeSpan.FromMinutes(1);
     private string _directory = string.Empty;
     private string _path = string.Empty;
 
@@ -122,15 +126,15 @@ public class AtomicFileTests
         AtomicFile.WriteAllText(_path, "old");
         GuardedFile backup = new(_path + ".bak", "the backup", StoreFailureMode.ReadOnly);
         FileStream held = new(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        Task saving = Task.Run(() => AtomicFile.WriteAllText(_path, "new"));
-        Assert.That(SpinWait.SpinUntil(() => backup.Read().Text == "old", TimeSpan.FromSeconds(2)), Is.True);
+        Task saving = Task.Run(() => AtomicFile.WriteAllText(_path, "new", givesUpAfter: OutlastsTheTest));
+        Assert.That(SpinWait.SpinUntil(() => backup.Read().Text == "old", ReachesTheStep), Is.True);
 
         using (FileStream elsewhere = new(_path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
         {
             elsewhere.Write("saved elsewhere"u8);
         }
 
-        Assert.That(SpinWait.SpinUntil(() => backup.Read().Text == "saved elsewhere", TimeSpan.FromSeconds(1)), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => backup.Read().Text == "saved elsewhere", ReachesTheStep), Is.True);
         held.Dispose();
         saving.Wait();
 
