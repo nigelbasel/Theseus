@@ -158,6 +158,25 @@ public class ToolbarCommandsPerViewTests
     }
 
     [Test]
+    public void InAProject_WithTheArchiveShowing_ArchiveCardSaysSo_AndNotThatASessionIsRunning()
+    {
+        Shell.OpenProject(Project);
+        Shell.ProjectView!.Select(Shell.ProjectView.AllNodes.Single(node => node.Piece.CardKey == "step"));
+        Shell.PieceCards.Archive.Execute(null);
+        Assert.That(SpinWait.SpinUntil(() =>
+        {
+            _fixture.Dispatcher.RunAll();
+
+            return Shell.Board.Stored("step")!.IsArchived;
+        }, TimeSpan.FromSeconds(10)), Is.True, "the card was never archived");
+        Shell.Board.ShowArchived = true;
+        Shell.ProjectView!.Select(Shell.ProjectView.AllNodes.Single(node => node.Piece.CardKey == "step"));
+
+        Assert.That(Shell.Board.Card("step"), Is.Not.Null);
+        Assert.That(Why(Shell.PieceCards.Archive), Is.EqualTo("The archive is showing: Restore selected puts cards back."));
+    }
+
+    [Test]
     public void CardActions_IsGreyedWithNoPieceSelected()
     {
         Shell.OpenProject(Project);

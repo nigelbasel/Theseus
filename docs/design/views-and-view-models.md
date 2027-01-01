@@ -490,6 +490,9 @@ classDiagram
         +StartAlone
         +Start
         +Stop
+        +Pause
+        +Archive
+        +Focus
         +Menu(piece, onItsBox)
     }
     class CardReasons
@@ -538,7 +541,8 @@ stopped project again, since a project's view has a Start project of its own.
 
 A box's right-click menu is its card's menu. `PieceNodeViewModel.MenuEntries` asks `PieceCardActions.Menu` each time the
 menu opens, and the All projects card shows the same list through its `Box`. The same class holds the toolbar's Start,
-Stop, Pause and Archive card, which act on the ticked cards on the board and on the selected piece's card in a project. `CardReasons` words why a card's command is off, for this menu, the
+Stop, Pause and Archive card and Focus session, which act on the ticked cards on the board and on the selected piece's
+card in a project. `CardReasons` words why a card's command is off, for this menu, the
 toolbar and the Workstream menu alike. A new selection reaches the shell through `IProjectCommands.SelectionMoved`, which has
 every command that acts on the selected card asked again. `SearchSteps` sends Find next, Find previous and opening the match to
 the board or to the open project, whichever is shown. A stage inside a box keeps its own menu: `PieceMenu` leaves a right-click on a part

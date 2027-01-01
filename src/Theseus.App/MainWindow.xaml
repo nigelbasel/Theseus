@@ -2481,7 +2481,7 @@
             since Ctrl+F reaches it from anywhere (card-search-and-tags item 1). The view's own choices are its second.
         -->
         <WrapPanel x:Name="SearchBar" DockPanel.Dock="Top" Margin="12,0,12,4"
-                    DataContext="{Binding Board.Search}">
+                   DataContext="{Binding Board.Search}">
             <Grid Width="260" VerticalAlignment="Center">
                 <ComboBox x:Name="SearchBox" IsEditable="True" IsTextSearchEnabled="False" StaysOpenOnEdit="True"
                           ItemsSource="{Binding History}" MinHeight="32"
@@ -2547,17 +2547,19 @@
                     </DockPanel>
                 </Border>
             </Popup>
-            <TextBlock Text="Worked on:" VerticalAlignment="Center" FontSize="12" Margin="8,0,4,0"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-            <ComboBox x:Name="WorkedOnChoice" MinHeight="32" Width="112" VerticalAlignment="Center"
-                      ItemsSource="{Binding WorkedOnChoices}" DisplayMemberPath="Label" SelectedItem="{Binding WorkedOn, Mode=TwoWay}"
-                      ToolTip="Show what had a session open in the last day, 3 days, week or month." AutomationProperties.Name="Worked on">
-                      <ComboBox.ItemContainerStyle>
-                          <Style TargetType="ComboBoxItem">
-                              <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
-                          </Style>
-                      </ComboBox.ItemContainerStyle>
-            </ComboBox>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Worked on:" VerticalAlignment="Center" FontSize="12" Margin="8,0,4,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <ComboBox x:Name="WorkedOnChoice" MinHeight="32" Width="112" VerticalAlignment="Center"
+                          ItemsSource="{Binding WorkedOnChoices}" DisplayMemberPath="Label" SelectedItem="{Binding WorkedOn, Mode=TwoWay}"
+                          ToolTip="Show what had a session open in the last day, 3 days, week or month." AutomationProperties.Name="Worked on">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                </ComboBox>
+            </StackPanel>
             <ToggleButton x:Name="ActiveOnlyToggle" Style="{StaticResource ToolIconToggle}" Margin="8,0,0,0" Padding="8,0"
                           Content="Active only" IsChecked="{Binding DataContext.Board.ShowsActiveOnly, Mode=TwoWay, RelativeSource={RelativeSource AncestorType=Window}}"
                           ToolTip="Show active only (Ctrl+K)" AutomationProperties.Name="Show active only"

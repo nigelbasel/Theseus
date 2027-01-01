@@ -37,7 +37,7 @@ public sealed class PieceCardActions
         Start = commands.Track(OnTheSelected(shell.StartSelectedCommand, StartAlone, WhyNoStart));
         Stop = commands.Track(OnTheSelected(shell.StopSelectedCommand, shell.StopCardCommand, WhyNoStop));
         Pause = commands.Track(OnWhatIsShown(shell.ChosenCard.Pause));
-        Archive = commands.Track(OnWhatIsShown(shell.ArchiveSelectedCommand, card => $"{card.Title} has a session running: stop it first"));
+        Archive = commands.Track(OnWhatIsShown(shell.ArchiveSelectedCommand, card => card.IsLive ? $"{card.Title} has a session running: stop it first" : null));
         Focus = commands.Track(OnWhatIsShown(shell.ChosenCard.Focus));
     }
 
@@ -123,7 +123,7 @@ public sealed class PieceCardActions
             : command.CanExecute(card) ? null : why(card), _shell);
 
     // For a command that already acts on the piece selected in a project: only its reason differs there.
-    private ReasonedCommand OnWhatIsShown(ReasonedCommand command, Func<WorkstreamCardViewModel, string>? why = null) => new(
+    private ReasonedCommand OnWhatIsShown(ReasonedCommand command, Func<WorkstreamCardViewModel, string?>? why = null) => new(
         _ => command.Execute(null),
         _ => _shell.IsBoardShown ? WhyNot(command)
             : _chosen() is not [var card] ? WhyNoneIsChosen()

@@ -44,6 +44,15 @@ public class HeaderPerViewTests
     }
 
     [Test]
+    public void WorkedOn_WrapsWithItsLabel()
+    {
+        XElement choice = Named(Window.Value, "WorkedOnChoice");
+
+        Assert.That(choice.Parent, Is.Not.SameAs(Named(Window.Value, "SearchBar")));
+        Assert.That(choice.Parent!.Elements(Presentation + "TextBlock").Select(label => (string?)label.Attribute("Text")), Is.EqualTo(new[] { "Worked on:" }));
+    }
+
+    [Test]
     public void TheToolbarAndTheFilters_EachHaveARowOfTheirOwn()
     {
         XElement filters = Named(Window.Value, "SearchBar");
