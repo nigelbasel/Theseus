@@ -74,19 +74,9 @@ public class OneToolbarTests
     public void EveryGreyedButton_SaysWhy_OnHover() =>
         MainWindowFixture.Run((window, shell) =>
         {
+            AssertGreyedAndSaysWhy(window, "More project commands");
             ShowAllProjects(window, shell);
-            List<Button> off = [.. Bar(window).Items.OfType<Button>().Where(button => !button.IsEnabled)];
-
-            Assert.That(off.Select(AutomationProperties.GetName), Is.SupersetOf(new[] { "Start card", "Card actions", "More project commands", "Fold cards with no session" }));
-            Assert.Multiple(() =>
-            {
-                foreach (Button button in off)
-                {
-                    Assert.That(OffReason.GetText(button), Is.Not.Null.And.Not.Empty, AutomationProperties.GetName(button));
-                    Assert.That(button.ToolTip, Is.EqualTo(OffReason.GetText(button)), AutomationProperties.GetName(button));
-                    Assert.That(ToolTipService.GetShowOnDisabled(button), Is.True, AutomationProperties.GetName(button));
-                }
-            });
+            AssertGreyedAndSaysWhy(window, "Start card", "Card actions", "More project commands", "Fold cards with no session");
         });
 
     [Test]
@@ -120,6 +110,22 @@ public class OneToolbarTests
     {
         shell.ShowAllProjects(KanbanViewModel.Build([], new MemorySettingsStore(), _ => null, _ => { }, (_, _) => { }), []);
         window.UpdateLayout();
+    }
+
+    private static void AssertGreyedAndSaysWhy(Window window, params string[] expected)
+    {
+        List<Button> off = [.. Bar(window).Items.OfType<Button>().Where(button => !button.IsEnabled)];
+
+        Assert.That(off.Select(AutomationProperties.GetName), Is.SupersetOf(expected));
+        Assert.Multiple(() =>
+        {
+            foreach (Button button in off)
+            {
+                Assert.That(OffReason.GetText(button), Is.Not.Null.And.Not.Empty, AutomationProperties.GetName(button));
+                Assert.That(button.ToolTip, Is.EqualTo(OffReason.GetText(button)), AutomationProperties.GetName(button));
+                Assert.That(ToolTipService.GetShowOnDisabled(button), Is.True, AutomationProperties.GetName(button));
+            }
+        });
     }
 
     private static ToolBar Bar(Window window) => (ToolBar)window.FindName("MainToolBar");

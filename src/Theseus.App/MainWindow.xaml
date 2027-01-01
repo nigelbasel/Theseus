@@ -4029,7 +4029,7 @@
                     </StackPanel.Resources>
                     <TextBlock Text="Show:" VerticalAlignment="Center" FontSize="12" Margin="0,0,4,0"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <!-- The group's arrows stay among its three choices; Active only and the note sit beside it (W42, G67). -->
+                    <!-- The group's arrows stay among its three choices; the note sits beside it (W42, G67). -->
                     <controls:SelectorGroup x:Name="BoardShowsChoice" AutomationProperties.Name="Show" Orientation="Horizontal"
                                             KeyboardNavigation.DirectionalNavigation="Contained">
                     <RadioButton x:Name="ShowAllCards" Content="All" Style="{StaticResource ShowItem}"
