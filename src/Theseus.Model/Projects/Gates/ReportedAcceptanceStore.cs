@@ -15,7 +15,11 @@ public sealed class ReportedAcceptanceStore
     {
         FilePath = filePath;
         _store = new JsonDocumentStore<List<ReportedAcceptance>>(filePath, "the reported acceptances", StoreFailureMode.ReadOnly, health);
+        Saves = new SavesInTurn(_store);
     }
+
+    /// <summary>Writes the reports to their file after each change.</summary>
+    public SavesInTurn Saves { get; }
 
     /// <summary>Where the reports are kept.</summary>
     public string FilePath { get; }
@@ -32,15 +36,14 @@ public sealed class ReportedAcceptanceStore
     public void Report(ReportedAcceptance report)
     {
         ArgumentNullException.ThrowIfNull(report);
-        Write([.. Load().Where(existing => !Matches(existing, report.Project, report.Slug)), report]);
+        Saves.Save(() => _store.Queue([.. Except(report.Project, report.Slug), report]));
     }
 
     /// <summary>Removes a workstream's report, once confirmed or no longer true.</summary>
     public void Remove(string project, string slug) =>
-        Write([.. Load().Where(existing => !Matches(existing, project, slug))]);
+        Saves.Save(() => _store.Queue([.. Except(project, slug)]));
 
-    private void Write(IReadOnlyList<ReportedAcceptance> reports) =>
-        _store.Save([.. reports]);
+    private IEnumerable<ReportedAcceptance> Except(string project, string slug) => Load().Where(existing => !Matches(existing, project, slug));
 
     private static bool Matches(ReportedAcceptance report, string project, string slug) =>
         string.Equals(report.Project, project, StringComparison.OrdinalIgnoreCase)

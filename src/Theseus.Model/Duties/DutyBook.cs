@@ -1,4 +1,5 @@
 using Theseus.Model.Abstractions;
+using Theseus.Model.Persistence;
 
 namespace Theseus.Model.Duties;
 
@@ -33,9 +34,13 @@ public sealed class DutyBook
 
         _duties = [.. file.Duties.Where(duty => duty.EndedUtc is not { } ended || now - ended <= EndedKeptFor)];
         _queue = [.. file.Queue];
+        Saves = new SavesInTurn(Queue, store);
     }
 
-    /// <summary>Raised after any change is saved.</summary>
+    /// <summary>Writes the duties to their file after each change.</summary>
+    public SavesInTurn Saves { get; }
+
+    /// <summary>Raised after any change, on the thread that made it. Its save may still be under way.</summary>
     public event EventHandler? Changed;
 
     /// <summary>Every duty kept, ended ones included.</summary>
@@ -96,10 +101,12 @@ public sealed class DutyBook
         }
 
         DateTimeOffset now = _clock.UtcNow;
+        Duty? existing;
+        Duty duty;
 
         lock (_gate)
         {
-            Duty? existing = _duties.FirstOrDefault(duty => !duty.IsEnded
+            existing = _duties.FirstOrDefault(duty => !duty.IsEnded
                 && string.Equals(duty.Card, card, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(duty.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
 
@@ -117,7 +124,7 @@ public sealed class DutyBook
                 state = state with { NextDueUtc = cadence.NextAfter(anchor, now, _zone) };
             }
 
-            Duty duty = new Duty(existing?.Id ?? NewId(), card, name.Trim(), instruction.Trim(), cadence, end, existing is null || setBy is null ? setBy : existing.SetBy, anchor, state)
+            duty = new Duty(existing?.Id ?? NewId(), card, name.Trim(), instruction.Trim(), cadence, end, existing is null || setBy is null ? setBy : existing.SetBy, anchor, state)
             {
                 DailyRunCap = dailyRunCap,
                 ThroughQuietHours = throughQuietHours,
@@ -126,9 +133,11 @@ public sealed class DutyBook
             };
 
             Replace(existing, duty);
-
-            return (duty, existing is not null, null);
         }
+
+        OnChanged();
+
+        return (duty, existing is not null, null);
     }
 
     /// <summary>Pauses a duty, by the owner, Theseus or a card.</summary>
@@ -157,17 +166,19 @@ public sealed class DutyBook
     /// <summary>Removes a duty altogether.</summary>
     public bool Delete(string id)
     {
+        bool removed;
+
         lock (_gate)
         {
-            bool removed = _duties.RemoveAll(duty => string.Equals(duty.Id, id, StringComparison.OrdinalIgnoreCase)) > 0;
-
-            if (removed)
-            {
-                Save();
-            }
-
-            return removed;
+            removed = _duties.RemoveAll(duty => string.Equals(duty.Id, id, StringComparison.OrdinalIgnoreCase)) > 0;
         }
+
+        if (removed)
+        {
+            OnChanged();
+        }
+
+        return removed;
     }
 
     /// <summary>Asks for a run now, which the next look gives whatever the cadence.</summary>
@@ -289,11 +300,12 @@ public sealed class DutyBook
     {
         DateTimeOffset now = _clock.UtcNow;
         DateOnly today = Today(now);
+        QueueRecord record;
 
         lock (_gate)
         {
             QueueRecord? existing = _queue.FirstOrDefault(each => string.Equals(each.Card, card, StringComparison.OrdinalIgnoreCase));
-            QueueRecord record = new QueueRecord(card, now, status, today, (existing?.ResumesOn(today) ?? 0) + 1);
+            record = new QueueRecord(card, now, status, today, (existing?.ResumesOn(today) ?? 0) + 1);
 
             if (existing is not null)
             {
@@ -301,10 +313,11 @@ public sealed class DutyBook
             }
 
             _queue.Add(record);
-            Save();
-
-            return record;
         }
+
+        OnChanged();
+
+        return record;
     }
 
     /// <summary>The local day of a moment, in the book's time zone.</summary>
@@ -312,6 +325,8 @@ public sealed class DutyBook
 
     private Duty? Change(string id, Func<Duty, Duty> change)
     {
+        Duty changed;
+
         lock (_gate)
         {
             Duty? existing = _duties.FirstOrDefault(duty => string.Equals(duty.Id, id, StringComparison.OrdinalIgnoreCase));
@@ -321,15 +336,19 @@ public sealed class DutyBook
                 return null;
             }
 
-            Duty changed = change(existing);
+            changed = change(existing);
 
-            if (changed != existing)
+            if (changed == existing)
             {
-                Replace(existing, changed);
+                return changed;
             }
 
-            return changed;
+            Replace(existing, changed);
         }
+
+        OnChanged();
+
+        return changed;
     }
 
     private void Replace(Duty? existing, Duty duty)
@@ -344,13 +363,19 @@ public sealed class DutyBook
         {
             _duties[index] = duty;
         }
-
-        Save();
     }
 
-    private void Save()
+    private bool Queue()
     {
-        _store.Save(new DutyFile([.. _duties], [.. _queue]));
+        lock (_gate)
+        {
+            return _store.Queue(new DutyFile([.. _duties], [.. _queue]));
+        }
+    }
+
+    private void OnChanged()
+    {
+        Saves.Save();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

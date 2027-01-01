@@ -7,7 +7,7 @@ namespace Theseus.Model.Duties;
 /// duties survive a restart of Theseus or of the machine. A file that is there but cannot be read
 /// opens with no duties and is never saved over until the owner chooses what to do.
 /// </summary>
-public sealed class DutyStore
+public sealed class DutyStore : IDeferredWrite
 {
     private readonly JsonDocumentStore<DutyFile> _store;
 
@@ -28,6 +28,9 @@ public sealed class DutyStore
             ? new DutyFile(file.Duties ?? [], file.Queue ?? [])
             : DutyFile.Empty;
 
-    /// <summary>Replaces the file; whether it was saved.</summary>
-    public bool Save(DutyFile file) => _store.Save(file);
+    /// <summary>Queues this to replace the file; false when the file refuses every save.</summary>
+    public bool Queue(DutyFile file) => _store.Queue(file);
+
+    /// <inheritdoc />
+    public bool Flush() => _store.Flush();
 }

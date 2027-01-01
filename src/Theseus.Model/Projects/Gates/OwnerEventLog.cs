@@ -23,6 +23,9 @@ public sealed class OwnerEventLog
             "the owner event marks", StoreFailureMode.FailClosed);
     }
 
+    /// <summary>Adds each event to the file.</summary>
+    public SavesInTurn Saves => _log.Saves;
+
     /// <summary>Where the events are kept.</summary>
     public string FilePath => _log.FilePath;
 

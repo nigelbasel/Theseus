@@ -20,7 +20,17 @@ public sealed class SentBackBook
         _store = new JsonDocumentStore<Dictionary<string, SentBack>>(path, "what you sent back", StoreFailureMode.ReadOnly, health,
             options: JsonSerializerOptions.Default);
         _history = new JsonLinesLog<SentBack>(historyPath);
+        Saves = new SavesInTurn(Queue, _store);
     }
+
+    /// <summary>Writes what each card was last sent back to its file after each change.</summary>
+    public SavesInTurn Saves { get; }
+
+    /// <summary>Adds each send-back to the history's file.</summary>
+    public SavesInTurn HistorySaves => _history.Saves;
+
+    /// <summary>Reads both files now, so that no later call waits for the disk.</summary>
+    public void ReadAhead() => History();
 
     /// <summary>What was last sent back to a card and not yet answered, or null.</summary>
     public SentBack? Of(string cardKey)
@@ -38,12 +48,11 @@ public sealed class SentBackBook
 
         lock (_gate)
         {
-            Dictionary<string, SentBack> all = Sent();
-            all[sent.CardKey] = sent;
-            _store.Save(all);
+            Sent()[sent.CardKey] = sent;
             Past().Add(sent);
         }
 
+        Saves.Save();
         _history.Append(sent);
     }
 
@@ -63,16 +72,22 @@ public sealed class SentBackBook
     {
         lock (_gate)
         {
-            Dictionary<string, SentBack> all = Sent();
-
-            if (!all.Remove(cardKey))
+            if (!Sent().Remove(cardKey))
             {
                 return false;
             }
+        }
 
-            _store.Save(all);
+        Saves.Save();
 
-            return true;
+        return true;
+    }
+
+    private bool Queue()
+    {
+        lock (_gate)
+        {
+            return _store.Queue(Sent());
         }
     }
 

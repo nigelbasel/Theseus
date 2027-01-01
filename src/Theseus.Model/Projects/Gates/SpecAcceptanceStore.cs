@@ -16,7 +16,11 @@ public sealed class SpecAcceptanceStore
     {
         FilePath = filePath;
         _store = new JsonDocumentStore<List<SpecAcceptance>>(filePath, "the spec acceptances", StoreFailureMode.ReadOnly, health);
+        Saves = new SavesInTurn(_store);
     }
+
+    /// <summary>Writes the acceptances to their file after each change.</summary>
+    public SavesInTurn Saves { get; }
 
     /// <summary>Where the acceptances are kept.</summary>
     public string FilePath { get; }
@@ -77,17 +81,15 @@ public sealed class SpecAcceptanceStore
     {
         ArgumentNullException.ThrowIfNull(acceptance);
 
-        List<SpecAcceptance> kept = Load()
-            .Where(existing => !(Matches(existing, acceptance.Project, acceptance.Slug)
-                                 && string.Equals(existing.ContentHash, acceptance.ContentHash, StringComparison.OrdinalIgnoreCase)))
-            .Append(acceptance)
-            .ToList();
-
-        if (!_store.Save([.. kept]))
+        if (!Saves.Save(() => _store.Queue([.. Load().Where(existing => !IsSameText(existing, acceptance)), acceptance])))
         {
             throw new IOException($"The spec acceptances could not be saved to {FilePath}.");
         }
     }
+
+    private static bool IsSameText(SpecAcceptance existing, SpecAcceptance acceptance) =>
+        Matches(existing, acceptance.Project, acceptance.Slug)
+        && string.Equals(existing.ContentHash, acceptance.ContentHash, StringComparison.OrdinalIgnoreCase);
 
     private static bool Matches(SpecAcceptance acceptance, string project, string slug) =>
         string.Equals(acceptance.Project, project, StringComparison.OrdinalIgnoreCase)

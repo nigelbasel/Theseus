@@ -7,13 +7,25 @@ namespace Theseus.Model.Projects;
 /// The owner's notes on passages of reports and specs, by document: those not sent yet, kept until their version is replaced, and
 /// those last sent, which the next version is marked with.
 /// </summary>
-public sealed class PassageNoteBook(string path, StoreHealth? health = null)
+public sealed class PassageNoteBook
 {
-    private readonly JsonDocumentStore<Dictionary<string, NotedDocument>> _store = new(path, "your notes on documents", StoreFailureMode.ReadOnly, health,
-        options: JsonSerializerOptions.Default);
-
+    private readonly JsonDocumentStore<Dictionary<string, NotedDocument>> _store;
     private readonly object _gate = new();
     private Dictionary<string, NotedDocument>? _documents;
+
+    /// <summary>Creates the book over its file, read when first asked.</summary>
+    public PassageNoteBook(string path, StoreHealth? health = null)
+    {
+        _store = new JsonDocumentStore<Dictionary<string, NotedDocument>>(path, "your notes on documents", StoreFailureMode.ReadOnly, health,
+            options: JsonSerializerOptions.Default);
+        Saves = new SavesInTurn(Queue, _store);
+    }
+
+    /// <summary>Writes the notes to their file after each change.</summary>
+    public SavesInTurn Saves { get; }
+
+    /// <summary>Reads the file now, so that no later call waits for the disk.</summary>
+    public void ReadAhead() => _store.Load();
 
     /// <summary>The notes not sent yet on this version of a document.</summary>
     public IReadOnlyList<PassageNote> Unsent(string document, string version) =>
@@ -66,8 +78,16 @@ public sealed class PassageNoteBook(string path, StoreHealth? health = null)
             {
                 all[document] = after;
             }
+        }
 
-            _store.Save(all);
+        Saves.Save();
+    }
+
+    private bool Queue()
+    {
+        lock (_gate)
+        {
+            return _store.Queue(Documents());
         }
     }
 
