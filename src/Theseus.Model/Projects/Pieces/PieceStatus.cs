@@ -94,7 +94,7 @@ public sealed record PieceStatus(StageNodeState State, string Text)
 
         if (settled && !isWorking && !blocked && !piece.CheckCards.Any(check => check.HasSession))
         {
-            return Settled(piece, stages);
+            return piece.OwesLessons ? LessonsOwed(piece) : Settled(piece, stages);
         }
 
         if (stages.FirstOrDefault(stage => stage.State == StageNodeState.Stuck) is { } stuck)
@@ -228,6 +228,11 @@ public sealed record PieceStatus(StageNodeState State, string Text)
             };
         }
 
+        if (piece.OwesLessons && stages.All(stage => StageNodeStates.IsFinished(stage.State) || stage.Stage == PipelineStage.Compound))
+        {
+            return LessonsOwed(piece);
+        }
+
         bool startable = piece.IsCurrentPiece && card is { HasSession: false, CanStart: true };
 
         if (!piece.IsListed)
@@ -260,6 +265,20 @@ public sealed record PieceStatus(StageNodeState State, string Text)
         {
             WhoActs = startable ? $"{piece.Workstream}, once you start it." : $"{piece.Workstream}, when it gets there.",
             Action = startable ? PieceAction.Start : PieceAction.None,
+        };
+    }
+
+    private static PieceStatus LessonsOwed(PieceOfWork piece)
+    {
+        bool hasSession = piece.IsCurrentPiece && piece.Card is { HasSession: true };
+        bool canStart = piece.IsCurrentPiece && piece.Card is { HasSession: false, CanStart: true };
+
+        return new PieceStatus(StageNodeState.LessonsOwed, "Lessons owed: lessons.md is not written, and nothing says why it was skipped.")
+        {
+            WhoActs = hasSession ? $"{piece.Workstream}; nothing for you unless it asks."
+                : canStart ? $"{piece.Workstream}, once you start it."
+                : $"{piece.Workstream}, when it next runs.",
+            Action = hasSession ? PieceAction.Focus : canStart ? PieceAction.Start : PieceAction.None,
         };
     }
 

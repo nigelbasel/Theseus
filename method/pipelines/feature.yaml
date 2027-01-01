@@ -108,3 +108,4 @@ stages:
       What the method caught, what it missed, and what to change in a pipeline, the rubric or AGENTS.md
       so it is caught next time. Proposals only; the owner decides.
     gate: {kind: none}
+    skip: when the work taught nothing the method should keep; say so with now_at or skipped.md, giving the reason

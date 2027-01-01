@@ -81,7 +81,9 @@ public sealed class ProjectStart
             return new ProjectStart(title, false, [], makesLead: true);
         }
 
-        PieceOfWork? first = pieces.FirstOrDefault(piece => piece.IsListed && piece.Card is not null && piece.Status.State != StageNodeState.Done)
+        PieceOfWork? first = pieces.FirstOrDefault(piece => piece.IsListed && piece.Card is not null
+                                                            && piece.Status.State is not (StageNodeState.Done or StageNodeState.LessonsOwed))
+                    ?? pieces.FirstOrDefault(piece => piece.IsListed && piece.Card is not null && piece.Status.State != StageNodeState.Done)
                     ?? pieces.FirstOrDefault(piece => piece.IsListed && piece.Card is not null);
 
         return first is null

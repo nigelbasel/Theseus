@@ -9,6 +9,9 @@ public enum StageNodeState
     /// <summary>Its record is written, or its gate has passed.</summary>
     Done,
 
+    /// <summary>A piece whose work is over, with neither its lessons written nor a reason they were skipped. Never a stage's own state.</summary>
+    LessonsOwed,
+
     /// <summary>Waiting on the owner: a spec or rule to accept, or a session asking in its terminal.</summary>
     WaitingOnYou,
 

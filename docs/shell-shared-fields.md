@@ -76,6 +76,7 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/builders-say-what-they-did-not-do | Links, Time, Projects, Frame |
 | nigel/filters-everywhere | Shell, Frame, Board, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time, Links, Workstreams |
 | nigel/runs-as-smoothly-elsewhere | Shell, Frame, Projects, Proposals, Sessions, Settings |
+| nigel/lessons-owed-before-done | Projects, Duties |
 <!-- /branches -->
 
 ## The shared fields, and who may delete each
@@ -125,7 +126,7 @@ shell used to open itself are given to it in `ShellStores`; each store goes with
 | `OwnerEvents`, `Tells`, `ReportsOpened` | Links |
 | `Questions`, `Prompts` | Questions |
 | `StartRequests`, `StopRequests`, `WorkflowActivity`, `WorkflowRuns` | Sessions |
-| `RememberedProjects`, `Acceptances`, `Reported`, `PieceIds`, `Method` | Projects |
+| `RememberedProjects`, `Acceptances`, `Reported`, `DoneBeforeLessons`, `PieceIds`, `Method` | Projects |
 | `Tools`, `Desktop` | Frame |
 | `Terminals`, `Focus`, `TypeInTab` | Sessions |
 | `LeftPaused` | Time |

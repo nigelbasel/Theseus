@@ -15,6 +15,9 @@ public sealed record ProjectBoardFacts(
     IReadOnlyList<Link> Links,
     StageReports Reports)
 {
+    /// <summary>Whether a piece is asked for its lessons, by project and piece; none is unless given.</summary>
+    public Func<string, string, bool> AsksForLessons { get; init; } = (_, _) => false;
+
     /// <summary>A board with nothing on it.</summary>
     public static ProjectBoardFacts Empty { get; } = new([], [], [], [], StageReports.None);
 }

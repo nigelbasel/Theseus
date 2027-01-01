@@ -318,6 +318,15 @@ public sealed class PieceNodeViewModel : ObservableObject, IFoldable
     /// <summary>Whether its folded box shows a button.</summary>
     public bool HasPrimaryAction => PrimaryAction is not null;
 
+    /// <summary>The link to the lessons it wrote; null when it wrote none.</summary>
+    public PieceActionViewModel? Lessons { get; internal set; }
+
+    /// <summary>Whether it wrote lessons to read.</summary>
+    public bool HasLessons => Lessons is not null;
+
+    /// <summary>"Lessons skipped: no rule was needed", or empty when it did not skip them.</summary>
+    public string LessonsSkipped => Piece.Lessons?.SkippedBecause is { } reason ? $"Lessons skipped: {reason}" : string.Empty;
+
     /// <summary>
     /// The proposals its card raised that wait for the owner, drawn as dashed nodes under it with Approve and Reject
     /// (1.1e item 30, placed by 1.1f's "What this replaces"); only on the card's current piece.
@@ -403,13 +412,14 @@ public sealed class PieceNodeViewModel : ObservableObject, IFoldable
         LaterReport = fresh.LaterReport;
         OpenLaterReport = fresh.OpenLaterReport;
         ServesCommand = fresh.ServesCommand;
+        Lessons = fresh.Lessons;
     }
 
     // What the box and its Properties show, item by item, so a refresh redraws only a box whose face changed.
     private IEnumerable<object?> Face() =>
     [
         StatusText, WhoActs, Title, TagText, ColourHex, SessionMark, ReportBackText, IsReportLost, HandInText, ReportedAgain, Gate?.ToolTip,
-        MetaText, KindLabel, BranchRulesToolTip, Evidence, Spec?.ContentHash, Piece.Card?.StopLine, Piece.RecordsFolder, Piece.Round,
+        MetaText, KindLabel, BranchRulesToolTip, Evidence, Spec?.ContentHash, Piece.Card?.StopLine, Piece.RecordsFolder, Piece.Round, Piece.Lessons,
         Objective is { } objective ? string.Join(",", objective.Criteria.Select(criterion => $"{criterion.Text}={criterion.IsTicked}")) : null,
         string.Join(";", LinkLines), string.Join(";", CrossMarks), string.Join(",", Proposals.Select(row => $"{row.Proposal.Id}:{row.Proposal.Status}")), StartedBy, AddToProject?.Label, Piece.Branch, Piece.Checks.Summary,
         string.Join(",", Piece.CheckCards.Select(check => $"{check.Title}:{check.Lifecycle}:{check.HasSession}")),

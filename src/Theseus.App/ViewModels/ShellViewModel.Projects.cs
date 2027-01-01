@@ -1289,10 +1289,10 @@ public sealed partial class ShellViewModel
         _handIns = stores.HandIns;
         _runStarts = stores.RunStarts;
         IReadOnlyList<PieceCard> pieceCards = readable.Count == 0 ? [] : [.. cards.Select(PieceCardOf)];
-        IReadOnlyList<Link> links = Chains?.AllLinks ?? [];
         ProjectSet projects = new ProjectSet(readable, _projectReads.Members, readable.Count == 0
             ? ProjectBoardFacts.Empty
-            : new ProjectBoardFacts(stores.Acceptances, stores.Reported, pieceCards, links, StageReports));
+            : new ProjectBoardFacts(stores.Acceptances, stores.Reported, pieceCards, Chains?.AllLinks ?? [], StageReports) { AsksForLessons = _stores.DoneBeforeLessons.AsksFor });
+        _stores.DoneBeforeLessons.Note(Chains is null || pieceCards.Count == 0 ? [] : projects.All); // Without links or cards, accepted work looks unfinished.
         List<ProjectFileReading> dimmed = readings.Where(reading =>
                 !reading.IsReadable && (reading.Condition == ProjectCondition.Unreadable
                     || (reading.Folder is { } home && File.Exists(Path.Combine(home, ProjectFile.FileName)))))
@@ -1547,7 +1547,7 @@ public sealed partial class ShellViewModel
             _projectActions ??= ProjectViewCommands.For(Board.Card, FocusCardCommand, PieceCards.StartAlone, StopCardCommand, OpenSpec,
                 AcceptSpec, OpenFile, text => Notice = text, (card, project) => AddToProject(card, project), WhyNot, Refuse, place => { Walk.Show(place); Jumped(place.Selection); }) with
             {
-                ShowRecords = ShowRecordsWindow is { } show ? (piece, stage) => show(new RecordsViewModel(piece, stage, OpenFile)) : null,
+                ShowRecords = ShowRecordsWindow is { } show ? new RecordsOpening(Unwatched, OpenFile, show).Open : null,
                 OpenLinks = key => ShowCardLinksCommand.Execute(Board.Card(key)),
                 CardActions = CardActionsOf, CardMenu = PieceCards.Menu, SelectionMoved = SelectionMoved,
                 Jumped = Jumped,

@@ -5,7 +5,8 @@ description: The review and compound stages. Use, in a session other than the im
 
 # Review, then compound
 
-**Pipelines:** feature, stages `review` and `compound`; bug, the same two, only when its rule stage ran
+**Pipelines:** feature, stages `review` and `compound`; bug, `review` only when its rule stage ran,
+and `compound` always
 (`${CLAUDE_PLUGIN_ROOT}/method/pipelines/`). Role: reviewer, **independent of the implementer**.
 
 ## Review
@@ -33,5 +34,9 @@ breaks, with the file and line. A finding is either fixed in code or explicitly 
 **Produces:** `work/<slug>/lessons.md`: what the method caught, what it missed, and what to change in a pipeline, the
 rubric or `AGENTS.md` so it is caught next time. Changes to the method are **proposals only**, in a separate commit;
 the owner decides.
+
+Every feature and bug owes its lessons before it can show as Done. When the work taught nothing the method should keep,
+skip the stage with the reason: `now_at("Lessons", "skipped: <reason>")`, or a line `Lessons: <reason>` in
+`work/<slug>/skipped.md`.
 
 With Theseus, call `now_at("Review", ...)`, then `now_at("Lessons", ...)`, on entering each.

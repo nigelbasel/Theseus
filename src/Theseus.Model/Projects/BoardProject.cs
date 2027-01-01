@@ -27,7 +27,8 @@ public sealed class BoardProject
         Reading = reading;
         _board = board;
         Pieces = PiecesOfWork.WithReports(
-            PiecesOfWork.Build(reading, LatestAcceptanceOf, board.Cards, board.Links, places.Members, board.Reports),
+            PiecesOfWork.Build(reading, LatestAcceptanceOf, board.Cards, board.Links, places.Members, board.Reports,
+                piece => board.AsksForLessons(reading.Name, piece)),
             reading, board.Reported);
         WorkedPieces = [.. Pieces.Where(piece => piece.IsCurrentPiece && piece.Card is not null)];
         _working = WorkedPieces.Select(piece => piece.CardKey).ToHashSet(StringComparer.OrdinalIgnoreCase);

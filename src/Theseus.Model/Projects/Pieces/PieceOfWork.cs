@@ -152,6 +152,15 @@ public sealed record PieceOfWork(
     /// <summary>What its card's session said it is doing, while it is working on this piece; null when it has not said.</summary>
     public SessionStageReport? NowAt { get; init; }
 
+    /// <summary>Its lessons, written or skipped with a reason; null when it has neither.</summary>
+    public PieceLessons? Lessons { get; init; }
+
+    /// <summary>Whether it is asked for lessons: not freeform, nor older than the kit or the rule, nor missing from every project file.</summary>
+    public bool IsAskedForLessons { get; init; }
+
+    /// <summary>Whether it is asked for lessons and has neither written them nor said why it skipped them.</summary>
+    public bool OwesLessons => IsAskedForLessons && Lessons is null;
+
     /// <summary>Whether its spec (a bug's rule) is written and waits for the owner's acceptance.</summary>
     public bool AwaitsSpecAcceptance { get; init; }
 

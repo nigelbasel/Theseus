@@ -1,3 +1,4 @@
+using System.IO;
 using Theseus.Model.Projects;
 
 namespace Theseus.App.ViewModels;
@@ -49,6 +50,30 @@ public sealed class PieceActions
         }
 
         return new PieceActionViewModel(offer.Label, what.Run, isEnabled, reason ?? what.ToolTip);
+    }
+
+    /// <summary>The link to the lessons a piece wrote, opening the Records window on them; null when it wrote none.</summary>
+    public PieceActionViewModel? Lessons(PieceOfWork piece)
+    {
+        if (piece.Lessons?.File is not { } file)
+        {
+            return null;
+        }
+
+        string row = piece.Stages.FirstOrDefault(stage => stage.Stage == PipelineStage.Compound)?.Name ?? Path.GetFileName(file);
+
+        return new PieceActionViewModel("✎ Lessons", () =>
+            {
+                if (ShowsRecords)
+                {
+                    _actions.ShowRecords(piece, row);
+                }
+                else
+                {
+                    _actions.OpenPath(file);
+                }
+            },
+            toolTip: "Read the lessons it wrote");
     }
 
     // Without a Records window the records are opened where they are.

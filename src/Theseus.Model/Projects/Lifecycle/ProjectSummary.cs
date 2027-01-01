@@ -11,7 +11,7 @@ public sealed class ProjectSummary
 {
     private static readonly StageNodeState[] PartOrder =
     [
-        StageNodeState.Done, StageNodeState.Busy, StageNodeState.WaitingOnYou, StageNodeState.Checking,
+        StageNodeState.Done, StageNodeState.LessonsOwed, StageNodeState.Busy, StageNodeState.WaitingOnYou, StageNodeState.Checking,
         StageNodeState.Stuck, StageNodeState.ToDo, StageNodeState.HandedOn,
         StageNodeState.RecordsElsewhere, StageNodeState.NotInProject,
     ];
@@ -45,7 +45,7 @@ public sealed class ProjectSummary
         Dictionary<StageNodeState, int> counts = Enum.GetValues<StageNodeState>()
             .ToDictionary(state => state, state => statuses.Count(entry => entry.Status.State == state));
         int objectives = pieces.Select(piece => piece.ObjectiveNumber).OfType<string>().Distinct(StringComparer.Ordinal).Count();
-        List<string> parts = PartOrder.Where(state => counts[state] > 0).Select(state => $"{counts[state]} {PartWords(state)}").ToList();
+        List<string> parts = PartOrder.Where(state => counts[state] > 0).Select(state => $"{counts[state]} {PartWords(state, counts[state])}").ToList();
 
         string sentence = $"{Count(pieces.Count, "piece of work", "pieces of work")} across "
             + $"{Count(objectives, "objective", "objectives")}{(parts.Count > 0 ? ": " + string.Join(", ", parts) : string.Empty)}."
@@ -54,9 +54,10 @@ public sealed class ProjectSummary
         return new ProjectSummary(counts, sentence);
     }
 
-    private static string PartWords(StageNodeState state) => state switch
+    private static string PartWords(StageNodeState state, int count) => state switch
     {
         StageNodeState.Done => "done",
+        StageNodeState.LessonsOwed => count == 1 ? "owing its lessons" : "owing their lessons",
         StageNodeState.Busy => "busy",
         StageNodeState.WaitingOnYou => "waiting on you",
         StageNodeState.Checking => "being checked",

@@ -501,6 +501,14 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
+                                <Button x:Name="Lessons" Command="{Binding Lessons.Command}" ToolTip="{Binding Lessons.ToolTip}" Style="{StaticResource LinkButton}"
+                                        Margin="0,8,0,0" HorizontalAlignment="Left" Foreground="{DynamicResource LinkBrush}" FontSize="14"
+                                        Content="✎ Lessons" AutomationProperties.Name="Lessons"
+                                        Visibility="{Binding HasLessons, Converter={StaticResource Visible}}" />
+                                <TextBlock x:Name="LessonsSkipped" Text="{Binding LessonsSkipped}" FontSize="14" TextWrapping="Wrap" Margin="0,8,0,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Visibility="{Binding LessonsSkipped, Converter={StaticResource NotEmpty}}" />
+
                                 <!-- A link: it goes to the objective it serves (WB1 D-10; W16, E8). -->
                                 <Button x:Name="Serves" Command="{Binding ServesCommand}" ToolTip="{Binding ServesToolTip}" Style="{StaticResource LinkButton}"
                                         Margin="0,8,0,0" HorizontalAlignment="Left" Foreground="{DynamicResource LinkBrush}"

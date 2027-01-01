@@ -23,10 +23,10 @@ public sealed record StateCountViewModel(StageNodeState State, int Count, string
         (StageNodeState.Checking, "being checked"), (StageNodeState.Stuck, "stuck"), (StageNodeState.ToDo, "to do"),
     ];
 
-    // The states 1.1f added (E26 to E28) are counted only when there are some, so the six chips stay as AC 19 has them.
+    // The states added since are counted only when there are some, so the six chips stay as AC 19 has them.
     private static readonly (StageNodeState State, string Words)[] Added =
     [
-        (StageNodeState.HandedOn, "handed on"),
+        (StageNodeState.LessonsOwed, "owing lessons"), (StageNodeState.HandedOn, "handed on"),
         (StageNodeState.RecordsElsewhere, "records elsewhere"), (StageNodeState.NotInProject, "not in project.md"),
     ];
 
