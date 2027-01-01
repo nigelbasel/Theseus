@@ -48,7 +48,7 @@ internal sealed class StagedShell : IDisposable
     /// <summary>Its background work, once that is told of; until then only a quiet spell says it is over.</summary>
     public BackgroundWork? Background { get; set; }
 
-    /// <summary>What the busy line names while a state holds work open for a command to end, such as a download to cancel; settling does not wait for it.</summary>
+    /// <summary>What the busy line names while a state holds work open for a command to end, such as a download to cancel; settling does not wait for it until that command is pressed.</summary>
     public string? HeldOpen { get; set; }
 
     public void Settle() => Settle(Background is null ? UntoldQuiet : ToldQuiet);
