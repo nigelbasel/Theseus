@@ -60,6 +60,8 @@ public sealed class ShellStores
         files.Defer(Acceptances.Saves);
         files.Defer(Acceptances.Texts.Saves);
         files.Defer(Reported.Saves);
+        files.Defer(LeftPaused.Saves);
+        files.Defer(CarriedAnswers.Saves);
         WorkflowActivity = new WorkflowActivityReader(folders.ClaudeProjects);
         WorkflowRuns = new WorkflowRunReader(folders.ClaudeProjects);
 
@@ -153,6 +155,7 @@ public sealed class ShellStores
         Acceptances.Load();
         Acceptances.Texts?.ReadAhead();
         Reported.Load();
+        LeftPaused.ReadAhead();
     }
 
     /// <summary>Has what a press in the window changes here saved in the background.</summary>
@@ -165,6 +168,8 @@ public sealed class ShellStores
         saves.Take(ReportsOpened.Saves, "Saving the reports you have opened…");
         saves.Take(Acceptances.Saves, "Saving the specs you accepted…");
         saves.Take(Reported.Saves, "Saving the specs waiting for you…");
+        saves.Take(LeftPaused.Saves, "Saving the cards you left paused…");
+        saves.Take(CarriedAnswers.Saves, "Saving the answers on their way…");
 
         if (Acceptances.Texts is { } texts)
         {

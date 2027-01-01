@@ -15,6 +15,7 @@ public sealed record HoldoutFolderEntry(string Project, string Folder, HoldoutSo
         HoldoutSource.Chosen => "you chose it",
         HoldoutSource.Recorded => "recorded in project.md, beside the repo",
         HoldoutSource.BesideRepo => "beside its repo, by convention",
+        HoldoutSource.NotListed => "found, but not used until the holdout guard's list has it",
         _ => "Theseus's own, made on first use",
     };
 }

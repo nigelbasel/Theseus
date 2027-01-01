@@ -63,6 +63,54 @@ public class GuardedHoldoutsTests
     }
 
     [Test]
+    public void AFolderThatCannotBeListed_IsNotUsed_UntilItIs()
+    {
+        InForce("old");
+
+        using (Held())
+        {
+            InForce("new");
+
+            Assert.That((_checks.LocationOfProject("alpha").Folder, _checks.LocationOfProject("alpha").Source), Is.EqualTo((string.Empty, HoldoutSource.NotListed)));
+            Assert.That(_checks.WhyCannotVerify(Card(), "Card"), Does.Contain("not in the holdout guard's list yet"));
+            Assert.That(_checks.WayOn(Card()), Is.EqualTo(HoldoutWayOn.None));
+            Assert.That(_checks.SayFolderOf("Alpha", "alpha", Folder("new")), Does.Contain("is not used yet"));
+        }
+
+        InForce("new");
+
+        Assert.That((Listed("new"), _checks.LocationOfProject("alpha").Folder), Is.EqualTo((true, Folder("new"))));
+    }
+
+    [Test]
+    public void AFolderAlreadyListed_IsStillUsed_WhileAnotherProgramHoldsTheList()
+    {
+        InForce("old");
+
+        using (Held())
+        {
+            InForce("old");
+
+            Assert.That(_checks.LocationOfProject("alpha").Folder, Is.EqualTo(Folder("old")));
+        }
+    }
+
+    [Test]
+    public void AProjectNotReadYet_HasNoFolderTheGuardDoesNotKnow()
+    {
+        string unlisted = Folder("beta-scenarios");
+        _checks.Apply(Read("old"), _ => new HoldoutConvention(_directory, new RecordedHoldout(unlisted)));
+
+        Assert.That(_checks.LocationOfProject("beta").Folder, Is.Empty);
+    }
+
+    [Test]
+    public void TheseusOwnFolder_IsUsed_ThoughItIsNotListed()
+    {
+        Assert.That(_checks.LocationOfProject("gamma").IsDefault, Is.True);
+    }
+
+    [Test]
     public void ReadingsMadeAtOnce_AllStayListed()
     {
         string[] folders = [.. Enumerable.Range(0, 12).Select(each => $"at-once-{each}")];
@@ -77,6 +125,8 @@ public class GuardedHoldoutsTests
     {
         Assert.That((Read("new").IsListed, Read("new").IsListed), Is.EqualTo((true, true)));
     }
+
+    private FileStream Held() => new(_list, FileMode.Open, FileAccess.Read, FileShare.None);
 
     private string Folder(string name) => Path.Combine(_directory, name);
 

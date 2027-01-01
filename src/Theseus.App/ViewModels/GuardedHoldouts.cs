@@ -14,10 +14,11 @@ namespace Theseus.App.ViewModels;
 public sealed class GuardedHoldouts(HoldoutChecks checks, string list, Action wasDamaged, Action<string, object?[]> log)
 {
     private readonly Lock _listing = new();
+    private IReadOnlyList<HoldoutFolderEntry> _listed = [];
 
     /// <summary>
     /// The folders as they are now, listed for the guard with every folder it had already. Goes to disk, so it is not for the
-    /// window's thread. When the file cannot be written the reading is given all the same, and the next one tries again.
+    /// window's thread. A folder that could not be listed is left out of the reading, and the next one tries again.
     /// </summary>
     public HoldoutReading Read(IReadOnlyDictionary<string, string> chosenByProject, Func<string, HoldoutConvention> convention, IEnumerable<Workstream> cards)
     {
@@ -28,16 +29,18 @@ public sealed class GuardedHoldouts(HoldoutChecks checks, string list, Action wa
         {
             HoldoutReading reading = read.ComparedWith(list);
 
-            if (reading.IsListed
-                || !HoldoutFolderFile.Write(list, reading.GuardedEntries, reading.Listed is { Count: > 0 } listed ? listed : checks.LastListed, wasDamaged))
+            if (!reading.IsListed
+                && HoldoutFolderFile.Write(list, reading.GuardedEntries, reading.Listed is { Count: > 0 } listed ? listed : checks.LastListed, wasDamaged))
             {
-                return reading;
+                log("Listed the holdout folders for the guard: {Folders}",
+                    [string.Join("; ", reading.Entries.Select(entry => $"{entry.Project}: {entry.Folder} ({entry.HowFound})"))]);
+                reading = reading.ComparedWith(list);
             }
 
-            log("Listed the holdout folders for the guard: {Folders}",
-                [string.Join("; ", reading.Entries.Select(entry => $"{entry.Project}: {entry.Folder} ({entry.HowFound})"))]);
+            // A list in use by another program for a moment still holds what it held.
+            _listed = reading.Listed ?? _listed;
 
-            return reading.ComparedWith(list);
+            return reading.Guarded(_listed);
         }
     }
 }

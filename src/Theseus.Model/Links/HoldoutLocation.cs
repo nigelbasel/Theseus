@@ -94,8 +94,18 @@ public sealed partial record HoldoutLocation(string Folder, bool IsDefault)
     /// Whether a folder the owner chose, or the recorded repository's clone, is not there: the way on is to clone it or to
     /// choose a folder in Project properties.
     /// </summary>
-    public bool IsMissing => Source is HoldoutSource.Chosen or HoldoutSource.Recorded
+    public bool IsMissing => Source is HoldoutSource.Chosen or HoldoutSource.Recorded or HoldoutSource.NotListed
                              && (Folder.Length == 0 || !Directory.Exists(Folder));
+
+    /// <summary>
+    /// This folder when the holdout guard protects it: one in its list, or Theseus's own, which it covers whole. Otherwise a
+    /// location with no folder, so nothing is written where the guard would let a session read it.
+    /// </summary>
+    public HoldoutLocation IfGuarded(IReadOnlyList<HoldoutFolderEntry> listed) =>
+        IsDefault || Folder.Length == 0 || listed.Any(each => string.Equals(Path.TrimEndingDirectorySeparator(each.Folder),
+            Path.TrimEndingDirectorySeparator(Folder), StringComparison.OrdinalIgnoreCase))
+            ? this
+            : new HoldoutLocation(string.Empty, false) { Source = HoldoutSource.NotListed };
 
     /// <summary>
     /// Whether it holds any scenario: a file outside the verifiers' results folder and the repository's own folder.

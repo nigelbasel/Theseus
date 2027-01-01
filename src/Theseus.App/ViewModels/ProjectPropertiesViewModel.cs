@@ -270,7 +270,7 @@ public sealed class ProjectPropertiesViewModel : ObservableObject
                 : _holdoutChoice is null
                     ? $"Found by convention once you press OK: {Theseus.Model.Links.HoldoutFolderEntry.HowFoundOf(HoldoutByConvention?.Source ?? Theseus.Model.Links.HoldoutSource.TheseusOwn)}."
                     : "You chose it, once you press OK.";
-            string? missing = !_holdoutChoiceMade && Holdout is { IsMissing: true }
+            string? missing = !_holdoutChoiceMade && Holdout is { IsMissing: true, Source: not Theseus.Model.Links.HoldoutSource.NotListed }
                 ? Holdout.Source == Theseus.Model.Links.HoldoutSource.Recorded
                     ? "project.md records a holdout repository, but no clone of it is there: clone it beside the home repo, or choose a folder."
                     : "The folder is not there: choose it again, or Reset."
