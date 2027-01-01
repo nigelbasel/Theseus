@@ -94,12 +94,20 @@ public static class StartFolders
 
     private static string Told(string startsIn, string holder, IReadOnlyList<string> worktrees)
     {
+        bool inHolder = string.Equals(startsIn, holder, StringComparison.OrdinalIgnoreCase);
+        List<string> left = [.. worktrees.Where(Directory.Exists)];
+        if (left.Count == 0)
+        {
+            return $"This session starts in {startsIn}. The repositories the card lists {(inHolder ? "there" : $"in {holder}")} no longer exist: "
+                + $"{string.Join(", ", worktrees)}.";
+        }
+
         StringBuilder text = new StringBuilder();
-        text.AppendLine(string.Equals(startsIn, holder, StringComparison.OrdinalIgnoreCase)
+        text.AppendLine(inHolder
             ? $"This session starts in {holder}, the folder that holds your repositories:"
             : $"This session starts in {startsIn}; your repositories are in {holder}:");
 
-        foreach (string worktree in worktrees)
+        foreach (string worktree in left)
         {
             text.AppendLine($"- {worktree}");
         }

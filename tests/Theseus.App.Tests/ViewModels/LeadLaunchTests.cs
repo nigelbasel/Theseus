@@ -1,5 +1,4 @@
 using Theseus.App.Services;
-using Theseus.Launcher;
 using Theseus.Model.Abstractions;
 using Theseus.Model.Domain;
 using Theseus.Model.Launching;
@@ -53,8 +52,8 @@ public class LeadLaunchTests
     [Test]
     public void OnlyTheLeadsTab_IsToldItLeads_AndEveryTabGetsThePlugin()
     {
-        LaunchSpec lead = InATab("first");
-        LaunchSpec other = InATab("second");
+        LaunchSpec lead = _fixture.StartInATab("first");
+        LaunchSpec other = _fixture.StartInATab("second");
 
         Assert.Multiple(() =>
         {
@@ -69,8 +68,8 @@ public class LeadLaunchTests
     {
         _fixture.Settings.Settings = _fixture.Settings.Settings with { ProjectLeads = new Dictionary<string, string> { [Project] = "second" } };
 
-        Assert.That(InATab("second").Environment, Does.ContainKey(SessionEnvironment.LeadVariable));
-        Assert.That(InATab("first").Environment, Does.Not.ContainKey(SessionEnvironment.LeadVariable));
+        Assert.That(_fixture.StartInATab("second").Environment, Does.ContainKey(SessionEnvironment.LeadVariable));
+        Assert.That(_fixture.StartInATab("first").Environment, Does.Not.ContainKey(SessionEnvironment.LeadVariable));
     }
 
     [Test]
@@ -95,16 +94,5 @@ public class LeadLaunchTests
         List<string> arguments = [.. request.Arguments];
         Assert.That(request.Environment.GetValueOrDefault(SessionEnvironment.LeadVariable), Is.EqualTo(SessionEnvironment.LeadValue));
         Assert.That(arguments[arguments.IndexOf("--plugin-dir") + 1], Is.EqualTo(Plugin));
-    }
-
-    // Redeems the start's ticket as the tab's own launcher does.
-    private LaunchSpec InATab(string key)
-    {
-        _fixture.Launcher.Launch(_fixture.Shell.Board.Card(key)!.Workstream);
-        string[] arguments = [.. _fixture.Processes.Started.Last().Arguments];
-        using LauncherPipeClient tab = LauncherPipeClient.Connect(arguments[Array.IndexOf(arguments, "--pipe") + 1], TimeSpan.FromSeconds(10));
-
-        return tab.Redeem(arguments[Array.IndexOf(arguments, "--ticket") + 1], Environment.ProcessId)
-               ?? throw new AssertionException($"{key}'s tab was given nothing to run");
     }
 }

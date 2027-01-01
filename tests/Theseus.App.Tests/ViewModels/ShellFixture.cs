@@ -141,7 +141,7 @@ internal sealed class ShellFixture : IDisposable
         File.WriteAllText(launcher, string.Empty);
 
         Launcher = new LaunchCoordinator(Sink, new FakeTerminals(), new FakeClaude(this), new FakeSessionIds(), _runs, Clock,
-            $"theseus-test-{Guid.NewGuid():N}", launcher, Settings, Processes);
+            $"theseus-test-{Guid.NewGuid():N}", launcher, Settings, Processes, Stores.CardEvents);
         BoardViewModel board = new(_plans, _board, Settings);
         Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _runs,
             new FakeTodos(), new FakeColours(), new RunEndings(now), Folders, Stores, Clock, window ?? Dispatcher);
@@ -192,6 +192,12 @@ internal sealed class ShellFixture : IDisposable
     /// <summary>What the launcher told the board about its launches.</summary>
     public RecordingSink Sink { get; } = new();
 
+    /// <summary>The board's file.</summary>
+    public string BoardFile => Path.Combine(Folders.Data, "board.json");
+
+    /// <summary>Writes any change to the board still queued.</summary>
+    public void FlushBoard() => _boardFile.Flush();
+
     /// <summary>Calls made to the plan, board and run stores since the last <see cref="ResetCounts"/>.</summary>
     public int StoreCalls => _plans.Calls + _board.Calls + _runs.Calls;
 
@@ -238,12 +244,22 @@ internal sealed class ShellFixture : IDisposable
             Clock.UtcNow, null, null, null, null, SessionExitReason.Unknown) { WindowName = window });
 
     /// <summary>What the session in the last tab started is told as it opens, collected as its launcher collects it.</summary>
-    public string? OpeningOfTheLastTab()
+    public string? OpeningOfTheLastTab() => RedeemLastTab(NoSuchProcess)?.Prompt;
+
+    /// <summary>Starts a card in a tab, and returns what the tab collects, as its own launcher redeems the ticket.</summary>
+    public LaunchSpec StartInATab(string key)
+    {
+        Launcher.Launch(Shell.Board.Card(key)!.Workstream);
+
+        return RedeemLastTab(Environment.ProcessId) ?? throw new AssertionException($"{key}'s tab was given nothing to run");
+    }
+
+    private LaunchSpec? RedeemLastTab(int processId)
     {
         string[] arguments = [.. Processes.Started.Last().Arguments];
         using LauncherPipeClient tab = LauncherPipeClient.Connect(arguments[Array.IndexOf(arguments, "--pipe") + 1], TimeSpan.FromSeconds(10));
 
-        return tab.Redeem(arguments[Array.IndexOf(arguments, "--ticket") + 1], NoSuchProcess)?.Prompt;
+        return tab.Redeem(arguments[Array.IndexOf(arguments, "--ticket") + 1], processId);
     }
 
     /// <summary>Registers Theseus's stop hook in the temporary Claude Code settings, so a stop is asked of the session.</summary>
@@ -339,12 +355,20 @@ internal sealed class ShellFixture : IDisposable
         /// <summary>How long each start takes, as a terminal's would; unset, none.</summary>
         public Func<TimeSpan>? Takes { get; set; }
 
+        /// <summary>What a start throws, as a terminal Windows will not start does; unset, nothing.</summary>
+        public Exception? Refuses { get; set; }
+
         /// <inheritdoc />
         public IProcessHandle Start(ProcessStartRequest request)
         {
             if (Takes is { } takes)
             {
                 Thread.Sleep(takes());
+            }
+
+            if (Refuses is { } refusal)
+            {
+                throw refusal;
             }
 
             lock (Started)

@@ -42,6 +42,7 @@ public sealed class SessionsModule(StartupState startup)
                 startup.LauncherPath,
                 provider.GetRequiredService<SettingsStore>(),
                 new ProcessLauncher(),
+                provider.GetRequiredService<ShellStores>().CardEvents,
                 sink.Expect);
         });
     }
