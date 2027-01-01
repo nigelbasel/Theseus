@@ -143,7 +143,7 @@ public static class SecondaryWindows
     public static ProposalWindowViewModel Proposal() =>
         new(new WorkstreamProposal("pr-1", ProposalStatus.Pending, "auth-research", "s",
                 new ProposalRequest("Cache spike", "brief.md", true, null, "A verdict.", [], null), [], DateTimeOffset.UnixEpoch),
-            "Auth research", "# Brief\n\nFind out whether the cache helps.\n", _ => null, _ => null, (_, _) => null);
+            "Auth research", "# Brief\n\nFind out whether the cache helps.\n", _ => null, _ => Task.FromResult<string?>(null), (_, _) => null);
 
     /// <summary>
     /// The Time window over a small day: two cards of one project and an ad hoc one, a Jira issue, a ledger run with its

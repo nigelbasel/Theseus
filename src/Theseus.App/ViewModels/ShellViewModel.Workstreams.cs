@@ -4,6 +4,7 @@ using Theseus.Model.Domain;
 using Theseus.Model.Links;
 using Theseus.Model.Projects;
 using Theseus.Model.Repos;
+using Theseus.Model.Sessions;
 using Theseus.Model.Stopping;
 
 namespace Theseus.App.ViewModels;
@@ -127,11 +128,12 @@ public sealed partial class ShellViewModel
 
         IReadOnlyList<StopStep> steps = StepsFor([.. cards.Where(card => card.IsLive)]);
 
+        Dictionary<string, CardHold?> holds = cards.ToDictionary(card => card.Key, card => card.Workstream.Hold, StringComparer.OrdinalIgnoreCase);
         SetFlagsOn(cards, workstream => workstream.Pause());
 
         if (steps.Count > 0)
         {
-            BeginStop(steps);
+            BeginStop(steps, notAsked: key => HoldAgain(key, holds.GetValueOrDefault(key)));
         }
     }
 
@@ -144,13 +146,26 @@ public sealed partial class ShellViewModel
                 return;
             }
 
+            CardHold? before = card.Workstream.Hold;
             SetFlags(card, card.Workstream.Pause());
-            BeginStop(CardSteps(card));
+            BeginStop(CardSteps(card), notAsked: key => HoldAgain(key, before));
 
             return;
         }
 
         SetFlags(card, card.Workstream.IsPaused ? card.Workstream.Resume() : card.Workstream.Pause());
+    }
+
+    private void HoldAgain(string key, CardHold? before)
+    {
+        if (Board.Card(key) is not { } card)
+        {
+            return;
+        }
+
+        card.Workstream = card.Workstream.WithHold(before);
+        Board.Persist(card);
+        Drawer.Reload(card);
     }
 
     private void MarkSelected(Func<Workstream, Workstream> mark, string said)
@@ -302,32 +317,29 @@ public sealed partial class ShellViewModel
         string current = handoffs[card];
         string target = HandoffRename.Target(current, card.Title);
 
-        if (new HandoffRenameOffers(handoffs, BusyCards()).For(card) is null)
-        {
-            Warn($"{card.Title}'s handover file was not renamed: its session is running or starting, another card uses the file, "
-                     + "the file is missing, or the new name is taken.");
+        (string, bool)[] cards = [.. Board.Cards.Select(other => (other.Key, other.IsLive))];
 
-            return;
-        }
-
-        try
+        _ = Presses.Run($"rename:{card.Key}", $"Renaming {card.Title}'s handover file…", () =>
         {
+            HashSet<string> busy = new BusyCardKeys(new CardRuns(_runs.Read()), _clock.UtcNow).Among(cards);
+
+            if (new HandoffRenameOffers(handoffs, busy).For(card) is null)
+            {
+                return () => Warn($"{card.Title}'s handover file was not renamed: its session is running or starting, another card uses the file, "
+                                  + "the file is missing, or the new name is taken.");
+            }
+
             HandoffRename.Apply(current, target);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            TheseusLog.Warning(exception, "Could not rename {Current} to {Target}", current, target);
-            Fail($"{card.Title}'s handover file could not be renamed: {exception.Message}");
 
-            return;
-        }
+            return () =>
+            {
+                Board.Change(card.Key, now => now with { StatusDocumentPath = target });
 
-        card.Workstream = card.Workstream with { StatusDocumentPath = target };
-        Board.Persist(card);
-
-        TheseusLog.Information("Renamed {Workstream}'s handover file from {Current} to {Target}", card.Key, current, target);
-        Notice = $"Renamed {card.Title}'s handover file to {Path.GetFileName(target)}.";
-        Refresh();
+                TheseusLog.Information("Renamed {Workstream}'s handover file from {Current} to {Target}", card.Key, current, target);
+                Notice = $"Renamed {card.Title}'s handover file to {Path.GetFileName(target)}.";
+                Refresh();
+            };
+        }, why => Fail($"{card.Title}'s handover file could not be renamed: {why}"));
     }
 
     private void SyncClashes(Dictionary<WorkstreamCardViewModel, string> handoffs)

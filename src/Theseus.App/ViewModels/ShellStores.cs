@@ -145,7 +145,13 @@ public sealed class ShellStores
         + $"Compare {_holdoutList.Path} with each damaged copy ({string.Join(", ", _folders.DamagedHoldoutLists)}), then delete the copies: this shows at each start until you do."));
 
     // Theseus records the ending beside the stop it asks for; the owner's or a lead's stop has no such record.
-    internal bool TheseusAskedToStop(string cardKey, string sessionId) =>
-        (StopRequests.Waiting(sessionId) ?? StopRequests.Delivered(sessionId)) is { } stop
-        && CardEvents.For(cardKey).Any(each => each.Kind == CardEventKind.AskedToEnd && (each.AtUtc - stop.RequestedUtc).Duration() < TimeSpan.FromMinutes(1));
+    // The events are kept in memory and the stops are not, so most cards are answered without a file being opened.
+    internal bool TheseusAskedToStop(string cardKey, string sessionId)
+    {
+        List<DateTimeOffset> asked = [.. CardEvents.For(cardKey).Where(each => each.Kind == CardEventKind.AskedToEnd).Select(each => each.AtUtc)];
+
+        return asked.Count > 0
+               && (StopRequests.Waiting(sessionId) ?? StopRequests.Delivered(sessionId)) is { } stop
+               && asked.Any(at => (at - stop.RequestedUtc).Duration() < TimeSpan.FromMinutes(1));
+    }
 }

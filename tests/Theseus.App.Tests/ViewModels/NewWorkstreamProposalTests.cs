@@ -20,7 +20,7 @@ public class NewWorkstreamProposalTests
     {
         NewWorkstreamViewModel composer = Composer(out List<NewWorkstream>? created, out FakePlans? plans);
 
-        ProposalApproval approval = composer.CreateFromProposal(Parent(), Proposal(), startNow: false);
+        ProposalApproval approval = composer.FromProposal(Parent(), Proposal(), startNow: false)()();
 
         NewWorkstream made = created.Single();
         SessionPlan plan = plans.TryRead(made.Key)!;
@@ -48,7 +48,7 @@ public class NewWorkstreamProposalTests
         NewWorkstreamViewModel composer = Composer(out List<NewWorkstream>? created, out _);
         WorkstreamProposal proposal = Proposal();
 
-        composer.CreateFromProposal(Parent(), proposal with { Request = proposal.Request with { ExpectedOutput = @"C:\work\out\VERDICT.md" } }, false);
+        composer.FromProposal(Parent(), proposal with { Request = proposal.Request with { ExpectedOutput = @"C:\work\out\VERDICT.md" } }, false)()();
 
         Assert.That(created.Single().ReportTo, Is.EqualTo(@"C:\work\out\VERDICT.md"));
     }
@@ -59,7 +59,7 @@ public class NewWorkstreamProposalTests
         NewWorkstreamViewModel composer = Composer(out List<NewWorkstream>? created, out _);
         WorkstreamProposal proposal = Proposal();
 
-        composer.CreateFromProposal(Parent(), proposal with { Request = proposal.Request with { ReportBack = false } }, true);
+        composer.FromProposal(Parent(), proposal with { Request = proposal.Request with { ReportBack = false } }, true)()();
 
         Assert.Multiple(() =>
         {
@@ -76,7 +76,7 @@ public class NewWorkstreamProposalTests
         composer.Title = "Something else";
         composer.Prompt = "Do it.";
 
-        composer.CreateFromProposal(Parent(), Proposal(), false);
+        composer.FromProposal(Parent(), Proposal(), false)()();
 
         Assert.Multiple(() =>
         {
@@ -93,7 +93,7 @@ public class NewWorkstreamProposalTests
         NewWorkstreamViewModel composer = Composer(out List<NewWorkstream>? created, out _);
         Workstream parent = Parent() with { WorkingDirectory = Path.Combine(Path.GetTempPath(), "no-such-folder-" + Guid.NewGuid().ToString("N")) };
 
-        ProposalApproval approval = composer.CreateFromProposal(parent, Proposal(), false);
+        ProposalApproval approval = composer.FromProposal(parent, Proposal(), false)()();
 
         Assert.Multiple(() =>
         {
@@ -107,7 +107,7 @@ public class NewWorkstreamProposalTests
     {
         NewWorkstreamViewModel composer = Composer(out List<NewWorkstream>? created, out _);
 
-        composer.CreateFromProposal(Parent(), Proposal(), false, bySession: true);
+        composer.FromProposal(Parent(), Proposal(), false, bySession: true)()();
 
         Assert.That(created.Single().BySession, Is.True);
     }

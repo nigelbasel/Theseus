@@ -37,13 +37,6 @@ public sealed partial class ShellViewModel
         return outcome;
     }
 
-    /// <summary>
-    /// Whether typing into the tab may be tried after the console was not: only when nothing reached the console, since a
-    /// line partly written there would be typed a second time.
-    /// </summary>
-    private static bool NothingTyped(ConsoleTypingOutcome outcome) =>
-        outcome is ConsoleTypingOutcome.NotAttached or ConsoleTypingOutcome.NoInput;
-
     private string? HandInForSession(WorkstreamCardViewModel card, string instruction, string caller)
     {
         if (!HookInstallation.IsInstalled(SettingsFile()))
@@ -205,7 +198,7 @@ public sealed partial class ShellViewModel
     {
         Stores = _stores, Links = () => Chains?.AllLinks ?? [], Git = () => Git, Now = () => _clock.UtcNow, IsLeftAlone = IsLeftAlone,
         Tell = (card, session, text) => Tells.Queue(card.Key, card.Title, session, text, _clock.UtcNow),
-        StepOf = card => StepsFor([card]).FirstOrDefault(), AskToStop = Ask, Wake = Wake,
+        StepOf = card => StepsFor([card]).FirstOrDefault(), AskToStop = step => Ask(step), Wake = Wake,
         WorkOf = card => MemberOf(card.Key) is { } member && PrimaryBranchOf(member.Project) is { } primary
             && RowBranchOf(card.Workstream with { Project = member.Project, Slug = member.Slug }) is { } branch
             ? new MergedWork([card.Workstream.WorkingDirectory, .. card.Workstream.AddDirectories], branch, primary) : null,

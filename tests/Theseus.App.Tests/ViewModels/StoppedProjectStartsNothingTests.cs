@@ -286,7 +286,7 @@ public sealed class StoppedProjectStartsNothingTests
         WorkstreamProposal proposal = Proposed();
         Stopped();
 
-        ProposalApproval made = Shell.ApproveFromSession(proposal, startNow: true);
+        ProposalApproval made = Shell.ApproveFromSession(proposal, startNow: true).GetAwaiter().GetResult();
 
         Assert.Multiple(() =>
         {
@@ -321,7 +321,7 @@ public sealed class StoppedProjectStartsNothingTests
         SpinWait.SpinUntil(() =>
         {
             _fixture.Dispatcher.RunAll();
-            made = Shell.ApproveFromSession(proposal, startNow: true);
+            made = Shell.ApproveFromSession(proposal, startNow: true).GetAwaiter().GetResult();
 
             return made.Key is not null;
         }, TimeSpan.FromSeconds(10));

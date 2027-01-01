@@ -29,6 +29,13 @@ public sealed class ExitsTyped
         _stops.Add((request.SessionId, request.RequestedUtc));
     }
 
+    /// <summary>/exit is being typed for this stop: what came of an earlier try no longer counts, so Close now is not offered meanwhile.</summary>
+    public void Typing(PendingStopRequest request)
+    {
+        Typed(request);
+        _attempts.Remove((request.SessionId, request.RequestedUtc));
+    }
+
     /// <summary>
     /// Whether /exit landed for this stop, so that it has finished. Tried is not finished: keystrokes that did not
     /// land leave the stop unfinished, and it is reported as such when it is removed (resumed-stop review S1). Safe on any thread.

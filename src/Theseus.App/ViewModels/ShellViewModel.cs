@@ -118,11 +118,6 @@ public sealed partial class ShellViewModel : ObservableObject
                     ProjectBranchRules.GrantOf(workstream.Project, _settings.Read().ProjectBranchRules)!.Kind)
                 : null;
         launcher.IsLead = workstream => ProjectLeadKeys().Contains(workstream.Key);
-        launcher.FoldersLeftOut = (key, gone) => _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, key,
-            $"Started without {string.Join(", ", gone)}: {(gone.Count == 1 ? "the folder no longer exists" : "those folders no longer exist")}.")
-        {
-            Kind = CardEventKind.FoldersLeftOut,
-        });
         launcher.UnattendedFor = workstream => UnattendedProjects.IsOn(workstream.Project, _settings.Read().UnattendedProjects);
         _projectReads.Changed += (_, _) => WireProjectChoicesInBackground();
         _theme = settings.Read().Theme;
@@ -238,7 +233,7 @@ public sealed partial class ShellViewModel : ObservableObject
                 Chains?.Deleted(key);
                 Refresh();
                 Notice = $"Deleted {title}.";
-            }) { Desktop = _stores.Desktop, OffThread = Unwatched.Run };
+            }) { Desktop = _stores.Desktop, OffThread = Unwatched.Run, NotSaved = Fail, Log = Log, Board = Board };
         Drawer.EventsOf = _stores.CardEvents.For;
         Drawer.WhoStarts = WhoStartsCard;
 

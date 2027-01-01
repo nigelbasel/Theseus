@@ -73,6 +73,9 @@ internal sealed class ShellFixture : IDisposable
     {
     }
 
+    /// <summary>Builds the shell over empty temporary folders, where an earlier run had asked a session to stop and left before it did.</summary>
+    public static ShellFixture LeftStopping(DateTimeOffset now, string session) => new(now, copyOf: null, window: null, session);
+
     private ShellFixture(DateTimeOffset now, DataFolderPaths? copyOf, IUiDispatcher? window, string? leftStopping = null)
     {
         Clock = new DutyTestClock(now);
@@ -138,7 +141,7 @@ internal sealed class ShellFixture : IDisposable
         File.WriteAllText(launcher, string.Empty);
 
         Launcher = new LaunchCoordinator(Sink, new FakeTerminals(), new FakeClaude(this), new FakeSessionIds(), _runs, Clock,
-            $"theseus-test-{Guid.NewGuid():N}", launcher, Settings, Processes);
+            $"theseus-test-{Guid.NewGuid():N}", launcher, Settings, Processes, Stores.CardEvents);
         BoardViewModel board = new(_plans, _board, Settings);
         Shell = new ShellViewModel(board, new SessionsViewModel(_registry, new FakeTitles()), Settings, Launcher, _runs,
             new FakeTodos(), new FakeColours(), new RunEndings(now), Folders, Stores, Clock, window ?? Dispatcher);
@@ -216,8 +219,8 @@ internal sealed class ShellFixture : IDisposable
     }
 
     /// <summary>Says a Claude Code session is running, as the session registry would.</summary>
-    public void Live(string sessionId, string status, DateTimeOffset since, string? name = null) =>
-        _registry.Sessions.Add(new LiveSession(NoSuchProcess, sessionId, null, name ?? $"tab-{Guid.NewGuid():N}", status, "cli", since,
+    public void Live(string sessionId, string status, DateTimeOffset since, string? name = null, string? folder = null) =>
+        _registry.Sessions.Add(new LiveSession(NoSuchProcess, sessionId, folder, name ?? $"tab-{Guid.NewGuid():N}", status, "cli", since,
             Clock.UtcNow, since));
 
     /// <summary>Says a Claude Code session has ended, as the session registry would once its process exits.</summary>

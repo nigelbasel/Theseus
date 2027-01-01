@@ -21,6 +21,7 @@ public sealed class CardRunCommands
     private readonly Func<string, string, string, string?>? _askText;
     private readonly Action<IReadOnlyList<Workstream>, string> _start;
     private readonly Action<IReadOnlyList<string>> _stop;
+    private readonly HashSet<string> _marked = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Creates the commands.</summary>
     /// <param name="settings">Where the stopped-by-you list and run states are kept.</param>
@@ -61,6 +62,9 @@ public sealed class CardRunCommands
 
     /// <summary>Stop the project, asked about once; false when the owner cancelled. Null stops a ticked project's sessions only.</summary>
     public Func<ProjectCardViewModel, bool>? StopProject { get; set; }
+
+    /// <summary>Whether an earlier press is still asking the session of a card, by its key, to stop.</summary>
+    public Func<string, bool> IsBeingAsked { get; set; } = _ => false;
 
     /// <summary>
     /// Stop selected: asks about the selected live cards no selected project covers, marks them stopped by you and stops
@@ -178,6 +182,21 @@ public sealed class CardRunCommands
     {
         TheseusSettings settings = _settings.Read();
 
+        Unmark(settings, key);
+        _runner.Started([key]);
+    }
+
+    /// <summary>A card whose session could not be asked to stop: off the stopped-by-you list again, if the last press put it there.</summary>
+    public void NotStopped(string key)
+    {
+        if (_marked.Remove(key))
+        {
+            Unmark(_settings.Read(), key);
+        }
+    }
+
+    private void Unmark(TheseusSettings settings, string key)
+    {
         if (settings.CardsStoppedByOwner.Contains(key, StringComparer.OrdinalIgnoreCase))
         {
             _settings.Write(settings with
@@ -186,8 +205,6 @@ public sealed class CardRunCommands
                     [.. settings.CardsStoppedByOwner.Where(other => !string.Equals(other, key, StringComparison.OrdinalIgnoreCase))],
             });
         }
-
-        _runner.Started([key]);
     }
 
     private void MarkStoppedByOwner(IReadOnlyList<WorkstreamCardViewModel> cards)
@@ -199,6 +216,8 @@ public sealed class CardRunCommands
         if (caught.Count > 0)
         {
             TheseusSettings settings = _settings.Read();
+            _marked.ExceptWith(caught.Where(key => !IsBeingAsked(key)));
+            _marked.UnionWith(caught.Except(settings.CardsStoppedByOwner, StringComparer.OrdinalIgnoreCase));
             _settings.Write(settings with
             {
                 CardsStoppedByOwner = [.. settings.CardsStoppedByOwner.Union(caught, StringComparer.OrdinalIgnoreCase)],

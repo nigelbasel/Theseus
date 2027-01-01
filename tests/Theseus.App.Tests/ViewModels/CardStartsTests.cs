@@ -65,7 +65,7 @@ public class CardStartsTests
     public void ALaunchThatThrowsInPlace_IsItsOwnCardsRefusal_AndTheRestStillOpen()
     {
         CardStarts starts = new(new BusyLineViewModel());
-        CardStart broken = new(Card("first"), null, _ => throw new IOException("the disk is gone"), onTheWindowsThread: true);
+        CardStart broken = new(Card("first"), null, _ => throw new IOException("the disk is gone"));
         List<string?> refusals = [];
 
         starts.Run([broken, Start("second")], inPlace: true, _ => { }, (_, outcome) => refusals.Add(outcome.Refusal), () => { });
@@ -102,26 +102,6 @@ public class CardStartsTests
     }
 
     [Test]
-    public void AHeadlessCard_OpensWhereItWasAsked_WhileATabOpensOffTheThread()
-    {
-        List<string> offThread = [];
-        CardStarts starts = new(new BusyLineViewModel())
-        {
-            OffThread = open =>
-            {
-                LaunchOutcome outcome = open();
-                offThread.Add(outcome.SessionId!);
-
-                return Task.FromResult(outcome);
-            },
-        };
-
-        starts.Run([Start("tab"), Start("headless", onTheWindowsThread: true)], inPlace: false, _ => { }, (_, _) => { }, () => { });
-
-        Assert.That(offThread, Is.EqualTo(new[] { "tab" }));
-    }
-
-    [Test]
     public void ACardStillWaitingToOpen_IsNotStartedAgain_ByASecondPress_AndTheSecondPressSaysSo()
     {
         List<TaskCompletionSource<LaunchOutcome>> opening = [];
@@ -150,7 +130,7 @@ public class CardStartsTests
         return one.Task;
     }
 
-    private static CardStart Start(string key, bool onTheWindowsThread = false) => new(Card(key), null, _ => Opened(key), onTheWindowsThread);
+    private static CardStart Start(string key) => new(Card(key), null, _ => Opened(key));
 
     private static LaunchOutcome Opened(string key) => new(key, null, null);
 

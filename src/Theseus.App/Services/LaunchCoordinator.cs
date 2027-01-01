@@ -4,6 +4,7 @@ using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Launching;
 using Theseus.Model.Messaging;
+using Theseus.Model.Persistence;
 using Theseus.Model.Running;
 using Theseus.Model.Settings;
 using Theseus.Model.Stopping;
@@ -28,6 +29,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     private readonly ISettingsStore _settings;
     private readonly IClock _clock;
     private readonly IProcessRunner _processes;
+    private readonly CardEventLog _cardEvents;
     private readonly Action<string, string, Guid>? _ticketIssued;
 
     /// <summary>Creates the coordinator and starts listening for shims.</summary>
@@ -42,6 +44,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         string launcherPath,
         ISettingsStore settings,
         IProcessRunner processes,
+        CardEventLog cardEvents,
         Action<string, string, Guid>? ticketIssued = null)
     {
         _sink = sink;
@@ -54,6 +57,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         _settings = settings;
         _clock = clock;
         _processes = processes;
+        _cardEvents = cardEvents;
         _ticketIssued = ticketIssued;
 
         _pipe = new LaunchPipeServer(pipeName, sink, clock);
@@ -143,9 +147,6 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     /// folder is never asked to trust them (objective 1.3g).
     /// </summary>
     public Action<IReadOnlyList<string>>? TrustFolders { get; set; }
-
-    /// <summary>Told, with the card's key, of the folders a card lists that a start left out because they no longer exist.</summary>
-    public Action<string, IReadOnlyList<string>>? FoldersLeftOut { get; set; }
 
     /// <summary>
     /// The projects that read now, asked at each start, so a card that joined a project mid-session opens in the
@@ -263,7 +264,11 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         {
             launching = launching with { AddDirectories = [.. launching.AddDirectories.Except(gone, StringComparer.OrdinalIgnoreCase)] };
             TheseusLog.Information("{Workstream} starts without {Folders}: they no longer exist", workstream.Key, string.Join(", ", gone));
-            FoldersLeftOut?.Invoke(workstream.Key, gone);
+            _cardEvents.Append(new CardEvent(_clock.UtcNow, workstream.Key,
+                $"Started without {string.Join(", ", gone)}: {(gone.Count == 1 ? "the folder no longer exists" : "those folders no longer exist")}.")
+            {
+                Kind = CardEventKind.FoldersLeftOut,
+            });
         }
 
         workstream = workstream with { StartInstruction = launching.StartInstruction };

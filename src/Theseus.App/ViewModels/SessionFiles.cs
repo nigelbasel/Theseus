@@ -98,13 +98,9 @@ public sealed class SessionFiles
 
     public TheseusSettings Settings => _settingsRead ?? _settings.Read();
 
-    /// <summary>Finishes with the stop handed to <paramref name="session"/>, here as well as on disk; whether it was there.</summary>
-    public bool Retire(string session)
-    {
+    /// <summary>Takes no more account of the stop handed to <paramref name="session"/>, which is finished with.</summary>
+    public void Forget(string session) =>
         _handed = _handed?.Where(request => !string.Equals(request.SessionId, session, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        return _stores.StopRequests.Retire(session);
-    }
 
     /// <summary>When the handoff a stop names was last written, or null.</summary>
     public DateTimeOffset? HandoffWritten(string? path) =>

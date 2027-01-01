@@ -96,7 +96,7 @@ public sealed partial class ShellViewModel
     /// start and stop. Called on the UI thread.
     /// </summary>
     public IWorkstreamControl WorkstreamControl => _workstreamControl ??= new BoardWorkstreamControl(Board,
-        StartForSession,
+        StartForTool,
         StopForSession,
         HandInForSession,
         _stores.CardEvents,
@@ -114,7 +114,7 @@ public sealed partial class ShellViewModel
     /// fresh only when there is none, and counts only once a run is recorded; otherwise it says why, from what the start
     /// said, so the session does not try again blindly.
     /// </summary>
-    private string? StartForSession(IReadOnlyList<Workstream> workstreams, string trigger)
+    private string? StartForTool(IReadOnlyList<Workstream> workstreams, string trigger)
     {
         string key = workstreams[0].Key;
         int Runs() => _runs.Read().Count(run => string.Equals(run.WorkstreamKey, key, StringComparison.OrdinalIgnoreCase));
@@ -142,6 +142,38 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>
+    /// The same start where no session waits for its result: it opens in the background, and <paramref name="ended"/> is
+    /// told on the window's thread once it has, with null, or why it did not.
+    /// </summary>
+    private void StartForPress(Workstream workstream, string trigger, Action<string?> ended) =>
+        StartMany([workstream], startMode: StartMode.Resume, explain: false, trigger: trigger, ended: ended);
+
+    /// <summary>
+    /// Starts a card in the background: why it cannot be, or null once it is on its way. One that fails after that is said
+    /// as any start is that opened no session.
+    /// </summary>
+    private string? StartForSession(IReadOnlyList<Workstream> workstreams, string trigger)
+    {
+        Workstream workstream = workstreams[0];
+        string? refusal = null;
+        bool isAnswered = false;
+
+        StartForPress(workstream, trigger, why =>
+        {
+            refusal = why;
+
+            // One already under way from an earlier press is not lost.
+            if (isAnswered && why is not null && !IsUnderWay(workstream.Key))
+            {
+                StartLost(workstream.Key, why);
+            }
+        });
+        isAnswered = true;
+
+        return refusal is null ? null : $"{workstream.Title} did not start: {refusal}";
+    }
+
+    /// <summary>
     /// A session's stop of a descendant: the stop request, which its session reads when its
     /// turn ends; an idle session, which takes no turn of its own, is woken through its console to take it at once. It
     /// never cuts a turn short, never touches the owner's own Stop all, and never hands the owner text to paste; without
@@ -163,14 +195,12 @@ public sealed partial class ShellViewModel
         // closes a session that already has its stop and has answered it.
         CloseFinishedSessions(Files);
 
-        if (StillHandingOver(step))
+        if (StopPress.StillHandingOver(ToStop(step)) is not null)
         {
             return null;
         }
 
-        AskAndWake(step);
-
-        return null;
+        return StopAsking.AskAndWake(step, Sessions.Find(step.SessionId)?.StartedUtc) ? null : $"{card.Title} was not asked to stop: {StopAsking.NotWritten}";
     }
 
     /// <summary>A card's and a selection's Start and Stop, with the questions and marks of a project that owns what runs (1.1e AC 10 to 12).</summary>
@@ -178,9 +208,10 @@ public sealed partial class ShellViewModel
         (question, verb) => ConfirmProjectCard?.Invoke(question, verb) == true,
         (title, label, initial) => AskText?.Invoke(title, label, initial),
         (workstreams, trigger) => StartMany(workstreams, trigger: trigger, byOwner: true),
-        keys => BeginStop(StepsFor(Board.CardsOf(keys))))
+        keys => BeginStop(StepsFor(Board.CardsOf(keys)), notAsked: key => RunCommands.NotStopped(key)))
     {
         StopProject = project => Stopper.Stop(project.OnBoard),
+        IsBeingAsked = key => StopsUnderWay.Covers(Board.Card(key)?.Workstream.LastSessionId),
     };
 
     /// <summary>Start selected (1.1e AC 10, 11).</summary>
@@ -214,7 +245,7 @@ public sealed partial class ShellViewModel
     {
         if (parameter is WorkstreamCardViewModel card && RunCommands.StopCard(card))
         {
-            BeginStop(StepsFor([card]));
+            BeginStop(StepsFor([card]), notAsked: RunCommands.NotStopped);
         }
     }
 
@@ -273,6 +304,8 @@ public sealed partial class ShellViewModel
     /// </summary>
     public Func<string, string, bool?>? AskStartRequest { get; set; }
 
+    private readonly HashSet<string> _allowing = new(StringComparer.Ordinal);
+
     /// <summary>
     /// The owner's answer to a session's request to start a card he paused (sessions-run-the-project items 13, 14): Allow
     /// clears his pause and starts it with the session's instruction; Refuse keeps the pause; either is told to the session.
@@ -291,6 +324,13 @@ public sealed partial class ShellViewModel
         if (Board.Card(request.CardKey) is not { } card)
         {
             Warn($"{request.CardKey} is not on the board.");
+
+            return;
+        }
+
+        if (_allowing.Contains(request.Id))
+        {
+            Warn($"{card.Title} is already starting.");
 
             return;
         }
@@ -318,19 +358,29 @@ public sealed partial class ShellViewModel
         }
 
         Workstream paused = card.Workstream;
+        _allowing.Add(request.Id);
         card.Workstream = paused.Resume();
         Board.Persist(card);
 
         // Allowed only once it launched; otherwise his pause is put back and the request keeps waiting (review of PR 2, finding 2).
-        if (StartForSession([card.Workstream with { StartInstruction = request.Instruction }], "StartRequestAllowed") is { } notStarted)
+        StartForPress(card.Workstream with { StartInstruction = request.Instruction }, "StartRequestAllowed", notStarted =>
         {
-            card.Workstream = card.Workstream.WithHold(paused.Hold);
-            Board.Persist(card);
-            Warn($"{notStarted} Your pause stands and the request still waits.");
+            _allowing.Remove(request.Id);
 
-            return;
-        }
+            if (notStarted is not null)
+            {
+                Board.Change(card.Key, now => now.WithHold(paused.Hold));
+                Warn($"{card.Title} did not start: {notStarted} Your pause stands and the request still waits.");
 
+                return;
+            }
+
+            Allowed(card, request, by);
+        });
+    }
+
+    private void Allowed(WorkstreamCardViewModel card, StartRequest request, string by)
+    {
         StartRefusals.AskedBy(card.Workstream, request.RequesterKey);
         StartRequests.Decide(request.Id, StartRequestStatus.Allowed, null);
         _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, card.Key, $"Started by {by}, allowed by you")
@@ -355,7 +405,8 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        foreach (StartRequest request in StartRequests.Pending)
+        // A card an Allow is starting is not paused, and its request is answered only once the start has been made.
+        foreach (StartRequest request in StartRequests.Pending.Where(request => !_allowing.Contains(request.Id)))
         {
             WorkstreamCardViewModel? card = Board.Card(request.CardKey);
             WorkstreamCardViewModel? requester = Board.Card(request.RequesterKey);
@@ -379,14 +430,25 @@ public sealed partial class ShellViewModel
     ///
     /// Nothing is killed either way. The point of stopping is the handoff written on the way out,
     /// and a killed process writes nothing.
-    /// </summary>
-    /// <summary>
+    ///
     /// How long a stop request stays worth delivering. Long enough to survive a session deep in a
     /// slow turn, short enough that one made this evening cannot interrupt tomorrow morning.
     /// </summary>
     private static readonly TimeSpan StopRequestLife = TimeSpan.FromHours(4);
 
-    private void BeginStop(IReadOnlyList<StopStep> steps, bool keepQueued = false, bool cutShortWaits = false)
+    private StopsUnderWay StopsUnderWay => field ??= new StopsUnderWay(ReadShown);
+
+    private StopPress StopPress => new(_stores, StopAsking, _closed, SettingsFile, Wake, card => Headless?.AskToStop(card) == true, () => _clock.UtcNow, Log);
+
+    private SessionToStop ToStop(StopStep step)
+    {
+        LiveSessionViewModel? running = Sessions.Find(step.SessionId);
+
+        return new SessionToStop(step, running?.StartedUtc, running?.Status, Headless?.Holds(step.WorkstreamKey) == true);
+    }
+
+    // A card whose session could not be asked is given to notAsked, which takes back what the press marked on it.
+    private void BeginStop(IReadOnlyList<StopStep> steps, bool keepQueued = false, bool cutShortWaits = false, Action<string>? notAsked = null)
     {
         // A stop asked for alongside another action, as Clear up verifiers… asks, leaves that action's queued steps alone.
         if (!keepQueued)
@@ -394,147 +456,45 @@ public sealed partial class ShellViewModel
             _stopQueue.Clear();
         }
 
-        if (steps.Count == 0)
-        {
-            return;
-        }
+        StopPress press = StopPress;
+        StopsUnderWay.Begin([.. steps.Select(ToStop)], sessions => press.Carry(sessions, cutShortWaits),
+            sessions => Board.CardsOf([.. sessions.Select(session => session.Step.WorkstreamKey)]).ToList().ForEach(card => card.StopPending = true),
+            notAsked, Stopped);
+    }
 
-        bool installed = HookInstallation.IsInstalled(SettingsFile());
-        int asked = 0;
-        int waiting = 0;
-        int unreached = 0;
-        int blocked = 0;
-        int interrupted = 0;
-        int underway = 0;
-        int heldBack = 0;
-        List<(string Title, StopState State)> stuck = new List<(string Title, StopState State)>();
+    private void Stopped(IReadOnlyList<StoppedSession> stopped)
+    {
+        Asked([.. stopped.Where(session => session.IsRequested).Select(session => session.Step)]);
+        _stopQueue.AddRange(stopped.Where(session => session.Result == StopResult.ToPaste).Select(session => session.Step));
 
-        foreach (StopStep step in steps)
-        {
-            // A headless run has no console to type into: its stop is written into the run itself.
-            if (Headless is { } runner && runner.Holds(step.WorkstreamKey))
-            {
-                TheseusLog.Information("Asked the headless run of {Workstream} to hand over and stop", step.WorkstreamKey);
+        string said = new StopNotice(stopped, _unconfirmed.Contains, StateOf).Text(TimeZoneInfo.Local);
 
-                if (runner.AskToStop(step.WorkstreamKey))
-                {
-                    asked++;
-                }
-                else
-                {
-                    underway++;
-                }
-
-                continue;
-            }
-
-            bool alreadyAsked = _stores.StopRequests.Waiting(step.SessionId) is not null;
-
-            bool alreadyDelivered = StillHandingOver(step);
-
-            switch (StopRouting.For(step.Lifecycle, installed, alreadyAsked, alreadyDelivered, cutShortWaits))
-            {
-                case StopRoute.AlreadyDelivered:
-                    TheseusLog.Information(
-                        "Did not ask {Workstream} again: it has already been handed its stop", step.WorkstreamKey);
-
-                    // A stop held back when the board opened only closes once it is agreed to (fix pass 2, G1).
-                    if (_unconfirmed.Contains(step.SessionId))
-                    {
-                        heldBack++;
-                    }
-                    else if (Board.Cards.FirstOrDefault(card => string.Equals(card.Key, step.WorkstreamKey, StringComparison.OrdinalIgnoreCase)) is { } stopping
-                             && StopViewOf(stopping, _stores.StopRequests.Waiting(step.SessionId), _stores.StopRequests.Delivered(step.SessionId), Files)?.State is { } state
-                             && SecondPressNotice.IsStuck(state))
-                    {
-                        // Its last /exit did not land, so promising a close would be wrong: say what its card says
-                        // (close-step AC 10).
-                        stuck.Add((stopping.Title, state));
-                    }
-                    else
-                    {
-                        underway++;
-                    }
-
-                    break;
-
-                case StopRoute.WaitForTurnEnd:
-                    Ask(step);
-                    asked++;
-                    break;
-
-                case StopRoute.Interrupt:
-                case StopRoute.Nudge:
-                    bool cutIn = StopRouting.For(step.Lifecycle, installed, alreadyAsked, cutShortAWait: cutShortWaits) == StopRoute.Interrupt;
-
-                    Ask(step);
-
-                    // An idle session is woken through its console first, which takes no focus; typing into its tab is kept for
-                    // when that cannot join the console, and for cutting a turn short.
-                    ConsoleTypingOutcome woken = cutIn ? ConsoleTypingOutcome.NotAttached : Wake(step, StopRouting.NudgeMarker);
-                    NudgeOutcome nudge = woken == ConsoleTypingOutcome.Sent ? NudgeOutcome.Sent
-                        : NothingTyped(woken) ? _stores.TypeInTab(step.Pid, step.SessionName, StopRouting.NudgeMarker, cutIn)
-                        : NudgeOutcome.Refused;
-
-                    TheseusLog.Information(
-                        cutIn
-                            ? "Interrupted {Workstream}, which was still working after being asked, or waiting on its user when its project stopped: {Outcome}"
-                            : "Nudged {Workstream}, which was idle and would otherwise never take another turn: {Outcome}",
-                        step.WorkstreamKey, nudge);
-
-                    switch (nudge)
-                    {
-                        case NudgeOutcome.Sent when cutIn:
-                            interrupted++;
-                            break;
-
-                        case NudgeOutcome.Sent:
-                            asked++;
-                            break;
-
-                        case NudgeOutcome.BlockedByElevation:
-                            blocked++;
-                            break;
-
-                        default:
-                            unreached++;
-                            break;
-                    }
-
-                    break;
-
-                case StopRoute.AnswerItFirst:
-                    Ask(step);
-                    TerminalFocus.FocusSession(step.Pid, step.SessionName);
-                    waiting++;
-                    break;
-
-                case StopRoute.PasteYourself:
-                    _stopQueue.Add(step);
-                    break;
-            }
-        }
+        // The refresh runs the close step, so a session already handed over and quiet is closed on this press.
+        Refresh();
 
         if (_stopQueue.Count > 0)
         {
             AdvanceStop();
 
+            if (stopped.Where(session => session.Result == StopResult.Failed).ToList() is { Count: > 0 } failed)
+            {
+                Warn($"{new StopNotice(failed, _unconfirmed.Contains, StateOf).Text(TimeZoneInfo.Local)} {Notice}");
+            }
+
             return;
         }
 
-        // The refresh runs the close step, so a session already handed over and quiet is closed on this press.
-        Refresh();
-        Notice = SecondPressNotice.For(stuck, new StopsInMotion(asked, waiting, unreached, blocked, interrupted, underway, heldBack).Text,
-            othersDescribed: stuck.Count < steps.Count, TimeZoneInfo.Local);
+        SetNotice(stopped.Any(session => session.Result == StopResult.Failed) ? NoticeSeverity.Warning : NoticeSeverity.Information, said);
     }
 
-    private void Ask(StopStep step)
-    {
-        StopAsking.Write(step, Sessions.Find(step.SessionId)?.StartedUtc);
-        Asked([step]);
-    }
+    private StopState? StateOf(StoppedSession session) => Sessions.Find(session.Step.SessionId) is { } running
+        ? StopView.Of(session.Unread, session.Delivered, session.HandoffWritten, _closed, running.SessionId, running.StartedUtc,
+            _unconfirmed.Contains(running.SessionId))?.State
+        : null;
 
-    private StopAsking StopAsking => new(_stores.StopRequests, () => _clock.UtcNow, StopRequestLife, ReadShown,
+    private bool Ask(StopStep step) => StopAsking.Ask(step, Sessions.Find(step.SessionId)?.StartedUtc);
+
+    private StopAsking StopAsking => new(_stores.StopRequests, () => _clock.UtcNow, StopRequestLife, Unwatched.Run,
         step => Wake(step, StopRouting.NudgeMarker), Asked);
 
     private void Asked(IReadOnlyList<StopStep> steps)
@@ -549,42 +509,6 @@ public sealed partial class ShellViewModel
         {
             StopsChanged();
         }
-    }
-
-    private void AskAndWake(StopStep step)
-    {
-        if (_stores.StopRequests.Waiting(step.SessionId) is null)
-        {
-            Ask(step);
-        }
-
-        if (step.Lifecycle == SessionLifecycle.Idle)
-        {
-            Wake(step, StopRouting.NudgeMarker);
-        }
-    }
-
-    private bool StillHandingOver(StopStep step)
-    {
-        if (_stores.StopRequests.Delivered(step.SessionId) is not { } handed
-            || Sessions.Find(step.SessionId) is not { } running
-            || SessionClosing.HandedBefore(handed, running.StartedUtc))
-        {
-            return false;
-        }
-
-        if (!SessionClosing.IsSpent(handed, running.Status, _clock.UtcNow))
-        {
-            return true;
-        }
-
-        // Answered long ago and still open: left in place, it would turn away every later stop until it expired.
-        if (_stores.StopRequests.Retire(step.SessionId) && !_closed.IsFinished(handed))
-        {
-            StopTiming.ReportUnfinished(handed, delivered: true, StopRemoval.AskedAgain, _clock.UtcNow);
-        }
-
-        return false;
     }
 
     private string? SettingsFile()
@@ -618,7 +542,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        TerminalFocus.FocusSession(step.Pid, step.SessionName);
+        _ = Sessions.Forward!.Bring(step.Pid, step.SessionName, step.Title, _ => { });
 
         Notice = _stopQueue.Count == 0
             ? $"Paste into {step.Title} and press Enter to stop it."
@@ -753,7 +677,7 @@ public sealed partial class ShellViewModel
             card.TodoSummary = live ? reading?.DoingOf(card.Workstream.LastSessionId) ?? Doing(card.Workstream.LastSessionId) : string.Empty;
 
             // A stop not yet collected can wait minutes on a long turn, and is otherwise invisible.
-            card.StopPending = live && files.StopWaitsFor(card.Workstream.LastSessionId);
+            card.StopPending = live && (files.StopWaitsFor(card.Workstream.LastSessionId) || StopsUnderWay.Covers(card.Workstream.LastSessionId));
             card.RunningAs = live ? RunningAs.For(card.Title, session?.Name) : string.Empty;
 
             ApplyTranscript(card, live, preferred);
@@ -908,16 +832,12 @@ public sealed partial class ShellViewModel
         CloseDecision decision = SessionClosing.Decide(delivered, session.StartedUtc, handoffWritten, session.Status,
             session.StatusSinceUtc, now, _closed.AlreadyTyped(delivered));
 
+        SessionExit exit = new(_stores, _runs, () => _clock.UtcNow, Log);
+
         if (decision.Verdict == CloseVerdict.Retire)
         {
-            if (files.Retire(sessionId) && !_closed.IsFinished(delivered))
-            {
-                StopTiming.ReportUnfinished(delivered!, delivered: true, StopRemoval.NewerSession, _clock.UtcNow);
-            }
-
-            TheseusLog.Information(
-                "Retired the stop request for {Workstream}: it was handed to an earlier run of the session, not the one running now",
-                card.Key);
+            files.Forget(sessionId);
+            _ = Unwatched.Run($"Clearing {card.Title}'s old stop…", () => exit.Retired(card.Key, delivered!, _closed));
 
             return decision;
         }
@@ -927,36 +847,25 @@ public sealed partial class ShellViewModel
             return decision;
         }
 
-        _closed.Typed(delivered!);
+        _closed.Typing(delivered!);
 
-        ConsoleTypingOutcome typed = ConsoleTyping.TypeLine(session.Pid, SessionClosing.ExitCommand);
-        NudgeOutcome outcome = typed == ConsoleTypingOutcome.Sent ? NudgeOutcome.Sent
-            : NothingTyped(typed) ? _stores.TypeInTab(session.Pid, session.Name, SessionClosing.ExitCommand, false)
-            : NudgeOutcome.Refused;
-
-        _closed.Attempted(delivered!, new ExitAttempt(ExitResults.From(outcome), _clock.UtcNow));
-
-        // Taken off disk here: the next Theseus, whose `_closed` is empty, would type /exit again. A request whose
-        // keystrokes never landed is left, and Sweep expires it.
-        if (outcome == NudgeOutcome.Sent)
+        _ = Unwatched.Run($"Closing {card.Title}…", () =>
         {
-            files.Retire(sessionId);
-            StopTiming.ReportFinished(delivered!, handoffWritten, _clock.UtcNow);
-            _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, card.Key, "Handed over, and /exit typed: its tab is closing") { Kind = CardEventKind.Stopped });
+            ExitAttempt attempt = exit.Type(card.Key, session, delivered!, handoffWritten);
 
-            // Recorded here, where it is certain: the reconcile files a session that vanishes as a crash.
-            if (_runs.Read()
-                    .Where(run => run.EndedUtc is null
-                                  && string.Equals(run.ClaudeSessionId, sessionId, StringComparison.OrdinalIgnoreCase))
-                    .MaxBy(run => run.StartedUtc) is { } open)
+            return () =>
             {
-                _runs.AppendEnd(new RunEnd(open.Id, _clock.UtcNow, null, SessionExitReason.ClosedCleanly));
-            }
-        }
+                _closed.Attempted(delivered!, attempt);
 
-        TheseusLog.Information(
-            "Closing {Workstream}, which was asked to stop and has handed over: {Outcome}",
-            card.Key, outcome);
+                if (attempt.Result == ExitResult.Sent)
+                {
+                    files.Forget(sessionId);
+                }
+
+                ShowStop(card, null, attempt.Result == ExitResult.Sent ? null : delivered, files);
+                _commands.RaiseAll();
+            };
+        });
 
         return decision;
     }
@@ -989,7 +898,9 @@ public sealed partial class ShellViewModel
     }
 
     // The sessions are re-read first: in the last refresh's snapshot, a session that left idle since still looks idle.
-    private Task CloseAfterReadingAsync() => Unwatched.Run("Reading the sessions…", Sessions.Reading(), () =>
+    private Task CloseAfterReadingAsync() => AfterReadingSessions(CloseFinishedSessions);
+
+    private Task AfterReadingSessions(Action<SessionFiles> then) => Unwatched.Run("Reading the sessions…", Sessions.Reading(), () =>
     {
         (List<CardSession> cards, IReadOnlyList<LiveSession> live, SessionFiles files) = (CardSessions(), Sessions.Snapshot.Live, Files);
 
@@ -997,30 +908,34 @@ public sealed partial class ShellViewModel
         {
             files.AndIdle(cards, live);
 
-            return () => CloseFinishedSessions(files);
+            return () => then(files);
         };
     });
 
     /// <summary>Tells each card whether a stop is under way for it, how far it has got, and whether Close now is offered.</summary>
     private void SyncStopStates(SessionFiles files)
     {
-        HeldCard hold = new HeldCard(files.Settings);
         ILookup<string, PendingStopRequest> handed = BySession(files.Handed);
         ILookup<string, PendingStopRequest> unread = BySession(files.Pending);
 
         foreach (WorkstreamCardViewModel card in Board.Cards)
         {
             string session = card.Workstream.LastSessionId ?? string.Empty;
-            StopView? view = StopViewOf(card, unread[session].FirstOrDefault(), handed[session].FirstOrDefault(), files);
-
-            card.Run.IsStopping = view?.State is not null;
-            card.Run.StopStage = view?.State?.Stage;
-            card.Run.StopAskedUtc = hold.StopAskedAt(card.Workstream, card.IsLive, card.Run.IsStopping, card.Run.StopAskedUtc, _clock.UtcNow);
-            card.Run.StopTooltip = view is null ? string.Empty : StopStageText.For(view, TimeZoneInfo.Local);
-            card.CanCloseNow = view?.CanCloseNow == true;
+            ShowStop(card, unread[session].FirstOrDefault(), handed[session].FirstOrDefault(), files);
         }
 
         _commands.RaiseAll();
+    }
+
+    private void ShowStop(WorkstreamCardViewModel card, PendingStopRequest? unread, PendingStopRequest? delivered, SessionFiles files)
+    {
+        StopView? view = StopViewOf(card, unread, delivered, files);
+
+        card.Run.IsStopping = view?.State is not null;
+        card.Run.StopStage = view?.State?.Stage;
+        card.Run.StopAskedUtc = new HeldCard(files.Settings).StopAskedAt(card.Workstream, card.IsLive, card.Run.IsStopping, card.Run.StopAskedUtc, _clock.UtcNow);
+        card.Run.StopTooltip = view is null ? string.Empty : StopStageText.For(view, TimeZoneInfo.Local);
+        card.CanCloseNow = view?.CanCloseNow == true;
     }
 
     private static ILookup<string, PendingStopRequest> BySession(IReadOnlyList<PendingStopRequest> requests) =>
@@ -1043,21 +958,24 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void CloseNow(WorkstreamCardViewModel card)
     {
-        if (card.Workstream.LastSessionId is not { } sessionId
-            || _stores.StopRequests.Delivered(sessionId) is not { } delivered)
+        if (card.Workstream.LastSessionId is not { } sessionId)
         {
             return;
         }
 
-        // Read fresh, as on the timer: the press may come long after the last refresh (close-step review S1).
-        Sessions.Refresh();
+        card.CanCloseNow = false;
 
-        if (_closed.TryCloseNow(delivered, () => CloseOne(card, _clock.UtcNow, delivered, Files)) is { Verdict: not CloseVerdict.Close } decision)
+        // Read fresh, as on the timer: the press may come long after the last refresh.
+        _ = AfterReadingSessions(files =>
         {
-            Warn(CloseNowText.NotClosed(card.Title, decision.Verdict));
-        }
+            if (BySession(files.Handed)[sessionId].FirstOrDefault() is { } delivered
+                && _closed.TryCloseNow(delivered, () => CloseOne(card, _clock.UtcNow, delivered, files)) is { Verdict: not CloseVerdict.Close } decision)
+            {
+                Warn(CloseNowText.NotClosed(card.Title, decision.Verdict));
+            }
 
-        SyncStopStates(Files);
+            SyncStopStates(files);
+        });
     }
 
     /// <summary>The cards whose sessions are running or being started, read once per refresh (AC 3).</summary>
@@ -1084,7 +1002,7 @@ public sealed partial class ShellViewModel
         _unconfirmed.Clear();
         StopsChanged();
         Notice = count == 1 ? "Closing the session that was asked to stop." : $"Closing {count} sessions.";
-        CloseFinishedSessions(Files);
+        _ = CloseAfterReadingAsync();
     }
 
     /// <summary>
@@ -1094,20 +1012,42 @@ public sealed partial class ShellViewModel
     private void AbandonStops()
     {
         int count = UnconfirmedStops().Count;
+        List<string> sessions = [.. _unconfirmed];
 
-        foreach (string sessionId in _unconfirmed)
+        // Held back until the requests are gone, or a refresh meanwhile would close the sessions they are for.
+        _ = Presses.Run("Leave the stops", count == 1 ? "Leaving a session running…" : $"Leaving {count} sessions running…", () =>
         {
-            PendingStopRequest? handed = _stores.StopRequests.Delivered(sessionId);
+            sessions.ForEach(Declined);
 
-            if (_stores.StopRequests.Retire(sessionId) && handed is not null)
+            return () =>
             {
-                StopTiming.ReportUnfinished(handed, delivered: true, StopRemoval.Declined, _clock.UtcNow);
-            }
-        }
+                _unconfirmed.ExceptWith(sessions);
+                StopsChanged();
+                Notice = count == 1 ? "Left it running." : $"Left {count} sessions running.";
+            };
+        }, why => Warn($"The sessions' stops could not be withdrawn: {why}"));
+    }
 
-        _unconfirmed.Clear();
-        StopsChanged();
-        Notice = count == 1 ? "Left it running." : $"Left {count} sessions running.";
+    private PressesOnce Presses => field ??= new PressesOnce(ReadShown, Log);
+
+    /// <summary>Where work done in the background is logged.</summary>
+    internal BackgroundLog Log { get; } = new(TheseusLog.Information, TheseusLog.Error);
+
+    private NewCards NewCards => field ??= new NewCards(Board, Presses, () => Chains?.TakenKeys ?? [], Warn);
+
+    private void Declined(string sessionId)
+    {
+        PendingStopRequest? handed = _stores.StopRequests.Delivered(sessionId);
+        bool isRetired = _stores.StopRequests.Retire(sessionId);
+
+        if (isRetired && handed is not null)
+        {
+            StopTiming.ReportUnfinished(handed, delivered: true, StopRemoval.Declined, _clock.UtcNow);
+        }
+        else if (!isRetired && _stores.StopRequests.Delivered(sessionId) is not null)
+        {
+            throw new IOException("a request could not be removed");
+        }
     }
 
     private bool _shownUnconfirmed;
@@ -1150,9 +1090,10 @@ public sealed partial class ShellViewModel
     private void StartMany(IReadOnlyList<Workstream> workstreams,
         StartMode? startMode = null, bool evenIfWaiting = false, bool chosenOnTheCard = false, bool explain = true,
         [System.Runtime.CompilerServices.CallerMemberName] string trigger = "", bool worktreesInPlace = false,
-        bool byOwner = false, string? askedBy = null)
+        bool byOwner = false, string? askedBy = null, Action<string?>? ended = null)
     {
         StartRefusals.AskedBy(workstreams, askedBy);
+        string whyNone = "Theseus could not start it just now";
 
         // Which gesture asked: one press that launches twice is one caller run twice, or two callers.
         TheseusLog.Information("{Trigger} asked to start {Count} workstream(s) ({StartMode}): {Keys}",
@@ -1162,6 +1103,7 @@ public sealed partial class ShellViewModel
         {
             Warn(impediment);
             StartRefusals.TellWhoAsked(workstreams, impediment);
+            ended?.Invoke(impediment);
 
             return;
         }
@@ -1173,7 +1115,7 @@ public sealed partial class ShellViewModel
             TheseusLog.Information("{Trigger}: not started, their project is closed or stopped: {Keys}", trigger, string.Join(", ", held.Held.Select(workstream => workstream.Key)));
             Warn(said);
             StartRefusals.TellWhoAsked(held.Held, said);
-            workstreams = held.Free;
+            (workstreams, whyNone) = (held.Free, said);
         }
 
         if (FlaggedStart.Among(workstreams) is { Count: > 0 } flagged)
@@ -1186,8 +1128,12 @@ public sealed partial class ShellViewModel
             TheseusLog.Information("Asked whether {Count} paused or blocked workstream(s) should start: {Answer}",
                 flagged.Count, answer?.ToString() ?? "cancelled");
 
+            whyNone = "it is paused or blocked";
+
             if (answer is null)
             {
+                ended?.Invoke(whyNone);
+
                 return;
             }
 
@@ -1218,17 +1164,25 @@ public sealed partial class ShellViewModel
             (_heldForInputsChosenOnTheCard, _heldForInputsByOwner) = (chosenOnTheCard, byOwner);
             InputsChanged();
 
-            StartRefusals.TellWhoAsked(waiting, "it waits for what its links have not given it yet");
+            whyNone = "it waits for what its links have not given it yet";
+            StartRefusals.TellWhoAsked(waiting, whyNone);
             workstreams = [.. workstreams.Except(waiting)];
         }
 
         if (workstreams.Count == 0)
         {
+            ended?.Invoke(whyNone);
+
             return;
         }
 
-        WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say, Warn,
-            (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain, worktreesInPlace, byOwner));
+        WorktreeStarts.Start([.. workstreams.Select(candidate => AimedWriter(Board.Pin(candidate)))], worktreesInPlace, Say,
+            why =>
+            {
+                Warn(why);
+                ended?.Invoke(why);
+            },
+            (ready, prepared) => LaunchPrepared(ready, prepared, startMode, evenIfWaiting, chosenOnTheCard, explain, worktreesInPlace, byOwner, ended));
     }
 
     private bool IsUnderWay(string key) => IsStarting(key) || _launcher.Headless?.Holds(key) == true || Board.Card(key)?.IsLive == true;
@@ -1238,7 +1192,8 @@ public sealed partial class ShellViewModel
     public void ShowStarting(string key) => Board.Card(key)?.Run.IsLaunchInFlight = IsStarting(key);
 
     private void LaunchPrepared(IReadOnlyList<Workstream> workstreams, IReadOnlyList<WorktreePreparation?> preparations,
-        StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain, bool inPlace, bool byOwner)
+        StartMode? startMode, bool evenIfWaiting, bool chosenOnTheCard, bool explain, bool inPlace, bool byOwner,
+        Action<string?>? ended)
     {
         List<string> refusals = new List<string>();
 
@@ -1291,7 +1246,7 @@ public sealed partial class ShellViewModel
                 }
 
                 return opened with { Note = trusted is null ? unsaved : $"{trusted} {unsaved}".TrimEnd() };
-            }, inputs.RunMode == RunMode.Headless));
+            }));
         }
 
         CardStarts.Run(starts, inPlace, worktreeNotes.Add, (start, outcome) =>
@@ -1316,6 +1271,9 @@ public sealed partial class ShellViewModel
                 oldTabs.Line(startedKeys), StartNotice.TrustLine(untrusted),
             }.OfType<string>()));
 
+            // Before the refresh, which would end a request whose card is still marked as if it had started.
+            List<string> why = refusals.Count > 0 ? refusals : worktreeNotes.Count > 0 ? worktreeNotes : ["Theseus could not start it just now"];
+            ended?.Invoke(started.Count > 0 ? null : string.Join(" ", why));
             Refresh();
 
             if (explain)
@@ -1484,31 +1442,34 @@ public sealed partial class ShellViewModel
     /// </summary>
     private void CreateFrom(LiveSessionViewModel session)
     {
-        IReadOnlyList<string> taken = [.. _plans.Keys(), .. Chains?.TakenKeys ?? []];
-
-        List<string> inUse = taken
-            .Select(existing => _plans.TryRead(existing)?.Color)
-            .Where(colour => !string.IsNullOrWhiteSpace(colour))
-            .Select(colour => colour!)
-            .ToList();
-
+        List<string> inUse = [.. (Board.LastPlans?.Plans.Values ?? []).Select(existing => existing.Color).Where(each => !string.IsNullOrWhiteSpace(each))];
         string colour = _colours.Allocate(new ColourAllocationState(inUse, []));
-
-        int order = taken.Count + 1;
-        SessionPlan plan = new SessionPlan(order, session.Name, colour, session.WorkingDirectory, [],
+        SessionPlan plan = new SessionPlan(0, session.Name, colour, session.WorkingDirectory, [],
             session.SessionId, _clock.UtcNow.ToLocalTime().ToString("s"),
             $"Continue the {session.Name} work. Read the session's own notes before changing anything.");
 
-        Board.ShowWritten(_plans.AddNew(plan, taken));
-
-        Notice = $"Created {session.Name} and adopted the running session.";
+        _ = NewCards.Make($"adopt:{session.SessionId}", plan, _ => Notice = $"Created {session.Name} and adopted the running session.");
     }
 
     private void Adopt(LiveSessionViewModel session, WorkstreamCardViewModel card)
     {
-        string? unsaved = Remember(card.Workstream, session.SessionId);
-        Notice = $"{card.Title} now follows {session.Name} (pid {session.Pid}). {unsaved}".TrimEnd();
-        Refresh();
+        string? before = card.Workstream.LastSessionId;
+        Board.RememberSession(card.Key, session.SessionId);
+
+        _ = Presses.Run($"adopt:{session.SessionId}:{card.Key}", $"Having {card.Title} follow {session.Name}…", () =>
+        {
+            string? unsaved = new ResumePoint(_plans).Remember(card.Key, session.SessionId);
+
+            return () =>
+            {
+                Notice = $"{card.Title} now follows {session.Name} (pid {session.Pid}). {unsaved}".TrimEnd();
+                Refresh();
+            };
+        }, why =>
+        {
+            Board.Change(card.Key, now => now.LastSessionId == session.SessionId ? now with { LastSessionId = before } : now);
+            Warn($"{card.Title} does not follow {session.Name}: {why}");
+        });
     }
 
     private bool CanFocusCard(object? parameter) =>

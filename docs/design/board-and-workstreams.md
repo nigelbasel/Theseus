@@ -1391,7 +1391,7 @@ sequenceDiagram
     participant Git as GitProcess
     User->>Shell: ArchiveCardCommand, enabled only when not IsLive
     Shell->>Board: SetArchived(card, true)
-    Board->>Board: card.Workstream.Archive(), Persist(card), ShowSaved()
+    Board->>Board: card.Workstream.Archive(), Persist(cards), ShowSaved()
     Shell->>Shell: OfferWorktreeRemoval([card])
     Shell->>Clear: Find(worktreesFolder, slug, branch, usedElsewhere)
     Clear->>Git: worktree list, status of each
@@ -1435,7 +1435,7 @@ sequenceDiagram
 ```
 
 Deleting removes both halves of the card and marks its links removed; its handover notes and its code are left where
-they are. Links are marked, not erased, so the key stays taken and a new card cannot inherit an old card's history.
+they are. A card still being saved is deleted once its saves have ended, since a save writes the plan of a card that has none. Links are marked, not erased, so the key stays taken and a new card cannot inherit an old card's history.
 
 ### S13. The user searches the board
 

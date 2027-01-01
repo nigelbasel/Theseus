@@ -10,11 +10,12 @@ namespace Theseus.App.ViewModels;
 public sealed class ProposalWindowViewModel : ObservableObject
 {
     private readonly Func<WorkstreamProposal, string?> _whyNotApprove;
-    private readonly Func<WorkstreamProposal, string?> _approve;
+    private readonly Func<WorkstreamProposal, Task<string?>> _approve;
     private readonly Func<WorkstreamProposal, string?, string?> _reject;
     private string _notice = string.Empty;
     private string _note = string.Empty;
     private bool _isRejecting;
+    private bool _isApproving;
     private string _block = string.Empty;
 
     /// <summary>Creates the window's model for a pending proposal.</summary>
@@ -25,7 +26,7 @@ public sealed class ProposalWindowViewModel : ObservableObject
     /// <param name="approve">Makes its card; why not, or null when it was made.</param>
     /// <param name="reject">Rejects it with the note; why not, or null when it was rejected.</param>
     public ProposalWindowViewModel(WorkstreamProposal proposal, string requesterTitle, string? brief,
-        Func<WorkstreamProposal, string?> whyNotApprove, Func<WorkstreamProposal, string?> approve,
+        Func<WorkstreamProposal, string?> whyNotApprove, Func<WorkstreamProposal, Task<string?>> approve,
         Func<WorkstreamProposal, string?, string?> reject)
     {
         Proposal = proposal ?? throw new ArgumentNullException(nameof(proposal));
@@ -36,8 +37,8 @@ public sealed class ProposalWindowViewModel : ObservableObject
         _reject = reject;
         Refresh();
 
-        ApproveCommand = new Command(_ => Approve(), _ => !_isRejecting && _block.Length == 0, this);
-        AskRejectCommand = new Command(_ => IsRejecting = true, _ => !_isRejecting, this);
+        ApproveCommand = new Command(async _ => await Approve(), _ => !_isApproving && !_isRejecting && _block.Length == 0, this);
+        AskRejectCommand = new Command(_ => IsRejecting = true, _ => !_isApproving && !_isRejecting, this);
         RejectCommand = new Command(_ => Reject(), _ => _isRejecting, this);
         CancelCommand = new Command(_ => Cancel());
     }
@@ -114,6 +115,13 @@ public sealed class ProposalWindowViewModel : ObservableObject
         private set => Set(ref _notice, value);
     }
 
+    /// <summary>Whether its card is being made, when neither Approve nor Reject… can be pressed.</summary>
+    public bool IsApproving
+    {
+        get => _isApproving;
+        private set => Set(ref _isApproving, value);
+    }
+
     /// <summary>Whether the note box for a rejection is showing.</summary>
     public bool IsRejecting
     {
@@ -143,9 +151,13 @@ public sealed class ProposalWindowViewModel : ObservableObject
     /// <summary>Raised when the window should close: a decision was made, or Cancel was pressed outside a rejection.</summary>
     public event EventHandler? Closing;
 
-    private void Approve()
+    private async Task Approve()
     {
-        if (_approve(Proposal) is { } refusal)
+        IsApproving = true;
+        string? refusal = await _approve(Proposal);
+        IsApproving = false;
+
+        if (refusal is not null)
         {
             Refresh();
 

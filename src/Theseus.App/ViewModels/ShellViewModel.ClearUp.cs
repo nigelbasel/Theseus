@@ -20,7 +20,7 @@ public sealed partial class ShellViewModel
     /// The cards of a project Theseus made that should not be kept: its builds' wrong verifiers and its scenario writers aimed
     /// at another folder than its holdout of today (git-22, item 7a), leaving out those a clear-up already takes away.
     /// </summary>
-    private IReadOnlyList<WrongVerifier> WrongVerifiersOf(string project, HoldoutConventionLookup? conventions = null)
+    private IReadOnlyList<WrongVerifier> WrongVerifiersOf(string project, HoldoutConventionLookup conventions)
     {
         VerifierClearUp? pending = ClearUp;
         IEnumerable<WriterRecord> writers = Board.Cards
@@ -29,7 +29,7 @@ public sealed partial class ShellViewModel
                 card.Workstream.IsArchived))
             .Where(writer => string.Equals(writer.Project, project, StringComparison.OrdinalIgnoreCase));
 
-        return [.. WrongBuildVerifiersOf(project, conventions ?? HoldoutConventionsFor(Board.Cards.Select(card => card.Workstream.Project ?? string.Empty))),
+        return [.. WrongBuildVerifiersOf(project, conventions),
             .. WrongWriters.Among(writers, of => _holdouts.LocationOfProject(of ?? string.Empty).Folder)];
     }
 
@@ -149,7 +149,19 @@ public sealed partial class ShellViewModel
     /// <summary>Shows the exact list, then on the owner's yes retires their links, stops the running ones, and archives each.</summary>
     private void ClearUpVerifiers(string project)
     {
-        IReadOnlyList<WrongVerifier> listed = WrongVerifiersOf(project);
+        HoldoutConventionLookup conventions = HoldoutConventionsFor(Board.Cards.Select(card => card.Workstream.Project ?? string.Empty));
+
+        _ = Presses.Run($"clear up:{project}", $"Finding the cards of {project} to clear up…", () =>
+        {
+            conventions.FindAll();
+
+            return () => ClearUpVerifiers(project, conventions);
+        }, why => Warn($"The cards of {project} could not be cleared up: {why}"));
+    }
+
+    private void ClearUpVerifiers(string project, HoldoutConventionLookup conventions)
+    {
+        IReadOnlyList<WrongVerifier> listed = WrongVerifiersOf(project, conventions);
 
         if (listed.Count == 0)
         {
@@ -171,7 +183,7 @@ public sealed partial class ShellViewModel
         // Worked out again after the question, so a card that started while it was open is stopped too (review of item 5, S8);
         // only the cards he ticked are taken.
         HashSet<string> seen = ticked.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        List<WrongVerifier> wrong = WrongVerifiersOf(project).Where(verifier => seen.Contains(verifier.Key)).ToList();
+        List<WrongVerifier> wrong = WrongVerifiersOf(project, conventions).Where(verifier => seen.Contains(verifier.Key)).ToList();
         VerifierClearUpRecord? earlier = ClearUp is { } kept && string.Equals(kept.Project, project, StringComparison.OrdinalIgnoreCase) ? kept.Record : null;
         VerifierClearUp clearUp = VerifierClearUp.Plan(project, wrong, Chains?.AllLinks ?? [], Now().ToUniversalTime(), RoundOf(ProjectReadingOf(project)));
         Dictionary<string, string> why = wrong.ToDictionary(verifier => verifier.Key, verifier => verifier.Why, StringComparer.OrdinalIgnoreCase);

@@ -496,7 +496,12 @@ public sealed class BoardViewModel : ObservableObject
     /// </summary>
     public void ShowWritten(string key)
     {
-        _plans.Look(key);
+        // A plan written through this board is remembered as it is written; only one written past it has to be read.
+        if (LastPlans?.Plans.ContainsKey(key) != true)
+        {
+            _plans.Look(key);
+        }
+
         ShowSaved();
         RefreshRest();
     }
@@ -525,7 +530,7 @@ public sealed class BoardViewModel : ObservableObject
 
         reading = _plans.Take(reading);
         int unreadable = reading.Unreadable;
-        IReadOnlyList<Workstream> assembled = WorkstreamAssembler.Assemble(reading.Plans, _board.Read());
+        IReadOnlyList<Workstream> assembled = [.. WorkstreamAssembler.Assemble(reading.Plans, _board.Read()).Select(Saves.With)];
         Everything = assembled;
         List<Workstream> workstreams = assembled.Where(workstream => workstream.IsArchived == ShowArchived).ToList();
         _archived = ShowArchived ? [] : [.. assembled.Where(workstream => workstream.IsArchived)];
@@ -1128,7 +1133,7 @@ public sealed class BoardViewModel : ObservableObject
         };
 
         Persist(card);
-        Refresh();
+        ShowSaved();
     }
 
     /// <summary>Folds a row away, or opens it, and remembers which way it was left.</summary>
@@ -1355,18 +1360,7 @@ public sealed class BoardViewModel : ObservableObject
     }
 
     /// <summary>Records which session a workstream now follows, so Focus and resume can find it.</summary>
-    public void RememberSession(string key, string sessionId)
-    {
-        if (Card(key) is { } card)
-        {
-            card.Workstream = card.Workstream with { LastSessionId = sessionId };
-            Persist(card);
-        }
-        else if (Stored(key) is { } hidden)
-        {
-            Save(hidden with { LastSessionId = sessionId });
-        }
-    }
+    public void RememberSession(string key, string sessionId) => Change(key, now => now with { LastSessionId = sessionId });
 
     /// <summary>Which cards the board shows: all, only project cards, or only workstreams. Remembered.</summary>
     public BoardShows Shows
@@ -1566,7 +1560,8 @@ public sealed class BoardViewModel : ObservableObject
             if (Set(ref _showArchived, value))
             {
                 _settings.Write(_settings.Read() with { ShowArchived = value });
-                Refresh();
+                ShowSaved();
+                RefreshRest();
             }
         }
     }
@@ -1587,9 +1582,9 @@ public sealed class BoardViewModel : ObservableObject
         foreach (WorkstreamCardViewModel card in cards)
         {
             card.Workstream = archived ? card.Workstream.Archive() : card.Workstream.Unarchive();
-            Persist(card);
         }
 
+        Persist(cards);
         ShowSaved();
     }
 
@@ -1659,6 +1654,28 @@ public sealed class BoardViewModel : ObservableObject
     public WorkstreamCardViewModel? Card(string key) =>
         Cards.FirstOrDefault(card => string.Equals(card.Key, key, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>What is being saved of the cards.</summary>
+    public CardSaves Saves { get; } = new();
+
+    /// <summary>
+    /// Changes a workstream as it is now, and saves it, whether or not the board shows it: work that ends after its press uses
+    /// this, since the card pressed may have been archived, restored or deleted meanwhile. One deleted is left alone.
+    /// </summary>
+    public void Change(string key, Func<Workstream, Workstream> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        if (_all.FirstOrDefault(each => string.Equals(each.Key, key, StringComparison.OrdinalIgnoreCase)) is { } card)
+        {
+            card.Workstream = change(card.Workstream);
+            Persist(card);
+        }
+        else if (Stored(key) is { } stored)
+        {
+            Save(change(stored));
+        }
+    }
+
     /// <summary>Every workstream as last read, archived or not, whatever the board shows.</summary>
     public IReadOnlyList<Workstream> Everything { get; private set; } = [];
 
@@ -1673,9 +1690,24 @@ public sealed class BoardViewModel : ObservableObject
     public IReadOnlyList<WorkstreamCardViewModel> CardsOf(IEnumerable<string> keys) => [.. keys.Select(Card).OfType<WorkstreamCardViewModel>()];
 
     /// <summary>Writes one card back to the board file.</summary>
-    public void Persist(WorkstreamCardViewModel card)
+    public void Persist(WorkstreamCardViewModel card) => Persist([card]);
+
+    /// <summary>Writes several cards back to the board file, in one save.</summary>
+    private void Persist(IReadOnlyCollection<WorkstreamCardViewModel> cards)
     {
         List<WorkstreamSidecar> sidecars = _board.Read().ToList();
+
+        foreach (WorkstreamCardViewModel card in cards)
+        {
+            Put(sidecars, card);
+        }
+
+        _board.Write(sidecars);
+        Tags.EnsureColours(cards.SelectMany(card => card.Workstream.Tags));
+    }
+
+    private void Put(List<WorkstreamSidecar> sidecars, WorkstreamCardViewModel card)
+    {
         int index = sidecars.FindIndex(s => string.Equals(s.Key, card.Key, StringComparison.OrdinalIgnoreCase));
         WorkstreamSidecar? stored = index >= 0 ? sidecars[index] : null;
         DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -1688,8 +1720,7 @@ public sealed class BoardViewModel : ObservableObject
             card.Workstream = stamped;
         }
 
-        Write(sidecars, index, _documents.Write(card.Workstream, card.Column, card.JiraKeys, stored, now));
-        Tags.EnsureColours(card.Workstream.Tags);
+        Put(sidecars, index, _documents.Write(card.Workstream, card.Column, card.JiraKeys, stored, now));
     }
 
     /// <summary>Saves a workstream the board may not show, such as one just written while the board shows archived cards.</summary>
@@ -1699,12 +1730,13 @@ public sealed class BoardViewModel : ObservableObject
 
         List<WorkstreamSidecar> sidecars = _board.Read().ToList();
         int index = sidecars.FindIndex(s => string.Equals(s.Key, workstream.Key, StringComparison.OrdinalIgnoreCase));
-        Write(sidecars, index, _documents.Write(workstream, workstream.Column, workstream.JiraKeys, index >= 0 ? sidecars[index] : null,
+        Put(sidecars, index, _documents.Write(workstream, workstream.Column, workstream.JiraKeys, index >= 0 ? sidecars[index] : null,
             DateTimeOffset.UtcNow));
+        _board.Write(sidecars);
         Everything = [.. Everything.Where(each => !string.Equals(each.Key, workstream.Key, StringComparison.OrdinalIgnoreCase)), workstream];
     }
 
-    private void Write(List<WorkstreamSidecar> sidecars, int index, WorkstreamSidecar updated)
+    private static void Put(List<WorkstreamSidecar> sidecars, int index, WorkstreamSidecar updated)
     {
         if (index >= 0)
         {
@@ -1714,7 +1746,5 @@ public sealed class BoardViewModel : ObservableObject
         {
             sidecars.Add(updated);
         }
-
-        _board.Write(sidecars);
     }
 }

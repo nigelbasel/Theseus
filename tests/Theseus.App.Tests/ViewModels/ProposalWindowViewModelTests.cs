@@ -116,7 +116,7 @@ public class ProposalWindowViewModelTests
             asked++;
 
             return null;
-        }, _ => null, (_, _) => null);
+        }, _ => Task.FromResult<string?>(null), (_, _) => null);
 
         model.ApproveCommand.CanExecute(null);
         model.ApproveCommand.CanExecute(null);
@@ -219,7 +219,7 @@ public class ProposalWindowViewModelTests
             {
                 _ran.Add($"Approve:{proposal.Id}");
 
-                return _approveRefusal;
+                return Task.FromResult(_approveRefusal);
             },
             (proposal, note) =>
             {

@@ -21,12 +21,14 @@ public sealed class ReportDesk
     private readonly ReportDeskShell _shell;
     private readonly SentBackBook _sentBack;
     private readonly ReportGate _gate = new();
+    private readonly PressesOnce _opening;
 
     /// <summary>Creates the desk over what it asks of the shell and the send-backs it keeps.</summary>
     public ReportDesk(ReportDeskShell shell, SentBackBook sentBack)
     {
         _shell = shell ?? throw new ArgumentNullException(nameof(shell));
         _sentBack = sentBack ?? throw new ArgumentNullException(nameof(sentBack));
+        _opening = new PressesOnce(shell.InBackground, shell.Log);
     }
 
     /// <summary>Shows a Report window. Set by the app; null leaves the report opened in its editor.</summary>
@@ -65,9 +67,20 @@ public sealed class ReportDesk
             return;
         }
 
-        ReportWindowViewModel model = new(ToRead(link, report), Accept, SendBack, _shell.OpenFile) { Notes = new PassageNotesViewModel(Notes, link.Id) };
-        show(model);
-        _ = model.LoadAsync(Read);
+        IReadOnlyList<Link> links = _shell.Links();
+        string title = _shell.TitleOf(link.From);
+
+        _ = _opening.Run(linkId, $"Reading {title}'s report…", () =>
+        {
+            ReportToRead toRead = ToRead(link, report, links);
+
+            return () =>
+            {
+                ReportWindowViewModel model = new(toRead, Accept, SendBack, _shell.OpenFile) { Notes = new PassageNotesViewModel(Notes, link.Id) };
+                show(model);
+                _ = model.LoadAsync(Read);
+            };
+        }, why => _shell.Notice($"{title}'s report could not be opened: {why}"));
     }
 
     /// <summary>Whether the user is the one to accept the report on a link: the board lists it for him only then.</summary>
@@ -331,21 +344,21 @@ public sealed class ReportDesk
         return _shell.Deliver(cardKey, sent.Instruction);
     }
 
-    private ReportToRead ToRead(Link link, LinkReport report)
+    private ReportToRead ToRead(Link link, LinkReport report, IReadOnlyList<Link> links)
     {
         string title = _shell.TitleOf(link.From);
         string? gate = link.SatisfiedUtc is { } satisfied
             ? $"Accepted {satisfied.ToLocalTime():d MMM HH:mm} ({link.SatisfiedBy})."
             : link.ReportIsRejected
                 ? $"Sent back: {link.Rejection?.Reason}"
-                : GateOf(link) switch
+                : GateOf(link, links) switch
                 {
                     ReportGateKind.AfterChecks => "Theseus accepts it once its review and tests converge.",
                     ReportGateKind.Theseus => "Theseus accepts it: a report between steps.",
                     _ => null,
                 };
         ProjectObjective? finished = link.Kind == LinkKind.ReportsBack && PlaceOf(link.From) is { Objective: { } objective }
-                                     && _gate.IsFinished(link, objective, _shell.Links())
+                                     && _gate.IsFinished(link, objective, links)
             ? objective
             : null;
         IReadOnlyList<string> steps = finished is null
@@ -402,7 +415,9 @@ public sealed class ReportDesk
         return changed.Count == 0 ? null : $"Accepting this report does not tick, since they are not as they were when it was filed: {string.Join("; ", changed)}.";
     }
 
-    private ReportGateKind GateOf(Link link)
+    private ReportGateKind GateOf(Link link) => GateOf(link, _shell.Links());
+
+    private ReportGateKind GateOf(Link link, IReadOnlyList<Link> links)
     {
         if (link.Kind != LinkKind.ReportsBack || PlaceOf(link.From) is not { } place)
         {
@@ -412,7 +427,7 @@ public sealed class ReportDesk
         bool coding = _shell.CheckStepOf(link.From) is not null;
         bool converged = coding && _shell.ChecksConverged(link.From);
 
-        return _gate.Of(link, place.Objective, _shell.Links(), coding, converged, coding && _shell.ChecksUnsettled(link.From) is not null);
+        return _gate.Of(link, place.Objective, links, coding, converged, coding && _shell.ChecksUnsettled(link.From) is not null);
     }
 
     private (string Project, ProjectObjective? Objective)? PlaceOf(string cardKey) =>

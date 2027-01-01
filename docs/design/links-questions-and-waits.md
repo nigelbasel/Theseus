@@ -1055,8 +1055,10 @@ sequenceDiagram
         User->>Shell: Approve
         Shell->>PB: Find(id), still pending?
         Shell->>Shell: WhyCannotApprove, project row writable?
-        Shell->>New: CreateFromProposal(parent, proposal, startNow)
+        Shell->>New: FromProposal(parent, proposal, startNow)
+        Note over Shell,New: in the background, under "Making X…"
         New->>New: ISessionPlanFiles.TryAdd(key, plan with ProposalPrompt), refused if the key was just taken
+        Note over Shell,New: back on the window's thread
         New->>Shell: created(key, parent, reportTo, proposalId)
         Shell->>Chains: FollowedOn(parent, key, reportTo)
         Shell->>PV: Approved(proposalId, key)
@@ -1065,12 +1067,15 @@ sequenceDiagram
     end
 ```
 
-Approval runs on the window's thread. The proposal window is not modal, so the shell asks the book again before it acts,
+Approval checks the proposal on the window's thread and makes the card in the background: its row in the project, then its
+plan. Until that lands the window offers neither Approve nor Reject…, and a second approval of the same proposal, from the
+window or a session, is refused as being made already. When it fails, the notice and the window say why and the proposal
+still waits. The proposal window is not modal, so the shell asks the book again before it acts,
 in case the session withdrew the proposal meanwhile. The new card gets a hand-over with no document from its parent,
 since it starts from the brief, and, when the proposal asked, a report back naming the expected output or
 `REPORT.md` in the child's brief folder (`BriefFolder`). The session hears the outcome through `events()` or
 `proposal_status`. A session may approve its own card's proposal with `approve_proposal` when the user says so in its
-tab; that runs the same `Approve` on the window's thread through `ShellViewModel.ApproveFromSession`.
+tab; that runs the same `Approve` through `ShellViewModel.ApproveFromSession`, whose answer comes once the card is made.
 
 ### A proposal rejected
 
@@ -1128,8 +1133,11 @@ sequenceDiagram
     H->>PB: Propose(..., capped false)
     H->>Shell: CreateForSession(proposal, startNow), on the window's thread
     Shell->>Shell: Approve(proposal, startNow, bySession)
-    Shell->>New: CreateFromProposal(parent, proposal, startNow, bySession)
-    New->>Members: Place(proposal, key), writing the row in project.md
+    Shell->>Members: ProjectOf(proposal)
+    Shell->>New: FromProposal(parent, proposal, startNow, bySession)
+    Note over New,Members: in the background, under "Making X…"
+    New->>Members: Place(project, proposal, key), writing the row in project.md
+    Note over New,Members: back on the window's thread
     opt the row was written
         New->>Shell: created, then FollowedOn, Approved with bySession, so PB.Create
         Shell->>Members: Join(card)

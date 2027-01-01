@@ -29,8 +29,8 @@ public sealed partial class ShellViewModel
 
         ShowProposalWindow?.Invoke(new ProposalWindowViewModel(proposal, parent.Title, ReadBrief(proposal.Request.Brief),
             WhyNotApproveNow,
-            each => Approve(each, startNow: false).Refusal,
-            (each, note) => Chains?.Proposals?.Reject(each.Id, note) ?? "Theseus is not taking proposals."));
+            async each => (await Approve(each, startNow: false)).Refusal,
+            (each, note) => WhyBeingMade(each) ?? (Chains?.Proposals is { } proposals ? proposals.Reject(each.Id, note) : "Theseus is not taking proposals.")));
     }
 
     /// <summary>Opens the proposal window for a proposal by its id (a "Waits for you" line, 0.2).</summary>
@@ -55,26 +55,26 @@ public sealed partial class ShellViewModel
     /// Creates the card for a proposal its session approved when the owner told it to, as Approve in the proposal window does
     /// (0.3), whether or not the composer is open: nothing typed there is touched.
     /// </summary>
-    public Theseus.Model.Proposals.ProposalApproval ApproveFromSession(Theseus.Model.Proposals.WorkstreamProposal proposal, bool startNow) =>
+    public Task<Theseus.Model.Proposals.ProposalApproval> ApproveFromSession(Theseus.Model.Proposals.WorkstreamProposal proposal, bool startNow) =>
         Approve(proposal ?? throw new ArgumentNullException(nameof(proposal)), startNow);
 
     /// <summary>
     /// Makes the card a project's session proposed, without the owner's approval (sessions-run-the-project item 1): the
     /// same checks and card as an approval, kept in its history as created by that session, and nobody told.
     /// </summary>
-    public Theseus.Model.Proposals.ProposalApproval CreateForSession(Theseus.Model.Proposals.WorkstreamProposal proposal, bool startNow)
+    public Task<Theseus.Model.Proposals.ProposalApproval> CreateForSession(Theseus.Model.Proposals.WorkstreamProposal proposal, bool startNow)
     {
         ArgumentNullException.ThrowIfNull(proposal);
 
         if (ProposersProject(proposal.RequesterKey) is null)
         {
-            return Theseus.Model.Proposals.ProposalApproval.Refused($"{proposal.RequesterKey} is not in a project, so its proposals wait for the user.");
+            return Task.FromResult(Theseus.Model.Proposals.ProposalApproval.Refused($"{proposal.RequesterKey} is not in a project, so its proposals wait for the user."));
         }
 
         return Approve(proposal, startNow, bySession: true);
     }
 
-    private Theseus.Model.Proposals.ProposalApproval Approve(Theseus.Model.Proposals.WorkstreamProposal proposal, bool startNow,
+    private async Task<Theseus.Model.Proposals.ProposalApproval> Approve(Theseus.Model.Proposals.WorkstreamProposal proposal, bool startNow,
         bool bySession = false)
     {
         // The window is not modal and a session may approve or withdraw meanwhile, so the book is asked again here, on the
@@ -98,8 +98,42 @@ public sealed partial class ShellViewModel
             return Theseus.Model.Proposals.ProposalApproval.Refused($"It cannot be approved yet: {cannot}");
         }
 
-        return NewWorkstream.CreateFromProposal(parent.Workstream, proposal, startNow, bySession, ProposedMembers);
+        if (!_beingMade.Add(proposal.Id))
+        {
+            return Theseus.Model.Proposals.ProposalApproval.Refused($"The card for {proposal.Request.Title} is being made already.");
+        }
+
+        Theseus.Model.Proposals.ProposalApproval approval = Theseus.Model.Proposals.ProposalApproval.Refused($"{proposal.Request.Title} was not made.");
+
+        try
+        {
+            Func<Func<Theseus.Model.Proposals.ProposalApproval>> make = NewWorkstream.FromProposal(parent.Workstream, proposal, startNow, bySession, ProposedMembers);
+            await ReadShown($"Making {proposal.Request.Title}…", () =>
+            {
+                Func<Theseus.Model.Proposals.ProposalApproval> made = make();
+
+                return () => approval = made();
+            });
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            string why = $"{proposal.Request.Title} was not made: {failure.Message}";
+            NotMade(why, failure);
+
+            return Theseus.Model.Proposals.ProposalApproval.Refused(why);
+        }
+        finally
+        {
+            _beingMade.Remove(proposal.Id);
+        }
+
+        return approval;
     }
+
+    private readonly HashSet<string> _beingMade = new(StringComparer.OrdinalIgnoreCase);
+
+    private string? WhyBeingMade(Theseus.Model.Proposals.WorkstreamProposal proposal) =>
+        _beingMade.Contains(proposal.Id) ? $"The card for {proposal.Request.Title} is being made: it was approved." : null;
 
     private ProposedMembers ProposedMembers => _proposedMembers ??= new ProposedMembers(ProposersProject, project => Readable(project)?.File, ChangeProjectFromTool);
 
