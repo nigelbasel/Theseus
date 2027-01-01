@@ -144,6 +144,9 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     /// </summary>
     public Action<IReadOnlyList<string>>? TrustFolders { get; set; }
 
+    /// <summary>Told, with the card's key, of the folders a card lists that a start left out because they no longer exist.</summary>
+    public Action<string, IReadOnlyList<string>>? FoldersLeftOut { get; set; }
+
     /// <summary>
     /// The projects that read now, asked at each start, so a card that joined a project mid-session opens in the
     /// project's window at its next start (project-view AC 20). Null or empty: every card opens where it always did.
@@ -254,6 +257,15 @@ public sealed class LaunchCoordinator : IAsyncDisposable
 
         // Only the launch itself moves: the handoff, window and project are still worked out from the card's own folder.
         Workstream launching = arranged.Workstream;
+
+        // Claude Code ends at once when a folder it is given to add is not there, as a worktree removed after its merge is not.
+        if (launching.AddDirectories.Where(folder => !Directory.Exists(folder)).ToList() is { Count: > 0 } gone)
+        {
+            launching = launching with { AddDirectories = [.. launching.AddDirectories.Except(gone, StringComparer.OrdinalIgnoreCase)] };
+            TheseusLog.Information("{Workstream} starts without {Folders}: they no longer exist", workstream.Key, string.Join(", ", gone));
+            FoldersLeftOut?.Invoke(workstream.Key, gone);
+        }
+
         workstream = workstream with { StartInstruction = launching.StartInstruction };
         string? memory = arranged.MemoryDirectory;
 
