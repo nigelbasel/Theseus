@@ -227,7 +227,8 @@ classDiagram
 
 `LaunchCoordinator`, in `App/Services`, joins the model's decisions to the desktop. It decides whether to resume the
 last conversation or start fresh (`StartModeChoice`), which folder to start in so Claude Code does not ask to trust each
-worktree (`StartFolders`), what the opening prompt says (`SessionOpening`), and which terminal window the tab joins
+worktree (`StartFolders`), leaving out a folder the card lists that no longer exists, which Claude Code would refuse, from the folders it adds and
+the repositories the opening lists, and saying so on the card once the start has gone through (`FoldersLeftOut`), what the opening prompt says (`SessionOpening`), and which terminal window the tab joins
 (`WindowGroupName`: same name, same window). The model's `WorkstreamLaunchPlanner` turns that into a ticket that holds
 the full `LaunchSpec`, and into the `wt.exe` arguments that open a tab running the launcher with only the pipe name and
 the ticket. The specification never goes on a command line. It carries the folder of the plugin Theseus is installed with, unless the
