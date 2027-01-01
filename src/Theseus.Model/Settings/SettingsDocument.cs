@@ -21,7 +21,7 @@ public sealed class SettingsDocument
     public SettingsDocument(string path, StoreHealth? health = null)
     {
         _store = new JsonDocumentStore<TheseusSettings>(path, "your preferences", StoreFailureMode.Defaults, health, parse: Parse);
-        Saves = new SavesInTurn(() => _store.Save(ToSave()));
+        Saves = new SavesInTurn(() => _store.Queue(ToSave()), _store);
     }
 
     /// <summary>Writes the settings to their file after each change.</summary>

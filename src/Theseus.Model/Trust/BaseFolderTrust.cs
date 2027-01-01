@@ -16,6 +16,7 @@ public sealed class BaseFolderTrust
     private readonly ISettingsStore _settings;
     private readonly Func<IEnumerable<string>> _holdouts;
     private readonly string _home;
+    private readonly Lock _writing = new();
     private readonly HashSet<string> _refusalsSaid = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Creates the trust over Claude Code's records and the owner's settings.</summary>
@@ -82,6 +83,7 @@ public sealed class BaseFolderTrust
     public bool Add(string folder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        using Lock.Scope writing = _writing.EnterScope();
         string full = Full(folder);
         IReadOnlyList<string> current = Folders;
 
@@ -96,7 +98,11 @@ public sealed class BaseFolderTrust
     }
 
     /// <summary>Puts the base folders back to their defaults.</summary>
-    public void Reset() => Write(Defaults(_settings.Read()));
+    public void Reset()
+    {
+        using Lock.Scope writing = _writing.EnterScope();
+        Write(Defaults(_settings.Read()));
+    }
 
     /// <summary>Why a folder may never be a base folder, or null when it may.</summary>
     public string? Refusal(string folder)
@@ -124,6 +130,7 @@ public sealed class BaseFolderTrust
     /// </summary>
     public BaseTrustOutcome Keep()
     {
+        using Lock.Scope writing = _writing.EnterScope();
         List<string> allowed = new List<string>();
         List<string> refused = new List<string>();
 
@@ -179,6 +186,7 @@ public sealed class BaseFolderTrust
     public BaseTrustOutcome KeepLaunch(IEnumerable<string> folders)
     {
         ArgumentNullException.ThrowIfNull(folders);
+        using Lock.Scope writing = _writing.EnterScope();
         BaseTrustOutcome kept = Keep();
 
         if (kept.Failure is not null)
@@ -228,6 +236,7 @@ public sealed class BaseFolderTrust
     /// <summary>Takes back every record Theseus set and empties the base folders, so nothing is trusted again.</summary>
     public FolderTrustOutcome Undo()
     {
+        using Lock.Scope writing = _writing.EnterScope();
         Write([]);
 
         return _trust.CanUndo ? _trust.Undo() : new FolderTrustOutcome(true, "Emptied the base folders. Theseus had set no trust record.");

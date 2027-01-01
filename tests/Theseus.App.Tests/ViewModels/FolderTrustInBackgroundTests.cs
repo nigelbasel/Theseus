@@ -64,12 +64,15 @@ public class FolderTrustInBackgroundTests
     }
 
     [Test]
-    public void ASecondPress_WhileOneIsUnderWay_DoesNothing()
+    public void WhileOnePressIsUnderWay_NoneOfTheThreeCanBePressed()
     {
-        Command("Reset").Execute(null);
-        Command("Reset").Execute(null);
+        ICommand[] all = [Command("Add"), Command("Reset"), Command("Undo")];
 
-        Assert.That(_held, Has.Count.EqualTo(1));
+        Command("Reset").Execute(null);
+        bool[] meanwhile = [.. all.Select(each => each.CanExecute(null))];
+        LandAll();
+
+        Assert.That((meanwhile, all.Select(each => each.CanExecute(null))), Is.EqualTo((new[] { false, false, false }, new[] { true, true, true })));
     }
 
     [Test]

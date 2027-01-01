@@ -30,7 +30,7 @@ public sealed class ProposalBook
 
         _clock = clock;
         _proposals = [.. store.Load()];
-        Saves = new SavesInTurn(() => store.Save(All));
+        Saves = new SavesInTurn(() => store.Queue(All), store);
     }
 
     /// <summary>Writes the proposals to their file after each change.</summary>

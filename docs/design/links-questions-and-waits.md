@@ -224,7 +224,8 @@ only marked removed, so a removed card's key stays taken (`IsKeyTaken`). Session
 while the board changes links on the window's thread, so every read and write takes the book's lock and `Changed` is
 raised after, outside the lock. The file is written outside the lock too, by `SavesInTurn`: a session waits for its own
 save, and a change made in the window is kept in memory and shown at once, then saved in the background as "Saving the
-links…" (`SavesOffWindow`). The saves run one at a time, each writing the links as they are at its turn. Every decision that needs the user's reason adds it to the link's history, exactly as
+links…" (`SavesOffWindow`). The changes are queued in the order they were made, so the file ends with the last. A save that
+fails is shown on the board and tried again every two seconds, and closing Theseus writes what is waiting. Every decision that needs the user's reason adds it to the link's history, exactly as
 typed, and a later decision never removes it. `LinkStateStore` opens its file read-only when it is there but unreadable, so a broken
 file is never saved over with an empty list.
 

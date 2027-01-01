@@ -2,81 +2,147 @@ using Theseus.Model.Persistence;
 
 namespace Theseus.Tests.Persistence;
 
-/// <summary>Saves of a document in memory: each writes it as it is at its turn, now or when it is let go later.</summary>
+/// <summary>
+/// Saves of a document kept in memory: none is lost on closing, one that fails is shown and tried again, and the last
+/// change is the one the file ends with.
+/// </summary>
 [TestFixture]
 public class SavesInTurnTests
 {
+    private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(20);
+
     private readonly List<Action> _later = [];
-    private readonly List<int> _written = [];
-    private int _document;
-    private bool _isWritable;
+    private string _directory = null!;
+    private string _path = null!;
+    private StoreHealth _health = null!;
+    private DataFiles _files = null!;
+    private List<int> _document = [];
     private SavesInTurn _saves = null!;
 
     [SetUp]
     public void SetUp()
     {
         _later.Clear();
-        _written.Clear();
-        _document = 0;
-        _isWritable = true;
-        _saves = new SavesInTurn(() =>
-        {
-            if (_isWritable)
-            {
-                _written.Add(_document);
-            }
-
-            return _isWritable;
-        });
+        _document = [0];
+        _directory = Directory.CreateTempSubdirectory("theseus-saves-").FullName;
+        _health = new StoreHealth();
+        _files = new DataFiles(_directory);
+        _path = _files.Claim("links.json");
+        JsonDocumentStore<List<int>> store = new(_path, "the links between cards", StoreFailureMode.ReadOnly, _health);
+        _saves = new SavesInTurn(() => store.Queue(_document), store);
+        _files.Defer(_saves);
+        _saves.Save();
     }
 
+    [TearDown]
+    public void TearDown() => Directory.Delete(_directory, recursive: true);
+
     [Test]
-    public void ASaveNobodyTakes_IsWrittenBeforeItReturns_AndSaysWhetherItWas()
+    public void ASaveNobodyTakes_IsInTheFileWhenItReturns() => Assert.That((Change(1), Saved()), Is.EqualTo((true, 1)));
+
+    [Test]
+    public void Closing_WritesAChangeWhoseSaveHasNotBegun()
     {
-        bool first = Change(1);
-        _isWritable = false;
+        TakeLater();
+        Change(1);
 
-        Assert.That((first, Change(2), _written), Is.EqualTo((true, false, new List<int> { 1 })));
+        _files.FlushDeferred();
+
+        Assert.That(Saved(), Is.EqualTo(1));
     }
 
     [Test]
-    public void SavesTakenForLater_WriteOnlyTheLastDocument_Once()
+    public void Closing_WaitsForASaveUnderWay()
+    {
+        TakeLater();
+        Change(1);
+        Task save;
+        Task closing;
+        bool isClosedWhileHeld;
+
+        using (Held())
+        {
+            save = Task.Run(_later.Single());
+            closing = Task.Run(_files.FlushDeferred);
+            isClosedWhileHeld = closing.Wait(TimeSpan.FromMilliseconds(300));
+        }
+
+        Assert.That(Task.WaitAll([save, closing], TimeLimit), Is.True);
+        Assert.That((isClosedWhileHeld, Saved()), Is.EqualTo((false, 1)));
+    }
+
+    [Test]
+    public void ASaveThatFails_IsShown_AndMadeAgainByItself_WithoutAnotherChange()
+    {
+        TakeLater();
+        Change(1);
+        string shown;
+
+        using (Held())
+        {
+            _later.Single()();
+            shown = _health.Problems.Single().Detail;
+        }
+
+        Assert.That(shown, Does.Contain("could not save the links between cards").And.Contain("Your change is still shown"));
+        Assert.That(() => Saved(), Is.EqualTo(1).After(8000, 50));
+        Assert.That(() => _health.Problems, Is.Empty.After(2000, 50), "and the notice goes once it is saved");
+    }
+
+    [Test]
+    public void TwoQuickChanges_EndWithTheLater_HoweverTheirSavesRun()
     {
         TakeLater();
         Change(1);
         Change(2);
-        _later.ForEach(save => save());
 
-        Assert.That(_written, Is.EqualTo(new[] { 2 }));
+        foreach (Action save in _later.AsEnumerable().Reverse())
+        {
+            save();
+        }
+
+        Assert.That(Saved(), Is.EqualTo(2));
     }
 
     [Test]
-    public void ClosingBeforeALaterSave_WritesIt_AndClosingAgainWritesNothing()
+    public void AChangeMadeWhileTheLastIsBeingWritten_IsWrittenAfterIt()
     {
         TakeLater();
         Change(1);
-        _saves.Flush();
-        _saves.Flush();
+        Task first;
 
-        Assert.That(_written, Is.EqualTo(new[] { 1 }));
+        using (Held())
+        {
+            first = Task.Run(_later[0]);
+            Thread.Sleep(100);
+            Change(2);
+        }
+
+        Assert.That(Task.WaitAll([first, Task.Run(_later[1])], TimeLimit), Is.True);
+        Assert.That(Saved(), Is.EqualTo(2));
     }
 
     [Test]
-    public void ASaveThatFailed_IsTriedAgainAtTheNext()
+    public void ChangesFromManyThreads_EndWithEveryOneOfThem()
     {
-        TakeLater();
-        Change(1);
-        _isWritable = false;
-        _later.Single()();
-        _isWritable = true;
-        _saves.Flush();
+        Lock gate = new();
 
-        Assert.That(_written, Is.EqualTo(new[] { 1 }));
+        Parallel.For(1, 30, change =>
+        {
+            lock (gate)
+            {
+                _document = [.. _document, change];
+            }
+
+            _saves.Save();
+        });
+
+        Assert.That(Read(), Is.EquivalentTo(Enumerable.Range(0, 30)));
     }
 
     private bool Change(int document)
     {
-        _document = document;
+        _document = [document];
 
         return _saves.Save();
     }
@@ -87,4 +153,10 @@ public class SavesInTurnTests
 
         return true;
     };
+
+    private FileStream Held() => new(_path, FileMode.Open, FileAccess.Read, FileShare.None);
+
+    private int Saved() => Read().Single();
+
+    private List<int> Read() => new JsonDocumentStore<List<int>>(_path, "the links between cards", StoreFailureMode.ReadOnly).Load() ?? [];
 }

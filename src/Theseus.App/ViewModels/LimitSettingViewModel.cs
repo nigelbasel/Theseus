@@ -51,9 +51,10 @@ public sealed class LimitSettingViewModel : ObservableObject
 
         while (ask(_setting.Label, explanation, _setting.Show(current)) is { } typed)
         {
-            if (_setting.Apply(current, typed) is { } changed)
+            if (_setting.Apply(current, typed) is not null)
             {
-                _store.Write(changed);
+                // The settings may have changed while the question was open.
+                _store.Update(now => _setting.Apply(now, typed) ?? now);
                 Reload();
 
                 return;

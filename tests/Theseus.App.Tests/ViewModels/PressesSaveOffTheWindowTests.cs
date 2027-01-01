@@ -67,7 +67,8 @@ public class PressesSaveOffTheWindowTests
         IEnumerable<ICommand> presses = ReportBacks(book).Select(link => new RelatedLinkViewModel(link, "", LinkState.Waiting, decisions, _ => null,
             link.From, link.From, new Command(_ => { }), _ => { }).NotNeededCommand);
 
-        TimeSpan fastest = Held(LinksFile, "Saving the links…", presses, () => { });
+        TimeSpan fastest = Held(LinksFile, "Saving the links…", presses,
+            () => Assert.That(ReportBacks(book).Count(link => link.IsActive), Is.Zero, "shown at once"));
 
         Assert.That((fastest < Budget, ReportBacks(Reopened()).Count(link => link.IsActive)), Is.EqualTo((true, 0)));
     }
@@ -116,11 +117,33 @@ public class PressesSaveOffTheWindowTests
         Assert.That((fastest < Budget, new SettingsDocument(file).Current.ShowArchived), Is.EqualTo((true, true)));
     }
 
+    [Test]
+    public void APressWhoseSaveFails_IsNamedInTheBoardsNotice_UntilItIsSaved()
+    {
+        StoreHealth health = new();
+        StoreHealthViewModel notice = new(health, update => update(), (_, _, _) => false, () => { }, _ => { });
+        LinkBook book = Linked(health);
+        LostReportViewModel lost = new(ReportBacks(book)[0], "Spike", null, Chains(book).Decisions with { AskReason = _ => "the work was dropped" }, _ => { });
+        (bool IsShown, string Summary) failed;
+
+        using (new FileStream(LinksFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            lost.NotNeededCommand.Execute(null);
+            SpinWait.SpinUntil(() => !_line.IsBusy, TimeLimit);
+            failed = (notice.IsShown, notice.Summary);
+        }
+
+        Assert.That((failed.IsShown, ReportBacks(book)[0].IsActive), Is.EqualTo((true, false)), "the change still stands");
+        Assert.That(failed.Summary, Does.Contain("could not save the links between cards"));
+        Assert.That(() => notice.IsShown, Is.False.After(8000, 50));
+        Assert.That(ReportBacks(Reopened())[0].IsActive, Is.False);
+    }
+
     private static ProposalRequest Request(string title) => new(title, @"C:\briefs\BRIEF.md", false, null, "Findings.", [], null);
 
-    private LinkBook Linked()
+    private LinkBook Linked(StoreHealth? health = null)
     {
-        LinkBook book = Reopened();
+        LinkBook book = Reopened(health);
 
         for (int each = 0; each < Presses; each++)
         {
@@ -133,7 +156,7 @@ public class PressesSaveOffTheWindowTests
         return book;
     }
 
-    private LinkBook Reopened() => new(new LinkStateStore(LinksFile), new DutyTestClock(Nine));
+    private LinkBook Reopened(StoreHealth? health = null) => new(new LinkStateStore(LinksFile, health), new DutyTestClock(Nine));
 
     private static ChainsViewModel Chains(LinkBook book) => new(book, () => [], () => BriefFolder.DefaultName, () => { }, _ => { });
 

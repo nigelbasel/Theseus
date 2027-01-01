@@ -91,23 +91,12 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        string text = _write(document);
-
-        lock (_gate)
+        if (Durability == Durability.Deferred)
         {
-            if (Durability == Durability.Deferred && !File.RefusesWrites)
-            {
-                // Only the first change starts the wait: restarting it would let a stream of changes put the write off.
-                if (_pending is null)
-                {
-                    FlushAfter(Coalescing);
-                }
-
-                _pending = text;
-
-                return true;
-            }
+            return Queue(document);
         }
+
+        string text = _write(document);
 
         lock (_writing)
         {
@@ -115,8 +104,37 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
         }
     }
 
+    /// <summary>
+    /// Queues the document for its file, as every save of a deferred store is, for a caller that flushes it itself or leaves
+    /// it to the store; false when the file refuses every save. Touches no disk.
+    /// </summary>
+    public bool Queue(T document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        string text = _write(document);
+
+        if (File.RefusesWrites)
+        {
+            return File.Write(text);
+        }
+
+        lock (_gate)
+        {
+            // Only the first change starts the wait: restarting it would let a stream of changes put the write off.
+            if (_pending is null)
+            {
+                FlushAfter(Coalescing);
+            }
+
+            _pending = text;
+
+            return true;
+        }
+    }
+
     /// <inheritdoc />
-    public void Flush()
+    public bool Flush()
     {
         lock (_writing)
         {
@@ -129,7 +147,7 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
 
             if (text is null)
             {
-                return;
+                return true;
             }
 
             bool written = File.Write(text);
@@ -151,6 +169,8 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
                     FlushAfter(written ? Coalescing : RetryAfter);
                 }
             }
+
+            return written;
         }
     }
 

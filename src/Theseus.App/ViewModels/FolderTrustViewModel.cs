@@ -13,6 +13,7 @@ public sealed class FolderTrustViewModel : ObservableObject
     private readonly BaseFolderTrust _base;
     private readonly PressesOnce _presses;
     private string _result = string.Empty;
+    private bool _isUnderWay;
 
     /// <summary>Creates the section over the base folders.</summary>
     /// <param name="baseFolders">The base folders.</param>
@@ -21,9 +22,9 @@ public sealed class FolderTrustViewModel : ObservableObject
     {
         _base = baseFolders;
         _presses = new PressesOnce(offThread ?? InPlace, new BackgroundLog());
-        AddCommand = new Command(_ => Add());
-        ResetCommand = new Command(_ => Act("Putting the base folders back to their defaults…", Reset));
-        UndoCommand = new Command(_ => Act("Taking back the folder trust…", Undo), _ => _base.Folders.Count > 0 || _base.Records.CanUndo, this);
+        AddCommand = new Command(_ => Add(), _ => !_isUnderWay, this);
+        ResetCommand = new Command(_ => Act("Putting the base folders back to their defaults…", Reset), _ => !_isUnderWay, this);
+        UndoCommand = new Command(_ => Act("Taking back the folder trust…", Undo), _ => !_isUnderWay && (_base.Folders.Count > 0 || _base.Records.CanUndo), this);
     }
 
     /// <summary>
@@ -118,12 +119,30 @@ public sealed class FolderTrustViewModel : ObservableObject
     }
 
     // One press at a time, whichever it is: all three rewrite the same records.
-    private Task Act(string what, Func<string> action) => _presses.Run("folder trust", what, () =>
+    private async Task Act(string what, Func<string> action)
     {
-        string message = action();
+        UnderWay(true);
 
-        return () => Tell(message);
-    }, why => Tell($"The folder trust could not be changed: {why}"));
+        try
+        {
+            await _presses.Run("folder trust", what, () =>
+            {
+                string message = action();
+
+                return () => Tell(message);
+            }, why => Tell($"The folder trust could not be changed: {why}"));
+        }
+        finally
+        {
+            UnderWay(false);
+        }
+    }
+
+    private void UnderWay(bool isUnderWay)
+    {
+        _isUnderWay = isUnderWay;
+        RaiseState();
+    }
 
     private static Task InPlace(string what, Func<Action> work)
     {

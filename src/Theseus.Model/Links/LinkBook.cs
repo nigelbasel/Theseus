@@ -32,7 +32,7 @@ public sealed class LinkBook
 
         _clock = clock;
         _links = [.. store.Load()];
-        Saves = new SavesInTurn(() => store.Save(All));
+        Saves = new SavesInTurn(() => store.Queue(All), store);
     }
 
     /// <summary>
