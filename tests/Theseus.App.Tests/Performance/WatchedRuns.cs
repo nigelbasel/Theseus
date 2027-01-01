@@ -13,7 +13,7 @@ internal sealed class WatchedRuns(IRunLog runs, WatchedReads watch) : IRunLog
 
     public void Append(SessionRun run) => runs.Append(run);
 
-    public void AppendEnd(RunEnd end) => runs.AppendEnd(end);
+    public void AppendEnd(params IReadOnlyList<RunEnd> ends) => runs.AppendEnd(ends);
 
     public IReadOnlyList<SessionRun> Read()
     {

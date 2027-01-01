@@ -208,7 +208,7 @@ classDiagram
     class IRunLog {
         <<interface>>
         +Append(SessionRun)
-        +AppendEnd(RunEnd)
+        +AppendEnd(RunEnd list)
         +Read() runs
     }
     LaunchCoordinator ..> StartModeChoice
@@ -449,7 +449,8 @@ classDiagram
 These read the rest of what Claude Code writes: a session's task list (the "doing" line on a card), its workflow runs
 and subagents, its transcript (whether a resume is possible, and whether the last turn ended on a network error), the
 signed-in account, and the folder trust Claude Code asks about. Only `ClaudeFolderTrust` writes, and only the named
-trust keys, so a launched session is not stopped at a trust question.
+trust keys, so a launched session is not stopped at a trust question. Add, Reset and Undo in Options rewrite the file
+in the background, one press at a time, and take turns with the launches that write it.
 
 ### Stop requests
 
@@ -1314,9 +1315,12 @@ sequenceDiagram
     Watch->>Shell: Changed, RefreshInBackground
     Shell->>Ends: Reconcile(runs, live, now)
     alt seen live, then missing on a second refresh
-        Ends->>Log: AppendEnd(crashed or killed, when first missed)
+        Ends->>Ends: crashed or killed, when first missed
     else started before watching began, not running
-        Ends->>Log: AppendEnd(Theseus was down)
+        Ends->>Ends: Theseus was down
+    end
+    opt any ending found
+        Ends->>Log: AppendEnd(every ending found), in one write
     end
     Ends-->>Shell: runs with their endings
     Shell->>Life: For(card, status, live, runs, now)

@@ -307,7 +307,7 @@ public class DetailDrawerViewModelTests
         {
         }
 
-        public void AppendEnd(RunEnd end)
+        public void AppendEnd(params IReadOnlyList<RunEnd> ends)
         {
         }
 

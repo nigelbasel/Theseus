@@ -118,7 +118,9 @@ public sealed class GuardedFile
     /// Saves the file whole; whether it was saved. A failed save is shown on the board; a refused one is what the board's
     /// notice for the unreadable file already says.
     /// </summary>
-    public bool Write(string contents)
+    /// <param name="contents">What to save.</param>
+    /// <param name="isTriedAgain">Whether the caller tries a failed save again by itself, which the board then says.</param>
+    public bool Write(string contents, bool isTriedAgain = false)
     {
         lock (_gate)
         {
@@ -138,7 +140,7 @@ public sealed class GuardedFile
             {
                 TheseusLog.Error(exception, "Could not save {Path}", Path);
                 _health?.Report(new StoreProblem(this, StoreProblemKind.WriteFailed,
-                    $"Theseus could not save {What} ({exception.Message.TrimEnd('.')}). Your change is still shown, and will be saved with the next change that works. Nothing to do unless this stays."));
+                    $"Theseus could not save {What} ({exception.Message.TrimEnd('.')}). Your change is still shown, and {(isTriedAgain ? "Theseus keeps trying to save it" : "will be saved with the next change that works")}. Nothing to do unless this stays."));
 
                 return false;
             }

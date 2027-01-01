@@ -1,5 +1,6 @@
 using Theseus.Model.Abstractions;
 using Theseus.Model.Diagnostics;
+using Theseus.Model.Persistence;
 
 namespace Theseus.Model.Links;
 
@@ -9,8 +10,8 @@ namespace Theseus.Model.Links;
 /// child with two parents, or a report back from a card its target never handed over to.
 ///
 /// Sessions report through it from the MCP server's pool threads while the board changes it on the UI
-/// thread, so every read and write takes the lock, and <see cref="Changed"/> is raised outside it on
-/// whichever thread made the change.
+/// thread, so every read and write takes the lock. The file is written and <see cref="Changed"/> raised outside it, so a
+/// slow disk never holds a reader.
 /// </summary>
 public sealed class LinkBook
 {
@@ -20,7 +21,6 @@ public sealed class LinkBook
     /// <summary>What <see cref="Link.SatisfiedBy"/> says for a report between steps that Theseus accepted.</summary>
     public const string AcceptedBetweenSteps = "accepted by Theseus between steps";
 
-    private readonly LinkStateStore _store;
     private readonly IClock _clock;
     private readonly List<Link> _links;
     private readonly Lock _gate = new();
@@ -28,9 +28,11 @@ public sealed class LinkBook
     /// <summary>Opens the book from its saved state.</summary>
     public LinkBook(LinkStateStore store, IClock clock)
     {
-        _store = store;
+        ArgumentNullException.ThrowIfNull(store);
+
         _clock = clock;
         _links = [.. store.Load()];
+        Saves = new SavesInTurn(() => store.Queue(All), store);
     }
 
     /// <summary>
@@ -39,7 +41,10 @@ public sealed class LinkBook
     /// </summary>
     public Func<string, string?>? CurrentPieceOf { get; set; }
 
-    /// <summary>Raised after any change is saved, on the thread that made it.</summary>
+    /// <summary>Writes the links to their file after each change.</summary>
+    public SavesInTurn Saves { get; }
+
+    /// <summary>Raised after any change, on the thread that made it. Its save may still be under way.</summary>
     public event EventHandler? Changed;
 
     /// <summary>Every link ever made, removed ones included.</summary>
@@ -118,7 +123,6 @@ public sealed class LinkBook
                 {
                     TheseusLog.Information("Link {Id} removed with the hand-over it reported back on", _links[index].Id);
                     _links[index] = _links[index] with { RemovedUtc = now };
-                    Save();
                 }
             }
         }
@@ -318,11 +322,6 @@ public sealed class LinkBook
                     removed++;
                 }
             }
-
-            if (removed > 0)
-            {
-                Save();
-            }
         }
 
         if (removed > 0)
@@ -408,7 +407,6 @@ public sealed class LinkBook
         };
 
         _links.Add(link);
-        Save();
 
         return LinkChange.Made(link);
     }
@@ -429,7 +427,6 @@ public sealed class LinkBook
             if (result.Link is { } changed)
             {
                 _links[index] = changed;
-                Save();
             }
 
             return result;
@@ -530,8 +527,6 @@ public sealed class LinkBook
             reported.Add(_links[index]);
         }
 
-        Save();
-
         return ReportOutcome.Recorded(reported);
     }
 
@@ -580,7 +575,9 @@ public sealed class LinkBook
 
     private static string NewId() => $"lk-{Guid.NewGuid():N}"[..11];
 
-    private void OnChanged() => Changed?.Invoke(this, EventArgs.Empty);
-
-    private void Save() => _store.Save(_links);
+    private void OnChanged()
+    {
+        Saves.Save();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 }

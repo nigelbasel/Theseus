@@ -42,13 +42,16 @@ public sealed class JsonLinesLog<T>
     {
         ArgumentNullException.ThrowIfNull(records);
 
-        return records.Count == 0
-            || AppendText(string.Concat(records.Select(record => JsonSerializer.Serialize(record, TheseusJson.Compact) + "\n")), records.Count);
+        return AppendLines(records);
     }
 
-    /// <summary>Adds a record of another shape the same file holds, such as an ending beside its runs; whether it was written.</summary>
-    public bool AppendOther<TOther>(TOther record) =>
-        AppendText(JsonSerializer.Serialize(record, TheseusJson.Compact) + "\n", 1);
+    /// <summary>Adds records of another shape the same file holds, such as endings beside their runs; whether they were written.</summary>
+    public bool AppendOther<TOther>(IReadOnlyList<TOther> records)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+
+        return AppendLines(records);
+    }
 
     /// <summary>Writes the file afresh with only these records; when that fails it keeps every line it had.</summary>
     public void Shorten(IReadOnlyList<T> records)
@@ -90,11 +93,13 @@ public sealed class JsonLinesLog<T>
             }
         }
 
-        IReadOnlyList<T> records = Parse(Lines());
+        IReadOnlyList<string> lines = Lines();
+        IReadOnlyList<T> records = Parse(lines);
 
         lock (_gate)
         {
-            _records = (stamp, records);
+            // Another thread may have read the file since, when these lines are from a read that failed.
+            _records = ReferenceEquals(_lines?.Lines, lines) ? (stamp, records) : null;
         }
 
         return records;
@@ -140,6 +145,15 @@ public sealed class JsonLinesLog<T>
             }
 
             string? text = AtomicFile.TryReadAllText(FilePath);
+
+            // A file there that could not be read is not an empty one: kept as read, it would look empty from then on.
+            if (text is null && stamp.Length >= 0)
+            {
+                _lines = null;
+
+                return [];
+            }
+
             IReadOnlyList<string> lines = string.IsNullOrWhiteSpace(text)
                 ? []
                 : [.. text.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0)];
@@ -148,6 +162,9 @@ public sealed class JsonLinesLog<T>
             return lines;
         }
     }
+
+    private bool AppendLines<TLine>(IReadOnlyList<TLine> records) => records.Count == 0
+        || AppendText(string.Concat(records.Select(record => JsonSerializer.Serialize(record, TheseusJson.Compact) + "\n")), records.Count);
 
     private bool AppendText(string text, int count)
     {

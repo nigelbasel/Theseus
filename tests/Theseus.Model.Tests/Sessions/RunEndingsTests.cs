@@ -183,7 +183,7 @@ public class RunEndingsTests
 
         public void Append(SessionRun run) => _runs.Add(run);
 
-        public void AppendEnd(RunEnd end) => Endings.Add(end);
+        public void AppendEnd(params IReadOnlyList<RunEnd> ends) => Endings.AddRange(ends);
 
         public IReadOnlyList<SessionRun> Read() =>
         [

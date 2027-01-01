@@ -9,7 +9,7 @@ namespace Theseus.Model.Links;
 /// <c>links.json</c>: every link, removed ones included, rewritten whole on each change. A file that is there but cannot
 /// be read opens with no links and is never saved over until the owner chooses what to do.
 /// </summary>
-public sealed class LinkStateStore
+public sealed class LinkStateStore : IDeferredWrite
 {
     private readonly JsonDocumentStore<List<Link>> _store;
 
@@ -28,8 +28,11 @@ public sealed class LinkStateStore
     /// <summary>Every link in the file.</summary>
     public IReadOnlyList<Link> Load() => _store.Load() ?? [];
 
-    /// <summary>Replaces the file with these links; whether it was saved.</summary>
-    public bool Save(IReadOnlyList<Link> links) => _store.Save([.. links]);
+    /// <summary>Queues these links to replace the file's; false when the file refuses every save.</summary>
+    public bool Queue(IReadOnlyList<Link> links) => _store.Queue([.. links]);
+
+    /// <inheritdoc />
+    public bool Flush() => _store.Flush();
 
     private List<Link>? Parse(string text)
     {

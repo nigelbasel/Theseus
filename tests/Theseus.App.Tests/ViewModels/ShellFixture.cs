@@ -488,10 +488,10 @@ internal sealed class ShellFixture : IDisposable
             inner.Append(run);
         }
 
-        public void AppendEnd(RunEnd end)
+        public void AppendEnd(params IReadOnlyList<RunEnd> ends)
         {
             Calls++;
-            inner.AppendEnd(end);
+            inner.AppendEnd(ends);
         }
 
         public IReadOnlyList<SessionRun> Read()

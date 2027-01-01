@@ -53,7 +53,9 @@ internal static class SyntheticVerifiers
         }
 
         board.Write(sidecars);
-        new LinkStateStore(Path.Combine(paths.Root, "links.json")).Save(links);
+        LinkStateStore linksFile = new(Path.Combine(paths.Root, "links.json"));
+        linksFile.Queue(links);
+        linksFile.Flush();
         EndEveryRun(paths.Runs);
     }
 

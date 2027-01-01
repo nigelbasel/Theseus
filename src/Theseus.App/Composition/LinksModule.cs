@@ -19,12 +19,15 @@ public sealed class LinksModule(StartupState startup)
     {
         // Sessions report on links from the MCP server's threads, so a change made off the UI thread
         // redraws the board. The board's own changes already refresh it.
-        services.AddSingleton(provider => new LinkBook(
-            new LinkStateStore(startup.Files.Claim("links.json"),
-                provider.GetRequiredService<StoreHealth>()),
-            new SystemClock())
+        services.AddSingleton(provider =>
         {
-            CurrentPieceOf = provider.GetRequiredService<ShellViewModel>().CurrentPieceOf,
+            LinkBook links = new(new LinkStateStore(startup.Files.Claim("links.json"), provider.GetRequiredService<StoreHealth>()), new SystemClock())
+            {
+                CurrentPieceOf = provider.GetRequiredService<ShellViewModel>().CurrentPieceOf,
+            };
+            startup.Files.Defer(links.Saves);
+
+            return links;
         });
         services.AddSingleton(provider =>
         {
@@ -44,7 +47,7 @@ public sealed class LinksModule(StartupState startup)
     public void Wire(IServiceProvider services)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
-        services.GetRequiredService<LinkBook>();
+        new SavesOffWindow(startup.Dispatcher.CheckAccess, shell.BusyLine.Work).Take(services.GetRequiredService<LinkBook>().Saves, "Saving the links…");
         BoardSnapshotSource snapshots = services.GetRequiredService<BoardSnapshotSource>();
         ChainsViewModel chains = services.GetRequiredService<ChainsViewModel>();
 
