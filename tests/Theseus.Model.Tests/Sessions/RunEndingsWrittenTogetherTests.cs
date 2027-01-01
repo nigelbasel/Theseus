@@ -28,7 +28,7 @@ public class RunEndingsWrittenTogetherTests
     [Test]
     public void WithNoRunLeftOpen_NothingIsWritten()
     {
-        WriteCountingLog log = new([]);
+        WriteCountingLog log = new([Open(0) with { EndedUtc = WatchingSince, ExitReason = SessionExitReason.ClosedCleanly }]);
 
         new RunEndings(WatchingSince).Reconcile(log, [], WatchingSince.AddHours(1));
 

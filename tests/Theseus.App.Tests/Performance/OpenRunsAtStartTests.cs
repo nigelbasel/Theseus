@@ -6,6 +6,7 @@ namespace Theseus.Tests.Performance;
 
 /// <summary>A board whose run log holds thousands of runs no one ended, as a machine that lost power or an older log leaves it.</summary>
 [TestFixture]
+[NonParallelizable]
 public class OpenRunsAtStartTests
 {
     private const int ManyRuns = 20_000;
@@ -23,6 +24,7 @@ public class OpenRunsAtStartTests
         Assert.Multiple(() =>
         {
             Assert.That(staged.Shell.Board.ProjectCards, Has.Count.EqualTo(SyntheticDataFolder.ProjectCount));
+            Assert.That(new RunLog(Path.Combine(staged.Fixture.Folders.Data, Path.GetFileName(fixture.Paths.Runs))).Read().Where(run => !run.HasEnded), Is.Empty);
             Assert.That(taken.Elapsed, Is.LessThan(Allowed));
         });
     }

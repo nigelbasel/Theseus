@@ -97,7 +97,7 @@ public sealed class JsonLinesLog<T>
 
         lock (_gate)
         {
-            _records = (stamp, records);
+            _records = _lines is null ? null : (stamp, records);
         }
 
         return records;
@@ -143,6 +143,15 @@ public sealed class JsonLinesLog<T>
             }
 
             string? text = AtomicFile.TryReadAllText(FilePath);
+
+            // A file there that could not be read is not an empty one: kept as read, it would look empty from then on.
+            if (text is null && stamp.Length >= 0)
+            {
+                _lines = null;
+
+                return [];
+            }
+
             IReadOnlyList<string> lines = string.IsNullOrWhiteSpace(text)
                 ? []
                 : [.. text.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0)];

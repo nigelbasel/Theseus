@@ -1317,7 +1317,9 @@ sequenceDiagram
     else started before watching began, not running
         Ends->>Ends: Theseus was down
     end
-    Ends->>Log: AppendEnd(every ending found), in one write
+    opt any ending found
+        Ends->>Log: AppendEnd(every ending found), in one write
+    end
     Ends-->>Shell: runs with their endings
     Shell->>Life: For(card, status, live, runs, now)
     Life-->>Shell: Ended or not started today
