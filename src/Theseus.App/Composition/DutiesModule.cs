@@ -12,10 +12,15 @@ public sealed class DutiesModule(StartupState startup)
     /// <summary>Registers the duties' objects.</summary>
     public void Register(IServiceCollection services)
     {
-        services.AddSingleton(provider => new Theseus.Model.Duties.DutyBook(
-            new Theseus.Model.Duties.DutyStore(startup.Files.Claim("duties.json"),
-                provider.GetRequiredService<StoreHealth>()),
-            provider.GetRequiredService<SystemClock>()));
+        services.AddSingleton(provider =>
+        {
+            Theseus.Model.Duties.DutyBook duties = new(
+                new Theseus.Model.Duties.DutyStore(startup.Files.Claim("duties.json"), provider.GetRequiredService<StoreHealth>()),
+                provider.GetRequiredService<SystemClock>());
+            startup.Files.Defer(duties.Saves);
+
+            return duties;
+        });
     }
 
     public void ReadStores(IServiceProvider services) => services.GetRequiredService<Theseus.Model.Duties.DutyBook>();
@@ -25,7 +30,9 @@ public sealed class DutiesModule(StartupState startup)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
 
-        shell.Duties = services.GetRequiredService<Theseus.Model.Duties.DutyBook>();
+        Theseus.Model.Duties.DutyBook duties = services.GetRequiredService<Theseus.Model.Duties.DutyBook>();
+        new SavesOffWindow(startup.Dispatcher.CheckAccess, shell.BusyLine.Work).Take(duties.Saves, "Saving the duties…");
+        shell.Duties = duties;
         shell.ShowDutiesWindow = model =>
             new DutiesWindow(model) { Owner = startup.ActiveWindow }.ShowDialog();
         shell.AskDuty = model =>

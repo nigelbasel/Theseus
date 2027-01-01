@@ -307,7 +307,9 @@ Each repository declares how fresh its data is:
 And how durable each write is:
 
 - **Durable** (everything not named below): written before the call returns; a failure undoes the change and refuses it.
-- **Saved in turn** (`links.json`, `proposals.json`, `settings.json`): queued and retried as a deferred write is, in the order
+- **Saved in turn** (`links.json`, `proposals.json`, `settings.json`, `duties.json`, `reports-opened.json`,
+  `spec-acceptances.json`, `accepted-spec-texts.json`, `reported-acceptances.json`, `sent-back.json`, `passage-notes.json`, and
+  the logs `card-events.jsonl`, `owner-events.jsonl` and `sent-back.history.jsonl`): queued and retried as a deferred write is, in the order
   the changes were made. A session or background work waits for its save; a change made in the window is saved in the
   background. Either way the change stands in memory when the save fails, and the board says so. A crash loses what is
   still waiting.
@@ -315,7 +317,7 @@ And how durable each write is:
   failure, and flushed
   when Windows ends the session or the main window closes.
 
-Saves never run on the UI thread. An unreadable file is never read as empty.
+Saves never run on the UI thread: `CommandBudgetTests` fails any command whose press saves a file there, whatever the store. An unreadable file is never read as empty.
 
 ## Security
 

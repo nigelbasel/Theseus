@@ -774,7 +774,7 @@ There are two gates. The spec gate is the user's: an acceptance records the proj
 text and who accepted it and how, and the gate has passed only while the spec on disk still has that hash. The report
 gate decides who accepts a report: Theseus for a report between two steps of one objective (for a coding step, only
 after its checks converge), and the user for the objective's finished report. Work sent back is kept in `SentBackBook`
-until the card answers, and every send-back stays in its history, `sent-back.history.jsonl`, for the Measures tab; the card is told through `SessionTells`, on its next turn or in its next opening.
+until the card answers, and every send-back stays in its history, `sent-back.history.jsonl`, for the Measures tab, both saved in the background; the card is told through `SessionTells`, on its next turn or in its next opening.
 
 ### Running a project
 

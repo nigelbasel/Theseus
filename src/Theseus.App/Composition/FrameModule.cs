@@ -141,7 +141,9 @@ public sealed class FrameModule(StartupState startup)
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
 
         startup.Work = shell.BusyLine.Work;
-        new SavesOffWindow(startup.Dispatcher.CheckAccess, shell.BusyLine.Work).Take(services.GetRequiredService<SettingsDocument>().Saves, "Saving your preferences…");
+        SavesOffWindow saves = new(startup.Dispatcher.CheckAccess, shell.BusyLine.Work);
+        saves.Take(services.GetRequiredService<SettingsDocument>().Saves, "Saving your preferences…");
+        services.GetRequiredService<ShellStores>().SaveWith(saves);
         shell.ReadOffThread = (shown, read) => shown.Run(read);
         shell.Board.Filtering.ReadOffThread = (shown, read) => shown.Run(read);
         shell.Board.Filtering.Busy = shell.BusyLine.Begin;

@@ -31,6 +31,21 @@ public sealed class LinksModule(StartupState startup)
         });
         services.AddSingleton(provider =>
         {
+            SentBackBook sentBack = new(startup.Files.Claim("sent-back.json"), startup.Files.Claim("sent-back.history.jsonl"), provider.GetRequiredService<StoreHealth>());
+            startup.Files.Defer(sentBack.Saves);
+            startup.Files.Defer(sentBack.HistorySaves);
+
+            return sentBack;
+        });
+        services.AddSingleton(provider =>
+        {
+            PassageNoteBook notes = new(startup.Files.Claim("passage-notes.json"), provider.GetRequiredService<StoreHealth>());
+            startup.Files.Defer(notes.Saves);
+
+            return notes;
+        });
+        services.AddSingleton(provider =>
+        {
             ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
             SettingsStore settings = provider.GetRequiredService<SettingsStore>();
 
@@ -43,18 +58,26 @@ public sealed class LinksModule(StartupState startup)
         });
     }
 
+    public void ReadStores(IServiceProvider services)
+    {
+        services.GetRequiredService<SentBackBook>().ReadAhead();
+        services.GetRequiredService<PassageNoteBook>().ReadAhead();
+        services.GetRequiredService<ShellStores>().ReadAhead();
+    }
+
     /// <summary>Gives the shell its chains panel, its store notice and its snapshots, and the chains what they ask of the shell.</summary>
     public void Wire(IServiceProvider services)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
-        new SavesOffWindow(startup.Dispatcher.CheckAccess, shell.BusyLine.Work).Take(services.GetRequiredService<LinkBook>().Saves, "Saving the links…");
+        SavesOffWindow saves = new(startup.Dispatcher.CheckAccess, shell.BusyLine.Work);
+        saves.Take(services.GetRequiredService<LinkBook>().Saves, "Saving the links…");
         BoardSnapshotSource snapshots = services.GetRequiredService<BoardSnapshotSource>();
         ChainsViewModel chains = services.GetRequiredService<ChainsViewModel>();
 
         shell.Chains = chains;
         chains.FollowBoard(shell.Board);
         services.GetRequiredService<StoreHealthViewModel>();
-        shell.Settings.Snapshots = new SnapshotsViewModel(startup.Snapshots!, startup.Confirm, () => startup.Restart(shell));
+        shell.Settings.Snapshots = new SnapshotsViewModel(startup.Snapshots!, startup.Confirm, () => startup.Restart(shell), shell.InBackground, shell.Warn);
 
         if (startup.Restored is not null)
         {
@@ -68,11 +91,15 @@ public sealed class LinksModule(StartupState startup)
         chains.WaitingForYou.Actions = new WaitingQuestionActions((key, given) => shell.AnswerQuestion(key, given),
             key => shell.FocusCardCommand.Execute(shell.Board.Card(key)), key => NotAQuestion(shell, key), new CardJump(shell).To);
         chains.ReportConfirmed = shell.ReportConfirmed;
+        SentBackBook sentBack = services.GetRequiredService<SentBackBook>();
+        PassageNoteBook notes = services.GetRequiredService<PassageNoteBook>();
+        saves.Take(sentBack.Saves, "Saving what you sent back…");
+        saves.Take(sentBack.HistorySaves, "Saving what you sent back…");
+        saves.Take(notes.Saves, "Saving your notes…");
         ReportDesk reports = new(new ReportDeskWiring(shell, chains, services.GetRequiredService<Theseus.Model.Markdown.DiagramCheck>(),
-            services.GetRequiredService<TestRunBook>()).Shell(),
-            new SentBackBook(startup.Files.Claim("sent-back.json"), startup.Files.Claim("sent-back.history.jsonl"), services.GetRequiredService<StoreHealth>()))
+            services.GetRequiredService<TestRunBook>()).Shell(), sentBack)
         {
-            Notes = new PassageNoteBook(startup.Files.Claim("passage-notes.json"), services.GetRequiredService<StoreHealth>()),
+            Notes = notes,
             AskReason = asked => new ReasonWindow(asked) { Owner = startup.ActiveWindow }.Ask(),
         };
         reports.Show = model => new ReportWindow(model) { Owner = startup.MainWindow }.Show();
