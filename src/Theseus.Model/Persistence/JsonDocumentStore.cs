@@ -150,7 +150,7 @@ public sealed class JsonDocumentStore<T> : IDeferredWrite
                 return true;
             }
 
-            bool written = File.Write(text);
+            bool written = File.Write(text, isTriedAgain: true);
 
             lock (_gate)
             {

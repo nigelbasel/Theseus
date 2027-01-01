@@ -67,6 +67,8 @@ public class FolderTrustInBackgroundTests
     public void WhileOnePressIsUnderWay_NoneOfTheThreeCanBePressed()
     {
         ICommand[] all = [Command("Add"), Command("Reset"), Command("Undo")];
+        Command("Reset").Execute(null);
+        LandAll();
 
         Command("Reset").Execute(null);
         bool[] meanwhile = [.. all.Select(each => each.CanExecute(null))];
@@ -76,7 +78,7 @@ public class FolderTrustInBackgroundTests
     }
 
     [Test]
-    public void APressThatFails_SaysWhy()
+    public void APressThatFails_SaysWhy_AndCanBeMadeAgain()
     {
         FolderTrustViewModel section = new(new BaseFolderTrust(new ClaudeFolderTrust(_config, Path.Combine(_root, "undo.json")), new MemorySettingsStore(),
             () => throw new IOException("the disk is gone"), Path.Combine(_root, "user")), Held) { ChooseFolder = () => Folder("chosen") };
@@ -84,7 +86,8 @@ public class FolderTrustInBackgroundTests
         section.AddCommand.Execute(null);
         LandAll();
 
-        Assert.That(section.Result, Is.EqualTo("The folder trust could not be changed: the disk is gone"));
+        Assert.That((section.Result, section.AddCommand.CanExecute(null)),
+            Is.EqualTo(("The folder trust could not be changed: the disk is gone", true)));
     }
 
     private ICommand Command(string press) => press switch

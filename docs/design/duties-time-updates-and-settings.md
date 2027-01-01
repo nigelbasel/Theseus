@@ -1960,9 +1960,12 @@ sequenceDiagram
     VM->>VM: Write(change), skipped while loading
     VM->>Store: Read(), then Write(change(current))
     Store->>Doc: Update(settings)
-    Doc-)Json: Save(settings), in the background
-    alt the save failed, or the file was unreadable at start
+    Doc->>Json: Queue(settings)
+    alt the file was unreadable at start
         Json-->>Doc: false, the change kept in memory, the health bar says so
+    else queued
+        Doc-)Json: Flush(), in the background
+        Note over Json: a failed write is shown on the health bar and tried again
     end
     Doc-->>Doc: Changed event
     opt Theme changed

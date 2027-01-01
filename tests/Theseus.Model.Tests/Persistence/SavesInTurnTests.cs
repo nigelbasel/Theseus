@@ -84,7 +84,7 @@ public class SavesInTurnTests
             shown = _health.Problems.Single().Detail;
         }
 
-        Assert.That(shown, Does.Contain("could not save the links between cards").And.Contain("Your change is still shown"));
+        Assert.That(shown, Does.Contain("could not save the links between cards").And.Contain("Theseus keeps trying to save it"));
         Assert.That(() => Saved(), Is.EqualTo(1).After(8000, 50));
         Assert.That(() => _health.Problems, Is.Empty.After(2000, 50), "and the notice goes once it is saved");
     }
@@ -119,6 +119,39 @@ public class SavesInTurnTests
         }
 
         Assert.That(Task.WaitAll([first, Task.Run(_later[1])], TimeLimit), Is.True);
+        Assert.That(Saved(), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void AnOlderDocumentHeldUpOnItsWay_IsNeverQueuedAfterANewer()
+    {
+        JsonDocumentStore<List<int>> store = new(_path, "the links between cards", StoreFailureMode.ReadOnly);
+        List<int> document = [1];
+        using ManualResetEventSlim read = new();
+        using ManualResetEventSlim later = new();
+        SavesInTurn saves = new(() =>
+        {
+            List<int> asItIs = document;
+
+            if (asItIs is [1])
+            {
+                read.Set();
+                later.Wait(TimeSpan.FromMilliseconds(500));
+            }
+
+            return store.Queue(asItIs);
+        }, store);
+
+        Task older = Task.Run(saves.Save);
+        Assert.That(read.Wait(TimeLimit), Is.True);
+        document = [2];
+        Task newer = Task.Run(() =>
+        {
+            saves.Save();
+            later.Set();
+        });
+
+        Assert.That(Task.WaitAll([older, newer], TimeLimit), Is.True);
         Assert.That(Saved(), Is.EqualTo(2));
     }
 

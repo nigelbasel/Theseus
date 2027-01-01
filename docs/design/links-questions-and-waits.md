@@ -172,7 +172,8 @@ classDiagram
     }
     class LinkStateStore {
         +Load() Link list
-        +Save(links) bool
+        +Queue(links) bool
+        +Flush() bool
     }
     class JsonDocumentStore~T~ {
         +Load() T
@@ -225,7 +226,7 @@ while the board changes links on the window's thread, so every read and write ta
 raised after, outside the lock. The file is written outside the lock too, by `SavesInTurn`: a session waits for its own
 save, and a change made in the window is kept in memory and shown at once, then saved in the background as "Saving the
 links…" (`SavesOffWindow`). The changes are queued in the order they were made, so the file ends with the last. A save that
-fails is shown on the board and tried again every two seconds, and closing Theseus writes what is waiting. Every decision that needs the user's reason adds it to the link's history, exactly as
+fails is shown on the board and tried again two seconds later until it works, and closing Theseus writes what is waiting. Every decision that needs the user's reason adds it to the link's history, exactly as
 typed, and a later decision never removes it. `LinkStateStore` opens its file read-only when it is there but unreadable, so a broken
 file is never saved over with an empty list.
 
@@ -535,7 +536,7 @@ sequenceDiagram
         Book-->>Chains: LinkChange.Refused(sentence)
         Chains->>Chains: LinkRefusal = sentence, form stays open
     else accepted
-        Book->>Store: Save(links)
+        Book->>Store: Queue(links), then Flush()
         Book-)Chains: Changed
         Book-->>Chains: LinkChange.Made(link)
         Chains->>Shell: changed, which refreshes the board
