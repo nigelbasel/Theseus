@@ -101,6 +101,19 @@ public sealed class HoldoutChecks
     public HoldoutLocation LocationOfProject(string project) =>
         _read.ByProject.TryGetValue(project, out (HoldoutLocation Location, bool HasScenarios) known) ? known.Location : Locate(project);
 
+    /// <summary>Says which holdout folder a project has after the owner chose one, or went back to the one found by convention.</summary>
+    public string SayFolderOf(string title, string project, string? chosen)
+    {
+        if (chosen is not null)
+        {
+            return $"{title}'s holdout folder is now {chosen}.";
+        }
+
+        string found = $"{title}'s holdout folder is found by convention again";
+
+        return LocationOfProject(project) is { Folder.Length: > 0 } location ? $"{found}: {location.Folder}." : $"{found}, but its recorded repository is not found.";
+    }
+
     /// <summary>Why Independent check cannot run for this card, or null when it can.</summary>
     public string? WhyCannotVerify(Workstream card, string title)
     {

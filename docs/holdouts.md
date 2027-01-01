@@ -30,8 +30,8 @@ folder only if you understand what the guard then protects; a whole drive or a r
 **Tools > Options**, on the **Guards** tab, lists every project's folder and how it was found, with a button that opens
 that project's **Project properties**.
 
-Theseus writes the folders to `%LOCALAPPDATA%\Theseus\holdout-folders.json`, which the guard reads. A folder once listed
-stays listed, so a change of convention never leaves its scenarios unguarded. If the file is damaged, Theseus makes it
+Theseus writes the folders to `%LOCALAPPDATA%\Theseus\holdout-folders.json`, which the guard reads. A new folder is listed there
+before Theseus starts to use it, and a folder once listed stays listed, so a change of convention never leaves its scenarios unguarded. If the file is damaged, Theseus makes it
 again from its backup and the folders it knows, keeps the damaged copy beside it, and says so on the board. The guard
 also treats any folder named `<something>-holdout` as a holdout, however a session names it.
 

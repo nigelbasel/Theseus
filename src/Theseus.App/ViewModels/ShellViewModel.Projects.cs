@@ -193,12 +193,8 @@ public sealed partial class ShellViewModel
             }
 
             _settings.Write(current with { ProjectHoldoutFolders = holdouts });
-            RefreshHoldouts([.. Board.Cards.Select(each => each.Workstream)]);
-            Notice = properties.HoldoutChoice is { } chosenFolder
-                ? $"{card.Title}'s holdout folder is now {chosenFolder}."
-                : _holdouts.LocationOfProject(card.Name) is { Folder.Length: > 0 } found
-                    ? $"{card.Title}'s holdout folder is found by convention again: {found.Folder}."
-                    : $"{card.Title}'s holdout folder is found by convention again, but its recorded repository is not found.";
+            _ = Unwatched.Run($"Setting {card.Title}'s holdout folder…", HoldoutsRead([.. Board.Cards.Select(each => each.Workstream)], () =>
+                Notice = _holdouts.SayFolderOf(card.Title, card.Name, properties.HoldoutChoice)));
         }
 
         if (properties.ResumesIdleCards != _settings.Read().Duties.QueueIsOn(card.Name))
@@ -555,31 +551,34 @@ public sealed partial class ShellViewModel
     };
 
     /// <summary>
-    /// Finds each project's holdout folder (1.1e AC 6e) and writes those in force to holdout-folders.json, which the
-    /// holdout guard reads, so the board and the guard always agree.
+    /// Finds each project's holdout folder (1.1e AC 6e) from any thread, and gives back what puts them in force on the window's.
     /// </summary>
-    private void RefreshHoldouts(IReadOnlyList<Workstream> cards)
+    private Func<Action> HoldoutsRead(IReadOnlyList<Workstream> cards, Action? then = null)
     {
         HoldoutConventionLookup conventions = HoldoutConventionsFor(cards.Select(card => card.Project ?? string.Empty));
-        ApplyHoldouts(conventions, _holdouts.Read(_settings.Read().ProjectHoldoutFolders, conventions.Of, cards));
+        IReadOnlyDictionary<string, string> chosen = _settings.Read().ProjectHoldoutFolders;
+        GuardedHoldouts holdouts = Guarded;
+
+        return () =>
+        {
+            HoldoutReading reading = holdouts.Read(chosen, conventions.Of, cards);
+            return () => ApplyHoldouts(conventions, reading, then);
+        };
     }
 
-    /// <summary>Takes a holdout reading as the folders in force, and writes them for the guard, as <see cref="RefreshHoldouts"/> does.</summary>
-    private void ApplyHoldouts(HoldoutConventionLookup conventions, HoldoutReading reading)
+    private GuardedHoldouts Guarded => field ??= new GuardedHoldouts(_holdouts, _folders.HoldoutList, _stores.HoldoutListWasDamaged, TheseusLog.Information);
+
+    private void ApplyHoldouts(HoldoutConventionLookup conventions, HoldoutReading reading, Action? then = null)
     {
         _conventions.Remember(conventions);
         _holdouts.Apply(reading, project => _conventions.Of(conventions, project));
-
-        if (!reading.IsListed && HoldoutFolderFile.Write(_folders.HoldoutList, _holdouts.GuardedEntries, _holdouts.LastListed, _stores.HoldoutListWasDamaged))
-        {
-            TheseusLog.Information("Wrote the holdout folders in force: {Folders}",
-                string.Join("; ", _holdouts.Entries.Select(entry => $"{entry.Project}: {entry.Folder} ({entry.HowFound})")));
-        }
 
         if (Settings is not null)
         {
             Settings.HoldoutEntries = _holdouts.Entries;
         }
+
+        then?.Invoke();
     }
 
     /// <summary>
@@ -1098,8 +1097,9 @@ public sealed partial class ShellViewModel
         HoldoutConventionLookup conventions = HoldoutConventionsFor(cards.Select(card => card.Project ?? string.Empty));
         IReadOnlyDictionary<string, string> chosen = _settings.Read().ProjectHoldoutFolders;
         IRunLedger? ledger = readStores ? RunLedger : null;
+        GuardedHoldouts holdouts = Guarded;
 
-        return () => new ProjectsReading(conventions, _holdouts.Read(chosen, conventions.Of, cards).ComparedWith(_folders.HoldoutList),
+        return () => new ProjectsReading(conventions, holdouts.Read(chosen, conventions.Of, cards),
             readStores ? new ProjectStoreReading(_stores, _runs) : ProjectStoreReading.Empty, ledger?.Read());
     }
 
