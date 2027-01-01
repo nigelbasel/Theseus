@@ -314,28 +314,6 @@ public class ProjectViewLayoutTests
     }
 
     [Test]
-    public void TheToolbar_IsOneSize_ItsThreeFoldButtonsSmallIcons32High()
-    {
-        // Nigel, 2026-11-23: Collapse all, Expand all and Open what needs attention were "large buttons much larger than
-        // everything else in that row". Their names, keys and tooltips stay; only their size and face change.
-        ProjectView control = LaidOut(_views.Theseus());
-
-        foreach ((string? name, string? spoken) in new[] { ("OpenWhatNeedsAttention", "Open what needs attention") })
-        {
-            Button button = Named<Button>(control, name);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(button.ActualHeight, Is.EqualTo(32).Within(0.5), name);
-                Assert.That(button.ActualWidth, Is.LessThanOrEqualTo(button.ActualHeight + 20), $"{name} is a small icon, not a word");
-                Assert.That(AutomationProperties.GetName(button), Is.EqualTo(spoken), "UI Automation reads the same name as before");
-                Assert.That(button.ToolTip as string, Does.StartWith(spoken), "its hover says what it does");
-                Assert.That(KeyboardNavigation.GetIsTabStop(button) && button.Focusable && button.IsEnabled, Is.True, "still reached with the keyboard");
-            });
-        }
-    }
-
-    [Test]
     public void AHeader_SelectsItsPieceWithEnterOrSpace()
     {
         ProjectViewModel view = _views.Theseus();

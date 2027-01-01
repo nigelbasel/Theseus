@@ -108,8 +108,8 @@ public sealed partial class ShellViewModel
         _ => ViewToggle.WhyNoProject(IsProjectViewShown, IsAllProjectsOpen)
              ?? NewWorkstream.WhyItCannotOpen, this));
 
-    public ViewMenuCommands ViewMenu => _viewMenu ??= new ViewMenuCommands(_commands, this, () => IsBoardShown, (FoldAllCommand, ExpandAllCommand),
-        () => IsProjectOpen ? ProjectView : null, () => Chains, () => Locks);
+    public ViewMenuCommands ViewMenu => _viewMenu ??= new ViewMenuCommands(_commands, this, () => IsBoardShown, (FoldAllCommand, ExpandAllCommand, CollapseInactiveCommand),
+        () => IsProjectOpen ? ProjectView : null, () => IsAllProjectsOpen ? AllProjectsView : null, () => Chains, () => Locks);
 
 
     /// <summary>The open project's card, or null on the board and on All projects.</summary>

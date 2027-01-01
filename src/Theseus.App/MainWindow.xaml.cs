@@ -1255,8 +1255,8 @@ public partial class MainWindow : Window
 
     private void OnExit(object sender, RoutedEventArgs e) => Close();
 
-    // The project's More opens its menu under itself, as a drop-down does; the menu takes the window's context so it binds.
-    private void OnProjectMore(object sender, RoutedEventArgs e)
+    // A toolbar button with a menu opens it under itself, as a drop-down does; the menu takes the window's context so it binds.
+    private void OnToolMenu(object sender, RoutedEventArgs e)
     {
         if (sender is Button { ContextMenu: { } menu } button)
         {

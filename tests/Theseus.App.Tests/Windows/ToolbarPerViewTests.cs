@@ -4,8 +4,8 @@ using Theseus.Tests.Conventions;
 namespace Theseus.Tests.Windows;
 
 /// <summary>
-/// What the main toolbar holds in each view, read from its markup: the board's commands for the selected cards, and a
-/// project's commands with the selected piece's actions; All projects is a project view whose project commands are greyed.
+/// What the main toolbar holds in each view, read from its markup: the commands for the selected cards and for the project,
+/// in every view alike.
 /// </summary>
 [TestFixture]
 public class ToolbarPerViewTests
@@ -45,7 +45,7 @@ public class ToolbarPerViewTests
     }
 
     [Test]
-    public void OnTheBoard_TheSelectedCardsCommands_AndNoProjectsOnes()
+    public void OnTheBoard_TheSelectedCardsCommands_AndTheProjectsOnes()
     {
         List<string> shown = [.. ShownOn("board")];
 
@@ -53,14 +53,14 @@ public class ToolbarPerViewTests
         {
             Assert.That(shown, Is.SupersetOf(new[]
             {
-                "{Binding StartSelectedCommand}", "{Binding StopSelectedCommand}", "{Binding ChosenCard.Pause}", "{Binding ArchiveSelectedCommand}",
+                "{Binding PieceCards.Start}", "{Binding PieceCards.Stop}", "{Binding PieceCards.Pause}", "{Binding PieceCards.Archive}",
             }));
-            Assert.That(shown, Has.None.AnyOf("{Binding ProjectStartCommand}", "{Binding ProjectFocusLeadCommand}", "SelectedPieceActions"));
+            Assert.That(shown, Is.SupersetOf(new[] { "{Binding ProjectStartCommand}", "{Binding ProjectFocusLeadCommand}", "CardActionsTool" }));
         });
     }
 
     [Test]
-    public void InAProject_ItsCommands_AndTheSelectedPiecesActions_AndNoCardSelectionOnes()
+    public void InAProject_ItsCommands_AndTheSelectedPiecesActions_AndTheCardOnes()
     {
         List<string> shown = [.. ShownOn("project")];
 
@@ -68,10 +68,10 @@ public class ToolbarPerViewTests
         {
             Assert.That(shown, Is.SupersetOf(new[]
             {
-                "{Binding ProjectStartCommand}", "{Binding ProjectStopCommand}", "{Binding ProjectFocusLeadCommand}", "SelectedPieceActions",
+                "{Binding ProjectStartCommand}", "{Binding ProjectStopCommand}", "{Binding ProjectFocusLeadCommand}", "CardActionsTool",
                 "ProjectMoreTool", "{Binding ViewMenu.FoldAll}", "{Binding ViewMenu.UnfoldAll}",
             }));
-            Assert.That(shown, Has.None.AnyOf("{Binding StartSelectedCommand}", "{Binding ChosenCard.Pause}", "{Binding ArchiveSelectedCommand}"));
+            Assert.That(shown, Is.EqualTo(ShownOn("board")));
         });
     }
 
@@ -79,12 +79,12 @@ public class ToolbarPerViewTests
     [TestCase("{Binding PieceCards.Stop}", "Stop card")]
     [TestCase("{Binding ProjectStartCommand}", "Start project")]
     [TestCase("{Binding ProjectStopCommand}", "Stop project")]
-    public void InAProject_StartAndStop_SayWhetherTheyActOnTheCardOrTheProject(string command, string name)
+    public void StartAndStop_SayWhetherTheyActOnTheCardOrTheProject(string command, string name)
     {
         XElement button = Toolbar.Value.Elements(Presentation + "Button").Single(each => (string?)each.Attribute("Command") == command);
 
         Assert.That((string?)button.Attribute("AutomationProperties.Name"), Is.EqualTo(name));
         Assert.That(button.Descendants(Presentation + "TextBlock").Select(text => ((string?)text.Attribute("Text"))?.TrimEnd('…')), Is.EqualTo(new[] { name }));
-        Assert.That((string?)button.Attribute("Visibility"), Does.Contain("IsProjectViewShown"));
+        Assert.That(button.Attribute("Visibility"), Is.Null, "shown in every view");
     }
 }

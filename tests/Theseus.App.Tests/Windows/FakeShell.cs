@@ -51,7 +51,7 @@ internal sealed class FakeShell : System.ComponentModel.INotifyPropertyChanged
             new Command(_ => { }, _ => false), _ => { });
         ProjectMenu = new ProjectMenuCommands(() => null, () => "Open a project's tab to act on it", () => board.ChosenProjects, () => null, new CommandSet(), this,
             _ => "The project cannot start");
-        ViewMenu = new ViewMenuCommands(new CommandSet(), this, () => true, (new Command(_ => { }), new Command(_ => { })), () => null, () => null, () => null);
+        ViewMenu = new ViewMenuCommands(new CommandSet(), this, () => IsBoardShown, (new Command(_ => { }), new Command(_ => { }), new Command(_ => { })), () => null, () => AllProjectsView, () => null, () => null);
         Refreshing = new RefreshRun(() => { }, () => RefreshCheck.Task, () => Notice, text => Notice = text, () => Task.CompletedTask);
     }
 
@@ -86,11 +86,13 @@ internal sealed class FakeShell : System.ComponentModel.INotifyPropertyChanged
     /// <summary>The toolbar's Board, View › Board and Ctrl+B.</summary>
     public ChosenCardCommands ChosenCard { get; }
 
-    /// <summary>Start card and Stop card, which the window only names and greys.</summary>
+    /// <summary>Start, Stop, Pause and Archive card, which the window only names and greys.</summary>
     public object PieceCards { get; } = new
     {
         Start = new ReasonedCommand(_ => { }, _ => "Select a piece of work that has a workstream"),
         Stop = new ReasonedCommand(_ => { }, _ => "Select a piece of work that has a workstream"),
+        Pause = new ReasonedCommand(_ => { }, _ => "Select a piece of work that has a workstream"),
+        Archive = new ReasonedCommand(_ => { }, _ => "Select a piece of work that has a workstream"),
     };
 
     public ProjectMenuCommands ProjectMenu { get; }
