@@ -107,6 +107,7 @@ public sealed partial class ShellViewModel
         Launched = StartRefusals.AskedBy,
         IsProjectClosed = IsProjectClosed,
         IsProjectStopped = project => new HeldCard(_settings.Read()).HoldsProject(project),
+        IsOpening = card => CardStarts.IsStarting(card.Key) || IsAwaitingItsSession(card),
     };
 
     /// <summary>
@@ -1171,6 +1172,10 @@ public sealed partial class ShellViewModel
 
     private bool IsUnderWay(string key) => IsStarting(key) || _launcher.Headless?.Holds(key) == true || Board.Card(key)?.IsLive == true;
 
+    // Launched, and its session has not been seen yet. A run is in flight until it ends, long after that.
+    private bool IsAwaitingItsSession(WorkstreamCardViewModel card) =>
+        card.Workstream.LastSessionId is { } launching && _notYetRegistered.ContainsKey(launching) && _launcher.InFlight.IsInFlight(card.Key);
+
     private bool IsStarting(string key) => _launcher.InFlight.IsInFlight(key) || WorktreeStarts.IsMaking(key) || CardStarts.IsStarting(key);
 
     public void ShowStarting(string key) => Board.Card(key)?.Run.IsLaunchInFlight = IsStarting(key);
@@ -1243,11 +1248,14 @@ public sealed partial class ShellViewModel
                 worktreeNotes.Add(note);
             }
 
-            if (Started(start, outcome, refusals, blocks))
+            // Its session is open whether or not the card can be brought up to date with it.
+            if (outcome.SessionId is not null)
             {
                 started.Add(start.Workstream.Title);
                 startedKeys.Add(start.Workstream.Key);
             }
+
+            Applied(start, outcome, refusals, blocks);
         }, () =>
         {
             try
@@ -1289,8 +1297,8 @@ public sealed partial class ShellViewModel
         }
     }
 
-    // Applies one card's launch on the window's thread: whether it started.
-    private bool Started(CardStart start, LaunchOutcome outcome, List<string> refusals, List<(StartBlock Block, Workstream Asked)> blocks)
+    // Applies one card's launch on the window's thread.
+    private void Applied(CardStart start, LaunchOutcome outcome, List<string> refusals, List<(StartBlock Block, Workstream Asked)> blocks)
     {
         Workstream workstream = start.Workstream;
 
@@ -1313,15 +1321,13 @@ public sealed partial class ShellViewModel
 
             CarriedAnswers.Refused(start);
 
-            return false;
+            return;
         }
 
         CarriedAnswers.Launched(start, sessionId);
         _verifierStartFailures.Remove(workstream.Key);
         RunCommands.Started(workstream.Key);
         StartRefusals.Forget(workstream.Key);
-
-        return true;
     }
 
     /// <summary>
@@ -1481,7 +1487,7 @@ public sealed partial class ShellViewModel
     private bool CanFocusCard(object? parameter) =>
         parameter is WorkstreamCardViewModel card
         && (Sessions.Find(card.Workstream.LastSessionId) is not null
-            || (card.Workstream.LastSessionId is { } launching && _notYetRegistered.ContainsKey(launching) && _launcher.InFlight.IsInFlight(card.Key)));
+            || IsAwaitingItsSession(card));
 
     private void FocusCard(object? parameter)
     {
@@ -1493,7 +1499,7 @@ public sealed partial class ShellViewModel
         // A tab at Claude Code's folder trust question has no session in the registry yet; Theseus titled the tab itself.
         if (Sessions.Find(card.Workstream.LastSessionId) is not { } session)
         {
-            if (card.Workstream.LastSessionId is { } launching && _notYetRegistered.ContainsKey(launching) && _launcher.InFlight.IsInFlight(card.Key))
+            if (IsAwaitingItsSession(card))
             {
                 BringForward(0, card.Title, card.Title);
             }

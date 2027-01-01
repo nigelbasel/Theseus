@@ -61,6 +61,12 @@ public sealed class BoardWorkstreamControl : IBoardWorkstreamControl
     /// </summary>
     public Func<string, bool>? IsProjectStopped { get; set; }
 
+    /// <summary>
+    /// Whether a card's session is being opened and cannot be reached yet: a stop or pause is then refused, since it would
+    /// leave that session running. Null treats none as opening.
+    /// </summary>
+    public Func<WorkstreamCardViewModel, bool>? IsOpening { get; init; }
+
     /// <inheritdoc />
     public async Task<string?> Start(string key, string? instruction, string caller)
     {
@@ -230,7 +236,7 @@ public sealed class BoardWorkstreamControl : IBoardWorkstreamControl
             WorkstreamCall.Pause when !inProject && workstream.PausedBy is { } by && !Same(by, caller) => $"{card.Title} is paused by {TitleOf(by)}.",
             WorkstreamCall.Resume when inProject && workstream.PausedBy is null => $"{card.Title} is not paused.",
             WorkstreamCall.Resume when !inProject && !Same(workstream.PausedBy, caller) => $"{card.Title} is not paused by you.",
-            WorkstreamCall.Stop or WorkstreamCall.Pause when !card.IsLive && card.Run.IsLaunchInFlight
+            WorkstreamCall.Stop or WorkstreamCall.Pause when !card.IsLive && IsOpening?.Invoke(card) == true
                 => $"{card.Title} is starting: ask again once its session is open.",
             WorkstreamCall.Stop when !card.IsLive => $"{card.Title} has no session to stop.",
             _ => null,

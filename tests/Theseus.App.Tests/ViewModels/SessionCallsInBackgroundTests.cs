@@ -81,7 +81,6 @@ public class SessionCallsInBackgroundTests
     {
         Stopped();
         TaskCompletionSource<LaunchOutcome> opening = new();
-        Shell.CardStarts.Changed = Shell.ShowStarting;
         Shell.CardStarts.OffThread = (_, _) => opening.Task;
         Task<string?> started = Shell.WorkstreamControl.Start("one", null, "lead");
 
@@ -89,6 +88,43 @@ public class SessionCallsInBackgroundTests
         Assert.That(Answer(Shell.WorkstreamControl.Stop("one", "lead")), Is.EqualTo("Card one is starting: ask again once its session is open."));
         Assert.That(Answer(Shell.WorkstreamControl.Pause("one", "lead", null)), Is.EqualTo("Card one is starting: ask again once its session is open."));
         Assert.That(Card.Workstream.IsPaused, Is.False);
+    }
+
+    [Test]
+    public void APauseOfACardWhoseSessionHasGoneFromItsOpenTab_IsNotTakenForAStart()
+    {
+        Stopped();
+        Assert.That(Answer(Shell.WorkstreamControl.Start("one", null, "lead")), Is.Null);
+        Assert.That(Answer(Shell.WorkstreamControl.Pause("one", "lead", null)), Does.Contain("is starting"), "its session has not shown yet");
+        string session = Card.Workstream.LastSessionId!;
+        _fixture.Live(session, "idle", Nine);
+        Shell.Refresh();
+        _fixture.Gone(session);
+        Shell.Refresh();
+        Assert.That(Card.IsLive, Is.False, "the test needs its session gone");
+
+        Assert.That(Answer(Shell.WorkstreamControl.Pause("one", "lead", null)), Is.Null);
+        Assert.That(Card.Workstream.IsPaused, Is.True);
+    }
+
+    [Test]
+    public void AStartWhoseSessionOpened_IsAnsweredAsStarted_EvenWhenTheCardCannotBeBroughtUpToDate()
+    {
+        Stopped();
+        Shell.CardStarts.OffThread = (_, open) => Task.FromResult(open());
+        bool isBroken = false;
+        Card.PropertyChanged += (_, _) =>
+        {
+            if (!isBroken && Card.Workstream.LastSessionId is not null)
+            {
+                isBroken = true;
+
+                throw new InvalidOperationException("the card cannot show it");
+            }
+        };
+
+        Assert.That(Answer(Shell.WorkstreamControl.Start("one", null, "lead")), Is.Null);
+        Assert.That((isBroken, _fixture.Runs.Count), Is.EqualTo((true, 1)));
     }
 
     [Test]
