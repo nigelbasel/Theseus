@@ -244,12 +244,22 @@ internal sealed class ShellFixture : IDisposable
             Clock.UtcNow, null, null, null, null, SessionExitReason.Unknown) { WindowName = window });
 
     /// <summary>What the session in the last tab started is told as it opens, collected as its launcher collects it.</summary>
-    public string? OpeningOfTheLastTab()
+    public string? OpeningOfTheLastTab() => RedeemLastTab(NoSuchProcess)?.Prompt;
+
+    /// <summary>Starts a card in a tab, and returns what the tab collects, as its own launcher redeems the ticket.</summary>
+    public LaunchSpec StartInATab(string key)
+    {
+        Launcher.Launch(Shell.Board.Card(key)!.Workstream);
+
+        return RedeemLastTab(Environment.ProcessId) ?? throw new AssertionException($"{key}'s tab was given nothing to run");
+    }
+
+    private LaunchSpec? RedeemLastTab(int processId)
     {
         string[] arguments = [.. Processes.Started.Last().Arguments];
         using LauncherPipeClient tab = LauncherPipeClient.Connect(arguments[Array.IndexOf(arguments, "--pipe") + 1], TimeSpan.FromSeconds(10));
 
-        return tab.Redeem(arguments[Array.IndexOf(arguments, "--ticket") + 1], NoSuchProcess)?.Prompt;
+        return tab.Redeem(arguments[Array.IndexOf(arguments, "--ticket") + 1], processId);
     }
 
     /// <summary>Registers Theseus's stop hook in the temporary Claude Code settings, so a stop is asked of the session.</summary>

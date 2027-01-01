@@ -1,4 +1,3 @@
-using Theseus.Launcher;
 using Theseus.Model.Domain;
 using Theseus.Model.Launching;
 
@@ -29,7 +28,7 @@ public class MissingFolderStartTests
         _fixture.Shell.Board.Plans.Write("merged", plan with { AddDirs = [kept, gone] });
         _fixture.Shell.Reconcile.Run();
 
-        LaunchSpec spec = InATab("merged");
+        LaunchSpec spec = _fixture.StartInATab("merged");
 
         Assert.Multiple(() =>
         {
@@ -37,16 +36,5 @@ public class MissingFolderStartTests
             Assert.That(_fixture.Stores.CardEvents.For("merged").Select(each => (each.Kind, each.Text)),
                 Has.Some.EqualTo((CardEventKind.FoldersLeftOut, $"Started without a folder that no longer exists: {gone}")));
         });
-    }
-
-    // Redeems the start's ticket as the tab's own launcher does.
-    private LaunchSpec InATab(string key)
-    {
-        _fixture.Launcher.Launch(_fixture.Shell.Board.Card(key)!.Workstream);
-        string[] arguments = [.. _fixture.Processes.Started.Last().Arguments];
-        using LauncherPipeClient tab = LauncherPipeClient.Connect(arguments[Array.IndexOf(arguments, "--pipe") + 1], TimeSpan.FromSeconds(10));
-
-        return tab.Redeem(arguments[Array.IndexOf(arguments, "--ticket") + 1], Environment.ProcessId)
-               ?? throw new AssertionException($"{key}'s tab was given nothing to run");
     }
 }
