@@ -13,6 +13,7 @@ internal sealed class ReportDeskWiring(ShellViewModel shell, ChainsViewModel cha
 {
     public ReportDeskShell Shell() => new()
     {
+        Work = shell.BusyLine.Work,
         DiagramFaultsIn = async text =>
         {
             using BusyScope busy = shell.BusyLine.Begin("Checking a report's diagrams…");

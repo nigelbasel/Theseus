@@ -55,9 +55,9 @@ public sealed class SessionFilesTests
         {
             reading = step;
 
-            return new Nothing();
+            return BusyScope.Unshown;
         };
-        _fixture.Shell.ReadOffThread = read =>
+        _fixture.Shell.ReadOffThread = (_, read) =>
         {
             Action apply = read();
 
@@ -68,12 +68,5 @@ public sealed class SessionFilesTests
 
             return Task.FromResult(apply);
         };
-    }
-
-    private sealed class Nothing : IDisposable
-    {
-        public void Dispose()
-        {
-        }
     }
 }

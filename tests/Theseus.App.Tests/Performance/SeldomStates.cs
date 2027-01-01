@@ -33,6 +33,7 @@ internal sealed class SeldomStates(StagedShell staged, WorkstreamCardViewModel q
         ["windows arranged"] = states => states.WindowsArranged(),
         ["every option set up"] = states => states.EveryOption(),
         ["time recorded"] = states => states.TimeRecorded(),
+        ["a folder trusted"] = states => states.FolderTrusted(),
     };
 
     private ShellViewModel Shell => staged.Shell;
@@ -44,7 +45,7 @@ internal sealed class SeldomStates(StagedShell staged, WorkstreamCardViewModel q
     private object RunningHeadless()
     {
         HeadlessRunner runner = new(new RunLedger(Path.Combine(Data, "headless-ledger.jsonl")), staged.Fixture.Settings.Read, staged.Fixture.Clock,
-            (_, _, _) => new SoakChild(2147483643, neverReads: false, new ManualResetEventSlim()), Path.Combine(Data, "headless-runs"))
+            (_, _, exited) => new ObedientChild(exited), Path.Combine(Data, "headless-runs"))
         {
             InBackground = work => work(),
         };
@@ -182,6 +183,8 @@ internal sealed class SeldomStates(StagedShell staged, WorkstreamCardViewModel q
             Shell.Settings.Snapshots.Load();
         });
     }
+
+    private object FolderTrusted() => After(() => Shell.Settings.FolderTrust!.ResetCommand.Execute(null));
 
     private object TimeRecorded()
     {

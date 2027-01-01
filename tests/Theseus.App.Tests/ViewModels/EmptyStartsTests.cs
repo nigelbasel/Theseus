@@ -13,7 +13,7 @@ public class EmptyStartsTests
     public void NoCardLeftToOpen_EndsAtOnce_AndNothingIsShownUnderWay()
     {
         BusyLineViewModel line = new();
-        CardStarts starts = new(line) { OffThread = open => Task.FromResult(open()) };
+        CardStarts starts = new(line) { OffThread = (_, open) => Task.FromResult(open()) };
         bool finished = false;
 
         starts.Run([], inPlace: false, _ => { }, (_, _) => { }, () => finished = true);
@@ -25,7 +25,7 @@ public class EmptyStartsTests
     public void TheSameCardStartedTwice_SaysSo_AndTheSecondStartEnds()
     {
         TaskCompletionSource<LaunchOutcome> opening = new();
-        CardStarts starts = new(new BusyLineViewModel()) { OffThread = _ => opening.Task };
+        CardStarts starts = new(new BusyLineViewModel()) { OffThread = (_, _) => opening.Task };
         CardStart card = new(Card("first"), null, _ => new LaunchOutcome("session", null, null));
         List<string> said = [];
         bool finished = false;
@@ -43,7 +43,7 @@ public class EmptyStartsTests
         WorktreeStarts starts = new(() => new NoGit(),
             workstream => new WorktreeRequest(workstream.Key, null, null, null, "Project", null, null, null), (_, _) => { }, (_, _) => { })
         {
-            OffThread = _ => making.Task,
+            OffThread = (_, _) => making.Task,
         };
         List<string> failures = [];
 

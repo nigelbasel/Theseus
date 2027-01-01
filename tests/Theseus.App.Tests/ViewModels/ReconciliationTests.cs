@@ -121,7 +121,7 @@ public sealed class ReconciliationTests
     public async Task RunInBackground_PreparesReadsAndApplies_EachReadingStepInOrder()
     {
         Reconciliation reconcile = new([Reading("board"), Step("draw", projection: true)],
-            () => new StepTimer(TimeProvider.System, _log), read => Task.FromResult(read()));
+            () => new StepTimer(TimeProvider.System, _log), (_, read) => Task.FromResult(read()));
 
         await reconcile.RunInBackground();
 
@@ -165,7 +165,7 @@ public sealed class ReconciliationTests
     [Test]
     public async Task UnderPressure_ThePassesKeepTheirGap_AndAsksMeanwhileMergeIntoOne()
     {
-        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), read => Task.FromResult(read()))
+        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), (_, read) => Task.FromResult(read()))
         {
             Gap = () => TimeSpan.FromMilliseconds(300),
         };
@@ -187,7 +187,7 @@ public sealed class ReconciliationTests
     [Test]
     public async Task UnderPressure_ACommandsAsk_DoesNotWaitOutTheGap()
     {
-        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), read => Task.FromResult(read()))
+        Reconciliation reconcile = new([Reading("board")], () => new StepTimer(TimeProvider.System, _log), (_, read) => Task.FromResult(read()))
         {
             Gap = () => TimeSpan.FromSeconds(30),
         };
@@ -272,18 +272,18 @@ public sealed class ReconciliationTests
             {
                 reconcile!.Run();
             }
-        })], () => new StepTimer(TimeProvider.System, _log), read => Task.FromResult(read()));
+        })], () => new StepTimer(TimeProvider.System, _log), (_, read) => Task.FromResult(read()));
 
         await reconcile.RunInBackground();
 
         Assert.That(_log.Passes, Has.Count.EqualTo(2).And.All.StartWith("Background refresh"));
     }
 
-    private static Func<Func<Action>, Task<Action>> Held(TaskCompletionSource gate)
+    private static Func<BusyScope, Func<Action>, Task<Action>> Held(TaskCompletionSource gate)
     {
         bool first = true;
 
-        return read =>
+        return (_, read) =>
         {
             if (!first)
             {

@@ -50,8 +50,9 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
     /// <summary>Gives the stand-up the links and the work log.</summary>
     public void WireStandup(IServiceProvider services)
     {
-        services.GetRequiredService<ShellViewModel>().UseStandupRecords(services.GetRequiredService<LinkBook>(),
-            services.GetRequiredService<Theseus.Model.Attention.WorkLog>());
+        ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
+        shell.UseStandupRecords(services.GetRequiredService<LinkBook>(), services.GetRequiredService<Theseus.Model.Attention.WorkLog>());
+        shell.Standup.Work = shell.BusyLine.Work;
     }
 
     /// <summary>
@@ -90,7 +91,7 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
         sampler.Sampled += cards => pieceEvents.Watch([.. cards, .. shell.Board.ArchivedWorkstreams]);
         sampler.Start();
 
-        startup.StaleStarts = new Timer(_ =>
+        startup.StaleStarts = shell.BusyLine.Work.Every("Looking for work nobody stopped…", TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(10), () =>
         {
             try
             {
@@ -107,7 +108,7 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
             {
                 startup.Warning(exception, "The check for starts nobody stopped could not run");
             }
-        }, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(10));
+        });
     }
 
     /// <summary>7.4: the Time window reads every time record, read only, on each refresh. Nothing is written back.</summary>
@@ -145,8 +146,8 @@ public sealed class TimeModule(StartupState startup, ProjectsModule projects)
         };
         shell.Figures.AddUp = () => new Theseus.Model.Reporting.Time.TimeTotals(
             new Theseus.Model.Reporting.Time.TimeData(Facts(Cards(), DateTimeOffset.Now), [], [], [], methods.Read()), shell.PieceIds.Pieces);
-        shell.Figures.OffThread = read => Task.Run(read);
-        shell.Time.OffThread = read => Task.Run(read);
+        shell.Figures.OffThread = read => shell.BusyLine.Work.Run("Adding up the time…", read);
+        shell.Time.OffThread = read => shell.BusyLine.Work.Run("Working out the time report…", read);
         shell.Figures.Changed += (_, _) =>
         {
             shell.Figures.Show(shell.Board);

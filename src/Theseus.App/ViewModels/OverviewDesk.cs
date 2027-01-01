@@ -40,8 +40,8 @@ public sealed class OverviewDesk
     /// <summary>Says why a report could not be made; set by the app.</summary>
     public Action<string> Notice { get; set; } = _ => { };
 
-    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
-    public Func<string, IDisposable>? Busy { get; set; }
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Work { get; set; } = ShownWork.Unshown;
 
     public bool IsMaking(string projectTitle) => _making.Contains(projectTitle);
 
@@ -69,11 +69,10 @@ public sealed class OverviewDesk
     {
         OverviewRequest stamped = request with { MadeAt = _now(), IsStopped = _isStopped(request.Reading.Name) };
         OverviewMade made;
-        using IDisposable? busy = Busy?.Invoke($"Making the overview report for {request.File.Title}…");
 
         try
         {
-            made = await Task.Run(() => _report.Make(stamped)).ConfigureAwait(true);
+            made = await Work.Run($"Making the overview report for {request.File.Title}…", () => _report.Make(stamped)).ConfigureAwait(true);
         }
         catch (Exception unwritten) when (unwritten is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -86,6 +85,7 @@ public sealed class OverviewDesk
         ReportWindowViewModel model = new(new ReportToRead(string.Empty, title, made.Path, FootLine, []),
             _ => null, (_, _) => new SendBackOutcome(null, string.Empty), OpenFile)
         {
+            Work = Work,
             SaveAsPdf = () => _pdf.SaveAsync(made, title, CancellationToken.None),
         };
         Show?.Invoke(model);

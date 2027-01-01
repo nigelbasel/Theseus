@@ -381,7 +381,7 @@ public class UpdateViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(feed.ContextAtCheck, Is.Not.SameAs(window), "the check ran on the window's thread");
-            Assert.That(shown, Is.EqualTo(new[] { "Finding the latest build of Theseus…" }));
+            Assert.That(shown, Is.EqualTo(new[] { "Finding the latest build of Theseus…", "Downloading Theseus 2026.10.29.100…" }));
             Assert.That(busyLine.IsBusy, Is.False);
         });
     }

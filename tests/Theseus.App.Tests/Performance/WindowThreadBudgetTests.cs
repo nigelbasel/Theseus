@@ -37,7 +37,7 @@ public class WindowThreadBudgetTests
     {
         _fixture = SyntheticDataFolder.CreateWithVerifiers();
         _shell = new StagedShell(_fixture.Paths);
-        _shell.Shell.ReadOffThread = read => Task.Run(read);
+        _shell.Shell.ReadOffThread = (_, read) => Task.Run(read);
         RunASessionOnEachLiveCard();
         LookAfterIdleSessions();
         _allowed = Allowed();
@@ -149,7 +149,7 @@ public class WindowThreadBudgetTests
     {
         WorkstreamCardViewModel card = _shell.Shell.Board.Cards.First(each => each.Workstream.Project is not null && each.RemoveFromProjectCommand is not null);
         TaskCompletionSource<Action> neverMade = new();
-        _shell.Shell.ReadOffThread = _ => neverMade.Task;
+        _shell.Shell.ReadOffThread = (_, _) => neverMade.Task;
         Stopwatch held = Stopwatch.StartNew();
 
         try
@@ -159,7 +159,7 @@ public class WindowThreadBudgetTests
         finally
         {
             held.Stop();
-            _shell.Shell.ReadOffThread = read => Task.Run(read);
+            _shell.Shell.ReadOffThread = (_, read) => Task.Run(read);
             neverMade.SetResult(() => { });
             _shell.Settle();
         }
@@ -172,7 +172,7 @@ public class WindowThreadBudgetTests
     public void WhatABackgroundRefreshRead_IsAppliedOnTheThreadThatRunsTheWindow()
     {
         ConcurrentBag<int> appliedOn = [];
-        _shell.Shell.ReadOffThread = read => Task.Run(() =>
+        _shell.Shell.ReadOffThread = (_, read) => Task.Run(() =>
         {
             Action apply = read();
 
@@ -189,7 +189,7 @@ public class WindowThreadBudgetTests
         }
         finally
         {
-            _shell.Shell.ReadOffThread = read => Task.Run(read);
+            _shell.Shell.ReadOffThread = (_, read) => Task.Run(read);
         }
 
         Assert.That(appliedOn, Is.Not.Empty.And.All.EqualTo(Environment.CurrentManagedThreadId));

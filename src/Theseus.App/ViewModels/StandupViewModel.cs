@@ -159,6 +159,9 @@ public sealed class StandupViewModel : ObservableObject
     /// <summary>The working day after the one shown, up to today.</summary>
     public Task NextAsync() => StandupDay.Next(_day, Today) is { } next ? LoadAsync(next) : Task.CompletedTask;
 
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Work { get; set; } = ShownWork.Unshown;
+
     /// <summary>Builds a day's standup.</summary>
     public async Task LoadAsync(DateOnly day)
     {
@@ -173,7 +176,7 @@ public sealed class StandupViewModel : ObservableObject
         try
         {
             Func<StandupReport> build = _prepare(day);
-            StandupReport report = await Task.Run(build);
+            StandupReport report = await Work.Run($"Building the standup for {day.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))}…", build);
             StandupTab? shown = Tabs.FirstOrDefault(tab => tab.IsSelected);
 
             _day = day;

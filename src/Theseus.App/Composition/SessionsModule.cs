@@ -57,7 +57,7 @@ public sealed class SessionsModule(StartupState startup)
         OnceInteractive(() => LauncherClearUp.Run(Path.Combine(startup.DataDirectory, "launcher"), startup.LauncherPath, DateTimeOffset.UtcNow));
         startup.Steps.Mark("launcher", StartupState.StartUp);
 
-        void OnceInteractive(Action work) => startup.WhenInteractive.Add(() => _ = Task.Run(work));
+        void OnceInteractive(Action work) => startup.WhenInteractive.Add(() => _ = startup.Work.Run("Clearing away old copies of the launcher…", work));
     }
 
     /// <summary>What the launcher and its events need from the shell, the links and the chains.</summary>

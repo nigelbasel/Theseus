@@ -16,12 +16,12 @@ public sealed class BoardFiltering
     }
 
     /// <summary>Runs a reading away from the window's thread. Set by the app; unset, a reading runs in place.</summary>
-    public Func<Func<Action>, Task<Action>> ReadOffThread { get; set; } = read => Task.FromResult(read());
+    public Func<BusyScope, Func<Action>, Task<Action>> ReadOffThread { get; set; } = (_, read) => Task.FromResult(read());
 
     public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;
 
     /// <summary>Says on the busy line what the board works out away from the window's thread. Set by the app.</summary>
-    public Func<string, IDisposable>? Busy { get; set; }
+    public Func<string, BusyScope> Busy { get; set; } = _ => BusyScope.Unshown;
 
     /// <summary>When a card's last session was known to be open, archived cards included. Set by the app on each refresh.</summary>
     public Func<string, DateTimeOffset?> LastOpen { get; set; } = _ => null;
@@ -54,9 +54,9 @@ public sealed class BoardFiltering
         Func<BoardFilterReading> read = Reading();
         Action land;
 
-        using (Busy?.Invoke("Filtering the board…"))
+        using (BusyScope shown = Busy("Filtering the board…"))
         {
-            land = await ReadOffThread(() =>
+            land = await ReadOffThread(shown, () =>
             {
                 BoardFilterReading reading = read();
 

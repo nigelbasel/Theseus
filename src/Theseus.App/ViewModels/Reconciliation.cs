@@ -16,7 +16,7 @@ public sealed class Reconciliation
 
     private readonly IReadOnlyList<IReconcileStep> _steps;
     private readonly Func<StepTimer> _timer;
-    private readonly Func<Func<Action>, Task<Action>> _offThread;
+    private readonly Func<BusyScope, Func<Action>, Task<Action>> _offThread;
     private bool _running;
     private bool _again;
     private bool _againProjectionOnly;
@@ -31,11 +31,11 @@ public sealed class Reconciliation
     /// <param name="steps">The steps.</param>
     /// <param name="timer">The timer at the time of each pass.</param>
     /// <param name="offThread">Runs a reading away from the window's thread; null runs it in place.</param>
-    public Reconciliation(IReadOnlyList<IReconcileStep> steps, Func<StepTimer> timer, Func<Func<Action>, Task<Action>>? offThread = null)
+    public Reconciliation(IReadOnlyList<IReconcileStep> steps, Func<StepTimer> timer, Func<BusyScope, Func<Action>, Task<Action>>? offThread = null)
     {
         _steps = steps;
         _timer = timer;
-        _offThread = offThread ?? (read => Task.FromResult(read()));
+        _offThread = offThread ?? ((_, read) => Task.FromResult(read()));
     }
 
     /// <summary>
@@ -46,7 +46,7 @@ public sealed class Reconciliation
     public Func<TimeSpan> Gap { get; set; } = () => TimeSpan.Zero;
 
     /// <summary>Names a step's reading on screen while it runs in the background, until disposed. Unset, nothing is shown.</summary>
-    public Func<string, IDisposable>? ShowReading { get; set; }
+    public Func<string, BusyScope> ShowReading { get; set; } = _ => BusyScope.Unshown;
 
     /// <summary>The steps, in the order they run.</summary>
     public IReadOnlyList<IReconcileStep> Steps => _steps;
@@ -170,9 +170,9 @@ public sealed class Reconciliation
                 Stopwatch off = Stopwatch.StartNew();
                 Action apply;
 
-                using (ShowReading?.Invoke(step.Name))
+                using (BusyScope shown = ShowReading(step.Name))
                 {
-                    apply = await _offThread(read);
+                    apply = await _offThread(shown, read);
                 }
 
                 times.Add(new StepTime($"{step.Name} (read)", off.Elapsed));

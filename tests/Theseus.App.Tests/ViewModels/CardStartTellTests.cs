@@ -28,7 +28,7 @@ public class CardStartTellTests
     public void AStart_TakesWhatWaits_WithItsLaunch_NotOnThePress()
     {
         List<Func<LaunchOutcome>> launches = [];
-        _fixture.Shell.CardStarts.OffThread = open =>
+        _fixture.Shell.CardStarts.OffThread = (_, open) =>
         {
             launches.Add(open);
 

@@ -21,7 +21,7 @@ public sealed class UpdatesModule(StartupState startup)
 
         startup.Releases = new GitHubReleaseFeed(AppVersion.Current, () => settings.Read().IncludePreReleases);
         string logs = Path.Combine(startup.DataDirectory, "logs");
-        Task.Run(() => SayLastInstall(shell, logs));
+        _ = shell.BusyLine.Work.Run("Reading how the last update went…", () => SayLastInstall(shell, logs));
 
         UpdateViewModel? updates = null;
         updates = new UpdateViewModel(startup.Releases, AppVersion.Current, Path.Combine(startup.DataDirectory, "updates"), msi =>
@@ -35,7 +35,7 @@ public sealed class UpdatesModule(StartupState startup)
             }
 
             startup.MainWindow?.Close();
-        }, prepare: () => Task.Run(() => startup.Snapshots?.TakeInTime("update")));
+        }, prepare: () => shell.BusyLine.Work.Run("Keeping a copy of the data before updating…", () => startup.Snapshots?.TakeInTime("update")));
 
         updates.Said = shell.Say;
         updates.BusyLine = shell.BusyLine;
