@@ -160,6 +160,15 @@ on the window's thread; or background work runs with nothing on screen to say so
 Source: `tests/Theseus.App.Tests/Performance/WindowThreadBudgetTests.cs`; `src/Theseus.App/ViewModels/Reconciliation.cs`
 (the owner's rule, 2026-12-08).
 
+**R21. A change that adds or moves a command names the Windows guideline it follows.**
+The commit message gives the page's URL (`Guideline: <url>`), and the reviewer opens it and checks the change against it. The
+toolbar is the same in every view: a command that does not apply is greyed with its reason, never hidden, and a view's
+header holds its filters, never commands.
+*Breaks if* a menu item, toolbar button or shortcut is added or moved with no guideline named, or the change does not do
+what the page says; or a toolbar button comes and goes with the view.
+Source: the owner's decisions of 2026-11-23 (each change to the interface names its guideline page) and 2026-12-14 (one
+toolbar); `src/Theseus.App/MainWindow.xaml`.
+
 ## Not in this rubric
 
 The coding rules (one type per file, explicit types, comments and the rest) are the method's, in

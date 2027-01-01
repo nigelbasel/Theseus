@@ -214,13 +214,6 @@
             </Style.Triggers>
         </Style>
 
-        <!-- The page's toolbar icons: the shared tool icon at the toolbar's 16 (item 9; W22, W24, W38, W56). -->
-        <Style x:Key="ToolbarIcon" TargetType="Button" BasedOn="{StaticResource ToolIcon}">
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="Padding" Value="8,0" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-
         <!-- Group by's two toggle buttons, one pressed (AC 45): radio buttons drawn as toggle buttons. -->
         <!-- The project's two views as a selector bar's items (walkthrough row 44; checklist G125; baseline W15). -->
         <Style x:Key="GroupByButton" TargetType="RadioButton" BasedOn="{StaticResource SelectorBarItem}">
@@ -1100,6 +1093,67 @@
     </UserControl.Resources>
 
     <DockPanel>
+        <!--
+            The view's own choices, the header's second line in every view: what of the project is shown, as a selector bar
+            with one Tab stop whose arrow keys select (G124, G125), then the state chips, which filter and wrap in a narrow
+            window (AC 21, 22, 45, 54). No access keys: WPF fires one on a bare letter when focus is on a button, which would
+            switch the view (P2 review).
+        -->
+        <Border DockPanel.Dock="Top" Padding="8,0,8,0" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <WrapPanel>
+                <controls:SelectorGroup x:Name="GroupBy" VerticalAlignment="Top" Margin="0,0,24,0" Orientation="Horizontal" KeyboardNavigation.TabNavigation="Once"
+                            KeyboardNavigation.DirectionalNavigation="Contained" AutomationProperties.Name="Views of the project">
+                    <RadioButton x:Name="GroupByFlow" Content="Rounds and work" Style="{StaticResource GroupByButton}" Margin="0,0,4,0"
+                                 IsChecked="{Binding IsGroupedByFlow, Mode=TwoWay}" AutomationProperties.Name="Rounds and work"
+                                 ToolTip="Rounds and work: pieces of work as they hand work on, time running down the page" />
+                    <RadioButton x:Name="GroupByObjectives" Content="Objectives only" Style="{StaticResource GroupByButton}"
+                                 IsChecked="{Binding IsGroupedByObjectives, Mode=TwoWay}" AutomationProperties.Name="Objectives only"
+                                 ToolTip="Objectives only: pieces of work under the phases and objectives of project.md" />
+                    <RadioButton x:Name="ShowMeasures" Content="Measures" Style="{StaticResource GroupByButton}" Margin="4,0,0,0"
+                                 IsChecked="{Binding IsMeasures, Mode=TwoWay}" AutomationProperties.Name="Measures"
+                                 ToolTip="Measures: passes each step took to come right, what its reviews found, what failed, and what you sent back" />
+                </controls:SelectorGroup>
+                <Border Visibility="{Binding IsShowingWork, Converter={StaticResource Visible}}">
+                    <WrapPanel x:Name="Toolbar">
+                        <WrapPanel x:Name="Legend" Margin="0,0,0,8" VerticalAlignment="Center">
+                            <!-- The legend row is the state chips, and a click filters by them (1.1e item 26, moved here by 1.1f D15). -->
+                            <ItemsControl x:Name="Counts" ItemsSource="{Binding Counts}" Focusable="False"
+                                          ItemContainerStyle="{StaticResource ItemNamedByText}" AutomationProperties.Name="Filter by state">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:StateCountViewModel}">
+                                        <Button x:Name="ChipButton" Command="{Binding Command}" ToolTip="{Binding ToolTip}" Template="{StaticResource PlainSurface}"
+                                                Cursor="Hand" Margin="0,0,4,8" Padding="0" Height="32" FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.Name="{Binding Text}">
+                                            <Border x:Name="ChipFrame" CornerRadius="10" BorderThickness="2" BorderBrush="Transparent">
+                                                <controls:StateCountChip />
+                                            </Border>
+                                        </Button>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                <Setter TargetName="ChipFrame" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="FilterText" Text="{Binding FilterText}" FontSize="14" FontWeight="SemiBold" Margin="4,0,12,0"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       Visibility="{Binding IsFiltered, Converter={StaticResource Visible}}" />
+                            <TextBox x:Name="HiddenText" Text="{Binding HiddenText, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="12" Margin="0,0,12,0"
+                                     VerticalAlignment="Center" ToolTip="The filter at the top of the window hides them."
+                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="↩ Reported back" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </WrapPanel>
+                    </WrapPanel>
+                </Border>
+            </WrapPanel>
+        </Border>
+
         <!-- Where the project is: its title, one sentence, six counts, and what waits on you (AC 19, 20). -->
         <!-- It scrolls within a bounded share of the view's height, set as the view is sized, so the work below always has
              room and the page can always be acted on (project-view-scale, 2026-11-24). -->
@@ -1275,74 +1329,6 @@
                 </ItemsControl>
             </StackPanel>
             </ScrollViewer>
-        </Border>
-
-        <!-- The two views of the project, as a selector bar over the page: one Tab stop, arrow keys select (G124, G125). No
-             access keys: WPF fires one on a bare letter when focus is on a button, which would switch the view (P2 review). -->
-        <Border DockPanel.Dock="Top" Padding="12,4,12,0" BorderThickness="0,0,0,1"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
-            <controls:SelectorGroup x:Name="GroupBy" Orientation="Horizontal" KeyboardNavigation.TabNavigation="Once"
-                        KeyboardNavigation.DirectionalNavigation="Contained" AutomationProperties.Name="Views of the project">
-                <RadioButton x:Name="GroupByFlow" Content="Rounds and work" Style="{StaticResource GroupByButton}" Margin="0,0,4,0"
-                             IsChecked="{Binding IsGroupedByFlow, Mode=TwoWay}" AutomationProperties.Name="Rounds and work"
-                             ToolTip="Rounds and work: pieces of work as they hand work on, time running down the page" />
-                <RadioButton x:Name="GroupByObjectives" Content="Objectives only" Style="{StaticResource GroupByButton}"
-                             IsChecked="{Binding IsGroupedByObjectives, Mode=TwoWay}" AutomationProperties.Name="Objectives only"
-                             ToolTip="Objectives only: pieces of work under the phases and objectives of project.md" />
-                <RadioButton x:Name="ShowMeasures" Content="Measures" Style="{StaticResource GroupByButton}" Margin="4,0,0,0"
-                             IsChecked="{Binding IsMeasures, Mode=TwoWay}" AutomationProperties.Name="Measures"
-                             ToolTip="Measures: passes each step took to come right, what its reviews found, what failed, and what you sent back" />
-            </controls:SelectorGroup>
-        </Border>
-        <!-- The page's toolbar, then the legend, wrapping, so a narrow window cuts nothing off (AC 21, 22, 45, 54). -->
-        <Border DockPanel.Dock="Top" Padding="24,8,24,0" BorderThickness="0,0,0,1"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                Visibility="{Binding IsShowingWork, Converter={StaticResource Visible}}">
-            <WrapPanel x:Name="Toolbar">
-                <!--
-                    One size in the row:
-                    small icons 32 high, each named for UI Automation as its words were, and saying what it does on hover.
-                -->
-                <!-- A short label; what it opens is said to screen readers (W35; C21). -->
-                <Button x:Name="OpenWhatNeedsAttention" Content="&#xE7C1;" Command="{Binding OpenWhatNeedsAttentionCommand}"
-                        Style="{StaticResource ToolbarIcon}" Height="32" Margin="0,0,12,8"
-                        AutomationProperties.Name="Open what needs attention" ToolTip="Open what needs attention"
-                        AutomationProperties.HelpText="Opens what is busy, waiting on you, stuck or waiting for its holdout check, and the headings on the way to it, and folds the rest." />
-                <WrapPanel x:Name="Legend" Margin="0,0,0,8" VerticalAlignment="Center">
-                    <!-- The legend row is the state chips, and a click filters by them (1.1e item 26, moved here by 1.1f D15). -->
-                    <ItemsControl x:Name="Counts" ItemsSource="{Binding Counts}" Focusable="False"
-                                  ItemContainerStyle="{StaticResource ItemNamedByText}" AutomationProperties.Name="Filter by state">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:StateCountViewModel}">
-                                <Button x:Name="ChipButton" Command="{Binding Command}" ToolTip="{Binding ToolTip}" Template="{StaticResource PlainSurface}"
-                                        Cursor="Hand" Margin="0,0,4,8" Padding="0" Height="32" FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.Name="{Binding Text}">
-                                    <Border x:Name="ChipFrame" CornerRadius="10" BorderThickness="2" BorderBrush="Transparent">
-                                        <controls:StateCountChip />
-                                    </Border>
-                                </Button>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                        <Setter TargetName="ChipFrame" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock x:Name="FilterText" Text="{Binding FilterText}" FontSize="14" FontWeight="SemiBold" Margin="4,0,12,0"
-                               VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                               Visibility="{Binding IsFiltered, Converter={StaticResource Visible}}" />
-                    <TextBox x:Name="HiddenText" Text="{Binding HiddenText, Mode=OneWay}" Style="{StaticResource ReadText}" FontSize="12" Margin="0,0,12,0"
-                             VerticalAlignment="Center" ToolTip="The filter at the top of the window hides them."
-                             Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Text="↩ Reported back" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                </WrapPanel>
-            </WrapPanel>
         </Border>
 
         <Border DockPanel.Dock="Top" Visibility="{Binding IsMeasures, Converter={StaticResource Visible}}">

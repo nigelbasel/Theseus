@@ -140,6 +140,7 @@ while Delete asks, and **Esc** keeps the card.
 | Group by > Rows by none | Alt+V, G, N |
 | Group by > Project by rounds and work | Alt+V, G, R |
 | Group by > Project by objectives only | Alt+V, G, B |
+| Group by > Project measures | Alt+V, G, M |
 | Show archived cards | Alt+V, A |
 | Show all cards | Alt+V, H |
 | Show only projects | Alt+V, P |
@@ -153,8 +154,8 @@ while Delete asks, and **Esc** keeps the card.
 | All projects layout > Expand all cards | Alt+V, Y, E |
 | All projects layout > Show all details | Alt+V, Y, D |
 | Fold cards with no session | Alt+V, N |
-| Fold all: the board's cards, or a project's pieces of work | Alt+V, D |
-| Unfold all: the board's cards, or a project's pieces of work | Alt+V, U |
+| Fold all: the board's cards, a project's pieces of work, or All projects' rows | Alt+V, D |
+| Unfold all: the board's cards, a project's pieces of work, or All projects' rows | Alt+V, U |
 | Unfold all rows and columns | Alt+V, M |
 | Make lanes even | Alt+V, V |
 | Toolbar | Alt+V, T |
@@ -259,7 +260,7 @@ the underlined letter.
 | A workstream card (also ⋯ **More**) | Properties R (Alt+Enter), Duties… D, Resume the last conversation L, Start fresh from the handoff F, Stop S, Pause P or Unpause U, Exit session X, Block B or Unblock K, Archive V or Bring back G, Reopen tomorrow M, Headless H (Tab T, Headless H, Project default P; Output… U; Open in a tab B; Resume after failing runs R), Tags T, Spawn follow-on… W, Rename handover to match title N, Independent check… C, Add to project… A, Remove from project E, Convert to project… J |
 | A project card | Open O or Update U, Not a project N, or Retry Y, Restore backup B, Import again I, Start S, Stop the project… T, Tags A, Open project.md M, Add objective… B, Duties… D, Close project L, Archive project H, Reopen project E, Project properties R |
 | A project's tab | Start the project S, Stop the project T, Close project C, Archive project A |
-| **More** on the toolbar, on a project's tab | Make the overview report K, Ask the lead to write its prose L, Close project… C, Archive project… A, Properties R |
+| ⋯ **More** on the toolbar | Make the overview report K, Ask the lead to write its prose L, Close project… C, Archive project… A, Properties R |
 | ⋯ **More** in a card's Properties | Archive A, Restore R, Delete… D |
 | **Filter ▾** in the Chains panel | Active only, Waiting on me, Hide completed, Clear filters |
 | Selectable text | Copy C (Ctrl+C), Select all A (Ctrl+A) |
@@ -284,17 +285,18 @@ the underlined letter.
 | New workstream | Ctrl+Enter | Create it |
 | Time | Ctrl+E | Export to Excel |
 | Time | Enter, Space | On a row: show what it is made of; tick it |
-| Time | Alt+R, Alt+E, Alt+V | Refresh, Export to Excel, Export CSV |
+| Time | Alt+R | Refresh |
+| Time | Alt+E, then E, V, S or I | Export ▾: Export to Excel, Export CSV, Export selected, or Every interval in Excel on or off |
 | Time | Alt+C, then M or T | Copy… as Markdown, or tab-separated |
-| Time | Alt+L, Alt+X | Columns…, Every interval in Excel |
-| Time | Alt+I, Alt+D, Alt+S | With rows ticked: Show intervals, Open card, Export selected |
+| Time | Alt+L | Columns… |
+| Time | Alt+I, Alt+D | With rows ticked: Show intervals, Open card |
 | Time | Alt+N, Alt+P, Alt+A, Alt+G, Alt+H, Alt+F | The Range, Project, Card, Group by, then and Find boxes |
 | Time | Alt+B, Alt+T, Alt+M | Both, Attended or Machine time |
 | Time | Alt+W, then A or M | With rows ticked: Copy as worklog text… on attended time, or on machine time |
 | Morning standup | Alt+R, Alt+C, Alt+E | Refresh, Copy as text, Export… |
 | Day report | Alt+R | Refresh |
 | Duties | Alt+R, Alt+P, Alt+U, Alt+E, Alt+D, Alt+A | Run now, Pause, Resume, Edit…, Delete…, Add… |
-| Duties | Alt+S, Alt+E | Select all, Clear. Edit… shares Alt+E: pressing it moves between the two, and Space presses the one with the focus |
+| Duties | Alt+S, Alt+L | Select all, Clear |
 | Time, Day report, Morning standup | F5 | Read again |
 | Duties | Ctrl+A | Select every duty |
 | A checklist (remove worktrees, clear up, failing runs) | Arrow keys, Space, Esc or Enter | Move between rows, tick a row, cancel. The button that acts takes the first letter of its name with Alt |

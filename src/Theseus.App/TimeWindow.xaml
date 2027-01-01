@@ -45,14 +45,22 @@
                     ToolTip="Refresh (F5): read the time records again" AutomationProperties.Name="Refresh" AutomationProperties.AcceleratorKey="F5">
                 <AccessText Text="_Refresh" />
             </Button>
-            <Button x:Name="ExportExcelButton" Style="{StaticResource BarButton}" Command="{Binding ExportExcelCommand}"
-                    ToolTip="Export to Excel (Ctrl+E): a Summary sheet, a Rows table to pivot, and an About sheet"
-                    AutomationProperties.Name="Export to Excel" AutomationProperties.AcceleratorKey="Ctrl+E">
-                <AccessText Text="Export to _Excel" />
-            </Button>
-            <Button x:Name="ExportCsvButton" Style="{StaticResource BarButton}" Command="{Binding ExportCsvCommand}"
-                    ToolTip="Export CSV: the tab you are on, exactly as shown" AutomationProperties.Name="Export CSV">
-                <AccessText Text="Export CS_V" />
+            <Button x:Name="ExportButton" Style="{StaticResource BarButton}" Click="OnOpenMenu"
+                    ToolTip="Export: to Excel (Ctrl+E), as CSV, or the ticked rows" AutomationProperties.Name="Export">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem x:Name="ExportExcelItem" Header="Export to _Excel" InputGestureText="Ctrl+E" Command="{Binding ExportExcelCommand}"
+                                  ToolTip="A Summary sheet, a Rows table to pivot, and an About sheet" />
+                        <MenuItem x:Name="ExportCsvItem" Header="Export CS_V" Command="{Binding ExportCsvCommand}"
+                                  ToolTip="The tab you are on, exactly as shown" />
+                        <MenuItem x:Name="ExportSelectedItem" Header="Export _selected" Command="{Binding ExportSelectedCommand}"
+                                  ToolTip="The ticked rows, to Excel. Tick a row first" ToolTipService.ShowOnDisabled="True" />
+                        <Separator />
+                        <MenuItem x:Name="EveryIntervalItem" Header="Every _interval in Excel" IsCheckable="True" IsChecked="{Binding EveryInterval}"
+                                  ToolTip="The workbook's Rows sheet holds every interval, not a row per day per card" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <AccessText Text="_Export ▾" />
             </Button>
             <Button x:Name="CopyButton" Style="{StaticResource BarButton}" Click="OnOpenMenu"
                     ToolTip="Copy the table, as Markdown or tab-separated" AutomationProperties.Name="Copy">
@@ -69,11 +77,6 @@
                     AutomationProperties.Name="Columns">
                 <AccessText Text="Co_lumns…" />
             </Button>
-            <CheckBox x:Name="EveryIntervalBox" Margin="0,0,16,8" VerticalAlignment="Center" IsChecked="{Binding EveryInterval}"
-                      ToolTip="The workbook's Rows sheet holds every interval, not a row per day per card"
-                      AutomationProperties.Name="Every interval in Excel">
-                <AccessText Text="Every interval in E_xcel" />
-            </CheckBox>
             <Button x:Name="ShowIntervalsButton" Style="{StaticResource BarButton}" Command="{Binding ShowIntervalsCommand}"
                     ToolTip="Show the intervals under the ticked rows. Tick a row first" AutomationProperties.Name="Show intervals">
                 <AccessText Text="Show _intervals" />
@@ -92,10 +95,6 @@
                     </ContextMenu>
                 </Button.ContextMenu>
                 <AccessText Text="Copy as _worklog text…" />
-            </Button>
-            <Button x:Name="ExportSelectedButton" Style="{StaticResource BarButton}" Command="{Binding ExportSelectedCommand}"
-                    ToolTip="Export the ticked rows to Excel. Tick a row first" AutomationProperties.Name="Export selected">
-                <AccessText Text="Export _selected" />
             </Button>
         </WrapPanel>
 

@@ -39,7 +39,7 @@ public static class SelectionReasons
     /// <param name="archiveShown">Whether the board shows the archive.</param>
     /// <param name="ticked">How many cards are ticked.</param>
     public static string? Restore(bool archiveShown, int ticked) =>
-        !archiveShown ? "Show the archive first, with View › Archive."
+        !archiveShown ? "Show the archive first, with View › Show archived cards."
         : ticked == 0 ? NothingTicked
         : null;
 

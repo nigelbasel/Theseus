@@ -233,8 +233,8 @@ The left column, **Needs you**, is everything waiting on you. Rows by **Area** k
 the view for the working day. Columns by **Stage** (Today, In flight, Parked, Done, or names of your own) is the view
 for planning, and the one where you drag cards to move them.
 
-**To show fewer cards**, use **Show** beside the toolbar: **Projects** or **Workstreams**. **Active
-only** (**Ctrl+K**), beside the search box, hides every card, box and project tab with no session and nothing waiting
+**To show fewer cards**, use **Show** over the columns: **Projects** or **Workstreams**. **Active
+only** (**Ctrl+K**), on the line with the search box, hides every card, box and project tab with no session and nothing waiting
 on you, and **Worked on** finds what had a session open in the last day, 3 days, week or month.
 
 **To find a card**, press **Ctrl+F** and type part of its title, project, tag, branch or repository. Cards that do not
@@ -356,7 +356,7 @@ trust. [Starting and stopping](starting-and-stopping.md) has a table of what goe
 
 A project starts and stops as a whole. The project decides what runs, so you do not pick cards from a list.
 
-**To start a project**, press ▷ on its card, or **Start project** on its tab's toolbar. Theseus starts the project's lead,
+**To start a project**, press ▷ on its card, or open it and press **Start project** on the toolbar. Theseus starts the project's lead,
 and the lead starts the workstreams the work needs. By default the lead is the card in the first row of the project's
 workstreams table; you can choose another in **Project properties**. A project with no workstreams yet gets a lead made
 for it, as in Part 1.

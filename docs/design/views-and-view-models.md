@@ -299,8 +299,11 @@ selection order, so no board card stays selected or startable from the menus. A 
 by phases and objectives or by flow (rounds), and remembers which per project in the settings. A project that is closed
 or can no longer be read takes the main area back to the board, with a warning.
 
-The toolbar offers the views not shown: Board (`CloseProjectCommand`) while `IsProjectViewShown`, All projects
-(`OpenAllProjectsCommand`) while not `IsAllProjectsOpen`. The project tabs, `ProjectTabs`, hold projects only, and the
+The toolbar is one, the same in every view: no button's visibility is bound, and one that does not apply is greyed with
+its reason. What a button acts on follows what is shown, in the view model: `PieceCardActions` for the card commands and
+`ViewMenuCommands` for folding. Under it every view has the same header: the filter line, `SearchBar`, in the main window,
+then the view's own choices (`BoardShowBar` for the board, and the first row of `ProjectView` and `KanbanView`). A header
+holds filters and choices, never commands. The project tabs, `ProjectTabs`, hold projects only, and the
 strip shows while `IsProjectOpen`.
 
 ## The board
@@ -380,7 +383,7 @@ The board is a grid: each row an area, each cell a stage (or a session state, by
 cards. A card is either a workstream card or a project card; both answer to `IBoardCard`, so selection, search and
 dragging treat them alike. A card's commands (Start, Duties, Properties) are set on it by the shell's parts as each
 refresh rebuilds the cards, so the card view model holds no reference back to the shell. The drawer shows one card's
-details. The search and the tags are their own view models, so the toolbar binds to them directly. The
+details. The search and the tags are their own view models, so the filter line binds to them directly. The
 details open with what the card holds; its runs, history and workflows are read in the background and follow.
 
 ## The project view
@@ -487,6 +490,9 @@ classDiagram
         +StartAlone
         +Start
         +Stop
+        +Pause
+        +Archive
+        +Focus
         +Menu(piece, onItsBox)
     }
     class CardReasons
@@ -534,8 +540,9 @@ commands. A box's Start is the exception: `PieceCardActions.StartAlone` starts t
 stopped project again, since a project's view has a Start project of its own.
 
 A box's right-click menu is its card's menu. `PieceNodeViewModel.MenuEntries` asks `PieceCardActions.Menu` each time the
-menu opens, and the All projects card shows the same list through its `Box`. The same class holds the toolbar's Start card
-and Stop card, which act on the selected piece's card. `CardReasons` words why a card's command is off, for this menu, the
+menu opens, and the All projects card shows the same list through its `Box`. The same class holds the toolbar's Start,
+Stop, Pause and Archive card and Focus session, which act on the ticked cards on the board and on the selected piece's
+card in a project. `CardReasons` words why a card's command is off, for this menu, the
 toolbar and the Workstream menu alike. A new selection reaches the shell through `IProjectCommands.SelectionMoved`, which has
 every command that acts on the selected card asked again. `SearchSteps` sends Find next, Find previous and opening the match to
 the board or to the open project, whichever is shown. A stage inside a box keeps its own menu: `PieceMenu` leaves a right-click on a part

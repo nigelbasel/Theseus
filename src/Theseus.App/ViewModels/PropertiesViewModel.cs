@@ -74,9 +74,12 @@ public sealed class PropertiesViewModel
     /// <summary>The selected piece's actions, which the main toolbar shows; Properties shows only why one cannot run.</summary>
     public IReadOnlyList<PieceActionViewModel> Actions { get; private init; } = [];
 
-    /// <summary>Those of them a project's toolbar lists: not Start and Stop, which it names Start card and Stop card.</summary>
+    /// <summary>Those of them the toolbar's Card actions lists: not Start, Stop, Archive and Focus, which have buttons of their own.</summary>
     public IReadOnlyList<PieceActionViewModel> ToolbarActions =>
-        [.. Actions.Where(action => action.SpokenLabel is not ("Start" or "Stop") && action.Label != WhoStarts.StartAnywayLabel)];
+        [.. Actions.Where(action => action.SpokenLabel is not ("Start" or "Stop" or "Archive" or "Focus") && action.Label != WhoStarts.StartAnywayLabel)];
+
+    /// <summary>Whether Card actions has anything to list.</summary>
+    public bool HasToolbarActions => ToolbarActions.Count > 0;
 
     public bool HasActions => Actions.Count > 0;
 
