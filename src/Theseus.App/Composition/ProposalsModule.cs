@@ -1,4 +1,3 @@
-using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Theseus.App.ViewModels;
 using Theseus.Model.Abstractions;
@@ -29,13 +28,7 @@ public sealed class ProposalsModule(StartupState startup)
             {
                 Arrived = shell.Say,
                 Rejected = shell.ProposalRejected,
-                ShowBrief = brief => new RecordsWindow(new RecordsViewModel($"Brief: {Path.GetFileName(Path.GetDirectoryName(brief))}",
-                    new Theseus.Model.Projects.RecordEntry("Brief", "What the proposing session asks the new workstream to do",
-                        Theseus.Model.Projects.StageNodeState.Done, brief) { StateText = "written" },
-                    shell.OpenFile))
-                {
-                    Owner = startup.MainWindow,
-                }.Show(),
+                ShowBrief = brief => shell.Records?.OpenBrief(brief),
             };
         });
     }

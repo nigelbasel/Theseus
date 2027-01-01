@@ -39,9 +39,10 @@ public sealed record PieceStatus(StageNodeState State, string Text)
     public string Meaning => StageNodeStates.Meaning(State);
 
     /// <summary>
-    /// Works out a piece's status, the first that applies of: a session asking, accepted or under a done objective, stuck,
-    /// busy on a stage it named, a gate waiting, being checked, busy with nothing said, kept elsewhere, finished, not in the
-    /// project, not started, and otherwise the next stage.
+    /// Works out a piece's status, the first that applies of: a session asking, accepted or under a done objective (Lessons
+    /// owed until its lessons are in, then Done), stuck, busy on a stage it named, a gate waiting, being checked, busy with
+    /// nothing said, kept elsewhere, finished, handed on, only its lessons left (Lessons owed), not in the project, not
+    /// started, and otherwise the next stage.
     /// </summary>
     public static PieceStatus For(PieceOfWork piece)
     {

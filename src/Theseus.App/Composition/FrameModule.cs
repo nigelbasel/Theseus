@@ -216,7 +216,7 @@ public sealed class FrameModule(StartupState startup)
         {
             return new TextPromptWindow(title, label, initial) { Owner = startup.ActiveWindow }.Ask();
         };
-        shell.ShowRecordsWindow = model => new RecordsWindow(model) { Owner = startup.MainWindow }.Show();
+        shell.Records = new RecordsOpening(shell.Unwatched, shell.OpenFile, model => new RecordsWindow(model) { Owner = startup.MainWindow }.Show());
         shell.ShowProposalWindow = model => new ProposalWindow(model) { Owner = startup.MainWindow }.Show();
         Dictionary<string, SpecWindow> specWindows = new Dictionary<string, SpecWindow>(StringComparer.OrdinalIgnoreCase);
         shell.ShowSpec = model =>

@@ -476,7 +476,7 @@ classDiagram
         Func AskAnswer
         Func AskText
         Action ShowSpec
-        Action ShowRecordsWindow
+        RecordsOpening Records
         Action ExplainRefusal
     }
     class FrameModule {

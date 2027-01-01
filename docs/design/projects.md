@@ -1527,7 +1527,7 @@ stores, noted only once the cards and the links are on the board, because withou
 and written in the background. When its file cannot be read, nothing is asked for lessons and the file is left alone.
 
 `PieceStatus` gives the Lessons owed state to the piece as a whole, never to a stage. `PieceActions` makes the
-**✎ Lessons** link that the box and the All projects card share. `RecordsOpening` reads the records in the background
+**✎ Lessons** link that the box and the All projects card share. `RecordsOpening` reads the records, or a proposal's brief, in the background
 before the Records window opens on them.
 
 ### A start request

@@ -23,7 +23,7 @@ public sealed record StateCountViewModel(StageNodeState State, int Count, string
         (StageNodeState.Checking, "being checked"), (StageNodeState.Stuck, "stuck"), (StageNodeState.ToDo, "to do"),
     ];
 
-    // The states added since are counted only when there are some, so the six chips stay as AC 19 has them.
+    // These are counted only when there are some.
     private static readonly (StageNodeState State, string Words)[] Added =
     [
         (StageNodeState.LessonsOwed, "owing lessons"), (StageNodeState.HandedOn, "handed on"),
@@ -36,7 +36,7 @@ public sealed record StateCountViewModel(StageNodeState State, int Count, string
     /// <summary>Whether a mark put in front of a number would be read as part of it, such as "– 1" read as minus one.</summary>
     private static bool ReadsAsASign(string mark) => mark is "–" or "-" or "−" or "+" or "±";
 
-    /// <summary>Every state in the chips' order: AC 19's six, then those 1.1f added.</summary>
+    /// <summary>Every state in the chips' order: the six always counted, then those counted only when there are some.</summary>
     public static IReadOnlyList<StageNodeState> States { get; } = [.. Order.Concat(Added).Select(entry => entry.State)];
 
     /// <summary>What a chip for this many in this state says, such as "◐ 4 being checked".</summary>

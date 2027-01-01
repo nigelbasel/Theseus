@@ -1134,7 +1134,7 @@ public sealed partial class ShellViewModel
 
     private void WireProjectChoicesInBackground() => _ = Unwatched.Run("Laying out the projects…", LaidOut(ProjectsReadingFor(readStores: true)));
 
-    private UnwatchedReads Unwatched => field ??= new UnwatchedReads(ReadShown, NotMade);
+    internal UnwatchedReads Unwatched => field ??= new UnwatchedReads(ReadShown, NotMade);
 
     private async Task ReadShown(string what, Func<Action> read)
     {
@@ -1546,7 +1546,7 @@ public sealed partial class ShellViewModel
             _projectActions ??= ProjectViewCommands.For(Board.Card, FocusCardCommand, PieceCards.StartAlone, StopCardCommand, OpenSpec,
                 AcceptSpec, OpenFile, text => Notice = text, (card, project) => AddToProject(card, project), WhyNot, Refuse, place => { Walk.Show(place); Jumped(place.Selection); }) with
             {
-                ShowRecords = ShowRecordsWindow is { } show ? new RecordsOpening(Unwatched, OpenFile, show).Open : null,
+                ShowRecords = Records is { } records ? records.Open : null,
                 OpenLinks = key => ShowCardLinksCommand.Execute(Board.Card(key)),
                 CardActions = CardActionsOf, CardMenu = PieceCards.Menu, SelectionMoved = SelectionMoved,
                 Jumped = Jumped,
@@ -1926,8 +1926,8 @@ public sealed partial class ShellViewModel
     /// <summary>Shows a spec window. Set by the App; one window per piece of work, brought forward if open already.</summary>
     public Action<SpecWindowViewModel>? ShowSpec { get; set; }
 
-    /// <summary>Shows a piece's Records window; set by the app, null in tests, where Open records opens the folder.</summary>
-    public Action<RecordsViewModel>? ShowRecordsWindow { get; set; }
+    /// <summary>Opens the Records window; set by the app, null in tests, where Open records opens the folder.</summary>
+    public RecordsOpening? Records { get; set; }
 
     /// <summary>The spec window's model for a spec as read (1.1e AC 24a).</summary>
     public SpecWindowViewModel SpecWindowFor(SpecAtGate spec) =>
