@@ -1857,6 +1857,7 @@ classDiagram
     class SettingsDocument {
         +Current TheseusSettings
         +Parses
+        +Saves SavesInTurn
         +Update(change) bool
         +Changed event
     }
@@ -1935,7 +1936,8 @@ classDiagram
 `FrameModule` registers one `SettingsDocument` on `settings.json` and one `SettingsStore` over it, and every feature
 is given the store as `ISettingsStore`. `Update(change)` takes the settings as they are, under the document's lock, and
 keeps and saves what the change returns, so two changes at once both land. The save is made outside the lock that
-`Current` takes, so reading the settings never waits for the disk. `Write(settings)` replaces the whole record;
+`Current` takes, so reading the settings never waits for the disk. A change made in the window is kept at once and
+saved in the background as "Saving your preferences…", and then counts as saved; any other caller waits for its save. `Write(settings)` replaces the whole record;
 a caller that reads, changes and writes can lose another change made in between, which is why `Update` is the safer
 call. A file that exists but cannot be read leaves the defaults in force and is never written over. The Options window
 is one `SettingsViewModel` with a child view model for each area with its own rules: duties, headless limits, locks,
@@ -1958,7 +1960,7 @@ sequenceDiagram
     VM->>VM: Write(change), skipped while loading
     VM->>Store: Read(), then Write(change(current))
     Store->>Doc: Update(settings)
-    Doc->>Json: Save(settings)
+    Doc-)Json: Save(settings), in the background
     alt the save failed, or the file was unreadable at start
         Json-->>Doc: false, the change kept in memory, the health bar says so
     end

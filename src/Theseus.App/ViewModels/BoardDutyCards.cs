@@ -29,7 +29,7 @@ public sealed class BoardDutyCards(TheseusSettings settings, DutyWaits waits, Fu
             StoppedByOwner = settings.CardsStoppedByOwner.Contains(card.Key, StringComparer.OrdinalIgnoreCase),
             StoppedProject = workstream.Project is { } project && new HeldCard(settings).HoldsProject(project) ? projectTitle(project) : null,
             IsAsking = card.Question is not null,
-            IsStopping = waits.IsStopping(openSession),
+            IsStopping = waits.IsStopping(openSession) || card.StopPending,
             StatusSinceUtc = card.LifecycleSinceUtc,
             TellWaiting = waits.IsTold(openSession),
         };

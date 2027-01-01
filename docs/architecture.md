@@ -306,7 +306,10 @@ Each repository declares how fresh its data is:
 
 And how durable each write is:
 
-- **Durable** (everything except the board file): written before the call returns; a failure undoes the change and refuses it.
+- **Durable** (everything not named below): written before the call returns; a failure undoes the change and refuses it.
+- **Saved in turn** (`links.json`, `proposals.json`, `settings.json`): a session or background work waits for its save, as
+  for a durable one. A change made in the window stands in memory at once and is saved in the background, and a failure is
+  shown on the board. What is unsaved is written when Windows ends the session or the main window closes.
 - **Deferred** (`board.json`, which every board command saves): coalesced for at most 500 ms on a pool thread, retried on
   failure, and flushed
   when Windows ends the session or the main window closes.

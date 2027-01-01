@@ -12,6 +12,7 @@ public class ConfirmedReportStartsParentTests
 {
     private const string Child = "ledger-export";
     private const string Parent = "ledger-lead";
+    private const string Session = "11111111-1111-1111-1111-111111111111";
     private static readonly DateTimeOffset Now = new(2026, 12, 17, 13, 36, 0, TimeSpan.Zero);
     private static readonly CardHold BySession = new("another-card", "waiting for the export", Now.AddHours(-1));
 
@@ -81,6 +82,18 @@ public class ConfirmedReportStartsParentTests
         Land(refusal: "the terminal would not start");
 
         Assert.That(Lead.Workstream is { IsPaused: true, PausedBy: null }, Is.True);
+    }
+
+    [Test]
+    public void AParentRunningByTheTimeItsStartFails_IsNotPaused()
+    {
+        Lead.Workstream = Lead.Workstream with { LastSessionId = Session };
+        Shell.Board.Persist(Lead);
+        _fixture.Live(Session, "idle", Now);
+        Shell.Refresh();
+        Land(refusal: "the terminal would not start");
+
+        Assert.That((Lead.IsLive, Lead.Workstream.IsPaused), Is.EqualTo((true, false)));
     }
 
     private void Land(string? refusal)

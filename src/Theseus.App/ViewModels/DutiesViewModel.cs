@@ -28,7 +28,7 @@ public sealed class DutiesViewModel : ObservableObject
         _shows = shows;
         _card = card;
         Title = $"Duties: {scope}";
-        RunNowCommand = new Command(pressed => _ = RunNow(), _ => Ticked.Count > 0, this);
+        RunNowCommand = new Command(_ => RunNow(), _ => Ticked.Count > 0, this);
         PauseCommand = new Command(_ => Pause(), _ => Ticked.Any(row => !row.Duty.IsPaused), this);
         ResumeCommand = new Command(_ => Resume(), _ => Ticked.Any(row => row.Duty.IsPaused), this);
         EditCommand = new Command(_ => Edit(Ticked.Single().Duty), _ => Ticked.Count == 1, this);

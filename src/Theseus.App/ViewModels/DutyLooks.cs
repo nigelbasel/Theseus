@@ -15,6 +15,7 @@ internal sealed class DutyLooks(TimeSpan every, Func<IReadOnlyList<string>> open
     Action<DutyWaits> look, Func<Func<Action>, Task> background)
 {
     private DispatcherTimer? _timer;
+    private Task _ticked = Task.CompletedTask;
     private int _taken;
 
     public bool IsLooking => _timer is { IsEnabled: true };
@@ -27,7 +28,7 @@ internal sealed class DutyLooks(TimeSpan every, Func<IReadOnlyList<string>> open
         }
 
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = every };
-        _timer.Tick += (_, _) => _ = InBackground();
+        _timer.Tick += (_, _) => _ticked = _ticked.IsCompleted ? InBackground() : _ticked;
         _timer.Start();
 
         return true;

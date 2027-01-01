@@ -11,15 +11,19 @@ namespace Theseus.App.ViewModels;
 public sealed class FolderTrustViewModel : ObservableObject
 {
     private readonly BaseFolderTrust _base;
+    private readonly PressesOnce _presses;
     private string _result = string.Empty;
 
     /// <summary>Creates the section over the base folders.</summary>
-    public FolderTrustViewModel(BaseFolderTrust baseFolders)
+    /// <param name="baseFolders">The base folders.</param>
+    /// <param name="offThread">Runs work off the window's thread, saying what it does, and applies what it returns on it; null runs it in place.</param>
+    public FolderTrustViewModel(BaseFolderTrust baseFolders, Func<string, Func<Action>, Task>? offThread = null)
     {
         _base = baseFolders;
-        AddCommand = new Command(_ => Act(Add));
-        ResetCommand = new Command(_ => Act(Reset));
-        UndoCommand = new Command(_ => Act(Undo), _ => _base.Folders.Count > 0 || _base.Records.CanUndo, this);
+        _presses = new PressesOnce(offThread ?? InPlace, new BackgroundLog());
+        AddCommand = new Command(_ => Add());
+        ResetCommand = new Command(_ => Act("Putting the base folders back to their defaults…", Reset));
+        UndoCommand = new Command(_ => Act("Taking back the folder trust…", Undo), _ => _base.Folders.Count > 0 || _base.Records.CanUndo, this);
     }
 
     /// <summary>
@@ -75,13 +79,20 @@ public sealed class FolderTrustViewModel : ObservableObject
         RaiseState();
     }
 
-    private string Add()
+    private Task Add()
     {
         if (ChooseFolder?.Invoke() is not { Length: > 0 } folder)
         {
-            return "Nothing was changed.";
+            Tell("Nothing was changed.");
+
+            return Task.CompletedTask;
         }
 
+        return Act($"Adding {folder}…", () => Added(folder));
+    }
+
+    private string Added(string folder)
+    {
         if (_base.Refusal(folder) is { } refusal)
         {
             return $"Not added: {refusal}.";
@@ -106,9 +117,23 @@ public sealed class FolderTrustViewModel : ObservableObject
         return kept.Failure ?? (kept.Trusted.Count == 0 ? said : $"{said} Trusted {string.Join(", ", kept.Trusted)} in Claude Code.");
     }
 
-    private void Act(Func<string> action)
+    // One press at a time, whichever it is: all three rewrite the same records.
+    private Task Act(string what, Func<string> action) => _presses.Run("folder trust", what, () =>
     {
         string message = action();
+
+        return () => Tell(message);
+    }, why => Tell($"The folder trust could not be changed: {why}"));
+
+    private static Task InPlace(string what, Func<Action> work)
+    {
+        work()();
+
+        return Task.CompletedTask;
+    }
+
+    private void Tell(string message)
+    {
         RaiseState();
         Result = message;
         Said?.Invoke(message);

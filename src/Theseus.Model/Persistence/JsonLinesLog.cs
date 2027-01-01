@@ -93,11 +93,13 @@ public sealed class JsonLinesLog<T>
             }
         }
 
-        IReadOnlyList<T> records = Parse(Lines());
+        IReadOnlyList<string> lines = Lines();
+        IReadOnlyList<T> records = Parse(lines);
 
         lock (_gate)
         {
-            _records = _lines is null ? null : (stamp, records);
+            // Another thread may have read the file since, when these lines are from a read that failed.
+            _records = ReferenceEquals(_lines?.Lines, lines) ? (stamp, records) : null;
         }
 
         return records;

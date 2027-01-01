@@ -72,7 +72,7 @@ public sealed class BaseFolderTrust
             return false;
         }
 
-        _settings.Write(settings with { BaseFolders = defaults });
+        _settings.Update(now => now with { BaseFolders = defaults });
         TheseusLog.Information("Folder trust: base folders set to their defaults on upgrade: {Folders}", string.Join(", ", defaults));
 
         return true;
@@ -235,7 +235,7 @@ public sealed class BaseFolderTrust
 
     private void Write(IReadOnlyList<string> folders)
     {
-        _settings.Write(_settings.Read() with { BaseFolders = folders });
+        _settings.Update(now => now with { BaseFolders = folders });
         TheseusLog.Information("Folder trust: base folders are now {Folders}", folders.Count == 0 ? "none" : string.Join(", ", folders));
     }
 

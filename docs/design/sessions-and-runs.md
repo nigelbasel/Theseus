@@ -448,7 +448,8 @@ classDiagram
 These read the rest of what Claude Code writes: a session's task list (the "doing" line on a card), its workflow runs
 and subagents, its transcript (whether a resume is possible, and whether the last turn ended on a network error), the
 signed-in account, and the folder trust Claude Code asks about. Only `ClaudeFolderTrust` writes, and only the named
-trust keys, so a launched session is not stopped at a trust question.
+trust keys, so a launched session is not stopped at a trust question. Add, Reset and Undo in Options rewrite the file
+in the background, one press at a time.
 
 ### Stop requests
 

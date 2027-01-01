@@ -117,7 +117,7 @@ public sealed partial class ShellViewModel
         {
             _stores.CardEvents.Append(new CardEvent(_clock.UtcNow, before.Key, started) { Kind = CardEventKind.Started });
         }
-        else if (before.IsPaused)
+        else if (before.IsPaused && !IsUnderWay(before.Key))
         {
             // A pause the owner set while it was starting stands.
             Board.Change(before.Key, now => now.IsPaused ? now : now.WithHold(before.Hold));
