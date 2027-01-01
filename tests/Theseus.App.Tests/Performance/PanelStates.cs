@@ -225,6 +225,7 @@ internal sealed class PanelStates(StagedShell staged, WorkstreamCardViewModel qu
         string brief = Path.Combine(Data, "BRIEF.md");
         File.WriteAllText(brief, "# Brief\n\nFind out whether the cache helps.\n");
         book.Propose(quiet.Key, "session", new ProposalRequest("Cache spike", brief, false, null, "A verdict.", [], null), new ProposalCheckResult(null, []));
+        staged.OffWindow.Take(book.Saves, "Saving the proposals…");
         After(() =>
         {
             Shell.Chains!.Proposals = new ProposalsViewModel(book, () => [.. Shell.Board.Cards], Shell.ReviewProposal);
@@ -358,11 +359,17 @@ internal sealed class PanelStates(StagedShell staged, WorkstreamCardViewModel qu
     public void WireReports()
     {
         ChainsViewModel chains = Shell.Chains!;
+        SentBackBook sentBack = new(Path.Combine(Data, "sent-back.json"), Path.Combine(Data, "sent-back.history.jsonl"));
+        PassageNoteBook notes = new(Path.Combine(Data, "passage-notes.json"));
+        sentBack.ReadAhead();
+        notes.ReadAhead();
+        staged.OffWindow.Take(sentBack.Saves, "Saving what you sent back…");
+        staged.OffWindow.Take(sentBack.HistorySaves, "Saving what you sent back…");
+        staged.OffWindow.Take(notes.Saves, "Saving your notes…");
         ReportDesk reports = new(new ReportDeskWiring(Shell, chains, new DiagramCheck(new NothingDrawn(), () => new DiagramStyle(DiagramTheme.Light, 1)),
-            new TestRunBook(Path.Combine(staged.Fixture.Folders.Data, "test-runs.jsonl"))).Shell(),
-            new SentBackBook(Path.Combine(Data, "sent-back.json"), Path.Combine(Data, "sent-back.history.jsonl")))
+            new TestRunBook(Path.Combine(staged.Fixture.Folders.Data, "test-runs.jsonl"))).Shell(), sentBack)
         {
-            Notes = new PassageNoteBook(Path.Combine(Data, "passage-notes.json")),
+            Notes = notes,
             AskReason = _ => "It is not needed.",
         };
         Shell.Reports = reports;

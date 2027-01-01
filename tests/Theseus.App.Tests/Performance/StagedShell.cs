@@ -26,13 +26,16 @@ internal sealed class StagedShell : IDisposable
     public StagedShell(DataFolderPaths paths, string? leftStopping = null)
     {
         Fixture = new ShellFixture(DateTimeOffset.Now, paths, leftStopping);
+        int windows = Environment.CurrentManagedThreadId;
+        OffWindow = new SavesOffWindow(() => Environment.CurrentManagedThreadId == windows, Shell.BusyLine.Work);
+        Fixture.Stores.SaveWith(OffWindow);
+        Fixture.Stores.ReadAhead();
         string linksFile = Path.Combine(Fixture.Folders.Data, "links.json");
 
         if (File.Exists(linksFile))
         {
             Links = new LinkBook(new LinkStateStore(linksFile), Fixture.Clock);
-            int windows = Environment.CurrentManagedThreadId;
-            new SavesOffWindow(() => Environment.CurrentManagedThreadId == windows, Shell.BusyLine.Work).Take(Links.Saves, "Saving the links…");
+            OffWindow.Take(Links.Saves, "Saving the links…");
             Shell.Chains = new ChainsViewModel(Links, () => [.. Shell.Board.Cards], () => "briefs", () => { }, _ => { });
         }
 
@@ -44,6 +47,9 @@ internal sealed class StagedShell : IDisposable
     public ShellFixture Fixture { get; }
 
     public ShellViewModel Shell => Fixture.Shell;
+
+    /// <summary>Saves what a press changes in the background, as the app does.</summary>
+    public SavesOffWindow OffWindow { get; }
 
     /// <summary>The links between its cards, if the folder has any.</summary>
     public LinkBook? Links { get; }

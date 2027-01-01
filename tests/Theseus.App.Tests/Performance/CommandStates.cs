@@ -215,6 +215,7 @@ internal sealed class CommandStates(StagedShell staged)
         DutyBook book = new(new DutyStore(Path.Combine(staged.Fixture.Folders.Data, "duties.json")), staged.Fixture.Clock, TimeZoneInfo.Utc);
         book.Set(Quiet.Key, "Check in", "Say how it went.", DutyCadence.Every(TimeSpan.FromMinutes(5)), DutyEnd.Never, null);
         book.Set(Quiet.Key, "Tidy up", "Tidy the notes.", DutyCadence.Every(TimeSpan.FromHours(5)), DutyEnd.Never, null);
+        staged.OffWindow.Take(book.Saves, "Saving the duties…");
         DutiesViewModel? opened = null;
         After(() =>
         {
