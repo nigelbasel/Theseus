@@ -15,6 +15,8 @@ Role: implementer. Work only on the workstream's branch, `<user>/<slug>`, with o
 - Tests first, then the code, then the build and the tests green in every repo changed.
 - The code keeps the method's coding rules (`${CLAUDE_PLUGIN_ROOT}/method/coding-rules.md`), and every comment in a file you touch is checked
   against them.
+- A change that adds or moves a command (a menu item, a toolbar button, a shortcut) names the platform guideline it
+  follows, by its URL, in the commit message and in implementation.md. Read the guideline as published, not from memory.
 - implementation.md says what was done and lists **every** difference from plan.md, however small. That includes
   anything the plan promised that the code does not do, with the reason.
 - **Do not special-case tests to make them pass**: no code that knows it is being tested, and no answer written in for a
