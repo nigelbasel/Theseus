@@ -79,10 +79,10 @@ public sealed class ProjectsModule(StartupState startup)
             services.GetRequiredService<SettingsStore>(), () => links.All, () => startup.Launcher?.ReadableProjects?.Invoke() ?? new HashSet<string>()).Shell;
         MergedWorkClearUp clearUp = new MergedWorkClearUp(watched);
         UnattendedWork unattended = new UnattendedWork(watched);
-        startup.ProjectLooks = new Timer(_ => startup.Dispatcher.BeginInvoke(() =>
+        startup.ProjectLooks = shell.BusyLine.Work.Every("Looking for unattended and merged work…", FirstLookAfter, LookEvery, () => startup.Dispatcher.BeginInvoke(() =>
         {
             unattended.Look();
             _ = clearUp.Look();
-        }), null, FirstLookAfter, LookEvery);
+        }));
     }
 }

@@ -36,7 +36,10 @@ public abstract class CommandBase : ICommand
     public abstract bool CanExecute(object? parameter);
 
     /// <inheritdoc />
-    public abstract void Execute(object? parameter);
+    public void Execute(object? parameter) => new CommandPress().Run(() => Run(parameter));
+
+    /// <summary>What a press does.</summary>
+    protected abstract void Run(object? parameter);
 
     /// <summary>Tells whatever is bound to the command to ask <see cref="CanExecute"/> again.</summary>
     public void RaiseCanExecuteChanged()

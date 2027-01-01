@@ -76,7 +76,7 @@ public sealed class ReportDesk
 
             return () =>
             {
-                ReportWindowViewModel model = new(toRead, Accept, SendBack, _shell.OpenFile) { Notes = new PassageNotesViewModel(Notes, link.Id) };
+                ReportWindowViewModel model = new(toRead, Accept, SendBack, _shell.OpenFile) { Notes = new PassageNotesViewModel(Notes, link.Id), Work = _shell.Work };
                 show(model);
                 _ = model.LoadAsync(Read);
             };

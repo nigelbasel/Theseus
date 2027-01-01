@@ -35,6 +35,9 @@ public sealed record ProjectCommands(
     /// <summary>Why a command given no delegate cannot run.</summary>
     public const string NotHere = "Not available in this view";
 
+    /// <inheritdoc />
+    public ShownWork Work { get; init; } = ShownWork.Unshown;
+
     /// <summary>
     /// Whether a card's project is running, by card key, and if so who starts it and when; null where the owner is the one
     /// to start it (project-view-usability item 5). Its Start then becomes Start anyway…, and its box says who starts it.

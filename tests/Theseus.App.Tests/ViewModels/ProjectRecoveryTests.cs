@@ -60,7 +60,12 @@ public sealed class ProjectRecoveryTests
         string copies = Path.Combine(_data, "projects");
         _stored = new StoredProjects(repository, new ProjectIntake(repository, new ProjectFileImport(copies, () => DateTimeOffset.UnixEpoch)),
             new ProjectFileExport(copies, () => DateTimeOffset.UnixEpoch), () => DateTimeOffset.UnixEpoch);
-        _recovery = new ProjectRecovery(_stored, work => Task.FromResult(work()), _readAgain.Add, _said.Add);
+        _recovery = new ProjectRecovery(_stored, (_, work) =>
+        {
+            work()();
+
+            return Task.CompletedTask;
+        }, _readAgain.Add, _said.Add);
     }
 
     [Test]

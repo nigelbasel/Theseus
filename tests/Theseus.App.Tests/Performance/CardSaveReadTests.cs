@@ -28,7 +28,7 @@ public class CardSaveReadTests
         }
 
         Shell.Reconcile.Run();
-        Shell.ReadOffThread = read => Task.Run(read);
+        Shell.ReadOffThread = (_, read) => Task.Run(read);
         _window = new StandInWindow(_fixture.Dispatcher);
         _window.Settle(TimeSpan.FromMilliseconds(100));
         _fixture.ResetCounts();

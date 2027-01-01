@@ -952,7 +952,7 @@ sequenceDiagram
     opt none left
         Note over Starts: returns, nothing launched
     end
-    Starts->>Pool: OffThread(prepare)
+    Starts->>Pool: OffThread(prepare), busy line "Making the worktrees for …"
     Starts-->>Board: Making the worktrees for ...
     Pool->>Git: Prepare(request) per card
     Git-->>Pool: WorktreePreparation
@@ -1435,7 +1435,7 @@ sequenceDiagram
 ```
 
 Deleting removes both halves of the card and marks its links removed; its handover notes and its code are left where
-they are. A card still being saved is deleted once its saves have ended, since a save writes the plan of a card that has none. Links are marked, not erased, so the key stays taken and a new card cannot inherit an old card's history.
+they are. A card still being saved is deleted once its saves have ended, since a save writes the plan of a card that has none. A card whose session is starting or running by then is kept. Links are marked, not erased, so the key stays taken and a new card cannot inherit an old card's history.
 
 ### S13. The user searches the board
 

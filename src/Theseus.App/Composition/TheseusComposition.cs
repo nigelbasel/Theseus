@@ -115,7 +115,12 @@ public sealed class TheseusComposition
         using BusyScope busy = _frame.Busy(services, reading);
         _startup.Doing(reading);
         await _frame.FirstDraw(services);
-        await Task.Run(() => ReadStores(services));
+        await busy.Run(() =>
+        {
+            ReadStores(services);
+
+            return true;
+        });
 
         await new WiringSteps(Say).Run(
             (sessions, () => _machine.Wire(services)),

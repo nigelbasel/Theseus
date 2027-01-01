@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Theseus.App.ViewModels;
 using Theseus.Model.Diagnostics;
 
 namespace Theseus.App.Services;
@@ -33,8 +34,8 @@ public sealed class TranscriptFacts
     /// <summary>Raised on the thread that created this, when a refresh has learned something new.</summary>
     public event EventHandler? Changed;
 
-    /// <summary>Shows the work named as under way until disposed. Unset, nothing is shown.</summary>
-    public Func<string, IDisposable>? Busy { get; set; }
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Shown { get; set; } = ShownWork.Unshown;
 
     /// <summary>The last answer for a session, or nothing when it has not been read yet.</summary>
     public TranscriptFact Known(string? sessionId) =>
@@ -55,9 +56,7 @@ public sealed class TranscriptFacts
 
         if (Interlocked.CompareExchange(ref _running, 1, 0) == 0)
         {
-            IDisposable? busy = _owner is null ? null : Busy?.Invoke("Reading the sessions' transcripts…");
-
-            _ = Task.Run(Work).ContinueWith(_ => Post(() => busy?.Dispose()), TaskScheduler.Default);
+            _ = Shown.Run("Reading the sessions' transcripts…", Work);
         }
     }
 

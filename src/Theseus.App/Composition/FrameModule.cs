@@ -106,13 +106,13 @@ public sealed class FrameModule(StartupState startup)
             new QuestionWindow("Add the stop hook to Claude Code's settings?", change, "_Add hook entry") { Owner = startup.ActiveWindow }.Ask() == true;
         MethodPluginViewModel methodPlugin = new MethodPluginViewModel(services.GetRequiredService<SettingsStore>(),
             chosen => new PluginInstall(chosen, arguments => services.GetRequiredService<IToolRunner>().Run(ToolsCheck.Claude, arguments, PluginInstallPatience)),
-            run => Task.Run(run))
+            run => shell.BusyLine.Work.Run("Installing the method plugin…", run))
         {
             IsCarried = chosen => services.GetRequiredService<BuiltInPlugin>().For(chosen) is not null,
             ConfirmInstall = commands => new QuestionWindow("Install the method plugin?",
                 $"Theseus will run these Claude Code commands:{Environment.NewLine}{Environment.NewLine}{commands}", "_Install") { Owner = startup.ActiveWindow }.Ask() == true,
         };
-        shell.FirstRun.OffThread = check => Task.Run(check);
+        shell.FirstRun.OffThread = check => shell.BusyLine.Work.Run("Looking for the tools Theseus uses…", check);
         shell.FirstRun.MethodPlugin = methodPlugin;
         shell.Settings.MethodPlugin = methodPlugin;
         shell.FirstRun.ShowWindow = () =>
@@ -135,27 +135,27 @@ public sealed class FrameModule(StartupState startup)
     {
         ShellViewModel shell = services.GetRequiredService<ShellViewModel>();
 
-        shell.ReadOffThread = read => Task.Run(read);
-        shell.Board.Filtering.ReadOffThread = read => Task.Run(read);
+        startup.Work = shell.BusyLine.Work;
+        shell.ReadOffThread = (shown, read) => shown.Run(read);
+        shell.Board.Filtering.ReadOffThread = (shown, read) => shown.Run(read);
         shell.Board.Filtering.Busy = shell.BusyLine.Begin;
-        shell.WorktreeStarts.OffThread = prepare => Task.Run(prepare);
+        shell.WorktreeStarts.OffThread = (shown, prepare) => shown.Run(prepare);
         shell.WorktreeStarts.Busy = shell.BusyLine.Begin;
         shell.WorktreeStarts.Changed = shell.ShowStarting;
-        startup.WhenInteractive.Add(() =>
-        {
-            BusyScope busy = shell.BusyLine.Begin("Keeping a copy of the data…");
-            _ = Task.Run(() => startup.Snapshots?.TakeInTime("start-up")).ContinueWith(_ => startup.Dispatcher.BeginInvoke(busy.Dispose), TaskScheduler.Default);
-        });
+        startup.WhenInteractive.Add(() => _ = shell.BusyLine.Work.Run("Keeping a copy of the data…", () => startup.Snapshots?.TakeInTime("start-up")));
         shell.CardStarts.Changed = shell.ShowStarting;
-        shell.CardStarts.OffThread = open => Task.Run(open);
+        shell.CardStarts.OffThread = (shown, open) => shown.Run(open);
         SettingsStore startSettings = services.GetRequiredService<SettingsStore>();
         Theseus.Model.Launching.StartRecheck recheck = new(startSettings.Read);
         shell.WorktreeStarts.WhyNotNow = asked => shell.Board.Card(asked.Key) is { } card
             ? recheck.WhyNotNow(card.Workstream, card.IsLive)
             : recheck.WhyNotNow(null, false);
-        startup.App!.Resources[DiagramPictures.ResourceKey] = services.GetRequiredService<DiagramPictures>();
+        DiagramPictures pictures = services.GetRequiredService<DiagramPictures>();
+        pictures.Work = shell.BusyLine.Work;
+        startup.App!.Resources[DiagramPictures.ResourceKey] = pictures;
         shell.BusyLine.ShowBusy = () => new Theseus.App.Platform.BusyCursor(System.Windows.Threading.Dispatcher.CurrentDispatcher);
         shell.Reconcile.ShowReading = step => shell.BusyLine.Begin($"Bringing the board up to date: {step}…");
+        new Theseus.App.Controls.UnderWay.PressFeedback().Watch();
         shell.ApplyTheme();
     }
 

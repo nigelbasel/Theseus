@@ -4,10 +4,10 @@ namespace Theseus.App.ViewModels;
 
 /// <summary>What the owner can do about a project whose stored plan does not read.</summary>
 /// <param name="projects">The projects.</param>
-/// <param name="offThread">Runs work off the window's thread, and gives back what to do on it.</param>
+/// <param name="offThread">Runs work off the window's thread, naming it on the busy line, and does what it gives back.</param>
 /// <param name="readAgain">Has a project read again.</param>
 /// <param name="say">Tells the owner what came of it.</param>
-public sealed class ProjectRecovery(IProjectReadings projects, Func<Func<Action>, Task<Action>> offThread, Action<string> readAgain, Action<string> say)
+public sealed class ProjectRecovery(IProjectReadings projects, Func<string, Func<Action>, Task> offThread, Action<string> readAgain, Action<string> say)
 {
     /// <summary>What its card says.</summary>
     public const string Face = "Its plan cannot be read";
@@ -23,7 +23,7 @@ public sealed class ProjectRecovery(IProjectReadings projects, Func<Func<Action>
         card.NeedsRecovery = reading.Condition == ProjectCondition.Unreadable;
     }
 
-    private async void Try(ProjectFileReading reading, Action<ProjectFileReading> recover, string done) => (await offThread(() =>
+    private async void Try(ProjectFileReading reading, Action<ProjectFileReading> recover, string done) => await offThread($"Bringing back {reading.Name}'s plan…", () =>
     {
         try
         {
@@ -39,5 +39,5 @@ public sealed class ProjectRecovery(IProjectReadings projects, Func<Func<Action>
         {
             return () => say($"{reading.Name} is as it was: {refused.Message}.");
         }
-    }))();
+    });
 }

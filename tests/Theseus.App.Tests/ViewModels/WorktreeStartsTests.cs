@@ -32,7 +32,7 @@ public class WorktreeStartsTests
         _starts = new WorktreeStarts(() => new RefusingGit(), workstream => new WorktreeRequest(workstream.Key, null, null, null,
             "Project", null, null, null), (card, why) => _heldBack.Add((card.Key, why)), (card, why) => _refused.Add((card.Key, why)))
         {
-            OffThread = async prepare =>
+            OffThread = async (_, prepare) =>
             {
                 await _gitDone.Task;
 

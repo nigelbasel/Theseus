@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Windows.Threading;
+using Theseus.App.ViewModels;
 
 namespace Theseus.Tests.Performance;
 
@@ -44,7 +45,7 @@ internal sealed class SoakBoard : IDisposable
     /// Marks a board step's reading, as <c>Reconciliation.ShowReading</c> does: the operation that ends it applies the
     /// step on this thread, so a hold there is named for the step.
     /// </summary>
-    public IDisposable Reading(string step) => new StepReading(this, step);
+    public BusyScope Reading(string step) => new(null, () => _stepRead = step);
 
     /// <inheritdoc />
     public void Dispose()
@@ -111,10 +112,5 @@ internal sealed class SoakBoard : IDisposable
             _latencies.Add("window hold", held.TotalMilliseconds);
             _latencies.Add($"held by {(_stepRead is { } step ? $"apply {step}" : Named(operation))}", held.TotalMilliseconds);
         }
-    }
-
-    private sealed class StepReading(SoakBoard board, string step) : IDisposable
-    {
-        public void Dispose() => board._stepRead = step;
     }
 }

@@ -36,7 +36,11 @@ public sealed class AsyncCommand : CommandBase
     public override bool CanExecute(object? parameter) => !IsRunning && (_canExecute?.Invoke(parameter) ?? true);
 
     /// <inheritdoc />
-    public override async void Execute(object? parameter) => await ExecuteAsync(parameter);
+    protected override async void Run(object? parameter)
+    {
+        using IDisposable? press = CommandPress.Current?.Hold();
+        await ExecuteAsync(parameter);
+    }
 
     /// <summary>Runs the work unless it cannot run, and finishes when the work has; never throws the work's failure.</summary>
     public async Task ExecuteAsync(object? parameter)

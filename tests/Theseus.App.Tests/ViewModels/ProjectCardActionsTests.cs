@@ -354,7 +354,7 @@ public class ProjectCardActionsTests
         _fixture.Dispatcher.RunAll();
         _fixture.Processes.Takes = () => throw new InvalidOperationException("Access is denied");
         TaskCompletionSource opening = new TaskCompletionSource();
-        Shell.CardStarts.OffThread = async open =>
+        Shell.CardStarts.OffThread = async (_, open) =>
         {
             await opening.Task;
 

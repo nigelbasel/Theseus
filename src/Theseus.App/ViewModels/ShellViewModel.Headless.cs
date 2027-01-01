@@ -55,7 +55,7 @@ public sealed partial class ShellViewModel
 
     /// <summary>Ends a card's headless run and resumes its conversation in a tab.</summary>
     public Command OpenInTabCommand => _openInTabCommand ??= _commands.Track(new Command(
-        parameter => { if (parameter is WorkstreamCardViewModel card) { _ = OpenInTab(card); } },
+        parameter => parameter is WorkstreamCardViewModel card ? OpenInTab(card) : Task.CompletedTask,
         parameter => parameter is WorkstreamCardViewModel card && Headless?.StateOf(card.Key) is not null, this));
 
     /// <summary>Shows a card's headless run's output.</summary>
@@ -204,8 +204,8 @@ public sealed partial class ShellViewModel
         }
 
         Notice = $"Opening {card.Title} in a tab: ending its headless run first.";
+        using BusyScope opening = BusyLine.Begin($"Opening {card.Title} in a tab…");
         await runner.InterruptAsync(card.Key).ConfigureAwait(true);
-
         card.Workstream = card.Workstream with { RunMode = RunMode.Tab };
         Board.Persist(card);
         TheseusLog.Information("Opening {Card} in a tab, resuming session {Session}", card.Key, card.Workstream.LastSessionId);

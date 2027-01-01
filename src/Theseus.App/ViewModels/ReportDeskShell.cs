@@ -39,6 +39,9 @@ public sealed class ReportDeskShell
     /// <summary>Does work away from the window's thread, saying what, then applies what it gives back.</summary>
     public required Func<string, Func<Action>, Task> InBackground { get; init; }
 
+    /// <summary>Runs what is done in the background, named on the busy line; set by the app.</summary>
+    public ShownWork Work { get; init; } = ShownWork.Unshown;
+
     /// <summary>Where work done in the background is logged.</summary>
     public BackgroundLog Log { get; init; } = new();
 

@@ -16,6 +16,9 @@ public sealed class BusyScope : IDisposable
         _say = say;
     }
 
+    /// <summary>A job no line shows.</summary>
+    public static BusyScope Unshown => new(null, () => { });
+
     /// <summary>Names what the job is doing now, such as the next of several starts.</summary>
     public void Say(string what)
     {
@@ -23,6 +26,22 @@ public sealed class BusyScope : IDisposable
         {
             _say?.Invoke(what);
         }
+    }
+
+    /// <summary>Runs <paramref name="work"/> in the background as part of this job.</summary>
+    public Task<T> Run<T>(Func<T> work)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Task.Run(work);
+    }
+
+    /// <summary>Runs asynchronous <paramref name="work"/> in the background as part of this job.</summary>
+    public Task<T> Run<T>(Func<Task<T>> work)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Task.Run(work);
     }
 
     /// <inheritdoc />

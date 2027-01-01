@@ -55,7 +55,7 @@ internal sealed class SoakRig : IAsyncDisposable
         {
             BoardViewModel board = new(new PlanStore(paths.Plans), new BoardStore(paths.Board), new SettingsStore(paths.Settings));
             reconcile = new Reconciliation([new ReadingStep("board", "Board", board.Reading)],
-                () => new StepTimer(TimeProvider.System, new StepLog((_, _) => { }, (_, _) => { })), read => Task.Run(read))
+                () => new StepTimer(TimeProvider.System, new StepLog((_, _) => { }, (_, _) => { })), (shown, read) => shown.Run(read))
             {
                 ShowReading = window.Reading,
             };

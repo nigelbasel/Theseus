@@ -15,16 +15,11 @@ public class OverviewUnderWayTests
     {
         using TestProjectsFolder folder = TestProjectsFolder.Create();
         HeldRecords records = new();
-        int started = 0;
+        BusyLineViewModel line = new();
         OverviewDesk desk = new(new OverviewReport(records), new OverviewPdf(DispatchProxy.Create<IDiagramDrawing, Unused>(), DispatchProxy.Create<IPdfPrinting, Unused>()),
             _ => false, () => DateTimeOffset.UnixEpoch)
         {
-            Busy = _ =>
-            {
-                started++;
-
-                return new MemoryStream();
-            },
+            Work = line.Work,
         };
         OverviewRequest request = new(ProjectViewFixtures.WriteOne(folder, "feature"), [], [], "Nothing is moving.", []);
         string title = request.File.Title;
@@ -32,7 +27,7 @@ public class OverviewUnderWayTests
         Task made = desk.OpenAsync(request);
         await desk.OpenAsync(request);
 
-        Assert.That((desk.IsMaking(title), started), Is.EqualTo((true, 1)));
+        Assert.That((desk.IsMaking(title), line.Text), Is.EqualTo((true, $"Making the overview report for {title}…")));
 
         records.Fail();
         await made;

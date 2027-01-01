@@ -150,7 +150,7 @@ public class BoardFilterTests
     {
         BoardFixture fixture = Board();
         List<(Func<Action> Read, TaskCompletionSource<Action> Done)> reads = [];
-        fixture.Board.Filtering.ReadOffThread = read =>
+        fixture.Board.Filtering.ReadOffThread = (_, read) =>
         {
             TaskCompletionSource<Action> done = new();
             reads.Add((read, done));
@@ -180,9 +180,9 @@ public class BoardFilterTests
         {
             busy.Add(what);
 
-            return new Ending(() => busy.Remove(what));
+            return new BusyScope(null, () => busy.Remove(what));
         };
-        fixture.Board.Filtering.ReadOffThread = read =>
+        fixture.Board.Filtering.ReadOffThread = (_, read) =>
         {
             pending = read;
 
@@ -229,7 +229,7 @@ public class BoardFilterTests
         BoardFixture fixture = Board();
         fixture.Board.Search.Text = "old";
         int reads = 0;
-        fixture.Board.Filtering.ReadOffThread = read =>
+        fixture.Board.Filtering.ReadOffThread = (_, read) =>
         {
             reads++;
 

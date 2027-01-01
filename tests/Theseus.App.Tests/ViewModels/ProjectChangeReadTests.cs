@@ -22,7 +22,7 @@ public class ProjectChangeReadTests
         StandInWindow window = new(fixture.Dispatcher);
         window.Run(fixture.Shell.Refresh);
         Assert.That(IsShown("Ledger export"), Is.True, "the project was never shown");
-        fixture.Shell.ReadOffThread = work => Task.Run(work);
+        fixture.Shell.ReadOffThread = (_, work) => Task.Run(work);
         fixture.RanAndCrashed("a-card-long-gone", fixture.Clock.UtcNow.AddDays(-9));
         fixture.Reads.Takes = TimeSpan.FromTicks(1);
 

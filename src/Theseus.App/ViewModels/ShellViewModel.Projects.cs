@@ -25,7 +25,7 @@ public sealed partial class ShellViewModel
     private ProjectCommands? _projectActions;
     private ProjectRun? _runner;
     private bool _projectStartSaid;
-    private (string Project, string Sentence) _grantToSay = (string.Empty, string.Empty);
+    private readonly Dictionary<string, string> _grantsToSay = new(StringComparer.OrdinalIgnoreCase);
     private readonly ProjectViewHost _viewHost;
     private IReadOnlyList<ProjectChoice> _openProjectChoices = [];
     private IReadOnlyList<ProjectChoice> _openSpecChoices = [];
@@ -288,7 +288,7 @@ public sealed partial class ShellViewModel
     }
 
     private ProjectRecovery Recovery => field ??= new ProjectRecovery(_stores.Projects,
-        work => ReadOffThread?.Invoke(work) ?? Task.FromResult(work()), ReadProjectAgain, Warn);
+        ReadShown, ReadProjectAgain, Warn);
 
     private void ReadProjectAgain(string name)
     {
@@ -465,6 +465,7 @@ public sealed partial class ShellViewModel
         }
 
         _settings.Write(settings with { ProjectBranchRules = rules });
+        _grantsToSay.Remove(card.Name);
         TheseusLog.Information("Branch rules for {Project} {Change} by the owner", card.Name, grant ? "granted" : "withdrawn");
         Notice = grant
             ? kind == BranchGrantKind.ItemBranches
@@ -872,7 +873,7 @@ public sealed partial class ShellViewModel
             return () =>
             {
                 Notice = $"Started project {details.Name} in {home}. Its project card is on the board.";
-                _grantToSay = (details.Name, granted);
+                _grantsToSay[details.Name] = granted;
                 ProjectWritten(details.Name);
                 started(home);
             };
@@ -894,13 +895,12 @@ public sealed partial class ShellViewModel
         }
 
         string primary = details.PrimaryBranch.Trim();
-        ProjectBranchGrant grant = new(_clock.UtcNow.ToLocalTime(), primary);
 
         try
         {
             _settings.Update(now => now with
             {
-                ProjectBranchRules = new Dictionary<string, ProjectBranchGrant>(now.ProjectBranchRules, StringComparer.OrdinalIgnoreCase) { [details.Name] = grant },
+                ProjectBranchRules = new Dictionary<string, ProjectBranchGrant>(now.ProjectBranchRules, StringComparer.OrdinalIgnoreCase) { [details.Name] = new(_clock.UtcNow.ToLocalTime(), primary) },
             });
             TheseusLog.Information("Branch rules for {Project} granted by the owner in New project", details.Name);
 
@@ -914,10 +914,9 @@ public sealed partial class ShellViewModel
 
     private void SayGrant(string project)
     {
-        if (_grantToSay.Project == project && _grantToSay.Sentence is { Length: > 0 } sentence)
+        if (_grantsToSay.Remove(project, out string? sentence) && sentence.Length > 0)
         {
             Extend(string.IsNullOrWhiteSpace(Notice) ? sentence : $"{Notice} {sentence}");
-            _grantToSay = (string.Empty, string.Empty);
         }
     }
 
@@ -1140,7 +1139,7 @@ public sealed partial class ShellViewModel
     private async Task ReadShown(string what, Func<Action> read)
     {
         using BusyScope busy = BusyLine.Begin(what);
-        (await (ReadOffThread ?? (reading => Task.FromResult(reading())))(read))();
+        (await (ReadOffThread ?? ((_, reading) => Task.FromResult(reading())))(busy, read))();
     }
 
     /// <summary>Asks for the projects folder to be read, and says whether there is one; returns the folder.</summary>
@@ -1562,7 +1561,7 @@ public sealed partial class ShellViewModel
                 ClearVerifiers = ClearUpVerifiers,
                 ResetBreaker = key => ResetBreakers([key]),
                 ResetBreakerAndStart = ResetBreakerAndStart,
-                StalledChecks = StalledChecks, StuckChecks = StuckChecks,
+                StalledChecks = StalledChecks, StuckChecks = StuckChecks, Work = BusyLine.Work,
                 OpenCard = new CardJump(this).To,
                 OpenOptions = () => Settings.OpenCommand.Execute(null),
                 UndoClearVerifiers = UndoClearUp,

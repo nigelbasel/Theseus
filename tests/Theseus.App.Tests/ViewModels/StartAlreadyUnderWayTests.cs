@@ -38,7 +38,7 @@ public class StartAlreadyUnderWayTests
         _fixture.Card(Card);
         Shell.Refresh();
         TaskCompletionSource<LaunchOutcome> opening = new();
-        Shell.CardStarts.OffThread = _ => opening.Task;
+        Shell.CardStarts.OffThread = (_, _) => opening.Task;
         WorkstreamCardViewModel card = Shell.Board.Card(Card)!;
         Shell.StartCardCommand.Execute(card);
 
@@ -54,7 +54,7 @@ public class StartAlreadyUnderWayTests
         _fixture.Card("lead");
         Shell.Refresh();
         TaskCompletionSource<LaunchOutcome> opening = new();
-        Shell.CardStarts.OffThread = _ => opening.Task;
+        Shell.CardStarts.OffThread = (_, _) => opening.Task;
         WorkstreamCardViewModel card = Shell.Board.Card(Card)!;
         Shell.StartCardCommand.Execute(card);
         card.Workstream = card.Workstream.Pause();

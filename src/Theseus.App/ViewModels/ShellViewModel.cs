@@ -128,7 +128,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Board.RefreshRest = Refresh;
         Board.WaitsOnOwner = key => Chains?.NeedsYou.Any(row => string.Equals(row.Link.From, key, StringComparison.OrdinalIgnoreCase)) == true;
         _transcripts.Changed += (_, _) => ApplyTranscripts();
-        _transcripts.Busy = BusyLine.Begin;
+        _transcripts.Shown = BusyLine.Work;
 
         Refreshing = new RefreshRun(() =>
             {
@@ -233,12 +233,12 @@ public sealed partial class ShellViewModel : ObservableObject
                 Chains?.Deleted(key);
                 Refresh();
                 Notice = $"Deleted {title}.";
-            }) { Desktop = _stores.Desktop, OffThread = Unwatched.Run, NotSaved = Fail, Log = Log, Board = Board };
+            }) { Desktop = _stores.Desktop, OffThread = Unwatched.Run, NotSaved = Fail, Log = Log, Board = Board, IsUnderWay = IsUnderWay };
         Drawer.EventsOf = _stores.CardEvents.For;
         Drawer.WhoStarts = WhoStartsCard;
 
         IReadOnlyList<GuardViewModel> guards = [.. Theseus.Model.Guards.GuardCatalog.All.Select(guard => new GuardViewModel(
-            new Theseus.Model.Guards.GuardInstallation(guard, _folders.ClaudeConfig)))];
+            new Theseus.Model.Guards.GuardInstallation(guard, _folders.ClaudeConfig)) { Work = BusyLine.Work })];
         Settings = new SettingsViewModel(settings, Refresh)
         {
             Tags = new TagsViewModel(Board.Tags),
@@ -364,7 +364,7 @@ public sealed partial class ShellViewModel : ObservableObject
             parameter => NewWorkstream.OpenFollowOn(((WorkstreamCardViewModel)parameter!).Workstream),
             parameter => parameter is WorkstreamCardViewModel { IsArchived: false } && NewWorkstream.OpenCommand.CanExecute(null), this));
 
-        Instructions = new InstructionsViewModel(_stores.Desktop, _folders.ClaudeConfig);
+        Instructions = new InstructionsViewModel(_stores.Desktop, _folders.ClaudeConfig) { Work = BusyLine.Work };
 
         DayReport = new DayReportViewModel(runs, () => Workstreams(),
             () => Sessions.Snapshot, _stores.Desktop, _folders.Reports, ReadShown);

@@ -66,8 +66,9 @@ dotnet test Theseus.slnx
   in a file, and any class newly split into partial files. The counts in
   `tests/Theseus.Architecture.Tests/Architecture/Ratchets.txt` (among them partial files, the shell's lines, static
   code, banned calls and `Process.Start` calls) only go down. The lists beside it only shrink: `LegacyFolders.txt`
-  (folders outside the feature list), `FeatureEdges.txt` (references against the feature order) and
-  `NamespaceEdges.txt` (references between the model's namespaces).
+  (folders outside the feature list), `FeatureEdges.txt` (references against the feature order),
+  `NamespaceEdges.txt` (references between the model's namespaces) and `UnnamedWork.txt` (files of the app that start
+  background work without `ShownWork`, which names it on the busy line).
 - **Placement follows [`docs/architecture.md`](docs/architecture.md).** A change whose kind no row there settles is a
   question for the owner, and its answer is added to that page in the same change.
 - **A change to a feature's structure updates its page in `docs/design` in the same commit, and its diagrams still

@@ -140,6 +140,7 @@ public class CommandBudgetTests
         try
         {
             shell.Window.Run(() => command.Execute(parameter));
+            shell.HeldOpen = null;
             shell.Window.Settle(StoreReadTakes * 2);
 
             // Noted still, but no longer slowed: only a press can wait for a read, and a refresh makes hundreds.
