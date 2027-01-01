@@ -254,7 +254,7 @@ classDiagram
     }
     class IDeferredWrite {
         <<interface>>
-        +Flush()
+        +Flush() bool
     }
     class WorkItemBook {
         +WorkItemBook(path, health)
@@ -264,7 +264,7 @@ classDiagram
         +bool IsUnreadable
         +Load() T
         +Save(document) bool
-        +Flush()
+        +Flush() bool
     }
     class GuardedFile {
         +StoreFailureMode Mode

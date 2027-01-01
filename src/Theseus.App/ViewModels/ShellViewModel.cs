@@ -252,7 +252,7 @@ public sealed partial class ShellViewModel : ObservableObject
                     new Theseus.Model.Trust.ClaudeFolderTrust(_folders.ClaudeConfigFile,
                         Path.Combine(_folders.Data, "folder-trust-undo.json")),
                     settings,
-                    () => _holdouts.Entries.Select(entry => entry.Folder).Append(_folders.Holdouts)))
+                    () => _holdouts.Entries.Select(entry => entry.Folder).Append(_folders.Holdouts)), ReadShown)
             {
                 Said = text => Notice = text,
             },

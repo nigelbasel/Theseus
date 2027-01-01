@@ -1,5 +1,6 @@
 using Theseus.Model.Abstractions;
 using Theseus.Model.Diagnostics;
+using Theseus.Model.Persistence;
 
 namespace Theseus.Model.Proposals;
 
@@ -10,14 +11,14 @@ namespace Theseus.Model.Proposals;
 /// and subagents sharing the session's endpoint all press the same button twice.
 ///
 /// Sessions call in on the MCP server's pool threads while the board decides on the UI thread, so every
-/// read and write takes the lock, and <see cref="Changed"/> is raised outside it.
+/// read and write takes the lock. The file is written and <see cref="Changed"/> raised outside it, so a slow disk never
+/// holds a reader.
 /// </summary>
 public sealed class ProposalBook
 {
     /// <summary>How many proposals one workstream may have waiting at once.</summary>
     public const int MaximumPending = 3;
 
-    private readonly ProposalStateStore _store;
     private readonly IClock _clock;
     private readonly List<WorkstreamProposal> _proposals;
     private readonly Lock _gate = new();
@@ -25,12 +26,17 @@ public sealed class ProposalBook
     /// <summary>Opens the book from its saved state.</summary>
     public ProposalBook(ProposalStateStore store, IClock clock)
     {
-        _store = store;
+        ArgumentNullException.ThrowIfNull(store);
+
         _clock = clock;
         _proposals = [.. store.Load()];
+        Saves = new SavesInTurn(() => store.Queue(All), store);
     }
 
-    /// <summary>Raised after any change is saved, on the thread that made it.</summary>
+    /// <summary>Writes the proposals to their file after each change.</summary>
+    public SavesInTurn Saves { get; }
+
+    /// <summary>Raised after any change, on the thread that made it. Its save may still be under way.</summary>
     public event EventHandler? Changed;
 
     /// <summary>Every proposal ever made.</summary>
@@ -144,7 +150,6 @@ public sealed class ProposalBook
             WorkstreamProposal updated = repeat with { SessionId = sessionId, Request = request, Warnings = check.Warnings };
 
             _proposals[_proposals.IndexOf(repeat)] = updated;
-            Save();
 
             return new ProposalOutcome(updated, null, IsRepeat: true);
         }
@@ -159,7 +164,6 @@ public sealed class ProposalBook
             _clock.UtcNow);
 
         _proposals.Add(proposal);
-        Save();
 
         return new ProposalOutcome(proposal, null);
     }
@@ -195,7 +199,6 @@ public sealed class ProposalBook
                     ResultingKey = resultingKey,
                     MadeBySession = madeBySession,
                 };
-                Save();
                 outcome = new ProposalOutcome(_proposals[index], null);
             }
         }
@@ -220,7 +223,9 @@ public sealed class ProposalBook
 
     private static string NewId() => $"pr-{Guid.NewGuid():N}"[..11];
 
-    private void OnChanged() => Changed?.Invoke(this, EventArgs.Empty);
-
-    private void Save() => _store.Save(_proposals);
+    private void OnChanged()
+    {
+        Saves.Save();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 }

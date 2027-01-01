@@ -9,7 +9,7 @@ namespace Theseus.App.ViewModels;
 /// <param name="Edit">Opens the duty dialog; true when the owner pressed OK.</param>
 /// <param name="ConfirmDelete">Asks before deleting; true to delete.</param>
 /// <param name="Cards">The cards a new duty may go on, as key and title.</param>
-/// <param name="RunNow">Looks at the duties at once, so Run now runs now rather than at the next tick.</param>
+/// <param name="RunNow">Looks at the duties at once, so Run now runs now rather than at the next tick; ends once they have been looked at.</param>
 /// <param name="History">A duty's lines in its card's History, newest first: the card's key, then the duty's name.</param>
 public sealed record DutiesActions(
     DutyBook Book,
@@ -18,5 +18,5 @@ public sealed record DutiesActions(
     Func<DutyEditViewModel, bool> Edit,
     Func<string, bool> ConfirmDelete,
     IReadOnlyList<(string Key, string Title)> Cards,
-    Action RunNow,
+    Func<Task> RunNow,
     Func<string, string, IReadOnlyList<string>> History);

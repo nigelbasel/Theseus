@@ -154,6 +154,7 @@ classDiagram
         +All
         +Active
         +CurrentPieceOf
+        +Saves SavesInTurn
         +Changed event
         +Add(kind, from, to, output, createdBy) LinkChange
         +Remove(id) LinkChange
@@ -171,7 +172,8 @@ classDiagram
     }
     class LinkStateStore {
         +Load() Link list
-        +Save(links) bool
+        +Queue(links) bool
+        +Flush() bool
     }
     class JsonDocumentStore~T~ {
         +Load() T
@@ -205,6 +207,7 @@ classDiagram
     LinkReason --> LinkReasonKind
     LinkBook "1" o-- "*" Link
     LinkBook --> LinkStateStore : links.json
+    LinkBook *-- SavesInTurn
     LinkBook --> IClock
     LinkStateStore *-- JsonDocumentStore~T~ : ReadOnly on an unreadable file
     LinkBook ..> LinkChange : returns
@@ -220,7 +223,10 @@ writes it, its reader waits for it.
 refused, never an exception, so the board and the tool server can show the sentence as it is. Links are never deleted,
 only marked removed, so a removed card's key stays taken (`IsKeyTaken`). Sessions report on the tool server's threads
 while the board changes links on the window's thread, so every read and write takes the book's lock and `Changed` is
-raised after, outside the lock. Every decision that needs the user's reason adds it to the link's history, exactly as
+raised after, outside the lock. The file is written outside the lock too, by `SavesInTurn`: a session waits for its own
+save, and a change made in the window is kept in memory and shown at once, then saved in the background as "Saving the
+links…" (`SavesOffWindow`). The changes are queued in the order they were made, so the file ends with the last. A save that
+fails is shown on the board and tried again two seconds later until it works, and closing Theseus writes what is waiting. Every decision that needs the user's reason adds it to the link's history, exactly as
 typed, and a later decision never removes it. `LinkStateStore` opens its file read-only when it is there but unreadable, so a broken
 file is never saved over with an empty list.
 
@@ -530,7 +536,7 @@ sequenceDiagram
         Book-->>Chains: LinkChange.Refused(sentence)
         Chains->>Chains: LinkRefusal = sentence, form stays open
     else accepted
-        Book->>Store: Save(links)
+        Book->>Store: Queue(links), then Flush()
         Book-)Chains: Changed
         Book-->>Chains: LinkChange.Made(link)
         Chains->>Shell: changed, which refreshes the board
@@ -648,6 +654,12 @@ sequenceDiagram
             Tells-->>Shell: queued for its next turn
         else a report back whose parent is stopped
             Shell->>Shell: ReportConfirmStart.StartsParent, then StartForSession with the news
+            alt its tab opened
+                Shell->>Shell: History says it was started, and by whose acceptance
+            else it did not
+                Shell->>Shell: the pause put back, unless the user paused it meanwhile
+                Shell-->>User: a warning with the reason
+            end
         end
         opt the writer is a live verifier
             Shell->>Shell: VerifierEnding.StopsOnConfirm, then BeginStop
@@ -656,7 +668,7 @@ sequenceDiagram
 ```
 
 Only the user confirms an owner-gated report. Accepting a report back to a stopped parent in a project starts the parent
-with the news, resuming its pause first; if the start is refused the pause is put back and a warning shown. Accepting a
+with the news, resuming its pause first; if the start fails, at once or later, the pause is put back and a warning shown. Accepting a
 hand-over never starts anything, it only tells the card. A writer whose objective still has unticked criteria is told
 to carry on, or started again, unless another card of the objective runs, Theseus accepted the report between steps, or
 the writer is a verifier or scenario writer. A verifier's job ends with its accepted report, so it is
@@ -909,6 +921,7 @@ classDiagram
         +MaximumPending = 3
         +All
         +Pending
+        +Saves SavesInTurn
         +Changed event
         +From(requesterKey)
         +Find(id) WorkstreamProposal
@@ -1006,7 +1019,7 @@ classDiagram
 A session that wants work carried on calls `propose_workstream` with a brief it has already written. `ProposalCheck`
 refuses a missing title, brief or done criteria, a brief that is not a file, a requester that is archived or too deep in
 a chain, and adds warnings the user sees. `ProposalBook` keeps it: at most three from one card wait at once, and a
-second proposal under the same title updates the first rather than filing twice. `ProposalPrompt` turns the request
+second proposal under the same title updates the first rather than filing twice. Its file is saved as the links' is. `ProposalPrompt` turns the request
 into the new card's prompt; `ProposalRow` checks that, in a project, the new card can be added to its plan.
 
 ### Proposals: the state of a proposal

@@ -150,9 +150,9 @@ public sealed partial class ShellViewModel
 
     /// <summary>
     /// Starts a card in the background: why it cannot be, or null once it is on its way. One that fails after that is said
-    /// as any start is that opened no session.
+    /// as any start is that opened no session. <paramref name="ended"/> is told either way, with null once it has opened.
     /// </summary>
-    private string? StartForSession(IReadOnlyList<Workstream> workstreams, string trigger)
+    private string? StartForSession(IReadOnlyList<Workstream> workstreams, string trigger, Action<string?>? ended = null)
     {
         Workstream workstream = workstreams[0];
         string? refusal = null;
@@ -167,6 +167,8 @@ public sealed partial class ShellViewModel
             {
                 StartLost(workstream.Key, why);
             }
+
+            ended?.Invoke(why);
         });
         isAnswered = true;
 

@@ -574,9 +574,15 @@ classDiagram
     class JsonDocumentStore~T~ {
         Load() T
         Save(T) bool
-        Flush()
+        Queue(T) bool
+        Flush() bool
         Durability Durability
         bool IsUnreadable
+    }
+    class SavesInTurn {
+        Save() bool
+        Flush() bool
+        Later
     }
     class JsonLinesLog~T~ {
         JsonLinesLog(path, onlyWriter)
@@ -617,6 +623,8 @@ classDiagram
     }
     DataFiles ..> JsonDocumentStore~T~ : one claim per file
     DataFiles ..> JsonLinesLog~T~ : one claim per file
+    SavesInTurn --> JsonDocumentStore~T~ : queues, then flushes
+    DataFiles ..> SavesInTurn : flushed on closing
     JsonDocumentStore~T~ *-- GuardedFile
     JsonDocumentStore~T~ --> Durability
     GuardedFile --> StoreFailureMode
@@ -1213,8 +1221,10 @@ sequenceDiagram
     Files->>Store: Flush() any pending text
 ```
 
-Only `board.json` is deferred. Every board command saves it, and a slow disk would otherwise hold the window's thread
-for as long as the write takes. What is waiting is what is read, so the board never shows an older state; a crash loses
+Only `board.json` is always deferred. Every board command saves it, and a slow disk would otherwise hold the window's
+thread for as long as the write takes. The links, the proposals and the preferences use the same queue through
+`SavesInTurn`, which writes at once: a session waits for that write, and the window leaves it to the background, named
+on the busy line. What is waiting is what is read, so the board never shows an older state; a crash loses
 at most the last half second of board changes. Closing the window, exit and the end of the Windows session each write
 what is waiting. The migrations write the board through `BoardWrittenAtOnce`, because the cards must reach the disk
 before the settings or the data version that describe them.

@@ -27,6 +27,8 @@ internal sealed class StagedShell : IDisposable
         if (File.Exists(linksFile))
         {
             Links = new LinkBook(new LinkStateStore(linksFile), Fixture.Clock);
+            int windows = Environment.CurrentManagedThreadId;
+            new SavesOffWindow(() => Environment.CurrentManagedThreadId == windows, Shell.BusyLine.Work).Take(Links.Saves, "Saving the links…");
             Shell.Chains = new ChainsViewModel(Links, () => [.. Shell.Board.Cards], () => "briefs", () => { }, _ => { });
         }
 

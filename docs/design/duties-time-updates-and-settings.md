@@ -254,7 +254,21 @@ classDiagram
         -GatherQueueCandidates(project, pieces, settings, into)
         -MirrorDutiesToProjects(live)
         -HandInFromTheseus(card, instruction)
-        -DutyCardOf(card, settings) DutyCard
+        -LookAtDuties(waits)
+    }
+    class DutyLooks {
+        +Start() bool
+        +Stop()
+        +InBackground() Task
+        +Reading(stale)
+    }
+    class DutyWaits {
+        +None$
+        +IsStopping(session) bool
+        +IsTold(session) bool
+    }
+    class BoardDutyCards {
+        +Of(card) DutyCard
     }
     class DutyScheduler {
         <<static>>
@@ -352,7 +366,12 @@ classDiagram
     ShellViewModel --> DutyScheduler : asks each look
     ShellViewModel --> OvernightQueue : asks each look
     ShellViewModel *-- QueueReasons
-    ShellViewModel ..> DutyCard : builds from each board card
+    ShellViewModel *-- DutyLooks
+    DutyLooks ..> DutyWaits : reads in the background
+    DutyLooks ..> ShellViewModel : LookAtDuties once read
+    ShellViewModel ..> BoardDutyCards : asks for each board card
+    BoardDutyCards --> DutyWaits
+    BoardDutyCards ..> DutyCard : builds
     ShellViewModel ..> DutyPrompt : words the run
     ShellViewModel ..> ProjectDutyLines : mirrors into the project
     ShellViewModel ..> DutyDelivery : returns from Deliver
@@ -367,8 +386,8 @@ classDiagram
 
 The decisions are pure: `DutyScheduler.Decide` is a function of the live duties, a `DutyCard` per board card, the
 duty settings and the clock, and `OvernightQueue.Choose` likewise for the queue. Neither touches the board or a file,
-so both are tested on their own. The shell's duties part is the side with effects. It reads each board card into a
-`DutyCard`, asks for decisions, and carries out each: `Ran`, `Skipped`, `Waiting` or `End` on the book, and for a run,
+so both are tested on their own. The shell's duties part is the side with effects. It has `BoardDutyCards` make
+a `DutyCard` of each board card, asks for decisions, and carries out each: `Ran`, `Skipped`, `Waiting` or `End` on the book, and for a run,
 `Deliver`. Delivering means handing the instruction in to an open session, or starting a card that has none. What
 happened is written to the card's History as a `CardEvent` of kind `Duty`, and to the log. `QueueReasons` remembers why
 the queue passed over each card, so the log says it once when the reason changes, not every half minute.
@@ -647,14 +666,20 @@ shell's next look sees the new duty like any other.
 ```mermaid
 sequenceDiagram
     participant Timer as DispatcherTimer, 30 s
+    participant Looks as DutyLooks
     participant Shell as ShellViewModel
     participant Sched as DutyScheduler
     participant Book as DutyBook
     participant Events as CardEventLog
     participant Tells as Tells StopRequestStore
     participant Console as session console
-    Timer->>Shell: TickDuties()
-    Shell->>Shell: DutyCardOf each board card, with the settings read once
+    Timer->>Looks: InBackground()
+    Looks->>Looks: in the background, DutyWaits of the open sessions
+    opt another look was taken meanwhile
+        Looks->>Looks: read again
+    end
+    Looks->>Shell: LookAtDuties(waits)
+    Shell->>Shell: BoardDutyCards.Of each board card, with the settings read once
     Shell->>Shell: FollowRuns(book, cards, limit), see S6
     Shell->>Sched: Decide(book.Live, cards, settings, now, zone, CriterionTicked)
     Sched-->>Shell: DutyDecision Run, missed
@@ -675,8 +700,9 @@ sequenceDiagram
     Shell->>Shell: ResumeFromQueue, then ShowDuties and MirrorDutiesToProjects
 ```
 
-The duty look runs on the window's thread, from the timer every thirty seconds and as the last-but-one step of every
-board refresh, because a turn ending is what lets a waiting duty go. A card given a run in a look is busy for the rest
+The duty look runs from the timer every thirty seconds and near the end of every board refresh. The stop requests and
+tells waiting for the open sessions are read in the background, and the rest runs on the window's thread. It looks at
+every refresh because a turn ending is what lets a waiting duty go. A card given a run in a look is busy for the rest
 of it, so a second duty on the same card, or the queue, waits for the next look. The instruction is left as a tell for
 the stop hook to give at the end of the session's turn, and the console is woken so an idle session takes it at once.
 
@@ -782,7 +808,8 @@ sequenceDiagram
         List->>Book: RunNow(id), RunNowRequested set
         List->>List: actions.Record(card, run now by you)
     end
-    List->>Shell: actions.RunNow, which is TickDuties()
+    List-->>User: Notice, looking at the duties
+    List->>Shell: await actions.RunNow, which is DutyLooks.InBackground()
     Shell->>Shell: Decide treats RunNowRequested as due, even paused or in quiet hours
     List->>Book: Get(id) for each
     alt given in this look
@@ -1830,6 +1857,7 @@ classDiagram
     class SettingsDocument {
         +Current TheseusSettings
         +Parses
+        +Saves SavesInTurn
         +Update(change) bool
         +Changed event
     }
@@ -1908,7 +1936,8 @@ classDiagram
 `FrameModule` registers one `SettingsDocument` on `settings.json` and one `SettingsStore` over it, and every feature
 is given the store as `ISettingsStore`. `Update(change)` takes the settings as they are, under the document's lock, and
 keeps and saves what the change returns, so two changes at once both land. The save is made outside the lock that
-`Current` takes, so reading the settings never waits for the disk. `Write(settings)` replaces the whole record;
+`Current` takes, so reading the settings never waits for the disk. A change made in the window is kept at once and
+saved in the background as "Saving your preferences…", and then counts as saved; any other caller waits for its save. `Write(settings)` replaces the whole record;
 a caller that reads, changes and writes can lose another change made in between, which is why `Update` is the safer
 call. A file that exists but cannot be read leaves the defaults in force and is never written over. The Options window
 is one `SettingsViewModel` with a child view model for each area with its own rules: duties, headless limits, locks,
@@ -1931,9 +1960,12 @@ sequenceDiagram
     VM->>VM: Write(change), skipped while loading
     VM->>Store: Read(), then Write(change(current))
     Store->>Doc: Update(settings)
-    Doc->>Json: Save(settings)
-    alt the save failed, or the file was unreadable at start
+    Doc->>Json: Queue(settings)
+    alt the file was unreadable at start
         Json-->>Doc: false, the change kept in memory, the health bar says so
+    else queued
+        Doc-)Json: Flush(), in the background
+        Note over Json: a failed write is shown on the health bar and tried again
     end
     Doc-->>Doc: Changed event
     opt Theme changed
