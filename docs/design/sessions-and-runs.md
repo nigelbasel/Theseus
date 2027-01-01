@@ -208,7 +208,7 @@ classDiagram
     class IRunLog {
         <<interface>>
         +Append(SessionRun)
-        +AppendEnd(RunEnd)
+        +AppendEnd(RunEnd list)
         +Read() runs
     }
     LaunchCoordinator ..> StartModeChoice
@@ -1313,10 +1313,11 @@ sequenceDiagram
     Watch->>Shell: Changed, RefreshInBackground
     Shell->>Ends: Reconcile(runs, live, now)
     alt seen live, then missing on a second refresh
-        Ends->>Log: AppendEnd(crashed or killed, when first missed)
+        Ends->>Ends: crashed or killed, when first missed
     else started before watching began, not running
-        Ends->>Log: AppendEnd(Theseus was down)
+        Ends->>Ends: Theseus was down
     end
+    Ends->>Log: AppendEnd(every ending found), in one write
     Ends-->>Shell: runs with their endings
     Shell->>Life: For(card, status, live, runs, now)
     Life-->>Shell: Ended or not started today

@@ -42,13 +42,16 @@ public sealed class JsonLinesLog<T>
     {
         ArgumentNullException.ThrowIfNull(records);
 
-        return records.Count == 0
-            || AppendText(string.Concat(records.Select(record => JsonSerializer.Serialize(record, TheseusJson.Compact) + "\n")), records.Count);
+        return AppendLines(records);
     }
 
-    /// <summary>Adds a record of another shape the same file holds, such as an ending beside its runs; whether it was written.</summary>
-    public bool AppendOther<TOther>(TOther record) =>
-        AppendText(JsonSerializer.Serialize(record, TheseusJson.Compact) + "\n", 1);
+    /// <summary>Adds records of another shape the same file holds, such as endings beside their runs; whether they were written.</summary>
+    public bool AppendOther<TOther>(IReadOnlyList<TOther> records)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+
+        return AppendLines(records);
+    }
 
     /// <summary>Writes the file afresh with only these records; when that fails it keeps every line it had.</summary>
     public void Shorten(IReadOnlyList<T> records)
@@ -148,6 +151,9 @@ public sealed class JsonLinesLog<T>
             return lines;
         }
     }
+
+    private bool AppendLines<TLine>(IReadOnlyList<TLine> records) => records.Count == 0
+        || AppendText(string.Concat(records.Select(record => JsonSerializer.Serialize(record, TheseusJson.Compact) + "\n")), records.Count);
 
     private bool AppendText(string text, int count)
     {

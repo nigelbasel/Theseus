@@ -64,7 +64,7 @@ public sealed class RunEndings
     {
         IReadOnlyList<SessionRun> runs = log.Read();
         HashSet<Guid> running = RunsWithAProcess(runs, live);
-        bool wrote = false;
+        List<RunEnd> ends = [];
 
         foreach (SessionRun? run in runs.Where(run => !run.HasEnded))
         {
@@ -76,16 +76,20 @@ public sealed class RunEndings
                 continue;
             }
 
-            if (Ending(run, now) is not { } end)
+            if (Ending(run, now) is { } end)
             {
-                continue;
+                ends.Add(end);
             }
-
-            log.AppendEnd(end);
-            wrote = true;
         }
 
-        return wrote ? log.Read() : runs;
+        if (ends.Count == 0)
+        {
+            return runs;
+        }
+
+        log.AppendEnd(ends);
+
+        return log.Read();
     }
 
     /// <summary>
