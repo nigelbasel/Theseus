@@ -28,7 +28,7 @@ public sealed class DutiesViewModel : ObservableObject
         _shows = shows;
         _card = card;
         Title = $"Duties: {scope}";
-        RunNowCommand = new Command(_ => RunNow(), _ => Ticked.Count > 0, this);
+        RunNowCommand = new Command(pressed => _ = RunNow(), _ => Ticked.Count > 0, this);
         PauseCommand = new Command(_ => Pause(), _ => Ticked.Any(row => !row.Duty.IsPaused), this);
         ResumeCommand = new Command(_ => Resume(), _ => Ticked.Any(row => row.Duty.IsPaused), this);
         EditCommand = new Command(_ => Edit(Ticked.Single().Duty), _ => Ticked.Count == 1, this);
@@ -105,18 +105,20 @@ public sealed class DutiesViewModel : ObservableObject
         Recount();
     }
 
-    private void RunNow()
+    private async Task RunNow()
     {
         DateTimeOffset pressed = _actions.Book.Now;
+        List<DutyRowViewModel> asked = Ticked;
 
-        foreach (DutyRowViewModel row in Ticked)
+        foreach (DutyRowViewModel row in asked)
         {
             _actions.Book.RunNow(row.Duty.Id);
             _actions.Record(row.Duty.Card, $"Duty \"{row.Duty.Name}\" run now by you");
         }
 
-        _actions.RunNow();
-        Notice = "Run now: " + string.Join("; ", Ticked.Select(row => _actions.Book.Get(row.Duty.Id) is { } duty
+        Notice = $"Run now: looking at {string.Join(", ", asked.Select(row => row.Duty.Name))}…";
+        await _actions.RunNow();
+        Notice = "Run now: " + string.Join("; ", asked.Select(row => _actions.Book.Get(row.Duty.Id) is { } duty
             ? duty.State.DeliveredUtc is not null && duty.State.LastRunUtc >= pressed
                 ? $"{duty.Name} was given to {_actions.TitleOf(duty.Card)}"
                 : duty.State is { RunNowRequested: false, LastSkipReason: { } skipped } && duty.State.LastSkipUtc >= pressed

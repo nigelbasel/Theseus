@@ -30,7 +30,7 @@ public class DutiesViewModelTests
 
     private DutiesViewModel Model() =>
         new(new DutiesActions(_book, key => key == "card" ? "Card" : key, (card, text) => _recorded.Add(text), _ => false, _ => true,
-            [("card", "Card")], () => { }, (_, _) => []), "the board", _ => true);
+            [("card", "Card")], () => Task.CompletedTask, (_, _) => []), "the board", _ => true);
 
     [Test]
     public void Pause_PausesTheTickedDuty_AndSaysSo()
@@ -69,8 +69,12 @@ public class DutiesViewModelTests
     public void RunNow_OnADutyTheSchedulerSkips_SaysItWasNotRunAndWhy()
     {
         DutiesViewModel model = new(new DutiesActions(_book, key => key == "card" ? "Card" : key, (card, text) => _recorded.Add(text), _ => false,
-            _ => true, [("card", "Card")], () => _book.Skipped(_book.Find("card", "Live check")!.Id, "Project X is stopped: Let it run to run it"),
-            (_, _) => []), "the board", _ => true);
+            _ => true, [("card", "Card")], () =>
+            {
+                _book.Skipped(_book.Find("card", "Live check")!.Id, "Project X is stopped: Let it run to run it");
+
+                return Task.CompletedTask;
+            }, (_, _) => []), "the board", _ => true);
         model.Rows.Single().IsTicked = true;
 
         model.RunNowCommand.Execute(null);

@@ -648,6 +648,12 @@ sequenceDiagram
             Tells-->>Shell: queued for its next turn
         else a report back whose parent is stopped
             Shell->>Shell: ReportConfirmStart.StartsParent, then StartForSession with the news
+            alt its session opened
+                Shell->>Shell: History says it was started, and by whose acceptance
+            else it did not
+                Shell->>Shell: the pause put back, unless the user paused it meanwhile
+                Shell-->>User: a warning with the reason
+            end
         end
         opt the writer is a live verifier
             Shell->>Shell: VerifierEnding.StopsOnConfirm, then BeginStop
@@ -656,7 +662,7 @@ sequenceDiagram
 ```
 
 Only the user confirms an owner-gated report. Accepting a report back to a stopped parent in a project starts the parent
-with the news, resuming its pause first; if the start is refused the pause is put back and a warning shown. Accepting a
+with the news, resuming its pause first; if the start fails, at once or later, the pause is put back and a warning shown. Accepting a
 hand-over never starts anything, it only tells the card. A writer whose objective still has unticked criteria is told
 to carry on, or started again, unless another card of the objective runs, Theseus accepted the report between steps, or
 the writer is a verifier or scenario writer. A verifier's job ends with its accepted report, so it is

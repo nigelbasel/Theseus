@@ -17,7 +17,6 @@ public sealed partial class ShellViewModel
 {
     private static readonly TimeSpan DutyLook = TimeSpan.FromSeconds(30);
     private DutyBook? _duties;
-    private readonly DutyLooks _dutyLooks = new(DutyLook);
     private bool _dutyTicking;
     private IReadOnlyList<QueueCandidate> _queueCandidates = [];
     private readonly QueueReasons _queueReasons = new();
@@ -33,9 +32,9 @@ public sealed partial class ShellViewModel
 
             if (value is null)
             {
-                _dutyLooks.Stop();
+                Looks.Stop();
             }
-            else if (_dutyLooks.Start(TickDuties))
+            else if (Looks.Start())
             {
                 value.Changed += (_, _) => _dispatcher.Post(ShowDuties);
             }
@@ -70,7 +69,7 @@ public sealed partial class ShellViewModel
             .Select(each => (each.Key, each.Title))
             .OrderBy(each => each.Title, StringComparer.CurrentCultureIgnoreCase)];
         DutiesActions actions = new DutiesActions(book, TitleOf, RecordDutyEvent, model => AskDuty?.Invoke(model) == true,
-            text => ConfirmDutyDelete?.Invoke(text) == true, cards, TickDuties,
+            text => ConfirmDutyDelete?.Invoke(text) == true, cards, Looks.InBackground,
             (key, name) => [.. _stores.CardEvents.For(key)
                 .Where(each => each.Text.StartsWith($"Duty \"{name}\"", StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(each => each.AtUtc)
@@ -91,7 +90,12 @@ public sealed partial class ShellViewModel
     /// Looks at every duty and the queue once: follows each run in flight to its outcome, then runs, waits, skips or ends
     /// each due duty, then resumes the cards the queue chooses.
     /// </summary>
-    public void TickDuties()
+    public void TickDuties() => Looks.Reading()()();
+
+    private DutyLooks Looks => field ??= new DutyLooks(DutyLook, () => [.. StepsFor(Board.Cards.Where(card => card.IsLive)).Select(step => step.SessionId)],
+        sessions => new DutyWaits(_stores.StopRequests, _stores.Tells, sessions), LookAtDuties, work => Unwatched.Run("Looking at the duties…", work));
+
+    private void LookAtDuties(DutyWaits waits)
     {
         if (_duties is not { } book || _dutyTicking)
         {
@@ -104,7 +108,7 @@ public sealed partial class ShellViewModel
         {
             TheseusSettings board = _settings.Read();
             DutySettings settings = board.Duties;
-            Dictionary<string, DutyCard> cards = Board.Cards.ToDictionary(card => card.Key, card => DutyCardOf(card, board), StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, DutyCard> cards = Board.Cards.ToDictionary(card => card.Key, new BoardDutyCards(board, waits, TitleOf, ProjectTitle).Of, StringComparer.OrdinalIgnoreCase);
 
             FollowRuns(book, cards, settings.FailureLimit);
 
@@ -290,7 +294,7 @@ public sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>The queue's view of each current piece of a project, gathered as the projects are read.</summary>
+    /// <summary>The queue's view of each current piece of a project, gathered as the projects are read; each look sees its card afresh.</summary>
     private void GatherQueueCandidates(string project, IReadOnlyList<PieceOfWork> pieces, TheseusSettings settings, List<QueueCandidate> into)
     {
         if (!settings.Duties.QueueIsOn(project))
@@ -309,7 +313,7 @@ public sealed partial class ShellViewModel
 
             PieceStatus status = piece.Status;
 
-            into.Add(new QueueCandidate(DutyCardOf(card, settings), project)
+            into.Add(new QueueCandidate(new BoardDutyCards(settings, DutyWaits.None, TitleOf, ProjectTitle).Of(card), project)
             {
                 ProjectRunning = projectRunning,
                 HasUnfinishedPiece = status.State is StageNodeState.Busy or StageNodeState.ToDo or StageNodeState.DoneNoRecord,
@@ -334,26 +338,6 @@ public sealed partial class ShellViewModel
 
             return DutyDelivery.Failed(exception.Message);
         }
-    }
-
-    private DutyCard DutyCardOf(WorkstreamCardViewModel card, TheseusSettings settings)
-    {
-        Workstream workstream = card.Workstream;
-        StopStep? step = card.IsLive ? StepsFor([card]).FirstOrDefault() : null;
-
-        return new DutyCard(card.Key, card.Title, card.Lifecycle, card.IsLive || card.Lifecycle == SessionLifecycle.Ghost)
-        {
-            PausedByOwner = workstream is { IsPaused: true, PausedBy: null },
-            PausedByCard = workstream is { IsPaused: true, PausedBy: { } by } ? TitleOf(by) : null,
-            IsBlocked = workstream.IsBlocked,
-            IsArchived = workstream.IsArchived,
-            StoppedByOwner = settings.CardsStoppedByOwner.Contains(card.Key, StringComparer.OrdinalIgnoreCase),
-            StoppedProject = workstream.Project is { } project && new HeldCard(settings).HoldsProject(project) ? ProjectTitle(project) : null,
-            IsAsking = card.Question is not null,
-            IsStopping = step is not null && _stores.StopRequests.Waiting(step.SessionId) is not null,
-            StatusSinceUtc = card.LifecycleSinceUtc,
-            TellWaiting = step is not null && Tells.Waiting.Waiting(step.SessionId) is not null,
-        };
     }
 
     private bool CriterionTicked(Duty duty)
