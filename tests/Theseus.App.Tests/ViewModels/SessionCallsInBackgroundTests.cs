@@ -132,7 +132,7 @@ public class SessionCallsInBackgroundTests
     {
         Open("busy");
         _fixture.InstallHook();
-        Shell.ReadOffThread = _held.Run;
+        HoldWhatIsAskedNext();
 
         Task<string?> asked = Shell.WorkstreamControl.Stop("one", "lead");
         (bool IsAnswered, string Shown, object? Request) meanwhile = (asked.IsCompleted, Shell.BusyLine.Text, _fixture.Stores.StopRequests.Waiting(Session));
@@ -173,7 +173,7 @@ public class SessionCallsInBackgroundTests
     {
         Open("idle");
         _fixture.InstallHook();
-        Shell.ReadOffThread = _held.Run;
+        HoldWhatIsAskedNext();
 
         Task<string?> asked = Shell.WorkstreamControl.Start("one", "The chips.", "lead");
         (bool IsAnswered, string Shown, object? Told) meanwhile = (asked.IsCompleted, Shell.BusyLine.Text, _fixture.Stores.Tells.Waiting(Session));
@@ -199,6 +199,13 @@ public class SessionCallsInBackgroundTests
         _fixture.Live(Session, status, Nine.AddMinutes(-5));
         Shell.Refresh();
         Assert.That(Card.IsLive, Is.True, "the test needs its session open");
+    }
+
+    // A refresh's own background work would be named on the busy line beside the call's.
+    private void HoldWhatIsAskedNext()
+    {
+        Assert.That(() => Shell.BusyLine.IsBusy, Is.False.After(10000, 10), Shell.BusyLine.Text);
+        Shell.ReadOffThread = _held.Run;
     }
 
     private IEnumerable<string> Events() => _fixture.Stores.CardEvents.For("one").Select(each => each.Text);
