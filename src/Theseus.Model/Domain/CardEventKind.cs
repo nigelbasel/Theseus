@@ -34,4 +34,7 @@ public enum CardEventKind
 
     /// <summary>Theseus told it, as a project's lead, of a criterion nobody works on.</summary>
     ToldUnattended,
+
+    /// <summary>A start of it left out folders it lists that no longer exist.</summary>
+    FoldersLeftOut,
 }

@@ -4,6 +4,7 @@ using Theseus.Model.Diagnostics;
 using Theseus.Model.Domain;
 using Theseus.Model.Launching;
 using Theseus.Model.Messaging;
+using Theseus.Model.Persistence;
 using Theseus.Model.Running;
 using Theseus.Model.Settings;
 using Theseus.Model.Stopping;
@@ -28,6 +29,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     private readonly ISettingsStore _settings;
     private readonly IClock _clock;
     private readonly IProcessRunner _processes;
+    private readonly CardEventLog _cardEvents;
     private readonly Action<string, string, Guid>? _ticketIssued;
 
     /// <summary>Creates the coordinator and starts listening for shims.</summary>
@@ -42,6 +44,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         string launcherPath,
         ISettingsStore settings,
         IProcessRunner processes,
+        CardEventLog cardEvents,
         Action<string, string, Guid>? ticketIssued = null)
     {
         _sink = sink;
@@ -54,6 +57,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
         _settings = settings;
         _clock = clock;
         _processes = processes;
+        _cardEvents = cardEvents;
         _ticketIssued = ticketIssued;
 
         _pipe = new LaunchPipeServer(pipeName, sink, clock);
@@ -254,6 +258,17 @@ public sealed class LaunchCoordinator : IAsyncDisposable
 
         // Only the launch itself moves: the handoff, window and project are still worked out from the card's own folder.
         Workstream launching = arranged.Workstream;
+
+        // Claude Code ends at once when a folder it is given to add is not there, as a worktree removed after its merge is not.
+        // The card's own list is read too, since a worktree inside the start folder is not added and is still gone.
+        List<string> gone = workstream.AddDirectories.Concat(launching.AddDirectories).Where(folder => !Directory.Exists(folder))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (gone.Count > 0)
+        {
+            launching = launching with { AddDirectories = [.. launching.AddDirectories.Except(gone, StringComparer.OrdinalIgnoreCase)] };
+            TheseusLog.Information("{Workstream} starts without {Folders}: they no longer exist", workstream.Key, string.Join(", ", gone));
+        }
+
         workstream = workstream with { StartInstruction = launching.StartInstruction };
         string? memory = arranged.MemoryDirectory;
 
@@ -288,8 +303,11 @@ public sealed class LaunchCoordinator : IAsyncDisposable
 
         if (headless)
         {
-            return new LaunchOutcome(LaunchHeadless(workstream, launching, sessionId, mode, claudePath, opening, resume ? fullOpening : null, handoff,
-                settings, reason, memory, inputs), null, null);
+            string headlessSession = LaunchHeadless(workstream, launching, sessionId, mode, claudePath, opening, resume ? fullOpening : null, handoff,
+                settings, reason, memory, inputs);
+            SayLeftOut(workstream.Key, gone);
+
+            return new LaunchOutcome(headlessSession, null, null);
         }
 
         // Which window this tab joins is the whole of grouping: same name, same window; a name
@@ -341,6 +359,7 @@ public sealed class LaunchCoordinator : IAsyncDisposable
 
         Launched?.Invoke(sessionId);
         LaunchedCard?.Invoke(workstream.Key);
+        SayLeftOut(workstream.Key, gone);
 
         _runs.Append(new SessionRun(runId, sessionId, workstream.Key, launching.WorkingDirectory,
             null, resume ? SessionLaunchMode.Resume : SessionLaunchMode.FirstRun, workstream.Prompt,
@@ -354,6 +373,14 @@ public sealed class LaunchCoordinator : IAsyncDisposable
     }
 
     private static readonly LaunchOutcome Failed = new(null, null, null);
+
+    private void SayLeftOut(string cardKey, IReadOnlyList<string> gone)
+    {
+        if (gone.Count > 0)
+        {
+            _cardEvents.Append(new FoldersLeftOut(gone).EventFor(cardKey, _clock.UtcNow));
+        }
+    }
 
     /// <summary>
     /// Runs headless the cards whose mode says so; null runs every card in a tab, as before.
