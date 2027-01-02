@@ -193,8 +193,7 @@ public sealed partial class ShellViewModel
             }
 
             _settings.Write(current with { ProjectHoldoutFolders = holdouts });
-            _ = Unwatched.Run($"Setting {card.Title}'s holdout folder…", HoldoutsRead([.. Board.Cards.Select(each => each.Workstream)], () =>
-                Notice = _holdouts.SayFolderOf(card.Title, card.Name, properties.HoldoutChoice)));
+            _ = Unwatched.Run($"Setting {card.Title}'s holdout folder…", HoldoutsRead(() => Notice = _holdouts.SayFolderOf(card.Title, card.Name, properties.HoldoutChoice)));
         }
 
         if (properties.ResumesIdleCards != _settings.Read().Duties.QueueIsOn(card.Name))
@@ -552,8 +551,9 @@ public sealed partial class ShellViewModel
     };
 
     /// <summary>Finds each project's holdout folder from any thread, and gives back what puts them in force on the window's.</summary>
-    private Func<Action> HoldoutsRead(IReadOnlyList<Workstream> cards, Action? then = null)
+    private Func<Action> HoldoutsRead(Action? then = null)
     {
+        IReadOnlyList<Workstream> cards = PlacedLiveCards();
         HoldoutConventionLookup conventions = HoldoutConventionsFor(cards.Select(card => card.Project ?? string.Empty));
         IReadOnlyDictionary<string, string> chosen = _settings.Read().ProjectHoldoutFolders;
         GuardedHoldouts holdouts = Guarded;
@@ -594,7 +594,7 @@ public sealed partial class ShellViewModel
     /// <summary>The conventions of these projects, to be found once each, off the window's thread when it can.</summary>
     private HoldoutConventionLookup HoldoutConventionsFor(IEnumerable<string> projects) =>
         _conventions.LookupFor(projects, project => _projectReads.Current.FirstOrDefault(each => string.Equals(each.Name, project, StringComparison.OrdinalIgnoreCase)),
-            _projectReads.History.CardsOf, [.. Board.Cards.Select(card => card.Workstream)], _settings.Read().WorktreesFolder);
+            _projectReads.History.CardsOf, [.. Board.Live], _settings.Read().WorktreesFolder);
 
     private readonly HoldoutConventionMemory _conventions = new(TheseusLog.Information);
 
@@ -1089,11 +1089,11 @@ public sealed partial class ShellViewModel
     /// </summary>
     private Func<Action> ReadProjects() => LaidOut(ProjectsReadingFor(readStores: !string.IsNullOrWhiteSpace(AskForTheProjects())));
 
+    private IReadOnlyList<Workstream> PlacedLiveCards() => new CardPlaces(_projectReads.Members, Chains?.AllLinks ?? []).Placed(Board.Live);
+
     private Func<ProjectsReading> ProjectsReadingFor(bool readStores)
     {
-        // Each card in the project its file names, as the step is about to place it: a card the board has just rebuilt knows none yet.
-        CardPlaces places = new(_projectReads.Members, Chains?.AllLinks ?? []);
-        List<Workstream> cards = [.. Board.Cards.Select(card => places.Placed(card.Key, card.Workstream))];
+        IReadOnlyList<Workstream> cards = PlacedLiveCards();
         HoldoutConventionLookup conventions = HoldoutConventionsFor(cards.Select(card => card.Project ?? string.Empty));
         IReadOnlyDictionary<string, string> chosen = _settings.Read().ProjectHoldoutFolders;
         IRunLedger? ledger = readStores ? RunLedger : null;

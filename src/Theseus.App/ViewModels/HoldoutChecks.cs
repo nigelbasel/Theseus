@@ -103,11 +103,11 @@ public sealed class HoldoutChecks
 
     /// <summary>Why a project's holdout folder is not known for certain yet, or null when it is, or is known to be missing.</summary>
     public string? WhyNotReady(string project) =>
-        _read == HoldoutReading.Empty ? "the project's holdout folder has not been read yet"
+        !_read.ByProject.ContainsKey(project) && !_read.ChosenByProject.ContainsKey(project) ? "the project's holdout folder has not been read yet"
         : LocationOfProject(project).Source == HoldoutSource.NotListed ? NotListedYet
         : null;
 
-    private const string NotListedYet = "the project's holdout folder is not in the holdout guard's list yet: Theseus tries again at each refresh";
+    private const string NotListedYet = "the project's holdout folder is not in the holdout guard's list yet";
 
     private static string Sentence(string text) => $"{char.ToUpperInvariant(text[0])}{text[1..]}";
 
@@ -150,7 +150,7 @@ public sealed class HoldoutChecks
 
         if (location.Source == HoldoutSource.NotListed)
         {
-            return Sentence(NotListedYet);
+            return $"{Sentence(NotListedYet)}: Theseus tries again at each refresh";
         }
 
         if (location.IsMissing)

@@ -37,6 +37,9 @@ public sealed class CardPlaces
         ?? (role == WorkstreamRole.Verifier && _subjects.TryGetValue(cardKey, out string? subject) ? Members.Of(subject) : null)
         ?? (role is WorkstreamRole.Reviewer or WorkstreamRole.Tester && _checksFor(cardKey) is { } builder ? Members.Of(builder) : null);
 
+    /// <summary>These cards, each with the project and slug of its place: a card just read from its plan knows none yet.</summary>
+    public IReadOnlyList<Workstream> Placed(IEnumerable<Workstream> cards) => [.. cards.Select(card => Placed(card.Key, card))];
+
     /// <summary>A card with the project and slug of its place, or with none when it is in no project.</summary>
     public Workstream Placed(string cardKey, Workstream card)
     {

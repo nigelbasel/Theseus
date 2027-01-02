@@ -614,7 +614,7 @@ public sealed partial class ShellViewModel
         // Within a refresh the projects step reads the holdout folders, off the window's thread.
         if (reading is null)
         {
-            HoldoutsRead([.. Board.Cards.Select(card => card.Workstream)])()();
+            HoldoutsRead()()();
         }
 
         Board.Filtering.LastOpen = byCard.LastOpenUtc;
