@@ -17,6 +17,7 @@ namespace Theseus.App.Services;
 public sealed class StepChecks
 {
     private const string LookingAtChecks = "Looking at the checks of finished steps…";
+    private static readonly TimeSpan HoldoutLook = TimeSpan.FromMilliseconds(250);
     private readonly Func<string, CheckStepFacts?> _stepOf;
     private readonly Func<string, string?> _holdOf;
     private readonly Func<string, string> _holdoutFolderOf;
@@ -86,6 +87,15 @@ public sealed class StepChecks
     /// <summary>Whether a step's Review or Tests card, or for no role its building card, is running, starting or queued, by the building card's key. On the window's thread.</summary>
     public Func<string, WorkstreamRole, bool>? IsBeingChecked { get; set; }
 
+    /// <summary>
+    /// Why a building card's project's holdout folder cannot be given yet, or null when it can, or when it has none. A pass waits for it,
+    /// since a Tests card given no folder is told there are no hidden scenarios. Called off the window's thread. Unset, none is waited for.
+    /// </summary>
+    public Func<string, string?>? HoldoutWaitOf { get; init; }
+
+    /// <summary>How long a pass waits for the holdout folder before it is not started, saying why.</summary>
+    public TimeSpan HoldoutPatience { get; init; } = TimeSpan.FromMinutes(2);
+
     /// <summary>How long a pass waits for the tests of the last one to close, which record their result just before they end.</summary>
     public TimeSpan ClosingPatience { get; init; } = TimeSpan.FromMinutes(1);
 
@@ -131,6 +141,13 @@ public sealed class StepChecks
         }
 
         bool newPass = !before.IsUnderway && !(onlyIfNeverChecked && before.HasAny);
+
+        if (!(onlyIfNeverChecked && before.HasAny) && await HoldoutStillWaitedFor(builder) is { } why)
+        {
+            _log.Did(builder, $"not started: {why}");
+
+            return;
+        }
 
         string code = _codeOf(builder) ?? string.Empty;
         CheckStepFacts facts = step with { HoldoutFolder = _holdoutFolderOf(builder), Worktree = code, Scratch = code.Length == 0 ? string.Empty : _scratch.FolderOf(builder) };
@@ -507,6 +524,19 @@ public sealed class StepChecks
 
     // A session's tool call returns at once and nobody awaits this task, so whatever fails here is logged, or it is lost. A
     // step's work takes turns, so a pass is never closed, and its scratch worktree never removed, while another one starts.
+    private async Task<string?> HoldoutStillWaitedFor(string builder)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        string? why;
+
+        while ((why = HoldoutWaitOf?.Invoke(builder)) is not null && waited.Elapsed < HoldoutPatience)
+        {
+            await Task.Delay(HoldoutLook);
+        }
+
+        return why;
+    }
+
     private Task Background(string builder, Func<Task> work, bool removeScratchOnFailure) => Work.Run(LookingAtChecks, async () =>
     {
         SemaphoreSlim turn = _turns.GetOrAdd(builder, _ => new SemaphoreSlim(1, 1));

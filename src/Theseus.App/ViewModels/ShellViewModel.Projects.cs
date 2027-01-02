@@ -496,7 +496,8 @@ public sealed partial class ShellViewModel
     private const string VerifyToolTipWhenItCan =
         "Create a verifier card that runs the holdout scenarios against this card's change and reports only a verdict";
 
-    private HoldoutLocation HoldoutOf(WorkstreamCardViewModel card) => _holdouts.LocationOf(card.Workstream);
+    /// <summary>Why a building card's project's holdout folder cannot be given to its Tests card yet, or null. Safe to call from any thread.</summary>
+    public string? HoldoutWaitOf(string builder) => _projectReads.Members.Of(builder) is { } member ? _holdouts.WhyNotReady(member.Project) : null;
 
     /// <summary>Why Independent check cannot run for a card, or null (1.1e AC 6a, 6c), from the folders as last refreshed.</summary>
     private string? WhyCannotVerify(WorkstreamCardViewModel card) =>
@@ -550,9 +551,7 @@ public sealed partial class ShellViewModel
         _ => null,
     };
 
-    /// <summary>
-    /// Finds each project's holdout folder (1.1e AC 6e) from any thread, and gives back what puts them in force on the window's.
-    /// </summary>
+    /// <summary>Finds each project's holdout folder from any thread, and gives back what puts them in force on the window's.</summary>
     private Func<Action> HoldoutsRead(IReadOnlyList<Workstream> cards, Action? then = null)
     {
         HoldoutConventionLookup conventions = HoldoutConventionsFor(cards.Select(card => card.Project ?? string.Empty));
@@ -562,6 +561,7 @@ public sealed partial class ShellViewModel
         return () =>
         {
             HoldoutReading reading = holdouts.Read(chosen, conventions.Of, cards);
+
             return () => ApplyHoldouts(conventions, reading, then);
         };
     }
@@ -611,7 +611,7 @@ public sealed partial class ShellViewModel
     /// <param name="quietly">Whether Theseus is doing it itself, so a refused start opens no dialog nobody asked for.</param>
     private void WriteScenarios(WorkstreamCardViewModel card, bool quietly = false)
     {
-        HoldoutLocation holdout = HoldoutOf(card);
+        HoldoutLocation holdout = _holdouts.LocationOf(card.Workstream);
 
         string? project = card.Workstream.Project;
         ScenarioWriterCard writer = WriterFor(project, card.Title, holdout.Folder);
@@ -727,7 +727,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        string holdout = HoldoutOf(card).Folder;
+        string holdout = _holdouts.LocationOf(card.Workstream).Folder;
 
         VerifierCard verifier = VerifierCard.For(card.Workstream, holdout, _clock.UtcNow.ToLocalTime(), RecordsFolder(card.Workstream));
         _ = NewCards.Make($"verify:{card.Key}", new SessionPlan(0, verifier.Title, card.Workstream.ColorHex,

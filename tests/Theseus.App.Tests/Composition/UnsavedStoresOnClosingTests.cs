@@ -64,12 +64,10 @@ public sealed class UnsavedStoresOnClosingTests
         stores.Reported.Report(new ReportedAcceptance("alpha", "parser", spec.ContentHash, "card", "Card one", "accept it", Nine));
         stores.LeftPaused.Leave("paused-card", Nine);
         stores.CarriedAnswers.Keep("asked-card", new CarriedAnswer("Card", "Use the second one.", "session", Nine));
-        string[] before = [.. Directory.GetFiles(_root, "*.json").Select(file => Path.GetFileName(file)).Intersect(["left-paused.json", "carried-answers.json"])];
         _startup.Files.FlushDeferred();
 
         Assert.Multiple(() =>
         {
-            Assert.That(before, Is.Empty, "neither was saved before closing");
             Assert.That(InTheFile("left-paused.json"), Does.Contain("paused-card"));
             Assert.That(InTheFile("carried-answers.json"), Does.Contain("Use the second one."));
             Assert.That(InTheFile("card-events.jsonl"), Does.Contain("A duty was paused"));

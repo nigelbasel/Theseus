@@ -395,7 +395,7 @@ public sealed class ProjectPropertiesViewModel : ObservableObject
     private static string Sentence(string text) => $"{char.ToUpperInvariant(text[0])}{text[1..]}.";
 
     private static string Folder(Theseus.Model.Links.HoldoutLocation? location) =>
-        location is null ? "Not known" : location.Folder.Length == 0 ? "Not found" : location.Folder;
+        location is null ? "Not known" : location.NotUsed is { } found ? $"{found} (not used yet)" : location.Folder.Length == 0 ? "Not found" : location.Folder;
 
     /// <summary>The project.md path as the General tab shows it.</summary>
     public string ProjectFileExplanation => "Read only: the file is where the project's folder is. Move the folder to move it.";

@@ -15,7 +15,7 @@ public sealed record HoldoutRowViewModel(string Project, string Folder, HoldoutS
     public bool IsMissing { get; init; }
 
     /// <summary>The folder, or why there is none.</summary>
-    public string Value => Folder.Length == 0 ? "Not found" : IsMissing ? $"{Folder} (not there)" : Folder;
+    public string Value => Source == HoldoutSource.NotListed ? "Not used yet" : Folder.Length == 0 ? "Not found" : IsMissing ? $"{Folder} (not there)" : Folder;
 
     /// <summary>How it was found, and where it is changed.</summary>
     public string Explanation => IsAdHoc

@@ -101,12 +101,22 @@ public sealed class HoldoutChecks
     public HoldoutLocation LocationOfProject(string project) =>
         _read.ByProject.TryGetValue(project, out (HoldoutLocation Location, bool HasScenarios) known) ? known.Location : LocateGuarded(project);
 
+    /// <summary>Why a project's holdout folder is not known for certain yet, or null when it is, or is known to be missing.</summary>
+    public string? WhyNotReady(string project) =>
+        !_read.ByProject.TryGetValue(project, out (HoldoutLocation Location, bool HasScenarios) known) ? "its project's holdout folder has not been read yet"
+        : known.Location.Source == HoldoutSource.NotListed ? NotListedYet
+        : null;
+
+    private const string NotListedYet = "The project's holdout folder is not in the holdout guard's list yet: Theseus tries again at each refresh";
+
     /// <summary>Says which holdout folder a project has after the owner chose one, or went back to the one found by convention.</summary>
     public string SayFolderOf(string title, string project, string? chosen)
     {
         if (LocationOfProject(project).Source == HoldoutSource.NotListed)
         {
-            return $"{title}'s new holdout folder is not used yet: the holdout guard's list could not be written. Theseus tries again at each refresh.";
+            return _read.ByProject.ContainsKey(project)
+                ? $"{title}'s new holdout folder is not used yet: the holdout guard's list could not be written. Theseus tries again at each refresh."
+                : $"{title}'s new holdout folder is used once the project has a card on the board.";
         }
 
         if (chosen is not null)
@@ -138,7 +148,7 @@ public sealed class HoldoutChecks
 
         if (location.Source == HoldoutSource.NotListed)
         {
-            return "The project's holdout folder is not in the holdout guard's list yet: Theseus tries again at each refresh";
+            return NotListedYet;
         }
 
         if (location.IsMissing)

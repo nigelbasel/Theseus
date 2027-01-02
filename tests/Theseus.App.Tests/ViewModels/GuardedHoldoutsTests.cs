@@ -73,13 +73,21 @@ public class GuardedHoldoutsTests
 
             Assert.That((_checks.LocationOfProject("alpha").Folder, _checks.LocationOfProject("alpha").Source), Is.EqualTo((string.Empty, HoldoutSource.NotListed)));
             Assert.That(_checks.WhyCannotVerify(Card(), "Card"), Does.Contain("not in the holdout guard's list yet"));
+            Assert.That(_checks.WhyNotReady("alpha"), Does.Contain("not in the holdout guard's list yet"));
+            Assert.That(_checks.LocationOfProject("alpha").NotUsed, Is.EqualTo(Folder("new")));
             Assert.That(_checks.WayOn(Card()), Is.EqualTo(HoldoutWayOn.None));
             Assert.That(_checks.SayFolderOf("Alpha", "alpha", Folder("new")), Does.Contain("is not used yet"));
         }
 
         InForce("new");
 
-        Assert.That((Listed("new"), _checks.LocationOfProject("alpha").Folder), Is.EqualTo((true, Folder("new"))));
+        Assert.That((Listed("new"), _checks.LocationOfProject("alpha").Folder, _checks.WhyNotReady("alpha")), Is.EqualTo((true, Folder("new"), (string?)null)));
+    }
+
+    [Test]
+    public void AProjectsFolder_IsNotReady_BeforeTheFirstReading()
+    {
+        Assert.That(_checks.WhyNotReady("alpha"), Is.EqualTo("its project's holdout folder has not been read yet"));
     }
 
     [Test]
