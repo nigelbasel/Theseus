@@ -25,6 +25,8 @@ public sealed class StoppedProjectStartsNothingTests
 
     private ShellViewModel Shell => _fixture.Shell;
 
+    private AnsweredAtOnce Control => new(Shell.WorkstreamControl);
+
     [TearDown]
     public void TearDown()
     {
@@ -120,7 +122,7 @@ public sealed class StoppedProjectStartsNothingTests
             ProjectRunStates = new Dictionary<string, IReadOnlyList<string>> { [OneProject] = ["another"] },
         };
 
-        string? said = Shell.WorkstreamControl.Start(ACard, "Carry on.", ACard);
+        string? said = Control.Start(ACard, "Carry on.", ACard);
 
         Assert.Multiple(() =>
         {
@@ -141,7 +143,7 @@ public sealed class StoppedProjectStartsNothingTests
             ProjectRunStates = new Dictionary<string, IReadOnlyList<string>> { [OneProject] = [ACard] },
         };
 
-        string? said = Shell.WorkstreamControl.Start(ACard, "Do something else.", "another");
+        string? said = Control.Start(ACard, "Do something else.", "another");
 
         Assert.That(said, Does.Contain("is stopped"));
     }

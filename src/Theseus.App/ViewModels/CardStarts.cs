@@ -18,15 +18,18 @@ public sealed class CardStarts(BusyLineViewModel busy)
     /// <summary>Told of a card whose start has begun or ended here.</summary>
     public Action<string>? Changed { get; set; }
 
+    /// <summary>Told when applying what a start came to fails, and for which cards: the rest still open, and the press still ends.</summary>
+    public Action<Exception, string>? Failed { get; set; }
+
     /// <summary>Whether a card waits to open.</summary>
     public bool IsStarting(string key) => _starting.Contains(key);
 
     /// <summary>
     /// Opens <paramref name="asked"/> in order, telling <paramref name="started"/> how each went and then
-    /// <paramref name="finished"/>: at once when <paramref name="inPlace"/>, or as each opens when put off the window's thread.
+    /// <paramref name="finished"/>, as each opens.
     /// <paramref name="said"/> hears of a card left out because it is still waiting to open from an earlier start.
     /// </summary>
-    public void Run(IReadOnlyList<CardStart> asked, bool inPlace, Action<string> said, Action<CardStart, LaunchOutcome> started, Action finished)
+    public void Run(IReadOnlyList<CardStart> asked, Action<string> said, Action<CardStart, LaunchOutcome> started, Action finished)
     {
         ArgumentNullException.ThrowIfNull(asked);
         ArgumentNullException.ThrowIfNull(said);
@@ -38,7 +41,7 @@ public sealed class CardStarts(BusyLineViewModel busy)
             said($"{waiting.Workstream.Title} is already starting.");
         }
 
-        if (starts.Count == 0 || inPlace || OffThread is not { } off)
+        if (starts.Count == 0 || OffThread is not { } off)
         {
             foreach (CardStart start in starts)
             {
@@ -81,10 +84,22 @@ public sealed class CardStarts(BusyLineViewModel busy)
 
             _starting.Remove(start.Workstream.Key);
             Changed?.Invoke(start.Workstream.Key);
-            started(start, outcome);
+            Applied(() => started(start, outcome), start.Workstream.Title);
         }
 
-        finished();
+        Applied(finished, string.Join(", ", starts.Select(start => start.Workstream.Title)));
+    }
+
+    private void Applied(Action apply, string cards)
+    {
+        try
+        {
+            apply();
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            Failed?.Invoke(failure, cards);
+        }
     }
 
     private static LaunchOutcome Opened(CardStart start)

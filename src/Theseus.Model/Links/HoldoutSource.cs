@@ -14,4 +14,7 @@ public enum HoldoutSource
 
     /// <summary>Theseus's own folder under its local data, git-initialised on first use.</summary>
     TheseusOwn,
+
+    /// <summary>One was found that the holdout guard's list does not have, so it is not used: the guard would not protect it.</summary>
+    NotListed,
 }

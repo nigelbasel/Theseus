@@ -56,6 +56,14 @@ public sealed class ShellStores
         PieceIds = new PieceIdBook(files.Claim("piece-ids.json"), health: health);
         LeftPaused = new LeftPaused(files.Claim("left-paused.json"), health);
         CarriedAnswers = new CarriedAnswerStore(files.Claim("carried-answers.json"), health);
+        files.Defer(CardEvents.Saves);
+        files.Defer(OwnerEvents.Saves);
+        files.Defer(ReportsOpened.Saves);
+        files.Defer(Acceptances.Saves);
+        files.Defer(Acceptances.Texts.Saves);
+        files.Defer(Reported.Saves);
+        files.Defer(LeftPaused.Saves);
+        files.Defer(CarriedAnswers.Saves);
         WorkflowActivity = new WorkflowActivityReader(folders.ClaudeProjects);
         WorkflowRuns = new WorkflowRunReader(folders.ClaudeProjects);
 
@@ -144,6 +152,35 @@ public sealed class ShellStores
     /// <summary>When a session last wrote to its transcript, or null when it has none.</summary>
     public DateTimeOffset? LastWrote(string sessionId) =>
         TranscriptLocator.Find(sessionId, _folders.ClaudeProjects) is { } transcript ? File.GetLastWriteTimeUtc(transcript) : null;
+
+    /// <summary>Reads what a press in the window would otherwise be the first to read.</summary>
+    public void ReadAhead()
+    {
+        ReportsOpened.ReadAhead();
+        Acceptances.Load();
+        Acceptances.Texts?.ReadAhead();
+        Reported.Load();
+        LeftPaused.ReadAhead();
+    }
+
+    /// <summary>Has what a press in the window changes here saved in the background.</summary>
+    public void SaveWith(SavesOffWindow saves)
+    {
+        ArgumentNullException.ThrowIfNull(saves);
+
+        saves.Take(CardEvents.Saves, "Saving what happened to the cards…");
+        saves.Take(OwnerEvents.Saves, "Saving what you did…");
+        saves.Take(ReportsOpened.Saves, "Saving the reports you have opened…");
+        saves.Take(Acceptances.Saves, "Saving the specs you accepted…");
+        saves.Take(Reported.Saves, "Saving the specs waiting for you…");
+        saves.Take(LeftPaused.Saves, "Saving the cards you left paused…");
+        saves.Take(CarriedAnswers.Saves, "Saving the answers on their way…");
+
+        if (Acceptances.Texts is { } texts)
+        {
+            saves.Take(texts.Saves, "Saving the accepted specs' text…");
+        }
+    }
 
     internal void HoldoutListWasDamaged() => _health.Report(new StoreProblem(_holdoutList, StoreProblemKind.EntriesLost,
         "The list of holdout folders was damaged, so Theseus made it again. A folder added by hand may be missing, and then the guard no longer protects it. "

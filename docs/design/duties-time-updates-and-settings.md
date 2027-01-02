@@ -231,7 +231,8 @@ classDiagram
 ```
 
 `DutyBook` is the one owner of duties in the process. It is a singleton built by `DutiesModule` over a `DutyStore` on
-`duties.json`, and every change is made under its lock and saved whole before `Changed` is raised. A `Duty` is an
+`duties.json`. Every change is made under its lock, and `Changed` is raised once it is queued to be saved: a session's
+change waits for the save, a change made in the window is saved in the background. A `Duty` is an
 immutable record: each change returns a new one with a new `DutyRunState`. Who paused a duty matters: `PausedBy` holds
 `owner` (the user), `theseus` (failure limit or a stopped project), or the key of the card whose session paused it, and
 only the user can lift the first two. The book also keeps the overnight queue's memory of each card it woke, so the

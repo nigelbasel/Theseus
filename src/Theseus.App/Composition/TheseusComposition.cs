@@ -154,6 +154,7 @@ public sealed class TheseusComposition
 
     private void ReadStores(IServiceProvider services)
     {
+        _links.ReadStores(services);
         _locks.ReadStores(services);
         _projects.ReadStores(services);
         _duties.ReadStores(services);

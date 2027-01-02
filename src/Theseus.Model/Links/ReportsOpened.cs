@@ -13,8 +13,17 @@ public sealed class ReportsOpened
     private Dictionary<string, DateTimeOffset>? _opened;
 
     /// <summary>Creates the record over its file, read when first asked.</summary>
-    public ReportsOpened(string path, StoreHealth? health = null) =>
+    public ReportsOpened(string path, StoreHealth? health = null)
+    {
         _store = new JsonDocumentStore<Dictionary<string, DateTimeOffset>>(path, "the reports you have opened", StoreFailureMode.ReadOnly, health, options: JsonSerializerOptions.Default);
+        Saves = new SavesInTurn(() => _store.Queue(Opened()), _store);
+    }
+
+    /// <summary>Writes the record to its file after each change.</summary>
+    public SavesInTurn Saves { get; }
+
+    /// <summary>Reads the file now, so that no later call waits for the disk.</summary>
+    public void ReadAhead() => _store.Load();
 
     /// <summary>Whether the owner has opened this report, or one filed after it, on this link.</summary>
     public bool HasOpened(string linkId, DateTimeOffset reportAtUtc) =>
@@ -31,7 +40,7 @@ public sealed class ReportsOpened
         }
 
         opened[linkId] = reportAtUtc;
-        _store.Save(opened);
+        Saves.Save();
     }
 
     private Dictionary<string, DateTimeOffset> Opened() =>

@@ -12,14 +12,21 @@ public sealed class SnapshotsViewModel : ObservableObject
     private readonly DataSnapshots _snapshots;
     private readonly Func<string, string, string, bool> _confirm;
     private readonly Action _restart;
+    private readonly Action<string> _warn;
+    private readonly PressesOnce _presses;
     private IReadOnlyList<DataSnapshot> _all = [];
     private DataSnapshot? _chosen;
 
     /// <param name="snapshots">The data folder's snapshots.</param>
     /// <param name="confirm">Asks the owner a question with a title, the question and the action's label.</param>
     /// <param name="restart">Closes Theseus and starts it again.</param>
-    public SnapshotsViewModel(DataSnapshots snapshots, Func<string, string, string, bool> confirm, Action restart)
+    /// <param name="offThread">Runs work off the window's thread, saying what it does; in place when null.</param>
+    /// <param name="warn">Tells the owner what went wrong; no one is told when null.</param>
+    public SnapshotsViewModel(DataSnapshots snapshots, Func<string, string, string, bool> confirm, Action restart,
+        Func<string, Func<Action>, Task>? offThread = null, Action<string>? warn = null)
     {
+        _presses = new PressesOnce(offThread ?? InPlace, new BackgroundLog());
+        _warn = warn ?? (_ => { });
         _snapshots = snapshots;
         _confirm = confirm;
         _restart = restart;
@@ -54,7 +61,7 @@ public sealed class SnapshotsViewModel : ObservableObject
         Raise(nameof(Described));
     }
 
-    private void Restore()
+    private async Task Restore()
     {
         if (Chosen is not { } chosen
             || !_confirm("Restore from snapshot?",
@@ -64,7 +71,18 @@ public sealed class SnapshotsViewModel : ObservableObject
             return;
         }
 
-        _snapshots.RequestRestore(chosen);
-        _restart();
+        await _presses.Run("restore", "Getting the snapshot ready to restore…", () =>
+        {
+            _snapshots.RequestRestore(chosen);
+
+            return _restart;
+        }, why => _warn($"The snapshot was not restored: {why}"));
+    }
+
+    private static Task InPlace(string what, Func<Action> work)
+    {
+        work()();
+
+        return Task.CompletedTask;
     }
 }

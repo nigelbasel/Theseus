@@ -42,6 +42,7 @@ internal sealed class CommandStates(StagedShell staged)
         ["a match found"] = states => states.MatchFound(),
         ["a search only the archive matches"] = states => states.Searching(states.Shell.Board.ArchivedWorkstreams[0].Title),
         ["a piece chosen in a project"] = states => states.PieceChosen(),
+        ["a card with worktrees"] = states => states.WithWorktrees(),
         ["a step back in a project"] = states => states.SteppedBack(),
         ["all projects open"] = states => states.After(() => states.Shell.OpenAllProjectsCommand.Execute(null)),
         ["a new workstream filled in"] = states => states.NewWorkstreamFilledIn(),
@@ -214,6 +215,7 @@ internal sealed class CommandStates(StagedShell staged)
         DutyBook book = new(new DutyStore(Path.Combine(staged.Fixture.Folders.Data, "duties.json")), staged.Fixture.Clock, TimeZoneInfo.Utc);
         book.Set(Quiet.Key, "Check in", "Say how it went.", DutyCadence.Every(TimeSpan.FromMinutes(5)), DutyEnd.Never, null);
         book.Set(Quiet.Key, "Tidy up", "Tidy the notes.", DutyCadence.Every(TimeSpan.FromHours(5)), DutyEnd.Never, null);
+        staged.OffWindow.Take(book.Saves, "Saving the duties…");
         DutiesViewModel? opened = null;
         After(() =>
         {
@@ -247,6 +249,19 @@ internal sealed class CommandStates(StagedShell staged)
         InAProject();
 
         return After(() => Shell.ProjectView!.Select(Shell.ProjectView.AllNodes.First(node => node.Piece.Card is not null)));
+    }
+
+    /// <summary>The card of the piece chosen in the open project.</summary>
+    public static WorkstreamCardViewModel? ChosenIn(ShellViewModel shell) =>
+        shell.ProjectView?.Selection is PieceNodeViewModel node ? shell.Board.Card(node.Piece.CardKey) : null;
+
+    // A project's card, whose worktrees archiving it looks for and removes.
+    private object WithWorktrees()
+    {
+        object root = PieceChosen();
+        staged.MakeWorktrees(ChosenIn(Shell)!.Workstream);
+
+        return root;
     }
 
     private object SteppedBack()

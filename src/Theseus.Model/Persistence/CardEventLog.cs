@@ -14,6 +14,9 @@ public sealed class CardEventLog
     /// <summary>Creates the log over its file.</summary>
     public CardEventLog(string path) => _log = new JsonLinesLog<CardEvent>(path);
 
+    /// <summary>Adds each event to the file.</summary>
+    public SavesInTurn Saves => _log.Saves;
+
     /// <summary>Adds an event.</summary>
     public void Append(CardEvent cardEvent)
     {

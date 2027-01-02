@@ -163,7 +163,7 @@ internal sealed class SeldomStates(StagedShell staged, WorkstreamCardViewModel q
 
     private object EveryOption()
     {
-        Shell.Settings.Snapshots = new SnapshotsViewModel(new DataSnapshots(Data), (_, _, _) => true, () => { });
+        Shell.Settings.Snapshots = new SnapshotsViewModel(new DataSnapshots(Data), (_, _, _) => true, () => { }, Shell.InBackground, Shell.Warn);
         new DataSnapshots(Data).Take("start-up");
         Shell.Usage = new UsageViewModel(new NoUsage(), new UsagePollSchedule(staged.Fixture.Clock), staged.Fixture.Clock);
         Shell.Settings.MethodPlugin = new MethodPluginViewModel(staged.Fixture.Settings, chosen => new PluginInstall(chosen, _ => new ToolRun(true, string.Empty)), run => Task.Run(run))

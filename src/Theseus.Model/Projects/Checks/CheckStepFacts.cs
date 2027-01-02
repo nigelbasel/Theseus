@@ -28,6 +28,9 @@ public sealed record CheckStepFacts(
     /// <summary>Why <see cref="Scratch"/> could not be made, so its tests cannot start, or null.</summary>
     public string? NoScratchBecause { get; init; }
 
+    /// <summary>Why the project's holdout folder cannot be used yet, so its tests are not started: given none, they would skip the hidden scenarios. Null when it can, or there is none.</summary>
+    public string? NoHoldoutBecause { get; init; }
+
     /// <summary>What the step's change did to the tests that were there before it; null when it was not looked at for this pass.</summary>
     public TestComparison? TestChanges { get; init; }
 

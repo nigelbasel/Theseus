@@ -86,6 +86,9 @@ public sealed class StepChecks
     /// <summary>Whether a step's Review or Tests card, or for no role its building card, is running, starting or queued, by the building card's key. On the window's thread.</summary>
     public Func<string, WorkstreamRole, bool>? IsBeingChecked { get; set; }
 
+    /// <summary>Why a building card's project's holdout folder cannot be used yet, or null. Called off the window's thread. Unset, it always can.</summary>
+    public Func<string, string?>? NoHoldoutBecauseOf { get; init; }
+
     /// <summary>How long a pass waits for the tests of the last one to close, which record their result just before they end.</summary>
     public TimeSpan ClosingPatience { get; init; } = TimeSpan.FromMinutes(1);
 
@@ -133,7 +136,7 @@ public sealed class StepChecks
         bool newPass = !before.IsUnderway && !(onlyIfNeverChecked && before.HasAny);
 
         string code = _codeOf(builder) ?? string.Empty;
-        CheckStepFacts facts = step with { HoldoutFolder = _holdoutFolderOf(builder), Worktree = code, Scratch = code.Length == 0 ? string.Empty : _scratch.FolderOf(builder) };
+        CheckStepFacts facts = step with { NoHoldoutBecause = NoHoldoutBecauseOf?.Invoke(builder), HoldoutFolder = _holdoutFolderOf(builder), Worktree = code, Scratch = code.Length == 0 ? string.Empty : _scratch.FolderOf(builder) };
 
         // A stopped session may have left its copy at another commit, or changed, so a pass resumed makes it afresh. Tests of a
         // pass under way that are still running go on in theirs, and are not started again in it should they end meanwhile.

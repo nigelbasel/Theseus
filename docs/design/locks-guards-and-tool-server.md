@@ -1335,7 +1335,14 @@ classDiagram
         +ReportAcceptance(callerKey, slug, version, ownerWords) string
     }
     class DispatchedWorkstreamControl {
-        +Wait$ 30 s
+        +BoardPatience 1.5 s
+    }
+    class IBoardWorkstreamControl {
+        <<interface>>
+        +Start(key, instruction, caller) Task~string~
+        +Stop(key, caller) Task~string~
+        +Pause(key, caller, reason) Task~string~
+        +Resume(key, instruction, caller) Task~string~
     }
     class BoardWorkstreamControl
     class DispatchedSpecGates
@@ -1351,8 +1358,8 @@ classDiagram
     McpHandler --> IWorkstreamControl : start, stop, pause, resume
     McpHandler --> ISpecGates : gates, accept_spec
     DispatchedWorkstreamControl ..|> IWorkstreamControl
-    DispatchedWorkstreamControl --> BoardWorkstreamControl : on the window's thread
-    BoardWorkstreamControl ..|> IWorkstreamControl
+    DispatchedWorkstreamControl --> IBoardWorkstreamControl : on the window's thread
+    BoardWorkstreamControl ..|> IBoardWorkstreamControl
     DiagramCheckedSpecGates ..|> ISpecGates
     DiagramCheckedSpecGates --> DispatchedSpecGates
     DispatchedSpecGates ..|> ISpecGates
@@ -1534,23 +1541,25 @@ sequenceDiagram
     else
         M->>D: Start(key, instruction, caller)
         D->>W: InvokeAsync
-        alt answered within 30 s
-            W->>BW: Start(key, instruction, caller)
+        W->>BW: Start(key, instruction, caller)
+        BW->>BW: open the card in the background
+        alt answered within the patience of 1.5 s
             BW-->>D: null, or a refusal
             D-->>M: the same
             M-->>C: Started, or the refusal
-        else a dialog keeps the window busy
-            D->>D: Abort
-            D-->>M: the board did not answer in time
-            M-->>C: call workstreams to see whether it went ahead
+        else the window is busy, or the card takes longer to open
+            D-->>M: BoardBusyException
+            M-->>C: under way, do not ask again
+            BW-->>D: null, or a refusal
+            D->>D: events() of the calling card says what came of it
         end
     end
 ```
 
 A session may start, stop, pause or resume only cards it may act on: in a project, the project's other cards; on the
 ordinary board, its descendants. A card the user paused is the user's: in a project the session's start becomes a
-request the user allows. The 30-second limit means a modal dialog on the board cannot hang a session's tool call; the
-session is told to check rather than ask again.
+request the user allows. The limit means neither a busy window nor a slow start holds a session's tool call: the
+change is never withdrawn, and the session is told not to ask again and where the outcome will be.
 
 ### S19. A Theseus tool is called while Theseus is not running
 

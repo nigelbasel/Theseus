@@ -152,10 +152,17 @@ public class PressFeedbackTests
     public void ACardDrawnAfreshBeforeItsWorkShows_IsMarkedWhereItIsNow()
     {
         InAWindow();
-        Press(_button);
         Border afresh = new() { Width = 200, Height = 100, DataContext = _card.DataContext };
-        _root.Child = afresh;
-        Draw();
+        _button.Command = new Command(_ =>
+        {
+            _work = _line.Begin("Working on it…");
+            _ = _button.Dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
+            {
+                _root.Child = afresh;
+                Draw();
+            });
+        });
+        Press(_button);
         WaitUntil(() => IsMarked(afresh));
         _work!.Dispose();
 

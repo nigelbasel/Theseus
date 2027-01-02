@@ -1,11 +1,13 @@
 using System.Windows.Input;
 using Theseus.App.ViewModels;
+using Theseus.Model.Persistence;
 
 namespace Theseus.Tests.Performance;
 
 /// <summary>
 /// The window never freezes: pressing a command holds the window's thread for no more than the budget, over a board shaped as
-/// one is after weeks of projects, and makes no watched read on it. The plans, the project files, the run log, the stop
+/// one is after weeks of projects, and makes no watched read and no save on it. A file is saved there by any store, one added
+/// later included, when <see cref="Theseus.Model.Persistence.SaveMoves"/> says so. The plans, the project files, the run log, the stop
 /// requests, the messages for sessions, the workflow files and the looks at the terminal windows are watched. The board file, the
 /// stores <see cref="ShellStores"/> gives as classes, and code that opens a file itself are held by the timing alone. The
 /// settings, the session registry, the session titles and the to-do lists are kept in memory here, so what they cost on a real
@@ -49,6 +51,26 @@ public class CommandBudgetTests
         Assert.That(reads.OnTheWindow, Is.EqualTo(new[] { "IStopRequestStore.Pending, asked for by the test" }));
     }
 
+    [Test]
+    [Order(2)]
+    public void ASaveOnTheWindowsThread_IsNoted_AndOneOffItIsNot()
+    {
+        _ = _small.Ready("ShellViewModel.RefreshCommand");
+        WatchedReads reads = _small.Shell.Fixture.Reads;
+        string file = Path.Combine(_small.Shell.Fixture.Folders.Data, "a-new-store.json");
+
+        using (reads.NoteSaves())
+        {
+            AtomicFile.WriteAllText(file, "[]");
+            new JsonLinesLog<int>(file + "l").Append(1);
+            Task.Run(() => AtomicFile.WriteAllText(file, "[1]")).Wait();
+        }
+
+        AtomicFile.WriteAllText(file, "[2]");
+
+        Assert.That(reads.SavedOnTheWindow, Is.EqualTo(new[] { "a-new-store.json, asked for by the test", "a-new-store.jsonl, asked for by the test" }));
+    }
+
     [OneTimeTearDown]
     public void Finish()
     {
@@ -87,11 +109,13 @@ public class CommandBudgetTests
     {
         string timed = Timed(name, out bool isWithinBudget);
         IReadOnlyCollection<string> read = ReadOnTheWindow(name, out string failure);
+        string[] saved = [.. _small.Shell.Fixture.Reads.SavedOnTheWindow.Distinct()];
 
         Assert.Multiple(() =>
         {
             Assert.That(isWithinBudget, Is.True, timed);
             Assert.That(read, Is.Empty, $"{name} read these on the window's thread");
+            Assert.That(saved, Is.Empty, $"{name} saved these on the window's thread");
             Assert.That(failure, Is.Empty, $"{name} failed, so its press shows nothing");
         });
     }
@@ -136,6 +160,7 @@ public class CommandBudgetTests
         reads.OnTheWindow.Clear();
         shell.Shell.Say(string.Empty);
         reads.Takes = StoreReadTakes;
+        using IDisposable noting = reads.NoteSaves();
 
         try
         {

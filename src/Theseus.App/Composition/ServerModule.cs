@@ -128,6 +128,7 @@ public sealed class ServerModule(StartupState startup, TimeModule time)
         {
             Busy = shell.BusyLine.Begin,
             Work = shell.BusyLine.Work,
+            NoHoldoutBecauseOf = shell.NoHoldoutBecauseOf,
             TestChangesOf = new StepTestChanges(git, [new Theseus.Infrastructure.Formats.Tests.CSharpTests(), new Theseus.Model.Projects.ScriptTests()]).Of,
             SpecOf = step => SpecFor(step, shell, provider.GetRequiredService<ShellStores>().Acceptances),
             FinishedOf = new FinishedSteps(git, key => snapshots.Current.Card(key), () => provider.GetRequiredService<LinkBook>().All,

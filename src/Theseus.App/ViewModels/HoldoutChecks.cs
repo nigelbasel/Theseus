@@ -94,12 +94,42 @@ public sealed class HoldoutChecks
     {
         ArgumentNullException.ThrowIfNull(card);
 
-        return _read.ByProject.TryGetValue(card.Project ?? string.Empty, out (HoldoutLocation Location, bool HasScenarios) known) ? known.Location : Locate(card.Project);
+        return _read.ByProject.TryGetValue(card.Project ?? string.Empty, out (HoldoutLocation Location, bool HasScenarios) known) ? known.Location : LocateGuarded(card.Project);
     }
 
     /// <summary>A project's holdout folder, by its folder name, as last refreshed.</summary>
     public HoldoutLocation LocationOfProject(string project) =>
-        _read.ByProject.TryGetValue(project, out (HoldoutLocation Location, bool HasScenarios) known) ? known.Location : Locate(project);
+        _read.ByProject.TryGetValue(project, out (HoldoutLocation Location, bool HasScenarios) known) ? known.Location : LocateGuarded(project);
+
+    /// <summary>Why a project's holdout folder is not known for certain yet, or null when it is, or is known to be missing.</summary>
+    public string? WhyNotReady(string project) =>
+        !_read.ByProject.ContainsKey(project) && !_read.ChosenByProject.ContainsKey(project) ? "the project's holdout folder has not been read yet"
+        : LocationOfProject(project).Source == HoldoutSource.NotListed ? NotListedYet
+        : null;
+
+    private const string NotListedYet = "the project's holdout folder is not in the holdout guard's list yet";
+
+    private static string Sentence(string text) => $"{char.ToUpperInvariant(text[0])}{text[1..]}";
+
+    /// <summary>Says which holdout folder a project has after the owner chose one, or went back to the one found by convention.</summary>
+    public string SayFolderOf(string title, string project, string? chosen)
+    {
+        if (LocationOfProject(project).Source == HoldoutSource.NotListed)
+        {
+            return _read.ByProject.ContainsKey(project)
+                ? $"{title}'s new holdout folder is not used yet: the holdout guard's list could not be written. Theseus tries again at each refresh."
+                : $"{title}'s new holdout folder is used once a refresh shows one of the project's cards.";
+        }
+
+        if (chosen is not null)
+        {
+            return $"{title}'s holdout folder is now {chosen}.";
+        }
+
+        string found = $"{title}'s holdout folder is found by convention again";
+
+        return LocationOfProject(project) is { Folder.Length: > 0 } location ? $"{found}: {location.Folder}." : $"{found}, but its recorded repository is not found.";
+    }
 
     /// <summary>Why Independent check cannot run for this card, or null when it can.</summary>
     public string? WhyCannotVerify(Workstream card, string title)
@@ -117,6 +147,11 @@ public sealed class HoldoutChecks
         }
 
         (HoldoutLocation? location, bool hasScenarios) = Known(card);
+
+        if (location.Source == HoldoutSource.NotListed)
+        {
+            return $"{Sentence(NotListedYet)}: Theseus tries again at each refresh";
+        }
 
         if (location.IsMissing)
         {
@@ -201,6 +236,11 @@ public sealed class HoldoutChecks
 
         (HoldoutLocation? location, bool hasScenarios) = Known(card);
 
+        if (location.Source == HoldoutSource.NotListed)
+        {
+            return HoldoutWayOn.None;
+        }
+
         if (location.IsMissing)
         {
             return HoldoutWayOn.SetFolder;
@@ -212,7 +252,7 @@ public sealed class HoldoutChecks
     }
 
     private (HoldoutLocation Location, bool HasScenarios) Known(Workstream card) =>
-        _read.ByProject.TryGetValue(card.Project ?? string.Empty, out (HoldoutLocation Location, bool HasScenarios) known) ? known : (Locate(card.Project), false);
+        _read.ByProject.TryGetValue(card.Project ?? string.Empty, out (HoldoutLocation Location, bool HasScenarios) known) ? known : (LocateGuarded(card.Project), false);
 
     /// <summary>What the guard's list held when it last read well.</summary>
     public IReadOnlyList<HoldoutFolderEntry> LastListed { get; private set; } = [];
@@ -228,7 +268,7 @@ public sealed class HoldoutChecks
     public IReadOnlyList<HoldoutFolderEntry> GuardedEntries =>
         _read.GuardedEntries;
 
-    private HoldoutLocation Locate(string? project) => Locate(project, _read.ChosenByProject, _convention);
+    private HoldoutLocation LocateGuarded(string? project) => Locate(project, _read.ChosenByProject, _convention).IfGuarded(LastListed);
 
     private HoldoutLocation Locate(string? project, IReadOnlyDictionary<string, string> chosenByProject, Func<string, HoldoutConvention> convention) =>
         string.IsNullOrEmpty(project)

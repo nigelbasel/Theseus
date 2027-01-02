@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using Theseus.App.ViewModels;
+using Theseus.Model.Domain;
 using Theseus.Model.Links;
+using Theseus.Model.Worktrees;
 using Theseus.Tests.ViewModels;
+using Theseus.Tests.Worktrees;
 
 namespace Theseus.Tests.Performance;
 
@@ -16,19 +19,23 @@ internal sealed class StagedShell : IDisposable
     private static readonly TimeSpan ChangeLimit = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan UntoldQuiet = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ToldQuiet = TimeSpan.FromMilliseconds(100);
+    private ScratchRepos? _repos;
 
     /// <param name="paths">The folder it is a copy of.</param>
     /// <param name="leftStopping">A session an earlier run had asked to stop, and left before it did.</param>
     public StagedShell(DataFolderPaths paths, string? leftStopping = null)
     {
         Fixture = new ShellFixture(DateTimeOffset.Now, paths, leftStopping);
+        int windows = Environment.CurrentManagedThreadId;
+        OffWindow = new SavesOffWindow(() => Environment.CurrentManagedThreadId == windows, Shell.BusyLine.Work);
+        Fixture.Stores.SaveWith(OffWindow);
+        Fixture.Stores.ReadAhead();
         string linksFile = Path.Combine(Fixture.Folders.Data, "links.json");
 
         if (File.Exists(linksFile))
         {
             Links = new LinkBook(new LinkStateStore(linksFile), Fixture.Clock);
-            int windows = Environment.CurrentManagedThreadId;
-            new SavesOffWindow(() => Environment.CurrentManagedThreadId == windows, Shell.BusyLine.Work).Take(Links.Saves, "Saving the links…");
+            OffWindow.Take(Links.Saves, "Saving the links…");
             Shell.Chains = new ChainsViewModel(Links, () => [.. Shell.Board.Cards], () => "briefs", () => { }, _ => { });
         }
 
@@ -40,6 +47,9 @@ internal sealed class StagedShell : IDisposable
     public ShellFixture Fixture { get; }
 
     public ShellViewModel Shell => Fixture.Shell;
+
+    /// <summary>Saves what a press changes in the background, as the app does.</summary>
+    public SavesOffWindow OffWindow { get; }
 
     /// <summary>The links between its cards, if the folder has any.</summary>
     public LinkBook? Links { get; }
@@ -91,5 +101,24 @@ internal sealed class StagedShell : IDisposable
         }
     }
 
-    public void Dispose() => Fixture.Dispose();
+    /// <summary>Makes the worktrees a card's row names, with real git, which the shell then runs too, watched.</summary>
+    public void MakeWorktrees(Workstream card)
+    {
+        if (_repos is null)
+        {
+            _repos = new ScratchRepos();
+            _repos.Repo("a-repo");
+            Shell.Git = Fixture.Reads.Over(_repos.Git);
+            Fixture.Settings.Settings = Fixture.Settings.Settings with { ClonesFolder = _repos.Clones, WorktreesFolder = _repos.Worktrees };
+        }
+
+        WorktreePreparation made = new WorktreePreparer(_repos.Git).Prepare(Shell.WorktreeRequestFor(card)!);
+        Assert.That((made.Refusal, made.Repos.Count), Is.EqualTo(((string?)null, 1)));
+    }
+
+    public void Dispose()
+    {
+        Fixture.Dispose();
+        _repos?.Dispose();
+    }
 }

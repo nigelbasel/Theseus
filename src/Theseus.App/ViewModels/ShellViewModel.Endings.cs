@@ -37,31 +37,41 @@ public sealed partial class ShellViewModel
         return outcome;
     }
 
-    private string? HandInForSession(WorkstreamCardViewModel card, string instruction, string caller)
+    private async Task<string?> HandInForSession(WorkstreamCardViewModel card, string instruction, string caller)
     {
-        if (!HookInstallation.IsInstalled(SettingsFile()))
-        {
-            return $"Theseus's stop hook is not installed, so {card.Title} cannot be handed work from here; the user must give it to it.";
-        }
-
         if (StepsFor([card]).FirstOrDefault() is not { } step)
         {
             return $"{card.Title} has no session to hand it to.";
         }
 
         string from = Board.Card(caller)?.Title ?? caller;
+        SessionTells tells = Tells;
+        string? refusal = null;
 
-        if (!Tells.Queue(card.Key, card.Title, step.SessionId, $"{from} hands you more work: {instruction}", _clock.UtcNow))
+        await ReadShown($"Handing {card.Title} more work…", () =>
         {
-            return $"{card.Title}'s instruction could not be left for it; nothing was handed in.";
+            string? outcome = HandedIn(tells, step, $"{from} hands you more work: {instruction}");
+
+            return () => refusal = outcome;
+        });
+
+        return refusal;
+    }
+
+    private string? HandedIn(SessionTells tells, StopStep step, string text)
+    {
+        if (!HookInstallation.IsInstalled(SettingsFile()))
+        {
+            return $"Theseus's stop hook is not installed, so {step.Title} cannot be handed work from here; the user must give it to it.";
         }
 
-        if (Wake(step, HandInMarker) != ConsoleTypingOutcome.Sent)
+        if (!tells.Queue(step.WorkstreamKey, step.Title, step.SessionId, text, _clock.UtcNow))
         {
-            return $"{card.Title}'s instruction waits for its next turn, but its session could not be woken to take it: the user must press Enter in its tab.";
+            return $"{step.Title}'s instruction could not be left for it; nothing was handed in.";
         }
 
-        return null;
+        return Wake(step, HandInMarker) == ConsoleTypingOutcome.Sent ? null
+            : $"{step.Title}'s instruction waits for its next turn, but its session could not be woken to take it: the user must press Enter in its tab.";
     }
 
     private void EndFinishedCards(DateTimeOffset now, List<DateTimeOffset> waiting,
@@ -105,8 +115,7 @@ public sealed partial class ShellViewModel
             }
 
             _endedByThemselves.Add((sessionId, session.StartedUtc));
-            Ask(step);
-            Wake(step, StopRouting.NudgeMarker);
+            _ = StopAsking.InBackground([(step, session.StartedUtc)], $"Asking {card.Title} to hand over and close…");
 
             string said = CardEnding.Text(reason);
             _stores.CardEvents.Append(new CardEvent(now, card.Key, said) { Kind = CardEventKind.AskedToEnd });
@@ -164,7 +173,12 @@ public sealed partial class ShellViewModel
             }
 
             _transportTries[sessionId] = (errorUtc, tries + 1);
-            Wake(step, HandInMarker);
+            _ = Unwatched.Run($"Telling {card.Title} to carry on…", () =>
+            {
+                Wake(step, HandInMarker);
+
+                return () => { };
+            });
 
             string said = tries + 1 == TransportResume.Cap
                 ? $"Told to carry on after a network error, the last of {TransportResume.Cap} tries; after this it waits for you"

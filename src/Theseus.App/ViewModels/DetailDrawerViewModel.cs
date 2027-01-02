@@ -683,12 +683,7 @@ public sealed class DetailDrawerViewModel : ObservableObject
             return;
         }
 
-        // Of all this, only the title is in the plan.
-        if (!string.Equals(_card.Workstream.Title, Title, StringComparison.Ordinal))
-        {
-            _plans.Update(_card.Key, plan => plan with { Title = Title, WrittenAt = DateTimeOffset.Now.ToString("s") });
-        }
-
+        Workstream before = _card.Workstream;
         Workstream held = IsPaused ? _card.Workstream.Pause() : _card.Workstream.Resume();
 
         _card.Workstream = held with
@@ -701,6 +696,14 @@ public sealed class DetailDrawerViewModel : ObservableObject
                 _card.Workstream.JiraKeys, JiraKeys, _card.Workstream.RemovedJiraKeys),
             Tags = TagEditor.MergeInto(_card.Workstream.Tags),
         };
+
+        // Of all this, only the title is in the plan. It is being saved before the board is laid out from the plans as last read.
+        if (!string.Equals(before.Title, Title, StringComparison.Ordinal))
+        {
+            Workstream after = before with { Title = Title };
+            _ = Save(_card, new SetupEdit(before, after), new SessionPlan(BoardOrder, after.Title, after.ColorHex, after.WorkingDirectory,
+                after.AddDirectories, after.LastSessionId, DateTimeOffset.Now.ToString("s"), after.Prompt));
+        }
 
         _saved(_card);
     }
@@ -752,7 +755,19 @@ public sealed class DetailDrawerViewModel : ObservableObject
             card.Workstream = Board.Saves.With(edit.Undone(card.Workstream));
             Board.Change(card.Key, now => Board.Saves.With(edit.Undone(now)));
             Board.ShowSaved();
+            ShowTitleOf(card, edit);
             Raise(nameof(IsSetupDirty));
+        }
+    }
+
+    // A title that could not be saved is taken back where it was typed too, unless it has been typed over since.
+    private void ShowTitleOf(WorkstreamCardViewModel card, SetupEdit unsaved)
+    {
+        if (_card?.Key == card.Key && Title == unsaved.After.Title && Title != card.Workstream.Title)
+        {
+            _loading = true;
+            Title = card.Workstream.Title;
+            _loading = false;
         }
     }
 

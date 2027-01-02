@@ -33,6 +33,39 @@ public sealed class StopPress(ShellStores stores, StopAsking asking, ExitsTyped 
         return [.. sessions.Select(session => Stopped(session, installed, cutShortWaits))];
     }
 
+    /// <summary>
+    /// Asks one session to stop for another: it never cuts a turn short and never hands the owner text to paste, so without the
+    /// stop hook it says the user must stop it.
+    /// </summary>
+    public StopAskedBySession AskForSession(SessionToStop session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        StopStep step = session.Step;
+
+        if (!HookInstallation.IsInstalled(hookSettings()))
+        {
+            return new StopAskedBySession([], $"Theseus's stop hook is not installed, so {step.Title} cannot be asked to stop from here; the user must stop it.");
+        }
+
+        try
+        {
+            if (StillHandingOver(session) is not null)
+            {
+                return new StopAskedBySession([], null);
+            }
+
+            return asking.AskAndWake(step, session.StartedUtc) is { } asked
+                ? new StopAskedBySession(asked, null)
+                : new StopAskedBySession([], $"{step.Title} was not asked to stop: {StopAsking.NotWritten}");
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        {
+            log.Error(failure, "Could not ask {Workstream} to stop", [step.WorkstreamKey]);
+
+            return new StopAskedBySession([], $"{step.Title} was not asked to stop: {failure.Message}");
+        }
+    }
+
     private StoppedSession Stopped(SessionToStop session, bool installed, bool cutShortWaits)
     {
         try

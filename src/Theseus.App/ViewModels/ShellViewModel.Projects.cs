@@ -193,12 +193,7 @@ public sealed partial class ShellViewModel
             }
 
             _settings.Write(current with { ProjectHoldoutFolders = holdouts });
-            RefreshHoldouts([.. Board.Cards.Select(each => each.Workstream)]);
-            Notice = properties.HoldoutChoice is { } chosenFolder
-                ? $"{card.Title}'s holdout folder is now {chosenFolder}."
-                : _holdouts.LocationOfProject(card.Name) is { Folder.Length: > 0 } found
-                    ? $"{card.Title}'s holdout folder is found by convention again: {found.Folder}."
-                    : $"{card.Title}'s holdout folder is found by convention again, but its recorded repository is not found.";
+            _ = Unwatched.Run($"Setting {card.Title}'s holdout folder…", HoldoutsRead(() => Notice = _holdouts.SayFolderOf(card.Title, card.Name, properties.HoldoutChoice)));
         }
 
         if (properties.ResumesIdleCards != _settings.Read().Duties.QueueIsOn(card.Name))
@@ -413,11 +408,7 @@ public sealed partial class ShellViewModel
             {
                 TheseusLog.Information("Asking {Updater} to stop: the project file of {Project} has changed and its turn has ended", updater.Key, name);
 
-                if (StopForSession(updater) is { } cannot)
-                {
-                    Warn(cannot);
-                }
-
+                _ = AskUpdaterToStop(updater);
                 runs[name] = string.Empty;
                 changed = true;
             }
@@ -435,6 +426,14 @@ public sealed partial class ShellViewModel
         }
 
         return changed;
+    }
+
+    private async Task AskUpdaterToStop(WorkstreamCardViewModel updater)
+    {
+        if (await StopForSession(updater) is { } cannot)
+        {
+            Warn(cannot);
+        }
     }
 
     private void HideProjectFolder(string name)
@@ -496,7 +495,8 @@ public sealed partial class ShellViewModel
     private const string VerifyToolTipWhenItCan =
         "Create a verifier card that runs the holdout scenarios against this card's change and reports only a verdict";
 
-    private HoldoutLocation HoldoutOf(WorkstreamCardViewModel card) => _holdouts.LocationOf(card.Workstream);
+    /// <summary>Why a building card's project's holdout folder cannot be given to its Tests card yet, or null. Safe to call from any thread.</summary>
+    public string? NoHoldoutBecauseOf(string builder) => _projectReads.Members.Of(builder) is { } member ? _holdouts.WhyNotReady(member.Project) : null;
 
     /// <summary>Why Independent check cannot run for a card, or null (1.1e AC 6a, 6c), from the folders as last refreshed.</summary>
     private string? WhyCannotVerify(WorkstreamCardViewModel card) =>
@@ -550,32 +550,35 @@ public sealed partial class ShellViewModel
         _ => null,
     };
 
-    /// <summary>
-    /// Finds each project's holdout folder (1.1e AC 6e) and writes those in force to holdout-folders.json, which the
-    /// holdout guard reads, so the board and the guard always agree.
-    /// </summary>
-    private void RefreshHoldouts(IReadOnlyList<Workstream> cards)
+    /// <summary>Finds each project's holdout folder from any thread, and gives back what puts them in force on the window's.</summary>
+    private Func<Action> HoldoutsRead(Action? then = null)
     {
+        IReadOnlyList<Workstream> cards = PlacedLiveCards();
         HoldoutConventionLookup conventions = HoldoutConventionsFor(cards.Select(card => card.Project ?? string.Empty));
-        ApplyHoldouts(conventions, _holdouts.Read(_settings.Read().ProjectHoldoutFolders, conventions.Of, cards));
+        IReadOnlyDictionary<string, string> chosen = _settings.Read().ProjectHoldoutFolders;
+        GuardedHoldouts holdouts = Guarded;
+
+        return () =>
+        {
+            HoldoutReading reading = holdouts.Read(chosen, conventions.Of, cards);
+
+            return () => ApplyHoldouts(conventions, reading, then);
+        };
     }
 
-    /// <summary>Takes a holdout reading as the folders in force, and writes them for the guard, as <see cref="RefreshHoldouts"/> does.</summary>
-    private void ApplyHoldouts(HoldoutConventionLookup conventions, HoldoutReading reading)
+    private GuardedHoldouts Guarded => field ??= new GuardedHoldouts(_holdouts, _folders.HoldoutList, _stores.HoldoutListWasDamaged, TheseusLog.Information);
+
+    private void ApplyHoldouts(HoldoutConventionLookup conventions, HoldoutReading reading, Action? then = null)
     {
         _conventions.Remember(conventions);
         _holdouts.Apply(reading, project => _conventions.Of(conventions, project));
-
-        if (!reading.IsListed && HoldoutFolderFile.Write(_folders.HoldoutList, _holdouts.GuardedEntries, _holdouts.LastListed, _stores.HoldoutListWasDamaged))
-        {
-            TheseusLog.Information("Wrote the holdout folders in force: {Folders}",
-                string.Join("; ", _holdouts.Entries.Select(entry => $"{entry.Project}: {entry.Folder} ({entry.HowFound})")));
-        }
 
         if (Settings is not null)
         {
             Settings.HoldoutEntries = _holdouts.Entries;
         }
+
+        then?.Invoke();
     }
 
     /// <summary>
@@ -591,7 +594,7 @@ public sealed partial class ShellViewModel
     /// <summary>The conventions of these projects, to be found once each, off the window's thread when it can.</summary>
     private HoldoutConventionLookup HoldoutConventionsFor(IEnumerable<string> projects) =>
         _conventions.LookupFor(projects, project => _projectReads.Current.FirstOrDefault(each => string.Equals(each.Name, project, StringComparison.OrdinalIgnoreCase)),
-            _projectReads.History.CardsOf, [.. Board.Cards.Select(card => card.Workstream)], _settings.Read().WorktreesFolder);
+            _projectReads.History.CardsOf, [.. Board.Live], _settings.Read().WorktreesFolder);
 
     private readonly HoldoutConventionMemory _conventions = new(TheseusLog.Information);
 
@@ -608,7 +611,7 @@ public sealed partial class ShellViewModel
     /// <param name="quietly">Whether Theseus is doing it itself, so a refused start opens no dialog nobody asked for.</param>
     private void WriteScenarios(WorkstreamCardViewModel card, bool quietly = false)
     {
-        HoldoutLocation holdout = HoldoutOf(card);
+        HoldoutLocation holdout = _holdouts.LocationOf(card.Workstream);
 
         string? project = card.Workstream.Project;
         ScenarioWriterCard writer = WriterFor(project, card.Title, holdout.Folder);
@@ -724,7 +727,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
-        string holdout = HoldoutOf(card).Folder;
+        string holdout = _holdouts.LocationOf(card.Workstream).Folder;
 
         VerifierCard verifier = VerifierCard.For(card.Workstream, holdout, _clock.UtcNow.ToLocalTime(), RecordsFolder(card.Workstream));
         _ = NewCards.Make($"verify:{card.Key}", new SessionPlan(0, verifier.Title, card.Workstream.ColorHex,
@@ -1086,16 +1089,17 @@ public sealed partial class ShellViewModel
     /// </summary>
     private Func<Action> ReadProjects() => LaidOut(ProjectsReadingFor(readStores: !string.IsNullOrWhiteSpace(AskForTheProjects())));
 
+    private IReadOnlyList<Workstream> PlacedLiveCards() => new CardPlaces(_projectReads.Members, Chains?.AllLinks ?? []).Placed(Board.Live);
+
     private Func<ProjectsReading> ProjectsReadingFor(bool readStores)
     {
-        // Each card in the project its file names, as the step is about to place it: a card the board has just rebuilt knows none yet.
-        CardPlaces places = new(_projectReads.Members, Chains?.AllLinks ?? []);
-        List<Workstream> cards = [.. Board.Cards.Select(card => places.Placed(card.Key, card.Workstream))];
+        IReadOnlyList<Workstream> cards = PlacedLiveCards();
         HoldoutConventionLookup conventions = HoldoutConventionsFor(cards.Select(card => card.Project ?? string.Empty));
         IReadOnlyDictionary<string, string> chosen = _settings.Read().ProjectHoldoutFolders;
         IRunLedger? ledger = readStores ? RunLedger : null;
+        GuardedHoldouts holdouts = Guarded;
 
-        return () => new ProjectsReading(conventions, _holdouts.Read(chosen, conventions.Of, cards).ComparedWith(_folders.HoldoutList),
+        return () => new ProjectsReading(conventions, holdouts.Read(chosen, conventions.Of, cards),
             readStores ? new ProjectStoreReading(_stores, _runs) : ProjectStoreReading.Empty, ledger?.Read());
     }
 

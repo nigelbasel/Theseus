@@ -16,8 +16,12 @@ public sealed class CarriedAnswerStore
     {
         _store = new JsonDocumentStore<Dictionary<string, CarriedAnswer>>(path, "the answers on their way to a session", StoreFailureMode.ReadOnly, health);
         _carried = new ConcurrentDictionary<string, CarriedAnswer>(_store.Load() ?? [], StringComparer.OrdinalIgnoreCase);
+        Saves = new SavesInTurn(() => _store.Queue(new Dictionary<string, CarriedAnswer>(_carried, StringComparer.OrdinalIgnoreCase)), _store);
         _inherited = new ConcurrentDictionary<string, bool>(_carried.Keys.Select(key => KeyValuePair.Create(key, true)), StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>Writes what is carried to its file after each change.</summary>
+    public SavesInTurn Saves { get; }
 
     /// <summary>What a card's last start carried, or null.</summary>
     public CarriedAnswer? Of(string cardKey) => _carried.GetValueOrDefault(cardKey);
@@ -32,8 +36,9 @@ public sealed class CarriedAnswerStore
         {
             _inherited.TryRemove(cardKey, out _);
             _carried[cardKey] = answer;
-            Save();
         }
+
+        Saves.Save();
     }
 
     /// <summary>Notes when the session a card's start opened began.</summary>
@@ -46,12 +51,15 @@ public sealed class CarriedAnswerStore
 
         lock (_writing)
         {
-            if (Of(cardKey) is { } carried && carried.AtUtc < atUtc)
+            if (Of(cardKey) is not { } carried || carried.AtUtc >= atUtc)
             {
-                _carried[cardKey] = carried with { AtUtc = atUtc };
-                Save();
+                return;
             }
+
+            _carried[cardKey] = carried with { AtUtc = atUtc };
         }
+
+        Saves.Save();
     }
 
     /// <summary>Forgets what a card's start carried: it was read, or waits again.</summary>
@@ -61,12 +69,12 @@ public sealed class CarriedAnswerStore
         {
             _inherited.TryRemove(cardKey, out _);
 
-            if (_carried.TryRemove(cardKey, out _))
+            if (!_carried.TryRemove(cardKey, out _))
             {
-                Save();
+                return;
             }
         }
-    }
 
-    private void Save() => _store.Save(new Dictionary<string, CarriedAnswer>(_carried, StringComparer.OrdinalIgnoreCase));
+        Saves.Save();
+    }
 }

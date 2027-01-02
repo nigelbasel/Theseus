@@ -41,5 +41,21 @@ public sealed record HoldoutReading(
                 .OrderBy(each => each.Key, StringComparer.OrdinalIgnoreCase)
                 .Select(each => new HoldoutFolderEntry(each.Key, each.Value!, HoldoutSource.BesideRepo))];
 
+    /// <summary>It with no folder for a project whose folder the guard does not protect; whether its scenarios name a build is then unknown.</summary>
+    public HoldoutReading Guarded(IReadOnlyList<HoldoutFolderEntry> listed)
+    {
+        Dictionary<string, (HoldoutLocation Location, bool HasScenarios)> guarded = ByProject.ToDictionary(pair => pair.Key,
+            pair => pair.Value.Location.IfGuarded(listed) is { Source: not HoldoutSource.NotListed } ? pair.Value : (pair.Value.Location.IfGuarded(listed), false),
+            StringComparer.OrdinalIgnoreCase);
+
+        return this with
+        {
+            ByProject = guarded,
+            Listed = listed,
+            Unread = new HashSet<string>([.. Unread, .. guarded.Where(pair => pair.Value.Location.Source == HoldoutSource.NotListed).Select(pair => pair.Key)],
+                StringComparer.OrdinalIgnoreCase),
+        };
+    }
+
     public HoldoutReading ComparedWith(string list) => this with { Listed = HoldoutFolderFile.Read(list) };
 }

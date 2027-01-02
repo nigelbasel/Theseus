@@ -20,7 +20,7 @@ public class CardStartsTests
         List<string> applied = [];
         bool finished = false;
 
-        starts.Run([Start("first"), Start("second")], inPlace: false, _ => { }, (start, _) => applied.Add(start.Workstream.Key), () => finished = true);
+        starts.Run([Start("first"), Start("second")], _ => { }, (start, _) => applied.Add(start.Workstream.Key), () => finished = true);
         string whileTheFirstOpens = line.Text;
         int appliedBeforeItOpened = applied.Count;
         opening[0].SetResult(Opened("first"));
@@ -44,7 +44,7 @@ public class CardStartsTests
         List<TaskCompletionSource<LaunchOutcome>> opening = [];
         CardStarts starts = new(new BusyLineViewModel()) { OffThread = (_, _) => Add(opening) };
 
-        starts.Run([Start("first"), Start("second")], inPlace: false, _ => { }, (_, _) => { }, () => { });
+        starts.Run([Start("first"), Start("second")], _ => { }, (_, _) => { }, () => { });
 
         Assert.That(opening, Has.Count.EqualTo(1));
     }
@@ -55,20 +55,20 @@ public class CardStartsTests
         CardStarts starts = new(new BusyLineViewModel()) { OffThread = (_, open) => Task.FromException<LaunchOutcome>(new IOException("the disk is gone")) };
         List<LaunchOutcome> outcomes = [];
 
-        starts.Run([Start("first"), Start("second")], inPlace: false, _ => { }, (_, outcome) => outcomes.Add(outcome), () => { });
+        starts.Run([Start("first"), Start("second")], _ => { }, (_, outcome) => outcomes.Add(outcome), () => { });
 
         Assert.That(outcomes.Select(outcome => outcome.SessionId is null && outcome.Refusal!.Contains("the disk is gone")),
             Is.EqualTo(new[] { true, true }));
     }
 
     [Test]
-    public void ALaunchThatThrowsInPlace_IsItsOwnCardsRefusal_AndTheRestStillOpen()
+    public void ALaunchThatThrowsWithNothingToRunItOffTheWindow_IsItsOwnCardsRefusal_AndTheRestStillOpen()
     {
         CardStarts starts = new(new BusyLineViewModel());
         CardStart broken = new(Card("first"), null, _ => throw new IOException("the disk is gone"));
         List<string?> refusals = [];
 
-        starts.Run([broken, Start("second")], inPlace: true, _ => { }, (_, outcome) => refusals.Add(outcome.Refusal), () => { });
+        starts.Run([broken, Start("second")], _ => { }, (_, outcome) => refusals.Add(outcome.Refusal), () => { });
 
         Assert.That(refusals, Has.Count.EqualTo(2));
         Assert.That(refusals[0], Does.Contain("the disk is gone"));
@@ -76,26 +76,16 @@ public class CardStartsTests
     }
 
     [Test]
-    public void AStartCountedAtOnce_OpensEveryCardInPlace_BeforeRunReturns()
+    public void WithNothingToRunThemOffTheWindow_EveryCardOpens_BeforeRunReturns()
     {
-        int offThread = 0;
-        CardStarts starts = new(new BusyLineViewModel())
-        {
-            OffThread = (_, open) =>
-            {
-                offThread++;
-
-                return Task.FromResult(open());
-            },
-        };
+        CardStarts starts = new(new BusyLineViewModel());
         List<string> applied = [];
         bool finished = false;
 
-        starts.Run([Start("first"), Start("second")], inPlace: true, _ => { }, (start, _) => applied.Add(start.Workstream.Key), () => finished = true);
+        starts.Run([Start("first"), Start("second")], _ => { }, (start, _) => applied.Add(start.Workstream.Key), () => finished = true);
 
         Assert.Multiple(() =>
         {
-            Assert.That(offThread, Is.Zero);
             Assert.That(applied, Is.EqualTo(new[] { "first", "second" }));
             Assert.That(finished, Is.True);
         });
@@ -109,11 +99,12 @@ public class CardStartsTests
         List<string> applied = [];
         List<string> said = [];
 
-        starts.Run([Start("first"), Start("second")], inPlace: false, _ => { }, (start, _) => applied.Add(start.Workstream.Key), () => { });
-        starts.Run([Start("second")], inPlace: true, said.Add, (start, _) => applied.Add(start.Workstream.Key), () => { });
+        starts.Run([Start("first"), Start("second")], _ => { }, (start, _) => applied.Add(start.Workstream.Key), () => { });
+        starts.Run([Start("second")], said.Add, (start, _) => applied.Add(start.Workstream.Key), () => { });
         opening[0].SetResult(Opened("first"));
         opening[1].SetResult(Opened("second"));
-        starts.Run([Start("second")], inPlace: true, said.Add, (start, _) => applied.Add(start.Workstream.Key), () => { });
+        starts.Run([Start("second")], said.Add, (start, _) => applied.Add(start.Workstream.Key), () => { });
+        opening[2].SetResult(Opened("second"));
 
         Assert.Multiple(() =>
         {

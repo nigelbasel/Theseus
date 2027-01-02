@@ -16,7 +16,7 @@ public class EmptyStartsTests
         CardStarts starts = new(line) { OffThread = (_, open) => Task.FromResult(open()) };
         bool finished = false;
 
-        starts.Run([], inPlace: false, _ => { }, (_, _) => { }, () => finished = true);
+        starts.Run([], _ => { }, (_, _) => { }, () => finished = true);
 
         Assert.That((finished, line.IsBusy), Is.EqualTo((true, false)));
     }
@@ -30,8 +30,8 @@ public class EmptyStartsTests
         List<string> said = [];
         bool finished = false;
 
-        starts.Run([card], inPlace: false, _ => { }, (_, _) => { }, () => { });
-        starts.Run([card], inPlace: false, said.Add, (_, _) => { }, () => finished = true);
+        starts.Run([card], _ => { }, (_, _) => { }, () => { });
+        starts.Run([card], said.Add, (_, _) => { }, () => finished = true);
 
         Assert.That((said.Single(), finished), Is.EqualTo(("first is already starting.", true)));
     }
@@ -47,8 +47,8 @@ public class EmptyStartsTests
         };
         List<string> failures = [];
 
-        starts.Start([Card("first")], inPlace: false, _ => { }, _ => { }, (_, _) => { });
-        starts.Start([Card("first")], inPlace: false, _ => { }, failures.Add, (_, _) => { });
+        starts.Start([Card("first")], _ => { }, _ => { }, (_, _) => { });
+        starts.Start([Card("first")], _ => { }, failures.Add, (_, _) => { });
 
         Assert.That(failures.Single(), Is.EqualTo("first is already starting: its worktrees are being made."));
     }

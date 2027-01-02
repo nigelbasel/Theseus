@@ -270,7 +270,7 @@ public sealed class ProjectPropertiesViewModel : ObservableObject
                 : _holdoutChoice is null
                     ? $"Found by convention once you press OK: {Theseus.Model.Links.HoldoutFolderEntry.HowFoundOf(HoldoutByConvention?.Source ?? Theseus.Model.Links.HoldoutSource.TheseusOwn)}."
                     : "You chose it, once you press OK.";
-            string? missing = !_holdoutChoiceMade && Holdout is { IsMissing: true }
+            string? missing = !_holdoutChoiceMade && Holdout is { IsMissing: true, Source: not Theseus.Model.Links.HoldoutSource.NotListed }
                 ? Holdout.Source == Theseus.Model.Links.HoldoutSource.Recorded
                     ? "project.md records a holdout repository, but no clone of it is there: clone it beside the home repo, or choose a folder."
                     : "The folder is not there: choose it again, or Reset."
@@ -395,7 +395,7 @@ public sealed class ProjectPropertiesViewModel : ObservableObject
     private static string Sentence(string text) => $"{char.ToUpperInvariant(text[0])}{text[1..]}.";
 
     private static string Folder(Theseus.Model.Links.HoldoutLocation? location) =>
-        location is null ? "Not known" : location.Folder.Length == 0 ? "Not found" : location.Folder;
+        location is null ? "Not known" : location.NotUsed is { } found ? $"{found} (not used yet)" : location.Folder.Length == 0 ? "Not found" : location.Folder;
 
     /// <summary>The project.md path as the General tab shows it.</summary>
     public string ProjectFileExplanation => "Read only: the file is where the project's folder is. Move the folder to move it.";

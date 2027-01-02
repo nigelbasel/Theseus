@@ -1679,6 +1679,9 @@ public sealed class BoardViewModel : ObservableObject
     /// <summary>Every workstream as last read, archived or not, whatever the board shows.</summary>
     public IReadOnlyList<Workstream> Everything { get; private set; } = [];
 
+    /// <summary>Every workstream as last read that is not archived, whatever the board shows.</summary>
+    public IEnumerable<Workstream> Live => Everything.Where(workstream => !workstream.IsArchived);
+
     /// <summary>A workstream as last read, by key, whether or not the board shows its card.</summary>
     public Workstream? Stored(string key) =>
         Everything.FirstOrDefault(workstream => string.Equals(workstream.Key, key, StringComparison.OrdinalIgnoreCase));

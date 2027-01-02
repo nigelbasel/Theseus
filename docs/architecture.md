@@ -307,15 +307,21 @@ Each repository declares how fresh its data is:
 And how durable each write is:
 
 - **Durable** (everything not named below): written before the call returns; a failure undoes the change and refuses it.
-- **Saved in turn** (`links.json`, `proposals.json`, `settings.json`): queued and retried as a deferred write is, in the order
-  the changes were made. A session or background work waits for its save; a change made in the window is saved in the
-  background. Either way the change stands in memory when the save fails, and the board says so. A crash loses what is
+- **Saved in turn** (`links.json`, `proposals.json`, `settings.json`, `duties.json`, `reports-opened.json`,
+  `spec-acceptances.json`, `accepted-spec-texts.json`, `reported-acceptances.json`, `sent-back.json`, `passage-notes.json`,
+  `left-paused.json` and `carried-answers.json`): queued and retried as a deferred write is, in the order
+  the changes were made. Background work waits for its save; a change made in the window, by a press or for a session, is
+  saved in the background. Either way the change stands in memory when the save fails, and the board says so. A crash loses what is
   still waiting.
+- **Added in turn** (`card-events.jsonl`, `owner-events.jsonl`, `sent-back.history.jsonl`, and every other log): lines are
+  written in the order they were added, and read back while they wait. One that still cannot be written after four attempts is
+  dropped, and only Theseus's own log says so.
 - **Deferred** (`board.json`, which every board command saves): coalesced for at most 500 ms on a pool thread, retried on
   failure, and flushed
   when Windows ends the session or the main window closes.
 
-Saves never run on the UI thread. An unreadable file is never read as empty.
+Saves do not run on the UI thread: `CommandBudgetTests` fails any command whose press saves a document or adds to a log
+there. It does not see a file written in another way, or a save no command leads to. An unreadable file is never read as empty.
 
 ## Security
 

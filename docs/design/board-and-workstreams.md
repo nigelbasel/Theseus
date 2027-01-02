@@ -927,16 +927,15 @@ start, and a start that asks only for such cards launches nothing. Once git is d
 archived, in a project closed meanwhile, or paused or blocked meanwhile is reported through `failed` and not launched. Such a card says
 why on its own face and nowhere else, since the owner held it back (`StartRefusals.HeldBack`); a card whose git failed is also listed
 under "Waiting for you" (`Refused`).
-`WorktreePreparation.Ready` turns each remaining card and its preparation into the card that opens in its worktrees. A
-start a session asks for is counted as soon as it returns, so it makes them in place.
+`WorktreePreparation.Ready` turns each remaining card and its preparation into the card that opens in its worktrees.
+A start a session asks for goes the same way, and the session is answered once its card has opened.
 
 `CardStarts` then opens the cards one after another. On the window's thread the shell takes what each launch reads from
 the board (`LaunchCoordinator.Gather`: the related cards, a snapshot of the links, the branch rules, the projects, the
 run mode). The launch itself (`Open`: the transcript, the handoff, the run log, the folders trusted, the terminal
-started, the run recorded, the plan's resume point written by `ResumePoint`) runs on the thread pool. Each card's outcome comes back to the window's thread, which records
+started, the run recorded, the new worktree folders and the resume point written to the plan, the latter by `ResumePoint`) runs on the thread pool. Each card's outcome comes back to the window's thread, which records
 its session or its refusal. A resume point whose plan file cannot be written is kept by `PlanStore`, which gives it with
-every read of that plan and tries again to write it, so the card goes on following the session that was started. The busy line says "Starting 2 of 5: <title>…" meanwhile. A headless card's run is opened
-on the window's thread. A start counted as soon as it returns opens every card in place. A card still waiting to
+every read of that plan and tries again to write it, so the card goes on following the session that was started. The busy line says "Starting 2 of 5: <title>…" meanwhile. A card still waiting to
 open is not started again by a second press, which says it is already starting.
 
 ```mermaid
@@ -1319,7 +1318,7 @@ sequenceDiagram
     C->>C: Refusal(key, Pause, caller) is null
     C->>Board: card.Workstream.Pause(caller, reason), Persist(card)
     opt the card has a live session
-        C->>C: ask the session to stop
+        C->>C: ask the session to stop, in the background
     end
     C->>Log: Append CardEvent Paused
     C-->>H: null
@@ -1353,7 +1352,8 @@ sequenceDiagram
 
 The same rule refuses a resume of a card that another session paused, outside a project, and a start of a card that is
 archived, blocked or in a project the user closed. If a resume is accepted but the start then fails, the old hold is put
-back and saved, so a failed start never leaves a card looking resumed.
+back and saved, so a failed start never leaves a card looking resumed, unless it was paused again while the start was
+opening: that pause stands.
 
 ### S10. A breaker trips and the user resets it
 
@@ -1387,29 +1387,35 @@ sequenceDiagram
     actor User as The user
     participant Shell as ShellViewModel
     participant Board as BoardViewModel
+    participant Offers as WorktreeRemovalOffers
     participant Clear as WorktreeClearUp
     participant Git as GitProcess
     User->>Shell: ArchiveCardCommand, enabled only when not IsLive
     Shell->>Board: SetArchived(card, true)
     Board->>Board: card.Workstream.Archive(), Persist(cards), ShowSaved()
-    Shell->>Shell: OfferWorktreeRemoval([card])
-    Shell->>Clear: Find(worktreesFolder, slug, branch, usedElsewhere)
-    Clear->>Git: worktree list, status of each
-    Clear-->>Shell: clean and kept worktrees
+    Shell->>Shell: Notice: archived
+    Shell->>Offers: Offer(worktreesFolder, the card and its row)
+    Offers->>Clear: Find(worktreesFolder, slug, branch, usedElsewhere), in the background
+    Clear->>Git: rev-parse and status of each
+    Clear-->>Offers: clean and kept worktrees
+    Offers->>Offers: leave out a card restored since, and a folder taken up since
     opt there are clean worktrees
-        Shell->>User: a checklist of the clean worktrees
-        User-->>Shell: the ones ticked
+        Offers->>User: a checklist of the clean worktrees
+        User-->>Offers: the ones ticked
         loop each ticked worktree
-            Shell->>Clear: Remove(worktree)
+            Offers->>Offers: keep it if its card is restored or another card uses it by now
+            Offers->>Clear: Remove(worktree), in the background
             Clear->>Git: worktree remove
         end
     end
-    Shell->>Shell: Notice: archived, worktrees removed or kept
+    Offers->>Shell: add to the notice: worktrees removed or kept
 ```
 
 Archiving hides the card and keeps everything. When the card was in a project with worktrees, only clean worktrees, no
 uncommitted changes and no ignored files, that no other card uses are offered for removal, and the branches are always
-kept. Restoring a card is the same call with `false`.
+kept. Git runs in the background, named on the busy line, so the card is off the board before its worktrees are looked at;
+the press is under way until the last of them is removed. Cards archived close together are asked about one after another. The board can change meanwhile, so whether a worktree may
+go is asked again just before it is removed. Restoring a card is the same call with `false`.
 
 ### S12. The user deletes a card
 

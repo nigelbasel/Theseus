@@ -791,7 +791,7 @@ classDiagram
         <<interface>>
     }
     class DispatchedWorkstreamControl {
-        Wait 30 s
+        BoardPatience 1.5 s
     }
     class ISpecGates {
         <<interface>>
@@ -1146,20 +1146,23 @@ sequenceDiagram
     Control->>Disp: InvokeAsync(inner Start)
     alt the board answers within its patience (1.5 seconds)
         Disp->>Shell: WorkstreamControl.Start on the UI thread
+        Shell->>Shell: open the tab, or ask the session, in the background
         Shell-->>Disp: null, or why not
         Disp-->>Control: completed
         Control-->>Handler: the result
         Handler-->>CC: the answer
-    else the board is busy
+    else the board is busy, or the work takes longer
         Control-->>Handler: BoardBusyException
         Handler-->>CC: under way, do not ask again
-        Disp->>Shell: WorkstreamControl.Start, when the board is free
+        Disp->>Shell: WorkstreamControl.Start, once the board is free
         Control->>Shell: LogFor(caller, the outcome)
         Note over CC,Shell: the caller's events() say what happened
     end
 ```
 
-A change runs on the UI thread, in the same code a click runs, so a session's command and the user's never race. A
+A change is made on the UI thread, in the same code a click runs, so a session's command and the user's never race. What
+reads files, runs git or reaches a terminal goes to the background from there, as a click's does, so
+`IBoardWorkstreamControl`, the board's side of `IWorkstreamControl`, gives back tasks. A
 session waits for the board for `BoardPatience` only, so a tool call stays inside its two-second budget however busy
 the window is. Past it the session is told the change is under way, the change is made when the board is free and is
 never withdrawn, and the calling card's events() say what became of it. propose_workstream in a project,

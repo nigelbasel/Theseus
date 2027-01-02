@@ -12,12 +12,12 @@ namespace Theseus.App.ViewModels;
 /// thread, since the board may have changed since the session looked (review of PR 3, finding 3). Every call that is
 /// done is said in the status bar after the board's own words, and kept in the card's History and in Theseus's log.
 /// </summary>
-public sealed class BoardWorkstreamControl : IWorkstreamControl
+public sealed class BoardWorkstreamControl : IBoardWorkstreamControl
 {
     private readonly BoardViewModel _board;
-    private readonly Func<IReadOnlyList<Workstream>, string, string?> _start;
-    private readonly Func<WorkstreamCardViewModel, string?> _stop;
-    private readonly Func<WorkstreamCardViewModel, string, string, string?> _handIn;
+    private readonly Func<IReadOnlyList<Workstream>, string, Task<string?>> _start;
+    private readonly Func<WorkstreamCardViewModel, Task<string?>> _stop;
+    private readonly Func<WorkstreamCardViewModel, string, string, Task<string?>> _handIn;
     private readonly CardEventLog _events;
     private readonly Action<string> _notice;
     private readonly Func<DateTimeOffset> _clock;
@@ -32,8 +32,8 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
     /// <param name="notice">The status bar.</param>
     /// <param name="clock">The time now.</param>
     /// <param name="refresh">Draws the board again after a mark changes.</param>
-    public BoardWorkstreamControl(BoardViewModel board, Func<IReadOnlyList<Workstream>, string, string?> start,
-        Func<WorkstreamCardViewModel, string?> stop, Func<WorkstreamCardViewModel, string, string, string?> handIn,
+    public BoardWorkstreamControl(BoardViewModel board, Func<IReadOnlyList<Workstream>, string, Task<string?>> start,
+        Func<WorkstreamCardViewModel, Task<string?>> stop, Func<WorkstreamCardViewModel, string, string, Task<string?>> handIn,
         CardEventLog events, Action<string> notice, Func<DateTimeOffset> clock, Action refresh)
     {
         _board = board;
@@ -61,8 +61,14 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
     /// </summary>
     public Func<string, bool>? IsProjectStopped { get; set; }
 
+    /// <summary>
+    /// Whether a card's session is being opened and cannot be reached yet: a stop or pause is then refused, since it would
+    /// leave that session running. Null treats none as opening.
+    /// </summary>
+    public Func<WorkstreamCardViewModel, bool>? IsOpening { get; init; }
+
     /// <inheritdoc />
-    public string? Start(string key, string? instruction, string caller)
+    public async Task<string?> Start(string key, string? instruction, string caller)
     {
         if (Refusal(key, WorkstreamCall.Start, caller, instruction) is { } refusal)
         {
@@ -73,12 +79,12 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
 
         if (card.IsLive)
         {
-            return HandIn(card, instruction!, caller);
+            return await HandIn(card, instruction!, caller);
         }
 
         string verb = string.IsNullOrWhiteSpace(card.Workstream.LastSessionId) ? "Started" : "Restarted";
 
-        if (_start([card.Workstream with { StartInstruction = Instruction(instruction) }], "StartedBySession") is { } notStarted)
+        if (await _start([card.Workstream with { StartInstruction = Instruction(instruction) }], "StartedBySession") is { } notStarted)
         {
             return notStarted;
         }
@@ -90,7 +96,7 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
     }
 
     /// <inheritdoc />
-    public string? Stop(string key, string caller)
+    public async Task<string?> Stop(string key, string caller)
     {
         if (Refusal(key, WorkstreamCall.Stop, caller) is { } refusal)
         {
@@ -99,18 +105,21 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
 
         WorkstreamCardViewModel card = _board.Card(key)!;
 
-        if (_stop(card) is { } notStopped)
+        if (await _stop(card) is { } notStopped)
         {
             return notStopped;
         }
 
         Say(card, CardEventKind.Stopped, $"Asked to stop by {TitleOf(caller)}, waiting for it to hand over and close");
 
+        // The refresh runs the close step, so a session that has already handed over and is quiet is closed now.
+        _refresh();
+
         return null;
     }
 
     /// <inheritdoc />
-    public string? Pause(string key, string caller, string? reason)
+    public async Task<string?> Pause(string key, string caller, string? reason)
     {
         if (Refusal(key, WorkstreamCall.Pause, caller) is { } refusal)
         {
@@ -122,7 +131,7 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
         card.Workstream = card.Workstream.Pause(caller, Instruction(reason));
         _board.Persist(card);
 
-        if (live && _stop(card) is { } notStopped)
+        if (live && await _stop(card) is { } notStopped)
         {
             Say(card, CardEventKind.Paused, Said("Paused", caller, reason));
             _refresh();
@@ -137,7 +146,7 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
     }
 
     /// <inheritdoc />
-    public string? Resume(string key, string? instruction, string caller)
+    public async Task<string?> Resume(string key, string? instruction, string caller)
     {
         if (Refusal(key, WorkstreamCall.Resume, caller, instruction) is { } refusal)
         {
@@ -149,30 +158,37 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
         card.Workstream = paused.Resume();
         _board.Persist(card);
 
-        if (card.IsLive)
+        bool isLive = card.IsLive;
+        string? notDone;
+
+        try
         {
-            if (HandIn(card, instruction!, caller) is { } notHanded)
-            {
-                card.Workstream = card.Workstream.WithHold(paused.Hold);
-                _board.Persist(card);
-                _refresh();
+            notDone = isLive
+                ? await HandIn(card, instruction!, caller)
+                : await _start([card.Workstream with { StartInstruction = Instruction(instruction) }], "ResumedBySession");
+        }
+        catch
+        {
+            PauseAgain(paused);
+            _refresh();
 
-                return notHanded;
-            }
+            throw;
+        }
 
+        if (notDone is not null)
+        {
+            // Nothing was launched or handed in, so the pause stands.
+            PauseAgain(paused);
+            _refresh();
+
+            return notDone;
+        }
+
+        if (isLive)
+        {
             _refresh();
 
             return null;
-        }
-
-        if (_start([card.Workstream with { StartInstruction = Instruction(instruction) }], "ResumedBySession") is { } notStarted)
-        {
-            // Nothing launched, so the pause stands (review of PR 3, finding 5).
-            card.Workstream = card.Workstream.WithHold(paused.Hold);
-            _board.Persist(card);
-            _refresh();
-
-            return notStarted;
         }
 
         Launched?.Invoke(card.Workstream, caller);
@@ -220,15 +236,20 @@ public sealed class BoardWorkstreamControl : IWorkstreamControl
             WorkstreamCall.Pause when !inProject && workstream.PausedBy is { } by && !Same(by, caller) => $"{card.Title} is paused by {TitleOf(by)}.",
             WorkstreamCall.Resume when inProject && workstream.PausedBy is null => $"{card.Title} is not paused.",
             WorkstreamCall.Resume when !inProject && !Same(workstream.PausedBy, caller) => $"{card.Title} is not paused by you.",
+            WorkstreamCall.Stop or WorkstreamCall.Pause when !card.IsLive && IsOpening?.Invoke(card) == true
+                => $"{card.Title} is starting: ask again once its session is open.",
             WorkstreamCall.Stop when !card.IsLive => $"{card.Title} has no session to stop.",
             _ => null,
         };
     }
 
+    // Unless it was paused by someone else meanwhile, whose pause stands.
+    private void PauseAgain(Workstream paused) => _board.Change(paused.Key, now => now.IsPaused ? now : now.WithHold(paused.Hold));
+
     // An open, idle session takes the instruction as its next turn, kept as a hand-in like a start's.
-    private string? HandIn(WorkstreamCardViewModel card, string instruction, string caller)
+    private async Task<string?> HandIn(WorkstreamCardViewModel card, string instruction, string caller)
     {
-        if (_handIn(card, instruction.Trim(), caller) is { } notHanded)
+        if (await _handIn(card, instruction.Trim(), caller) is { } notHanded)
         {
             return notHanded;
         }

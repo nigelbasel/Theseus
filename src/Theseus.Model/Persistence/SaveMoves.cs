@@ -15,6 +15,9 @@ public sealed class SaveMoves
     /// <summary>The one that <see cref="AtomicFile"/>'s saves take their turn through.</summary>
     public static SaveMoves Shared { get; } = new();
 
+    /// <summary>Told of each file about to be saved or added to, on the thread that does it.</summary>
+    public event Action<string>? Saving;
+
     /// <summary>Reads <paramref name="path"/> through <paramref name="read"/>, when no save is moving a version over it.</summary>
     public T Read<T>(string path, Func<T> read)
     {
@@ -34,6 +37,7 @@ public sealed class SaveMoves
     {
         ArgumentNullException.ThrowIfNull(move);
         ArgumentNullException.ThrowIfNull(waited);
+        Saving?.Invoke(path);
         long asked = Stopwatch.GetTimestamp();
 
         lock (For(path))
@@ -42,6 +46,8 @@ public sealed class SaveMoves
             move();
         }
     }
+
+    internal void Adding(string path) => Saving?.Invoke(path);
 
     private Lock For(string path) => _files.GetOrAdd(Path.GetFullPath(path), _ => new Lock());
 }

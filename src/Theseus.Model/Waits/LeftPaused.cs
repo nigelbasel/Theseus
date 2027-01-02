@@ -13,8 +13,17 @@ public sealed class LeftPaused
     private Dictionary<string, DateTimeOffset>? _left;
 
     /// <summary>Creates the record over its file, read when first asked.</summary>
-    public LeftPaused(string path, StoreHealth? health = null) =>
+    public LeftPaused(string path, StoreHealth? health = null)
+    {
         _store = new JsonDocumentStore<Dictionary<string, DateTimeOffset>>(path, "the pauses you chose to leave", StoreFailureMode.ReadOnly, health, options: JsonSerializerOptions.Default);
+        Saves = new SavesInTurn(() => _store.Queue(Left()), _store);
+    }
+
+    /// <summary>Writes the record to its file after each change.</summary>
+    public SavesInTurn Saves { get; }
+
+    /// <summary>Reads the file now, so that no later call waits for the disk.</summary>
+    public void ReadAhead() => _store.Load();
 
     /// <summary>Whether the owner left this card's pause, the one that began at this time or a later one.</summary>
     public bool IsLeft(string cardKey, DateTimeOffset pausedUtc) => Left().TryGetValue(cardKey, out DateTimeOffset at) && at >= pausedUtc;
@@ -24,7 +33,7 @@ public sealed class LeftPaused
     {
         Dictionary<string, DateTimeOffset> left = Left();
         left[cardKey] = pausedUtc;
-        _store.Save(left);
+        Saves.Save();
     }
 
     private Dictionary<string, DateTimeOffset> Left() =>

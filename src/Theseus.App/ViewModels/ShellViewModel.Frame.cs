@@ -187,7 +187,7 @@ public sealed partial class ShellViewModel
     public BusyLineViewModel BusyLine { get; } = new();
 
     /// <summary>Opens the cards one press starts, one after another; off the window's thread when the app says how.</summary>
-    public CardStarts CardStarts => _cardStarts ??= new CardStarts(BusyLine);
+    public CardStarts CardStarts => _cardStarts ??= new CardStarts(BusyLine) { Failed = (failure, cards) => Log.Error(failure, "What the start of {Cards} came to could not be shown", [cards]) };
 
     private CardStarts? _cardStarts;
 
