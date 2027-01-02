@@ -178,7 +178,8 @@ no `skip` may not be skipped. Say so with
 `now_at(stage, "skipped: <reason>")`, or a line `<Stage>: <reason>` in `work/<slug>/skipped.md`. A feature's spec and
 the verify stage are never skipped: only the owner's acceptance passes the first, and only the evidence and the
 independent check pass the second. A bug's rule is written only when the fix needs one; with none, nothing needs
-saying. A stage before the furthest recorded one that is neither recorded nor skipped
+saying. **Lessons are owed by every feature and bug:** before a session reports back, it writes `lessons.md` or skips the
+Lessons stage with a reason, and until then its piece shows as "Lessons owed", not Done. A stage before the furthest recorded one that is neither recorded nor skipped
 shows as "done, no record".
 
 **Asking the owner.** A session that needs the owner's answer before it can go on asks with the question tool and

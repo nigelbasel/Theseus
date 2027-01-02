@@ -51,6 +51,8 @@ public sealed class ShellStores
             Texts = new AcceptedSpecTexts(files.Claim("accepted-spec-texts.json"), health),
         };
         Reported = new ReportedAcceptanceStore(files.Claim("reported-acceptances.json"), health);
+        DoneBeforeLessons = new DoneBeforeLessons(files.Claim("done-before-lessons.json"), health);
+        files.Defer(DoneBeforeLessons.Document);
         PieceIds = new PieceIdBook(files.Claim("piece-ids.json"), health: health);
         LeftPaused = new LeftPaused(files.Claim("left-paused.json"), health);
         CarriedAnswers = new CarriedAnswerStore(files.Claim("carried-answers.json"), health);
@@ -128,6 +130,9 @@ public sealed class ShellStores
 
     /// <summary>Acceptances already reported to a session.</summary>
     public ReportedAcceptanceStore Reported { get; }
+
+    /// <summary>The work done before lessons were asked for.</summary>
+    public DoneBeforeLessons DoneBeforeLessons { get; }
 
     /// <summary>The ids given to project pieces.</summary>
     public PieceIdBook PieceIds { get; }

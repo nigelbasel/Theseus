@@ -131,7 +131,7 @@ flowchart TB
 
 **The pipelines**, in `method/pipelines/*.yaml`, say which stages a piece of work goes through and what each stage
 produces. A feature runs research, spec, plan, implement, verify, review and compound. A bug runs reproduce (a failing
-test first), rule (only when the fix needs one), fix, verify, and then review and compound when a rule was written.
+test first), rule (only when the fix needs one), fix, verify, review when a rule was written, and compound.
 Theseus does not trust a session's word for where it is. It works out each stage from the records folder: a stage is
 reached when its file exists. Three gates hold:
 
@@ -140,6 +140,9 @@ reached when its file exists. Three gates hold:
 - **Verify** passes only on a passing result block in `evidence.md`, or once review and tests on the step have
   settled.
 - **Every other stage** passes once a later one is reached.
+
+The last stage, compound, writes the piece's lessons. A feature or a bug is not Done until its `lessons.md` is written or
+the stage is skipped with a reason: until then it shows as "Lessons owed".
 
 A card that writes past an unaccepted spec stays shown at the spec, marked "ahead of your gate".
 

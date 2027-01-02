@@ -1,3 +1,4 @@
+using System.IO;
 using Theseus.Model.Projects;
 
 namespace Theseus.App.ViewModels;
@@ -51,6 +52,31 @@ public sealed class PieceActions
         return new PieceActionViewModel(offer.Label, what.Run, isEnabled, reason ?? what.ToolTip);
     }
 
+    /// <summary>The link to the lessons a piece wrote, opening the Records window on them; null when it wrote none.</summary>
+    public PieceActionViewModel? Lessons(PieceOfWork piece)
+    {
+        if (piece.Lessons?.File is not { } file)
+        {
+            return null;
+        }
+
+        string row = piece.Stages.FirstOrDefault(stage => stage.Stage == PipelineStage.Compound)?.Name ?? Path.GetFileName(file);
+
+        return new PieceActionViewModel("✎ Lessons", () => ShowRecords(piece, row, file), toolTip: "Read the lessons it wrote");
+    }
+
+    private void ShowRecords(PieceOfWork piece, string? row, string path)
+    {
+        if (ShowsRecords)
+        {
+            _actions.ShowRecords(piece, row);
+        }
+        else
+        {
+            _actions.OpenPath(path);
+        }
+    }
+
     // Without a Records window the records are opened where they are.
     private bool ShowsRecords => _actions.WhyNot(ProjectCommand.ShowRecords) is null;
 
@@ -65,17 +91,7 @@ public sealed class PieceActions
     /// <summary>Open records, disabled with its reason when the piece has no records folder.</summary>
     public PieceActionViewModel OpenRecords(PieceOfWork piece) =>
         piece.RecordsFolder is { } folder
-            ? new PieceActionViewModel("Open records", () =>
-                {
-                    if (ShowsRecords)
-                    {
-                        _actions.ShowRecords(piece, null);
-                    }
-                    else
-                    {
-                        _actions.OpenPath(folder);
-                    }
-                },
+            ? new PieceActionViewModel("Open records", () => ShowRecords(piece, null, folder),
                 toolTip: "Show its records: each stage's document, what it is for and where it stands")
             : new PieceActionViewModel("Open records", () => { }, false, "No records folder in the project yet");
 }

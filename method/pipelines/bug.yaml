@@ -93,10 +93,10 @@ stages:
 
   - id: compound
     role: compounder
-    when: the rule stage ran
     inputs: [everything in work/<slug>/]
     outputs: [work/<slug>/lessons.md, proposed changes to method/ as a separate commit]
     produces: >
       What the method caught, what it missed, and what to change so it is caught next time. Proposals only; the
       owner decides.
     gate: {kind: none}
+    skip: when the work taught nothing the method should keep; say so with now_at or skipped.md, giving the reason

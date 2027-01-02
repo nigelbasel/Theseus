@@ -23,6 +23,7 @@ public sealed record ProjectStoreReading(
     public ProjectStoreReading(ShellStores stores, IRunLog runs)
         : this(stores.CardEvents.LatestHandIns(), LatestStarts(runs), stores.Acceptances.Load(), stores.Reported.Load())
     {
+        stores.DoneBeforeLessons.Read();
     }
 
     private static Dictionary<string, DateTimeOffset> LatestStarts(IRunLog runs) =>

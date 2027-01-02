@@ -4,7 +4,8 @@ namespace Theseus.Model.Kanban;
 
 /// <summary>
 /// Which one column a piece of work sits in, its current stage (projects-kanban spec AC 9 and 10): the stage its session
-/// last named while that stage is unfinished, else its first unfinished stage, else Done. A stage its pipeline lacks never
+/// last named while that stage is unfinished, else its first unfinished stage, else Done. A piece that owes its lessons sits
+/// in Lessons. A stage its pipeline lacks never
 /// holds it, because only its own stages are looked at.
 /// </summary>
 public static class KanbanPlacement
@@ -31,6 +32,11 @@ public static class KanbanPlacement
         if (status is StageNodeState.Done)
         {
             return KanbanColumn.Done;
+        }
+
+        if (status is StageNodeState.LessonsOwed)
+        {
+            return KanbanColumn.Lessons;
         }
 
         int named = saidNowAt ? IndexOf(stages, stage => stage.Stage == nowAt) : -1;

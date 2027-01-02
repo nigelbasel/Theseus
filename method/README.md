@@ -35,7 +35,7 @@ changes and 17 lessons. `method-v0.2` (2026-11-20) adds, together:
 | [`coding-rules.md`](coding-rules.md) | The coding rules every change keeps and every review checks: names and structure, small classes and no partial splits, behaviour with its state, one type per file, explicit types, braces, no regions, a Program class, and the comment rule |
 | [`pipelines/freeform.yaml`](pipelines/freeform.yaml) | Ad hoc work: one stage, no gates. Today's Theseus exactly |
 | [`pipelines/feature.yaml`](pipelines/feature.yaml) | research → spec → plan → implement → verify → review → compound |
-| [`pipelines/bug.yaml`](pipelines/bug.yaml) | reproduce (failing test first) → rule (only when the fix needs one; the owner's gate, as the bug's spec) → fix → verify, then review and compound when the rule stage ran |
+| [`pipelines/bug.yaml`](pipelines/bug.yaml) | reproduce (failing test first) → rule (only when the fix needs one; the owner's gate, as the bug's spec) → fix → verify, then review when the rule stage ran → compound |
 | [`pipelines/examples/migration.yaml`](pipelines/examples/migration.yaml) | An example of a team's own pipeline, not run by Theseus: moving something whole from one place to another, in batches, with a cut-over the owner passes |
 | [`pipelines/examples/duty.yaml`](pipelines/examples/duty.yaml) | An example of a team's own pipeline, not run by Theseus: a recurring duty that looks for work, triages it, and hands each finding to the pipeline that fits it |
 | *(per repo)* | Each repo keeps its own reviewer rubric, drawn from that codebase's dated decisions, and names it in its `AGENTS.md`. The kit has none: a rubric is the repo's, not the method's. Theseus's is `.agents/reviewer-rubric.md`. A rubric adds to the coding rules and never contradicts them |
@@ -340,7 +340,7 @@ flowchart TB
     RUG -.->|rejected| RP
     F --> V[verify]
     V --> VG{Suite green, reproduction test unchanged}
-    VG -->|passes, no rule stage ran| D[done]
+    VG -->|passes, no rule stage ran| C
     VG -->|passes, the rule stage ran| RV[review]
     VG -.->|fails| F
     RV --> RG{No open finding}

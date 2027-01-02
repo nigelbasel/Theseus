@@ -316,7 +316,7 @@ public sealed partial class ShellViewModel
             into.Add(new QueueCandidate(new BoardDutyCards(settings, DutyWaits.None, TitleOf, ProjectTitle).Of(card), project)
             {
                 ProjectRunning = projectRunning,
-                HasUnfinishedPiece = status.State is StageNodeState.Busy or StageNodeState.ToDo or StageNodeState.DoneNoRecord,
+                HasUnfinishedPiece = status.State is StageNodeState.Busy or StageNodeState.ToDo or StageNodeState.DoneNoRecord or StageNodeState.LessonsOwed,
                 WaitsForOwner = status.WaitsForYou || status.State == StageNodeState.WaitingOnYou,
                 IsVerifier = card.Workstream.Role == WorkstreamRole.Verifier,
                 StatusSinceUtc = card.LifecycleSinceUtc,

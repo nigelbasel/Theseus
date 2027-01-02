@@ -44,7 +44,7 @@ in the column of the stage it has reached.
 - **A card** shows its kind, its title, where it is and who acts next, and **the session doing its stage**: `⧉` and
   the session's card, or "No session running". In Verify and Review that is the step's Review or Tests card when one
   is running. Then its verifier, whether it reported back, its branch, and links for its pull request and CI, its pull
-  requests, its Jira items and its records. **Focus** brings that session's terminal tab forward; beside it is the
+  requests, its Jira items, its records and its lessons. **Focus** brings that session's terminal tab forward; beside it is the
   action that matters most now. **Enter** or a double-click opens the piece of work on its project's tab; right-click
   it for every action the piece has.
 - **Every card is Collapsed, Expanded or All details.** Collapsed shows its title line and session mark only;
@@ -87,7 +87,7 @@ A project's tab starts with its mark in its colour, its title and the word Proje
   is stopped, none of its cards starts unless you start it, with **Let it run** or the card's own **Start**: a session,
   a duty, the overnight queue, and a Review, Tests or verifier card all wait, and say so.
 - **One sentence** saying where the project is: how many pieces of work it has across how many objectives, how many
-  are done, busy, waiting on you, being checked, stuck or still to do, which session is working on what, and what
+  are done, owing their lessons, busy, waiting on you, being checked, stuck or still to do, which session is working on what, and what
   comes next.
 - **What waits for you**, then what waits on others, on the lead and on Theseus: see
   [What waits for you](#what-waits-for-you).
@@ -157,6 +157,7 @@ mark for what it means.
 | Mark | Word | Means |
 |---|---|---|
 | ✓ | Done | Finished: its record is written, and any gate you accepted. Shown dashed when it is done but nothing was recorded. |
+| ✎ | Lessons owed | Its work is over, but its session has neither written its lessons nor said why it skipped them. Nothing waits on you. |
 | ◆ | Waiting for you | Nothing moves until you act. |
 | ● | Busy | A session is working on it now. |
 | ⚠ | Stuck | Its evidence failed, or its card is blocked. |
@@ -170,6 +171,17 @@ mark for what it means.
 A stage is stuck only because of its records or the card's **Blocked** mark, never because time has passed. Busy and a
 session waiting on you come from the session itself.
 
+### Where a piece's lessons are
+
+A feature or a bug is **Done** only once its session has written `lessons.md`, or has said why it skipped it. Until then
+it shows **✎ Lessons owed** and sits in the **Lessons** column of All projects, even after you accept its report. Its
+session puts that right, not you: **Focus** brings it forward, and **Start** starts it when it has ended. It becomes Done
+at the next refresh after the lessons are written. Freeform work owes no lessons, and work that was already done when
+Theseus first asked for them stays Done.
+
+**✎ Lessons**, on a piece's box and on its card in All projects, opens the lessons it wrote. When it skipped them, the
+same place says "Lessons skipped:" and the reason.
+
 ## Filtering
 
 The filter at the top of the window applies here as it does on the board (see [Finding cards](board.md#finding-cards)):
@@ -182,7 +194,7 @@ only** hides every box whose card has no session and nothing waiting on you. A h
 ## Filtering by state
 
 Beside the view's choices, at the top of the page, is a row of chips, one per state, each with its count: done, busy, waiting on you, being
-checked, stuck and to do, zeros included, and handed on, records elsewhere and not in project.md when there are any.
+checked, stuck and to do, zeros included, and owing lessons, handed on, records elsewhere and not in project.md when there are any.
 "Waiting on you" counts the lines of **Waits for you**, the same number its heading and the sentence give.
 
 Click a chip to show only the pieces in that state; **Ctrl+click** adds another state. A line beside the chips says what

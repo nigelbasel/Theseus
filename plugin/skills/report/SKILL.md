@@ -14,6 +14,12 @@ A report is the workstream's result for whoever it reports to. It is a **claim u
 2. In a project: `<home>/work/<slug>/REPORT.md`.
 3. Otherwise ask the user where, once.
 
+## Before you write it
+
+A feature or a bug in a project owes its lessons before it can show as Done. Write `work/<slug>/lessons.md`
+(`/agentic-factory:review`, "Compound"), or skip the stage with a reason: `now_at("Lessons", "skipped: <reason>")`, or a
+line `Lessons: <reason>` in `work/<slug>/skipped.md`.
+
 ## What it says
 
 ```markdown

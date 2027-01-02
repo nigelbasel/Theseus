@@ -69,8 +69,10 @@ public static class PiecesOfWork
     /// piece here. When null, only this project is read.
     /// </param>
     /// <param name="reports">What sessions said about their stages; none when null.</param>
+    /// <param name="asksForLessons">Whether a piece, by name, is asked for its lessons; none is when null.</param>
     public static IReadOnlyList<PieceOfWork> Build(ProjectFileReading reading, Func<string, SpecAcceptance?> acceptanceOf,
-        IEnumerable<PieceCard> cards, IEnumerable<Link> links, ProjectMembers? members = null, StageReports? reports = null)
+        IEnumerable<PieceCard> cards, IEnumerable<Link> links, ProjectMembers? members = null, StageReports? reports = null,
+        Func<string, bool>? asksForLessons = null)
     {
         ArgumentNullException.ThrowIfNull(reading);
         ArgumentNullException.ThrowIfNull(acceptanceOf);
@@ -146,6 +148,7 @@ public static class PiecesOfWork
             {
                 Checks = reading.Artefacts.GetValueOrDefault(piece.Name)?.Checks ?? piece.Checks,
                 CheckCards = piece.IsCurrentPiece ? [.. checkCards[piece.CardKey]] : [],
+                IsAskedForLessons = piece is { IsListed: true, IsBeforeKit: false, IsFreeform: false } && asksForLessons?.Invoke(piece.Name) == true,
             })];
     }
 
@@ -199,6 +202,7 @@ public static class PiecesOfWork
             RecordsFolder = artefacts.Source.Folder,
             IsBeforeKit = isBeforeKit,
             Skips = skips,
+            Lessons = LessonsOf(artefacts, skips),
             Kind = PieceKinds.Of(card?.Role ?? WorkstreamRole.None, stage.Pipeline, row.Branch),
             Title = PieceTitle.For(row.Title, objective.Title, objective.Workstreams.Count, workstream),
             AwaitsSpecAcceptance = stage.IsWaitingOnOwner,
@@ -287,6 +291,7 @@ public static class PiecesOfWork
         {
             stages = HandOn(stages, draft.Kind, children);
             stages = BeforeFurthest(stages, draft, parent);
+            stages = SkipLessons(stages, draft.Lessons);
         }
 
         HandIn? handIn = draft.IsCurrent && draft.Card is { HandIn: { } given } giver && IsOfLatestRun(given, giver) ? given : null;
@@ -323,8 +328,21 @@ public static class PiecesOfWork
             HandIn = handIn,
             AwaitsSpecAcceptance = draft.AwaitsSpecAcceptance,
             Acceptance = draft.Acceptance,
+            Lessons = draft.Lessons,
         };
     }
+
+    private static PieceLessons? LessonsOf(WorkstreamArtefacts artefacts, Dictionary<PipelineStage, string> skips) =>
+        artefacts.Source.Folder is { } folder
+        && StageCalculator.RecordFileIn(PipelineKind.Feature, PipelineStage.Compound, artefacts.Files) is { } file
+            ? new PieceLessons(Path.Combine(folder, file), null)
+            : skips.TryGetValue(PipelineStage.Compound, out string? reason) ? new PieceLessons(null, reason) : null;
+
+    // Lessons are the last stage, so no later record can show that they were passed over.
+    private static List<StageDraft> SkipLessons(List<StageDraft> stages, PieceLessons? lessons) =>
+        lessons?.SkippedBecause is { } reason
+            ? [.. stages.Select(stage => stage.Stage == PipelineStage.Compound ? stage with { State = StageNodeState.NotNeeded, Reason = reason } : stage)]
+            : stages;
 
     // The run a hand-in launched starts just before the hand-in is recorded. A later run, such as the owner's restart for
     // something else, is not that work: the old hand-in is then neither shown nor reopens the piece (review of hand-ins, 2).
@@ -668,6 +686,8 @@ public static class PiecesOfWork
         public bool IsListed { get; init; } = true;
 
         public IReadOnlyDictionary<PipelineStage, string> Skips { get; init; } = new Dictionary<PipelineStage, string>();
+
+        public PieceLessons? Lessons { get; init; }
 
         public PieceKind Kind { get; init; }
 

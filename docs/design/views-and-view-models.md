@@ -1267,7 +1267,7 @@ classDiagram
         +AskAnswer Func
         +ShowDutiesWindow Action
         +AskDuty Func
-        +ShowRecordsWindow Action
+        +Records RecordsOpening
         +ShowProposalWindow Action
         +ShowSpec Action
         +AskChecklist Func
@@ -1284,7 +1284,7 @@ classDiagram
     class ProjectView {
         +opens WaitsWindow itself
     }
-    FrameModule ..> ShellViewModel : AskAnswer, ShowRecordsWindow, ShowProposalWindow, ShowSpec, AskProjectProperties, ConfirmFlaggedStart
+    FrameModule ..> ShellViewModel : AskAnswer, Records, ShowProposalWindow, ShowSpec, AskProjectProperties, ConfirmFlaggedStart
     DutiesModule ..> ShellViewModel : ShowDutiesWindow, AskDuty, ConfirmDutyDelete
     SessionsModule ..> ShellViewModel : AskChecklist
     LinksModule ..> ReportWindow : the reports' Show

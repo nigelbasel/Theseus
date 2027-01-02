@@ -652,8 +652,9 @@ outside a project runs.
 fails for the reported reason, committed on its own before any fix, so "it failed before and passes after, and was not
 changed in between" is a plain fact anyone can check. If the fix needs a rule the code does not already state, a
 **rule** stage writes it down in a few numbered lines, and you approve it, just as you accept a feature's spec. Then
-**fix** makes the smallest change that passes the test, and **verify** checks it independently. Review and compound
-follow only when a rule was written, because a new rule is new behaviour.
+**fix** makes the smallest change that passes the test, and **verify** checks it independently. Review
+follows only when a rule was written, because a new rule is new behaviour. Compound always follows: the bug's lessons
+are written in `lessons.md`, or the stage is skipped with a reason.
 
 ```mermaid
 flowchart LR

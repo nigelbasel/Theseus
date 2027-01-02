@@ -342,7 +342,7 @@ Code session.
 | `method/coding-rules.md` | The coding rules every change keeps and every review checks |
 | `method/pipelines/freeform.yaml` | Ad hoc work: one stage, no gates |
 | `method/pipelines/feature.yaml` | research, spec, plan, implement, verify, review, compound |
-| `method/pipelines/bug.yaml` | reproduce, rule (only when needed), fix, verify, then review and compound when the rule ran |
+| `method/pipelines/bug.yaml` | reproduce, rule (only when needed), fix, verify, review when the rule ran, compound |
 | `method/starter/project.md` | The file a new project begins with |
 
 Each repository keeps its own **reviewer rubric**, drawn from that codebase's dated decisions and named in its
@@ -524,7 +524,7 @@ Figure 12. The feature pipeline. The amber diamond is the owner's gate; the labe
 | **implement** | Commits on the branch in each repo, tests first, and `implementation.md`: what was done and **every** difference from the plan, however small | none | No |
 | **verify** | `evidence.md`: one result per repo (build, tests, each holdout scenario) with its evidence. Run by someone other than the implementer | evidence: every repo passes, and every holdout scenario the spec names has been run by an independent verifier and passed | Never |
 | **review** | `review.md`: findings against the spec, the repo's rubric and the coding rules, each citing what it breaks | evidence: no open finding (each fixed in code or accepted by the owner) | No |
-| **compound** | `lessons.md`: what the method caught, what it missed, and what to change; proposed changes to `method/` as a separate commit | none: proposals only, the owner decides | No |
+| **compound** | `lessons.md`: what the method caught, what it missed, and what to change; proposed changes to `method/` as a separate commit | none: proposals only, the owner decides | Yes, with a reason, when the work taught nothing the method should keep |
 
 Research, spec, plan and reports also carry the diagrams the method asks for (see "Diagrams", below).
 
@@ -535,8 +535,8 @@ passes**: a test that passes without the code it is meant to test is testing not
 
 ## The bug pipeline
 
-A bug is behaviour that differs from what was decided or documented. Its pipeline is shorter, and two of its stages run
-only when the fix needed a new rule.
+A bug is behaviour that differs from what was decided or documented. Its pipeline is shorter, and two of its stages,
+rule and review, run only when the fix needed a new rule.
 
 ```mermaid
 flowchart TB
@@ -547,14 +547,16 @@ flowchart TB
   Q -->|no| FX
   FX --> V["<b>verify</b> · verifier, independent<br/>writes evidence.md"]
   V -->|"evidence: all pass, repro test<br/>unchanged, holdouts run"| Q2{"Did the rule<br/>stage run?"}
-  Q2 -->|yes| RV["<b>review</b>, then <b>compound</b>"]
-  Q2 -->|no| D(["Done"])
+  Q2 -->|yes| RV["<b>review</b>"]
+  Q2 -->|no| C["<b>compound</b><br/>writes lessons.md,<br/>or skips it with a reason"]
+  RV --> C
+  C --> D(["Done"])
   classDef human fill:#FFF6E5,stroke:#B7791F,color:#1A202C
   class RUG human
 ```
 
-Figure 13. The bug pipeline. A rule means new behaviour, which is what review is for, so review and compound run only
-when the rule stage ran. With Theseus in a project, every coding step is reviewed and tested as well (Part 3).
+Figure 13. The bug pipeline. A rule means new behaviour, which is what review is for, so review runs only when
+the rule stage ran. Every bug ends with its lessons, or the reason it has none. With Theseus in a project, every coding step is reviewed and tested as well (Part 3).
 
 | Stage | Record | Gate |
 |---|---|---|
@@ -562,7 +564,8 @@ when the rule stage ran. With Theseus in a project, every coding step is reviewe
 | **rule** (only when needed) | The rule the fix will follow, in a few numbered lines, in the Spec section of `fix.md`, including what the code protects against and what it does when it cannot be sure | **human**: the owner approves the rule. This is the bug's spec |
 | **fix** | The smallest change that makes the test pass without weakening it; `fix.md` says the cause, and why the change addresses the cause rather than the symptom | none |
 | **verify** | `evidence.md`: one result per repo (build, the full test suite, the reproduction test passing unchanged, any holdout covering the behaviour) | evidence: as feature, plus the reproduction test unchanged since it failed |
-| **review**, **compound** | As in the feature pipeline, when the rule stage ran | as feature |
+| **review** | As in the feature pipeline, when the rule stage ran | as feature |
+| **compound** | As in the feature pipeline, for every bug; skipped with a reason when there is nothing to learn | as feature |
 
 Why commit the failing test first? Because "the test failed before the fix and passes after it, and was not changed in
 between" is then a plain fact anyone can check from the history. Do not push between that commit and the fix on a
@@ -1113,10 +1116,17 @@ Further rules for unattended runs:
 
 ## Lessons and the compound stage
 
-The method improves from its own use. Every feature, and every bug that needed a rule, ends with a **compound** stage
+The method improves from its own use. Every feature and every bug ends with a **compound** stage
 that writes `lessons.md`: what the method caught, what it missed, and what to change in a pipeline, the rubric or
 `AGENTS.md` so it is caught next time. These are proposals only. The owner accepts or rejects them, and accepted lessons
 make the next method version.
+
+**Lessons are owed before Done.** A session writes `lessons.md` before it reports back, or skips the stage with a reason,
+with `now_at("Lessons", "skipped: <reason>")` or a line `Lessons: <reason>` in `skipped.md`. Until it does either, its
+piece shows **✎ Lessons owed** instead of Done, even when its report is accepted and its objective is Done. Freeform work
+owes none, and neither does work that was done before Theseus asked for lessons. To read a piece's lessons, press
+**✎ Lessons** on its box or its card in All projects: see
+[Where a piece's lessons are](project-view.md#where-a-pieces-lessons-are).
 
 ```mermaid
 flowchart LR

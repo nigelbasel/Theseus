@@ -397,6 +397,7 @@ classDiagram
         +Cards
         +Links
         +StageReports Reports
+        +AsksForLessons(project, piece) bool
     }
     class CardPlaces {
         +ProjectMembers Members
@@ -610,6 +611,12 @@ classDiagram
         +int Round
         +bool IsCurrentPiece
         +PieceStatus Status
+        +PieceLessons Lessons
+        +bool OwesLessons
+    }
+    class PieceLessons {
+        +string File
+        +string SkippedBecause
     }
     class PieceCard {
         +string Key
@@ -655,6 +662,7 @@ classDiagram
     StageNode <|-- RecordStageNode
     PieceOfWork *-- "many" StageNode : in pipeline order
     PieceOfWork --> "0..1" PieceCard
+    PieceOfWork --> "0..1" PieceLessons
     PieceOfWork ..> PieceStatus
     PieceTree *-- "many" PieceNode
     PieceNode --> PieceOfWork
@@ -1380,6 +1388,7 @@ classDiagram
 The All projects view is a kanban: one row per project, one column per stage. Each card is a piece of work, and it
 reuses the piece's view model from that project's view, so its actions are the same. `KanbanPlacement` in the model
 puts a piece in the column of its current stage; the implement stage shows as Build and the compound stage as Lessons.
+A piece that owes its lessons sits in Lessons, whatever its records say.
 A row's header adds `ObjectiveTally`, where its objectives stand. A card names the session
 doing its stage, `PieceOfWork.StageSession`, offers Focus for it, and is Collapsed, Expanded or All details
 (`KanbanCardSize`), the last showing its objective, stages, what its session is doing and who acts next; each card's
@@ -1493,6 +1502,33 @@ state from the spec gate, and the verify stage from the checks and the evidence 
 over the piece it works: Busy only on the stage it named with `now_at`, and a session that needs the user, or a blocked
 card, marks the next stage still to do. Other states (done with no record, records elsewhere, not in the project) come
 from where the records are.
+
+### The end of a piece
+
+How a feature or a bug comes to be Done, once its work is over:
+
+```mermaid
+stateDiagram-v2
+    state "Work over" as Over
+    state "Lessons owed" as Owed
+    [*] --> Over: report accepted, objective Done, or only Lessons left
+    Over --> Done: lessons written or skipped
+    Over --> Done: not asked for lessons
+    Over --> Owed: neither
+    Owed --> Done: lessons.md written
+    Owed --> Done: skipped, with a reason
+```
+
+`PiecesOfWork` gives each piece its `PieceLessons`: the file, or the reason the stage was skipped. A piece is asked for
+lessons when it is a feature or a bug of a project file, newer than the kit, and `DoneBeforeLessons` does not hold it.
+That store notes, in `done-before-lessons.json`, the pieces of each project that were done at the project's first
+reading, and a project it has not noted is asked for nothing. It is read in the background with the other project
+stores, noted only once the cards and the links are on the board, because without them accepted work looks unfinished,
+and written in the background. When its file cannot be read, nothing is asked for lessons and the file is left alone.
+
+`PieceStatus` gives the Lessons owed state to the piece as a whole, never to a stage. `PieceActions` makes the
+**✎ Lessons** link that the box and the All projects card share. `RecordsOpening` reads the records, or a proposal's brief, in the background
+before the Records window opens on them.
 
 ### A start request
 

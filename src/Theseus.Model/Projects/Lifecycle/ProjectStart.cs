@@ -2,8 +2,8 @@ namespace Theseus.Model.Projects;
 
 /// <summary>
 /// What a project's Start starts (1.1e AC 9), with no list to tick: a stopped project's run state, the cards
-/// that had a session when it was stopped; a project never stopped, its first card, the card of the first piece of work
-/// not done, else of the file's first row. A card that cannot start now (gone, archived, already running) is skipped and
+/// that had a session when it was stopped; a project never stopped, its first card: the card of the first piece of work
+/// still to be built, else of the first that only owes its lessons, else of the file's first row. A card that cannot start now (gone, archived, already running) is skipped and
 /// named. A paused or blocked card is started as a card's own Start starts it, which asks first (rubric R13).
 /// </summary>
 public sealed class ProjectStart
@@ -53,7 +53,7 @@ public sealed class ProjectStart
     /// <param name="stoppedByOwner">The cards the owner stopped by hand, which a project never stopped does not start.</param>
     /// <param name="lead">
     /// The project's lead card: with no run state it is what Start starts, and it decides what else runs.
-    /// Null starts the first unfinished piece's card.
+    /// Null starts the card of the first piece still to be built, else of the first that only owes its lessons.
     /// </param>
     public static ProjectStart For(string title, IReadOnlyList<PieceOfWork> pieces, IReadOnlyList<string>? runState = null,
         IReadOnlyCollection<string>? stoppedByOwner = null, string? lead = null)
@@ -81,7 +81,9 @@ public sealed class ProjectStart
             return new ProjectStart(title, false, [], makesLead: true);
         }
 
-        PieceOfWork? first = pieces.FirstOrDefault(piece => piece.IsListed && piece.Card is not null && piece.Status.State != StageNodeState.Done)
+        PieceOfWork? first = pieces.FirstOrDefault(piece => piece.IsListed && piece.Card is not null
+                                                            && piece.Status.State is not (StageNodeState.Done or StageNodeState.LessonsOwed))
+                    ?? pieces.FirstOrDefault(piece => piece.IsListed && piece.Card is not null && piece.Status.State != StageNodeState.Done)
                     ?? pieces.FirstOrDefault(piece => piece.IsListed && piece.Card is not null);
 
         return first is null

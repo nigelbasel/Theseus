@@ -10,6 +10,7 @@ public static class StageNodeStates
     public static string Mark(StageNodeState state) => state switch
     {
         StageNodeState.Done or StageNodeState.DoneNoRecord => "✓",
+        StageNodeState.LessonsOwed => "✎",
         StageNodeState.WaitingOnYou => "◆",
         StageNodeState.Busy => "●",
         StageNodeState.Stuck => "⚠",
@@ -25,6 +26,7 @@ public static class StageNodeStates
     public static string Word(StageNodeState state) => state switch
     {
         StageNodeState.Done => "Done",
+        StageNodeState.LessonsOwed => "Lessons owed",
         StageNodeState.WaitingOnYou => "Waiting for you",
         StageNodeState.Busy => "Busy",
         StageNodeState.Stuck => "Stuck",
@@ -41,6 +43,7 @@ public static class StageNodeStates
     public static string Meaning(StageNodeState state) => state switch
     {
         StageNodeState.Done => "Finished: its record is written and any gate you accepted.",
+        StageNodeState.LessonsOwed => "Its work is over, but it has neither written its lessons nor said why it skipped them. Its session does either.",
         StageNodeState.WaitingOnYou => "Waiting for you: nothing moves until you act.",
         StageNodeState.Busy => "A session is working on it now.",
         StageNodeState.Stuck => "Its evidence failed, or its card is blocked.",

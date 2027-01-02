@@ -174,6 +174,7 @@ internal sealed class ProjectViewBuilder
             Spec = spec,
             CrossMarks = crossMarks,
             AddToProject = addToProject,
+            Lessons = _pieceActions.Lessons(piece),
             Proposals = piece.IsCurrentPiece ? _actions.ProposalsOf(piece.CardKey) : [],
             ServesCommand = piece.ObjectiveNumber is { } served ? new Command(_ => _view.GoToObjective(served)) : null,
             LaterReport = piece.LaterReport is { } later && piece.LaterReportLink is { } link && !_actions.ReportOpened(link, later.AtUtc)
