@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace Theseus.Tests.Persistence;
 
 /// <summary>
@@ -30,12 +32,22 @@ internal sealed class SaveOnItsOwnThread
     /// <summary>Starts <paramref name="save"/>, with <paramref name="context"/> as its thread's synchronisation context.</summary>
     public static SaveOnItsOwnThread Start(Action save, SynchronizationContext? context = null) => new(save, context);
 
-    /// <summary>Returns once the save is waiting, for its turn or between retries, and not writing.</summary>
+    /// <summary>
+    /// Returns once the save is waiting, for its turn or between retries, and not writing; throws what the save threw, or
+    /// says so, when it ended without ever waiting.
+    /// </summary>
     public void WaitUntilBlocked()
     {
         if (!SpinWait.SpinUntil(() => (_thread.ThreadState & ThreadState.WaitSleepJoin) != 0 || !_thread.IsAlive, GivesUpAfter))
         {
             throw new AssertionException($"The save was not blocked within {GivesUpAfter.TotalSeconds} s");
+        }
+
+        if (_thread.Join(TimeSpan.Zero))
+        {
+            ThrowTheSavesFailure();
+
+            throw new AssertionException("The save ended without ever waiting on the file");
         }
     }
 
@@ -47,9 +59,14 @@ internal sealed class SaveOnItsOwnThread
             throw new AssertionException($"The save did not end within {GivesUpAfter.TotalSeconds} s");
         }
 
+        ThrowTheSavesFailure();
+    }
+
+    private void ThrowTheSavesFailure()
+    {
         if (_failure is not null)
         {
-            throw new AggregateException(_failure);
+            ExceptionDispatchInfo.Capture(_failure).Throw();
         }
     }
 }
