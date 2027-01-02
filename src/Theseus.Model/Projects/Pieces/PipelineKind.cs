@@ -6,7 +6,7 @@ public enum PipelineKind
     /// <summary>research, spec, plan, implement, verify, review, compound.</summary>
     Feature,
 
-    /// <summary>reproduce, rule, fix, verify, then review and compound when the rule stage ran.</summary>
+    /// <summary>reproduce, rule, fix, verify, review when the rule stage ran, compound.</summary>
     Bug,
 
     /// <summary>Ad hoc work: one stage, no gates.</summary>
