@@ -76,6 +76,7 @@ they merge. The project's primary branch integrates the others, so it is not che
 | nigel/builders-say-what-they-did-not-do | Links, Time, Projects, Frame |
 | nigel/filters-everywhere | Shell, Frame, Board, Projects, Proposals, Duties, Settings, Sessions, Runs, Questions, Time, Links, Workstreams |
 | nigel/runs-as-smoothly-elsewhere | Shell, Frame, Projects, Proposals, Sessions, Settings |
+| nigel/ux-review-findings-fixed | Projects |
 <!-- /branches -->
 
 ## The shared fields, and who may delete each

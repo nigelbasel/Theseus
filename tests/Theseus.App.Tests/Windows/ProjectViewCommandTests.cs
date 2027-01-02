@@ -9,8 +9,8 @@ namespace Theseus.Tests.Windows;
 
 /// <summary>
 /// The toolbar's view buttons and the commands that act on what is shown. The board offers All projects, All projects
-/// offers Board, and a project offers both; Board and All projects are also in View, with Ctrl+B and Ctrl+0. The board
-/// shows the card commands, and a project shows the project's own.
+/// offers Board, and a project offers both; Board and All projects are also in View, with Ctrl+B and Ctrl+0. The
+/// card's commands and the project's are there in both.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -69,22 +69,22 @@ public class ProjectViewCommandTests
         });
 
     [Test]
-    public void OnTheBoard_TheCardCommandsShow_AndTheProjectsDoNot() =>
+    public void OnTheBoard_TheCardCommandsShow_AndTheProjectsToo() =>
         MainWindowFixture.Run((window, _) =>
         {
-            Assert.That(Shown(window), Is.SupersetOf(new[] { "Start selected", "Stop selected", "Archive selected", "Fold cards with no session" }));
-            Assert.That(Shown(window), Has.None.EqualTo("Start project").And.None.EqualTo("Stop project").And.None.EqualTo("Start card").And.None.EqualTo("Stop card").And.None.EqualTo("More project commands"));
+            Assert.That(Shown(window), Is.SupersetOf(new[] { "Start card", "Stop card", "Archive card", "Fold cards with no session" }));
+            Assert.That(Shown(window), Is.SupersetOf(new[] { "Start project", "Stop project", "More project commands" }));
         });
 
     [Test]
-    public void InAProject_TheProjectsCommandsShow_AndTheCardCommandsDoNot() =>
+    public void InAProject_TheProjectsCommandsShow_AndTheCardCommandsToo() =>
         MainWindowFixture.Run((window, shell) =>
         {
             shell.ShowProjectView();
             window.UpdateLayout();
 
             Assert.That(Shown(window), Is.SupersetOf(new[] { "Start project", "Stop project", "Start card", "Stop card", "More project commands", "Fold all", "Unfold all" }));
-            Assert.That(Shown(window), Has.None.EqualTo("Start selected").And.None.EqualTo("Stop selected").And.None.EqualTo("Archive selected"));
+            Assert.That(Shown(window), Is.SupersetOf(new[] { "Pause card", "Archive card", "Fold cards with no session" }));
         });
 
     [Test]

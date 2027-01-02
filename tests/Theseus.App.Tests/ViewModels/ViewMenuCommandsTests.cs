@@ -21,7 +21,7 @@ public class ViewMenuCommandsTests
         _onBoard = true;
         _folded = 0;
         _menu = new ViewMenuCommands(new CommandSet(), new Owner(), () => _onBoard,
-            (new Command(_ => _folded++), new Command(_ => { }, _ => false)), () => null, () => null, () => null);
+            (new Command(_ => _folded++), new Command(_ => { }, _ => false), new Command(_ => { })), () => null, () => null, () => null, () => null);
     }
 
     [Test]
@@ -43,14 +43,14 @@ public class ViewMenuCommandsTests
     }
 
     [Test]
-    public void OnAllProjects_FoldAllPointsToItsLayout()
+    public void WithNothingShownToFold_FoldAllSaysSo()
     {
         _onBoard = false;
 
         Assert.Multiple(() =>
         {
             Assert.That(_menu.FoldAll.CanExecute(null), Is.False);
-            Assert.That(_menu.FoldAll.WhyNot, Is.EqualTo("On All projects, use All projects layout"));
+            Assert.That(_menu.FoldAll.WhyNot, Is.EqualTo("Nothing is there to fold or unfold"));
         });
     }
 

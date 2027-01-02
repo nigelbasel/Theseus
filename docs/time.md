@@ -65,15 +65,18 @@ Tick rows to act on the intervals beneath them. Ticking a group ticks every row 
 - **Open card** selects their card, on the board or in its project.
 - **Copy as worklog text** copies a line per Jira issue per day, on attended or on machine time as you choose, ready to
   paste into the session that logs the worklog. Theseus writes nothing to Jira itself.
-- **Export selected** exports only them to Excel.
+- **Export selected**, under **Export ▾**, exports only them to Excel.
 
 ## Exports
+
+**Export ▾** holds the exports:
 
 - **Export to Excel** (Ctrl+E) saves a workbook with a **Summary** sheet (the table, with outline rows), a **Rows**
   sheet that is an Excel table you can pivot (a row per day per card, or every interval when **Every interval in Excel**
   is ticked), a **Runs** sheet when a cost column is shown, and an **About** sheet saying what each figure means.
 - **Export CSV** saves the tab you are on, exactly as shown.
-- **Copy** puts the table on the clipboard as Markdown or tab-separated.
+
+**Copy** puts the table on the clipboard as Markdown or tab-separated.
 
 Exports go to `Documents\Theseus\Reports` unless you choose somewhere else. **Open reports folder** opens it.
 

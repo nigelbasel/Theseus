@@ -23,6 +23,10 @@ assertions were deleted or loosened, or that is newly skipped, is a finding unle
 expected the wrong thing, and you agree, or says it was moved unchanged and where it is now, and you read it there and it asserts
 the same.
 
+**A change that adds or moves a command** (a menu item, a toolbar button, a shortcut) names the platform guideline it
+follows, by its URL. Open it and check that the change does what it says. A missing guideline, or one the change does not
+follow, is a finding.
+
 **Produces:** `work/<slug>/review.md`: findings, each citing the spec line, the rubric item or the coding rule it
 breaks, with the file and line. A finding is either fixed in code or explicitly accepted by the owner.
 
