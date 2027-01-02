@@ -8,6 +8,9 @@ namespace Theseus.Model.Projects;
 /// </summary>
 public sealed class DoneBeforeLessons
 {
+    private readonly Lock _reading = new();
+
+    // The window's thread takes this one, so it is never held while the file is read.
     private readonly Lock _gate = new();
     private Dictionary<string, HashSet<string>>? _done;
 
@@ -22,15 +25,26 @@ public sealed class DoneBeforeLessons
     /// <summary>Reads the file, the first time it is asked to. Until then nothing is asked for lessons and nothing is noted.</summary>
     public void Read()
     {
-        lock (_gate)
+        lock (_reading)
         {
-            if (_done is not null)
+            if (IsRead)
             {
                 return;
             }
 
             Dictionary<string, List<string>> noted = Document.Load() ?? [];
-            _done = Document.IsUnreadable ? null : ByName(noted);
+
+            if (Document.IsUnreadable)
+            {
+                return;
+            }
+
+            Dictionary<string, HashSet<string>> done = ByName(noted);
+
+            lock (_gate)
+            {
+                _done = done;
+            }
         }
     }
 
@@ -65,6 +79,17 @@ public sealed class DoneBeforeLessons
             if (unnoted.Count > 0)
             {
                 Document.Save(_done.ToDictionary(project => project.Key, project => project.Value.Order(StringComparer.Ordinal).ToList()));
+            }
+        }
+    }
+
+    private bool IsRead
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _done is not null;
             }
         }
     }

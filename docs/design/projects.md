@@ -1524,7 +1524,8 @@ lessons when it is a feature or a bug of a project file, newer than the kit, and
 That store notes, in `done-before-lessons.json`, the pieces of each project that were done at the project's first
 reading, and a project it has not noted is asked for nothing. It is read in the background with the other project
 stores, noted only once the cards and the links are on the board, because without them accepted work looks unfinished,
-and written in the background. When its file cannot be read, nothing is asked for lessons and the file is left alone.
+and written in the background. The window asks it and notes in it without waiting while the file is read: until then
+nothing is asked for and nothing is noted. When its file cannot be read, nothing is asked for lessons and the file is left alone.
 
 `PieceStatus` gives the Lessons owed state to the piece as a whole, never to a stage. `PieceActions` makes the
 **✎ Lessons** link that the box and the All projects card share. `RecordsOpening` reads the records, or a proposal's brief, in the background
