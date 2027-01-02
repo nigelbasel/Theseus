@@ -100,7 +100,9 @@ public class JsonDocumentStoreTests
 
         store.Save(new Note("soon", 1));
 
-        Assert.That(() => File.Exists(_path), Is.True.After(3000, 50));
+        Assert.That(WriteHasStarted, Is.True.After(3000, 50));
+        store.Flush();
+        Assert.That(Store().Load(), Is.EqualTo(new Note("soon", 1)));
     }
 
     [Test]
@@ -114,10 +116,11 @@ public class JsonDocumentStoreTests
             Thread.Sleep(100);
         }
 
-        bool written = File.Exists(_path);
+        bool started = WriteHasStarted();
         store.Flush();
 
-        Assert.That(written, Is.True, "a stream of changes must not put the write off");
+        Assert.That(started, Is.True, "a stream of changes must not put the write off");
+        Assert.That(Store().Load(), Is.EqualTo(new Note("again", 19)));
     }
 
     [Test]
@@ -196,6 +199,9 @@ public class JsonDocumentStoreTests
         Assert.That(Store().Load(), Is.EqualTo(new Note("second", 2)));
         Assert.That(store.Load(), Is.EqualTo(new Note("second", 2)));
     }
+
+    // A save's first step on disk is its temporary file beside the document; how long the disk then takes is not the store's.
+    private bool WriteHasStarted() => Directory.EnumerateFiles(_directory, "document.json*").Any();
 
     private JsonDocumentStore<Note> Store(Durability durability = Durability.Durable) =>
         new(_path, "the note", StoreFailureMode.ReadOnly, durability: durability);
