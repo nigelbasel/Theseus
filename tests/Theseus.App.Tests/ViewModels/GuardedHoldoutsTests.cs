@@ -87,7 +87,16 @@ public class GuardedHoldoutsTests
     [Test]
     public void AProjectsFolder_IsNotReady_BeforeTheFirstReading()
     {
-        Assert.That(_checks.WhyNotReady("alpha"), Is.EqualTo("its project's holdout folder has not been read yet"));
+        Assert.That(_checks.WhyNotReady("alpha"), Is.EqualTo("the project's holdout folder has not been read yet"));
+    }
+
+    [Test]
+    public void AProjectTheLastReadingDidNotShow_IsReady_WhenItsFolderIsListed()
+    {
+        InForce("old");
+        _checks.Apply(_holdouts.Read(new Dictionary<string, string> { ["alpha"] = Folder("old") }, _ => HoldoutConvention.None, []), _ => HoldoutConvention.None);
+
+        Assert.That((_checks.WhyNotReady("alpha"), _checks.LocationOfProject("alpha").Folder), Is.EqualTo(((string?)null, Folder("old"))));
     }
 
     [Test]

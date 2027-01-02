@@ -93,6 +93,10 @@ public sealed class StepCheckStart
                 {
                     refused.Add($"its tests card was not started, since its scratch worktree could not be made: {why}");
                 }
+                else if (step.NoHoldoutBecause is { } notYet)
+                {
+                    refused.Add($"its tests card was not started: {notYet}");
+                }
                 else
                 {
                     Start(tester, testsBrief, "tests", started, refused);

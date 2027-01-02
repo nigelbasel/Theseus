@@ -497,7 +497,7 @@ public sealed partial class ShellViewModel
         "Create a verifier card that runs the holdout scenarios against this card's change and reports only a verdict";
 
     /// <summary>Why a building card's project's holdout folder cannot be given to its Tests card yet, or null. Safe to call from any thread.</summary>
-    public string? HoldoutWaitOf(string builder) => _projectReads.Members.Of(builder) is { } member ? _holdouts.WhyNotReady(member.Project) : null;
+    public string? NoHoldoutBecauseOf(string builder) => _projectReads.Members.Of(builder) is { } member ? _holdouts.WhyNotReady(member.Project) : null;
 
     /// <summary>Why Independent check cannot run for a card, or null (1.1e AC 6a, 6c), from the folders as last refreshed.</summary>
     private string? WhyCannotVerify(WorkstreamCardViewModel card) =>

@@ -7,73 +7,74 @@ using Theseus.Model.Worktrees;
 namespace Theseus.Tests.Checks;
 
 /// <summary>
-/// A Tests card given no holdout folder is told there are no hidden scenarios, so none is made while the folder is found
-/// but not in use yet.
+/// A Tests card given no holdout folder is told there are no hidden scenarios, so none is started while the folder is
+/// found but not in use yet.
 /// </summary>
 [TestFixture]
-public class ChecksWaitForTheHoldoutFolderTests
+public class NoTestsWithoutTheHoldoutFolderTests
 {
     private const string NotYet = "the folder is not listed yet";
     private const string Holdout = @"C:\holdout";
 
     private string _records = null!;
-    private volatile string? _why;
+    private string? _why;
+    private StepCheckRecordBook _book = null!;
     private Cards _cards = null!;
-    private Log _log = null!;
 
     [SetUp]
     public void SetUp()
     {
         _records = Directory.CreateTempSubdirectory("theseus-holdout-wait-").FullName;
         _why = NotYet;
+        _book = new StepCheckRecordBook();
         _cards = new Cards();
-        _log = new Log();
     }
 
     [TearDown]
     public void TearDown() => Directory.Delete(_records, recursive: true);
 
     [Test]
-    public void APass_StartsOnceTheFolderIsListed_WithTheFolder()
+    public void AFolderNotInUseYet_StartsTheReviewButNoTests_AndThePassSaysWhy()
     {
-        Task asked = Checks(TimeSpan.FromMinutes(1)).Asked("builder", onlyIfNeverChecked: false);
+        Checks().Asked("builder", onlyIfNeverChecked: false).Wait();
 
-        Assert.That(asked.Wait(TimeSpan.FromMilliseconds(500)), Is.False);
-        Assert.That(_cards.Reach, Is.Empty, "no Tests card is made without it");
-
-        _why = null;
-
-        Assert.That(asked.Wait(TimeSpan.FromSeconds(20)), Is.True);
-        Assert.That(_cards.Reach.Single(), Is.EqualTo(new[] { Holdout }));
+        Assert.That(_cards.Started, Is.EqualTo(new[] { nameof(WorkstreamRole.Reviewer) }));
+        Assert.That(_book.Of(_records).Read().StalledBecause, Is.EqualTo($"its tests card was not started: {NotYet}"));
     }
 
     [Test]
-    public void AFolderThatIsNeverListed_StartsNoPass_AndSaysWhy()
+    public void StartedAgainOnceTheFolderIsInUse_ItsTestsAreGivenIt()
     {
-        Checks(TimeSpan.Zero).Asked("builder", onlyIfNeverChecked: false).Wait();
+        StepChecks checks = Checks();
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+        _why = null;
 
-        Assert.That(_cards.Reach, Is.Empty);
-        Assert.That(_log.Said, Is.EqualTo(new[] { $"not started: {NotYet}" }));
+        checks.Asked("builder", onlyIfNeverChecked: false).Wait();
+
+        Assert.That(_cards.Started, Does.Contain(nameof(WorkstreamRole.Tester)));
+        Assert.That(_cards.TestersReach, Is.EqualTo(new[] { Holdout }));
+        Assert.That(_book.Of(_records).Read().StalledBecause, Is.Null);
     }
 
-    private StepChecks Checks(TimeSpan patience) => new(
+    private StepChecks Checks() => new(
         _ => new CheckStepFacts("builder", "Login", "login", _records, "owner/primary", string.Empty, DateTimeOffset.UnixEpoch), _ => null,
-        _ => _why is null ? Holdout : string.Empty, new StepCheckRecordBook(), _cards, _ => @"C:\work\login\app", new NoScratch(), _log, new AtOnce(),
+        _ => _why is null ? Holdout : string.Empty, _book, _cards, _ => @"C:\work\login\app", new NoScratch(), new Log(), new AtOnce(),
         new RefreshBatch(() => { }), () => "The coding rules.")
     {
-        HoldoutWaitOf = _ => _why,
-        HoldoutPatience = patience,
+        NoHoldoutBecauseOf = _ => _why,
     };
 
     private sealed class Cards : ICheckCards
     {
-        public List<IReadOnlyList<string>> Reach { get; } = [];
+        public List<string> Started { get; } = [];
+
+        public IReadOnlyList<string> TestersReach { get; private set; } = [];
 
         public string CardFor(CheckStepFacts step, WorkstreamRole role, IReadOnlyList<string> reach, string brief)
         {
             if (role == WorkstreamRole.Tester)
             {
-                Reach.Add(reach);
+                TestersReach = reach;
             }
 
             return role.ToString();
@@ -81,7 +82,12 @@ public class ChecksWaitForTheHoldoutFolderTests
 
         public bool IsRunning(string key) => false;
 
-        public string? Start(string key, string brief) => null;
+        public string? Start(string key, string brief)
+        {
+            Started.Add(key);
+
+            return null;
+        }
 
         public bool Tell(string builder, string text, bool start) => true;
 
@@ -122,10 +128,12 @@ public class ChecksWaitForTheHoldoutFolderTests
 
     private sealed class Log : ICheckLog
     {
-        public List<string> Said { get; } = [];
+        public void Did(string builder, string what)
+        {
+        }
 
-        public void Did(string builder, string what) => Said.Add(what);
-
-        public void Failed(string builder, Exception exception) => Said.Add(exception.ToString());
+        public void Failed(string builder, Exception exception)
+        {
+        }
     }
 }
