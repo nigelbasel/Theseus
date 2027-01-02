@@ -19,7 +19,7 @@ public static class AtomicFile
 
     private static readonly UTF8Encoding Encoding = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly ConcurrentDictionary<string, Lock> Writing = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly TimeSpan WriteRetryLimit = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan DefaultRetryLimit = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan LongWait = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
@@ -28,7 +28,10 @@ public static class AtomicFile
     /// either the old version or the new one. Throws when it could not be written: a caller is always told.
     /// </summary>
     /// <param name="keepsReplaced">False to leave the backup as it is, when the version replaced is not a good one.</param>
-    public static void WriteAllText(string path, string contents, bool keepsReplaced = true)
+    /// <param name="givesUpAfter">
+    /// How long another process's hold on the file is waited out before the save fails; two seconds when not given.
+    /// </param>
+    public static void WriteAllText(string path, string contents, bool keepsReplaced = true, TimeSpan? givesUpAfter = null)
     {
         string? directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory))
@@ -42,11 +45,11 @@ public static class AtomicFile
         // Two Replace calls on one file would each back up what the other is replacing.
         lock (Writing.GetOrAdd(Path.GetFullPath(path), _ => new Lock()))
         {
-            Replace(path, contents, temporary, backup, keepsReplaced);
+            Replace(path, contents, temporary, backup, keepsReplaced, givesUpAfter ?? DefaultRetryLimit);
         }
     }
 
-    private static void Replace(string path, string contents, string temporary, string backup, bool keepsReplaced)
+    private static void Replace(string path, string contents, string temporary, string backup, bool keepsReplaced, TimeSpan givesUpAfter)
     {
         string keeping = temporary + ".bak.tmp";
 
@@ -61,7 +64,7 @@ public static class AtomicFile
             FileStamp? kept = null;
 
             // Not File.Replace: it moves the old version away before it moves the new one in, and leaves no file between.
-            RetrySharing(path, waited =>
+            RetrySharing(path, givesUpAfter, waited =>
             {
                 bool replaces = File.Exists(path);
                 FileStamp replaced = Stamp(path);
@@ -141,7 +144,7 @@ public static class AtomicFile
     });
 
     // A wait for a read in this process to finish is not counted against the retries another process's hold is given.
-    private static void RetrySharing(string path, Action<Action<TimeSpan>> write)
+    private static void RetrySharing(string path, TimeSpan givesUpAfter, Action<Action<TimeSpan>> write)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
         TimeSpan turns = TimeSpan.Zero;
@@ -157,7 +160,7 @@ public static class AtomicFile
 
                     return;
                 }
-                catch (Exception exception) when (IsContention(exception) && elapsed.Elapsed - turns < WriteRetryLimit)
+                catch (Exception exception) when (IsContention(exception) && elapsed.Elapsed - turns < givesUpAfter)
                 {
                     retries++;
                     Thread.Sleep(5);

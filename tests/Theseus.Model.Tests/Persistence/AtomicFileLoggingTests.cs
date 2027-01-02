@@ -6,6 +6,9 @@ namespace Theseus.Tests.Persistence;
 [TestFixture]
 public class AtomicFileLoggingTests
 {
+    private static readonly TimeSpan LongerThanALongWait = TimeSpan.FromMilliseconds(400);
+    // A save that gave up while the test still held its file would fail the test before it reached the log.
+    private static readonly TimeSpan OutlastsTheHold = TimeSpan.FromMinutes(1);
     private string _directory = string.Empty;
     private string _path = string.Empty;
 
@@ -30,20 +33,14 @@ public class AtomicFileLoggingTests
     [TestCase(true, "on the window's thread")]
     public void ASaveThatWaits_IsLoggedWithItsFileAndThread(bool onTheWindow, string thread)
     {
-        FileStream held = new(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using Timer letGo = new(_ => held.Dispose(), null, 400, Timeout.Infinite);
-        SynchronizationContext? before = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(onTheWindow ? new SynchronizationContext() : null);
+        using FileStream held = new(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        SaveOnItsOwnThread saving = SaveOnItsOwnThread.Start(() => AtomicFile.WriteAllText(_path, "second", givesUpAfter: OutlastsTheHold),
+            onTheWindow ? new SynchronizationContext() : null);
 
-        try
-        {
-            AtomicFile.WriteAllText(_path, "second");
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(before);
-            held.Dispose();
-        }
+        saving.WaitUntilBlocked();
+        Thread.Sleep(LongerThanALongWait);
+        held.Dispose();
+        saving.Join();
 
         string line = Waits().Single();
         Assert.That(line, Does.Contain(_path).And.Contain(thread));

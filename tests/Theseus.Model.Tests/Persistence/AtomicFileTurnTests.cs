@@ -36,9 +36,14 @@ public sealed class AtomicFileTurnTests
     [Test]
     public void ASaveThatWaitsForARead_IsLoggedWithItsFile()
     {
-        Task reading = ReadFor(LongerThanALongWait);
+        using ManualResetEventSlim release = new();
+        Task reading = ReadUntil(release);
+        SaveOnItsOwnThread saving = SaveOnItsOwnThread.Start(() => AtomicFile.WriteAllText(_path, "second"));
 
-        AtomicFile.WriteAllText(_path, "second");
+        saving.WaitUntilBlocked();
+        Thread.Sleep(LongerThanALongWait);
+        release.Set();
+        saving.Join();
         reading.Wait();
 
         Assert.That(Waits().Single(), Does.Contain(_path));
@@ -73,6 +78,20 @@ public sealed class AtomicFileTurnTests
             Thread.Sleep(holding);
 
             return holding;
+        }));
+        open.Wait();
+
+        return reading;
+    }
+
+    private Task ReadUntil(ManualResetEventSlim release)
+    {
+        using ManualResetEventSlim open = new();
+        Task reading = Task.Run(() => SaveMoves.Shared.Read(_path, () =>
+        {
+            open.Set();
+
+            return release.Wait(TimeSpan.FromSeconds(30));
         }));
         open.Wait();
 
